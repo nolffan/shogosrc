@@ -101,9 +101,11 @@ Architecture (`IMUSIC25.DLL`, `IMRT*.DLL`, `MSynth25.dll`, `AM18.dll`).
   (`AppHeaders`) as its interface and nolfsrc's engine for names and
   structures where the code is the same.
 - **Compiler.** The toolchain each binary's Rich header names
-  (`progress/COMPILERS.md`): Visual C++ 5.0 (`msvc-5.00-7303`), the right
-  linker for each image, and the compiler of the 2.2 objects once it is
-  known. Prove the flags per binary.
+  (`progress/COMPILERS.md`): Visual C++ 5.0 (`msvc-5.00-7303`) for the
+  1998 objects; for the 2.2 objects (the game DLLs, and the 8168 objects
+  of the engine) the hybrid of VC6 RTM's back end and VC5's front end;
+  `msvc-5.00-7303`'s linker in place of link 5.10.7287. Prove the flags
+  per binary.
 - **Project files.** The release's VC5 `.dsp` files (`ext/tools/dsp2mk.py`).
 - **Legacy vs modern.** `SHOGOSRC_MODERN` gates every fix and feature, and
   `SHOGOSRC_DEBUG` the debug build's logging; the legacy build must keep
@@ -118,8 +120,8 @@ Architecture (`IMUSIC25.DLL`, `IMRT*.DLL`, `MSynth25.dll`, `AM18.dll`).
 |---|---|---|---|
 | 1 | `scaffold`: submodules (`ext/tools`, `ext/toolchains`), `make retail` from the disc and the 2.2 patch, the build image, `make reference`/`progress`, `targets.py`, `COMPILERS.md` | -- | done (below) |
 | 2 | `import`: the source release into `src/`, as it is, with its EULA, and `docs/LICENSE_NOTES.md`, as nolfsrc's | 1 | done (below) |
-| 3 | `build`: `build/env.sh`, `build/build.mk` and `build/compile.sh` for `msvc-5.00-7303` under Wine, `build/all.sh` assembling a game directory, `build/variant.sh` (debug, modern); the toolchain gaps (link 5.10.7287, VC5's MFC) | 2 | |
-| 4 | `game`: `CShell.dll`, `Object.lto`, `CRes.dll`, `SRes.dll` and `ShogoSrv.exe` from the release; find the 2.2 objects' compiler; `GameSpyMgr.lib` placed | 3 | |
+| 3 | `build`: `build/env.sh`, `build/build.mk` and `build/compile.sh` for `msvc-5.00-7303` under Wine, `build/all.sh` assembling a game directory, `build/variant.sh` (debug, modern); the hybrid compiler assembled from `msvc-6.00-8168` and `msvc-5.00-7303` | 2 | |
+| 4 | `game`: `CShell.dll`, `Object.lto`, `CRes.dll`, `SRes.dll` and `ShogoSrv.exe` from the release; the 2.2 objects' compiler (found: the hybrid); `GameSpyMgr.lib` placed | 3 | |
 | 5 | `engine`: `Client.exe`, `server.dll`, `d3d.ren`, `soft.ren`, `SoftSnd.dll`, `cdaudio.dll`, `ima.dll`, `DE_Msg.dll`, `Launch.dll` from the retail disassembly, with the SDK headers, `ltsdk242`'s and the 1.0 binaries as witnesses, Blood II's engine beside it, and nolfsrc's engine for what stayed the same | 3 | |
 | 6 | `launcher`: `Shogo.exe` (MFC) from the retail disassembly | 3 | |
 | 7 | `boot`: the built binaries in the game under Wine, to the menu, a level, saving and loading (`make test`, `ext/tools/playtest.sh`) | 4-6 | |
@@ -192,14 +194,15 @@ What the modern build is to have, besides the fixes in `RETAIL_BUGS.md`
 
 ## Open questions
 
-- **link 5.10.7287.** Nine images name it. No VS97 service pack shipped
-  it, and the public lists do not name it (`progress/COMPILERS.md`). Find
-  it (a pre-release of VS97 SP3, a Platform SDK or DDK of late 1997?).
-- **The compiler of the 2.2 objects** that writes `@comp.id` 0x0a1fe8 (VC6
-  RTM, "C") for C++ sources.
-- **VC5's MFC 4.2 libraries**, for `Shogo.exe`, `ShogoSrv.exe` and
-  `cdaudio.dll`: not in `ext/toolchains/`.
-- **The import libraries of build 8034** (five per image): which SDK.
+- **link 5.10.7287.** Every image was probably linked with it: the
+  "`Linker510` 7287" row of nine images is the `.exp` object of a DLL with
+  exports, not the linker's own row (`progress/COMPILERS.md`). No VS97
+  service pack or SDK that has been searched shipped it. Find it.
+- **The hybrid compiler of the 2.2 objects** (found: VC6 RTM's `cl.exe` and
+  `c2.dll` with VC5's `c1xx.dll`, `/D_MSC_VER=1100`;
+  `progress/COMPILERS.md`). Still open: do the engine's 8168 objects
+  (`Client.exe`, `server.dll`, `d3d.ren`) use it too, and why the last
+  1 % to 5 % of the game's functions differ.
 - **The stretch between the two runs of `libcmt.lib`** in `Client.exe`,
   `server.dll` and `SoftSnd.dll` (C++ code with unwind funclets): whose it
   is.
