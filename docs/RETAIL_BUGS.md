@@ -725,6 +725,34 @@ Fixed in the modern build: not yet (package 9).
 
 Fixed in the modern build: not yet (package 9).
 
+### Input: memset after new, device leaks, NULL use
+
+`Client.exe` and `server.dll` (`src/engine/client/input.cpp`).
+`DeviceEnumCallback` and `input_AddTrigger` run `memset` after `new`: this clears what the constructor set, and writes through NULL if `new` fails. `input_EnableDevice` leaks one DirectInput device for each device. `input_ListDevices` uses a NULL `g_pDirectInput` after it prints "Input not initialized". `input_AddBinding` can write through NULL and discards a `stricmp` result. `input_ReadInput` divides with `fidiv` on an unsigned time. `input_GetDeviceBindings` and `input_ShowDeviceObjects` leak.
+
+Fixed in the modern build: not yet (package 9).
+
+### LASM: leaks, and a value used as a format string
+
+`Client.exe` and `server.dll` (`src/engine/shared/lasm.cpp`).
+`lasm_ClearFunction` leaks the names of the local variables. `lasm_DestroyMachine` does not free the hash table, the stack or the machine, so the error paths of `lasm_CreateMachine` leak too. `lasm_RunFunction` does not restore the caller's state on a bad opcode. `fn_Printf` gives its output to ConsolePrint as the format string, so a '%' in a value is formatted again.
+
+Fixed in the modern build: not yet (package 9).
+
+### Models: memory statistics leave out two arrays
+
+`Client.exe` and `server.dll` (`model_LoadGeometry`, `model_LoadNode`, `src/engine/shared/model.cpp`).
+The statistics do not count `m_TriUVs` and `m_DefVertices`.
+
+Fixed in the modern build: not yet (package 9).
+
+### PCX loading: tests that cannot work
+
+`Client.exe` and `server.dll` Client 0x433640 (`pcx_Create`, `src/engine/client/load_pcx.cpp`).
+Its NULL test of `&pBitmap->m_Data` is always false, it does not test `dalloc`, and it leaks the bitmap when the header is bad.
+
+Fixed in the modern build: not yet (package 9).
+
 ## Known from the 2.2 release notes
 
 Monolith's notes (`READTHIS.txt` in the patch) name known problems of
