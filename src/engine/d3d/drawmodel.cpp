@@ -17,7 +17,7 @@
 // Related source: PH drawmodel.cpp
 //
 // Functions (retail address, size, name):
-//   0x10009f30   624  d3d_AllocModelBuffers
+//   0x10009f30   624  d3d_InitModelBuffers
 //   0x1000a1a0    80  d3d_CallModelHook
 //   0x1000a1f0   464  d3d_ApplyCloudShadow
 //   0x1000a3c0  1104  d3d_LightModel
@@ -34,7 +34,7 @@
 //   0x1000c2c0   112  d3d_ModelLineTest
 //   0x1000c330   192  d3d_SetupShadowMatrix
 //   0x1000c3f0   544  d3d_InitModelLightDirs
-//   0x1000c610   176  d3d_InitWarbleTable
+//   0x1000c610   176  d3d_RebuildWarbleTable
 //   0x1000c6c0   224  d3d_TermModels
 //   0x1000c7a0    32  dynamic initializer
 //   0x1000c7c0   304  d3d_InitModels
@@ -372,63 +372,69 @@ float			g_WarbleDelta[32];								// 0x100453ec
 float			g_fWarbleSpeed;									// 0x100453e8
 float			g_fWarbleScale;									// 0x100453e4
 long			g_iWarble;										// 0x100453e0
-extern "C" ModelAnimTracker	*g_100453d4;						// 0x100453d4 (below)
-extern "C" Model			*g_100453dc;
-extern "C" ModelInstance	*g_100453d8;
-extern "C" long				g_100453d0;
+extern "C"
+{
+	Model				*g_100453dc;							// 0x100453dc
+	ModelInstance		*g_100453d8;							// 0x100453d8
+	ModelAnimTracker	*g_100453d4;							// 0x100453d4
+	long				g_100453d0;								// 0x100453d0
+}
 float			g_fModelDist;									// 0x100453cc
 long			g_bModelEnvMap;									// 0x100453c8
 float			g_fModelRadius;									// 0x100453c4
-extern "C" long				g_100453c0;
-extern "C" long				g_100453bc;
+extern "C"
+{
+	long				g_100453c0;								// 0x100453c0
+	long				g_100453bc;								// 0x100453bc
+}
 DLink			g_OpaqueModels;									// 0x100453b0 (drawobjects.cpp fills it)
 DLink			g_TranslucentModels;							// 0x100453a4 (drawobjects.cpp fills it)
 DVector			g_ModelLightDirs[5];							// 0x10045368 .. 0x100453a3
-extern "C" void				*g_10045364;
-static DWORD	g_n10045360;
-extern "C" void				*g_1004535c;
-extern "C" void				*g_10045358;
-extern "C" TLVertex			*g_10045354;
+extern "C"
+{
+	void				*g_10045364;							// 0x10045364
+}
+DWORD	g_n10045360;									// 0x10045360
+extern "C"
+{
+	void				*g_1004535c;							// 0x1004535c
+	void				*g_10045358;							// 0x10045358
+	TLVertex			*g_10045354;							// 0x10045354
+}
 DWORD	g_n10045350;	// 0x10045350 (not static: retail reloads the vertex count after the store)
 unsigned char	g_ModelColor[4];								// 0x1004534c
-static ModelNodeXForm	*g_pNodeXForms2;								// 0x10045348
-static ModelNodeXForm	*g_pNodeXForms;									// 0x10045344
+ModelNodeXForm	*g_pNodeXForms2;								// 0x10045348
+ModelNodeXForm	*g_pNodeXForms;									// 0x10045344
 long			*g_NodeNormals[3];								// 0x10045338
-extern "C" TLVertex			**g_10045334;
-static DWORD	g_n10045330;
+extern "C"
+{
+	TLVertex			**g_10045334;							// 0x10045334
+}
+DWORD	g_n10045330;									// 0x10045330
 unsigned char	g_ModelAlpha;									// 0x1004532c
 DVector			g_ModelLightAdd(0.0f, 0.0f, 0.0f);				// 0x10045320
 DVector			g_ModelAmbient;									// 0x10045314
+static long		g_10045310;										// 0x10045310 (no code uses it)
 static DMatrix	*g_pNodeXFormsCur;								// 0x1004530c (the node transforms for the normals)
 static DMatrix		*g_pNodeMats;									// 0x10045308
 static DWORD			g_nNodeMats;									// 0x10045304
 static DWORD			g_nNodeXForms;									// 0x10045300
 
-extern "C"
-{
-	ModelAnimTracker	*g_100453d4;
-	Model				*g_100453dc;
-	ModelInstance		*g_100453d8;
-	long				g_100453d0;
-	long				g_100453c0;
-	long				g_100453bc;
-	void				*g_10045364;
-	void				*g_1004535c;
-	void				*g_10045358;
-	TLVertex			*g_10045354;
-	TLVertex			**g_10045334;
-}
-
 
 // Functions...
 
 // ----------------------------------------------------------------------- //
-//	ROUTINE:	d3d_AllocModelBuffers   [0x10009f30]
+//	ROUTINE:	d3d_InitModelBuffers   [0x10009f30]
 //
 //	PURPOSE:	Makes the work buffers big enough for the current model.
+//
+//	NAME:		Not known. Retail does not put it inline in
+//				d3d_DrawModelInstance. With the name "init" icl 2.4 /Qip
+//				marks it "infreq" and keeps the call, as retail (see
+//				d3d_RebuildWarbleTable).
 // ----------------------------------------------------------------------- //
 
-int d3d_AllocModelBuffers()
+int d3d_InitModelBuffers()
 {
 	DWORD i, nNodes;
 
@@ -534,7 +540,12 @@ void d3d_CallModelHook()
 //				the ground under the model shows the sky.
 // ----------------------------------------------------------------------- //
 
-// NEAR: /Qip inlines the DPlane constructor (retail calls 0x1000a810); the clamp compares use memory constants.
+// NEAR: the x87 code of the clamp. Retail loads 0.2f before the add
+// and compares with "fcomp st(1)"; ours compares with the memory
+// constants ("fcoms"). The DPlane constructor is not the cause: the
+// call is the same (mcpcom -mIPOPT_trace=8: "min_stats", not inlined).
+// Tried: "if / else if" (the retail size, but the same compare form),
+// the operands in the other order, two separate ifs, the 1.0f test first.
 void d3d_ApplyCloudShadow()
 {
 	DPlane plane;
@@ -1038,9 +1049,7 @@ __inline void d3d_SetupTransform_Inline(DVector *pPos, float *pRot, DVector *pSc
 //				normals, transforms the vertices and draws the triangles.
 // ----------------------------------------------------------------------- //
 
-// NEAR: /Qip inlines d3d_AllocModelBuffers here (retail calls 0x10009f30).
-// When it is not inlined (test build), the size is 4800 bytes as retail,
-// and 17 small blocks differ: three float compares use a memory operand
+// NEAR: 4800 bytes as retail. 17 small blocks differ: three float compares use a memory operand
 // where retail loads the constant or g_fModelDist into a register
 // (the LOD compare, the quaternion w test, the node normal length test),
 // and the x87 order in the quaternion products is different.
@@ -1114,7 +1123,7 @@ static void d3d_DrawModelInstance(ModelInstance *pInstance)
 	if (g_100453d0 * 2 >= g_100453dc->m_A0)
 		return;
 
-	if (!d3d_AllocModelBuffers())
+	if (!d3d_InitModelBuffers())
 		return;
 
 	if (g_ModelHookData.m_ObjectFlags & 0x40)
@@ -1242,6 +1251,11 @@ static void d3d_DrawModelInstance(ModelInstance *pInstance)
 // (register entry, eax = pInstance, edx = pClipFlags). When it is not
 // inlined (test build), it is 272 bytes (retail 256): the MAX compares
 // use a memory operand where retail loads the value into a register.
+// The trace of the inliner (mcpcom -mIPOPT_trace=8) shows why icl puts
+// it inline: it is static, it has a loop, and no limit stops it. An
+// "infreq" name stops the inline, but then icl also does not pass the
+// arguments in registers (retail does). Tried: a base class pointer
+// argument, other argument types, /Qip /Ob0, -mIPOPT_inline_limit.
 static int d3d_ClipModel(ModelInstance *pInstance, DWORD *pClipFlags)
 {
 	float radius, scale, dist;
@@ -1379,10 +1393,17 @@ void d3d_InitModelLightDirs()
 
 
 // ----------------------------------------------------------------------- //
-//	ROUTINE:	d3d_InitWarbleTable   [0x1000c610]
+//	ROUTINE:	d3d_RebuildWarbleTable   [0x1000c610]
+//
+//	NAME:		d3d_draw.cpp calls it after the message "Rebuilding warble
+//				table". The name must not contain "init": icl 2.4 /Qip
+//				marks a function "infreq" when its name contains "init",
+//				"err", "exit", "fail", "fault", "warn" (and some more
+//				words) and does not put it inline. Retail puts this
+//				function inline in d3d_InitModels.
 // ----------------------------------------------------------------------- //
 
-void d3d_InitWarbleTable()
+void d3d_RebuildWarbleTable()
 {
 	int i;
 	float fSin, fScale, k;
@@ -1442,26 +1463,32 @@ void d3d_TermModels()
 
 // ----------------------------------------------------------------------- //
 //	ROUTINE:	d3d_InitModels   [0x1000c7c0]
+//
+//	The loop that clears g_NodeNormals gives the retail "push edi;
+//	rep stosd; pop eax" (icl changes the loop into a block fill).
 // ----------------------------------------------------------------------- //
 
-// NEAR: retail inlines d3d_InitWarbleTable and memset here; this build calls them.
 void d3d_InitModels()
 {
-	memset(g_NodeNormals, 0, sizeof(g_NodeNormals));
-	d3d_InitWarbleTable();
+	int i;
 
-	g_pNodeMats = NULL;
-	g_pNodeXForms2 = NULL;
-	g_nNodeXForms = 0;
-	g_pNodeXForms = NULL;
-	g_n10045350 = 0;
-	g_10045354 = NULL;
-	g_n10045330 = 0;
-	g_10045334 = NULL;
-	g_n10045360 = 0;
-	g_10045364 = NULL;
-	g_10045358 = NULL;
+	for (i=0; i < 3; i++)
+		g_NodeNormals[i] = NULL;
+
+	d3d_RebuildWarbleTable();
+
 	g_1004535c = NULL;
+	g_10045358 = NULL;
+	g_10045364 = NULL;
+	g_n10045360 = 0;
+	g_10045334 = NULL;
+	g_n10045330 = 0;
+	g_10045354 = NULL;
+	g_n10045350 = 0;
+	g_pNodeXForms = NULL;
+	g_nNodeXForms = 0;
+	g_pNodeXForms2 = NULL;
+	g_pNodeMats = NULL;
 	g_OpaqueModels.m_pPrev = g_OpaqueModels.m_pNext = &g_OpaqueModels;
 	g_fWarbleScale = 0.0f;
 	g_fWarbleSpeed = 0.0f;

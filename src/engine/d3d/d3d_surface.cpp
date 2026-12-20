@@ -224,7 +224,10 @@ void d3d_UnlockScreen()
 // NEAR: only the stack places of the locals differ. Retail has srcRect at
 // -0x2c, colorKey at -0x1c and destRect at -0x14; ours has destRect at
 // -0x1c and colorKey at -0xc. Tried: other declaration orders, colorKey
-// in the inner block.
+// in the inner block, colorKey at function scope (first, last, between
+// the two RECTs), the color key code in an inline function, struct
+// copies of the RECTs. The declaration order has no effect on the
+// stack places.
 // ----------------------------------------------------------------------- //
 
 void d3d_BlitNormal(BlitRequest *pRequest)
@@ -421,9 +424,9 @@ DWORD d3d_GetScreenFormat()
 //	PURPOSE:	Shows the frame. Full screen: a flip. Windowed: a blit to
 //				the client area of the window.
 //
-// NEAR: retail tests "ScaleY != 1" with the BltFast call on the fall
-// through; ours puts the Blt call there (je/jne and the two blocks swap).
-// Tried: "==" with &&, "!=" with ||, nested ifs, early returns.
+// The Flip call is in the else of "if(g_pWindowPrimary)" (with an early
+// return, the blocks are in a different order). "srcRect.top" gets its
+// value before "srcRect.left" (the store order of retail).
 //
 // ----------------------------------------------------------------------- //
 
@@ -436,43 +439,44 @@ void d3d_SwapBuffers()
 	if(!g_pFrontBuffer)
 		return;
 
-	if(!g_pWindowPrimary)
+	if(g_pWindowPrimary)
+	{
+		if(g_bWindowed)
+		{
+			GetClientRect(g_hWnd, &rect);
+			pt.x = rect.left;
+			pt.y = rect.top;
+			ClientToScreen(g_hWnd, &pt);
+		}
+		else
+		{
+			GetWindowRect(GetDesktopWindow(), &rect);
+			pt.x = rect.left;
+			pt.y = rect.top;
+		}
+
+		srcRect.top = srcRect.left = 0;
+		srcRect.right = g_ScreenWidth;
+		srcRect.bottom = g_ScreenHeight;
+
+		if(g_ScreenScaleX != 1 || g_ScreenScaleY != 1)
+		{
+			destRect.left = pt.x;
+			destRect.top = pt.y;
+			destRect.right = pt.x + g_ScreenWidth*g_ScreenScaleX;
+			destRect.bottom = pt.y + g_ScreenHeight*g_ScreenScaleY;
+
+			memset(&fx, 0, sizeof(fx));
+			fx.dwSize = sizeof(fx);
+			g_pWindowPrimary->Blt(&destRect, g_pFrontBuffer, &srcRect, DDBLT_WAIT, &fx);
+		}
+		else
+		{
+			g_pWindowPrimary->BltFast(pt.x, pt.y, g_pFrontBuffer, &srcRect, DDBLTFAST_WAIT);
+		}
+	}
+	else
 	{
 		g_pFrontBuffer->Flip(NULL, DDFLIP_WAIT);
-		return;
-	}
-
-	if(g_bWindowed)
-	{
-		GetClientRect(g_hWnd, &rect);
-		pt.x = rect.left;
-		pt.y = rect.top;
-		ClientToScreen(g_hWnd, &pt);
-	}
-	else
-	{
-		GetWindowRect(GetDesktopWindow(), &rect);
-		pt.x = rect.left;
-		pt.y = rect.top;
-	}
-
-	srcRect.left = srcRect.top = 0;
-	srcRect.right = g_ScreenWidth;
-	srcRect.bottom = g_ScreenHeight;
-
-	if(g_ScreenScaleX != 1 || g_ScreenScaleY != 1)
-	{
-		destRect.left = pt.x;
-		destRect.top = pt.y;
-		destRect.right = pt.x + g_ScreenWidth*g_ScreenScaleX;
-		destRect.bottom = pt.y + g_ScreenHeight*g_ScreenScaleY;
-
-		memset(&fx, 0, sizeof(fx));
-		fx.dwSize = sizeof(fx);
-		g_pWindowPrimary->Blt(&destRect, g_pFrontBuffer, &srcRect, DDBLT_WAIT, &fx);
-	}
-	else
-	{
-		g_pWindowPrimary->BltFast(pt.x, pt.y, g_pFrontBuffer, &srcRect, DDBLTFAST_WAIT);
 	}
 }

@@ -1083,6 +1083,15 @@ static void d3d_DrawRotatableSprite(ViewParams *pParams, LTObject *pObject, DVec
 
 // ----------------------------------------------------------------------- //
 //	ROUTINE:	d3d_SpritePreFrame   [0x10025e70]
+//
+//	NEAR (data only): the bytes are the same as retail, but the scorer
+//	maps the operands. Retail puts the higher list (g_NoZSprites,
+//	0x1004779c) in eax. icl 2.4 always puts the list at the lower
+//	address in eax (tests: the order of the calls, of the definitions,
+//	extern declarations before, static, the dl_TieOff forms). The same
+//	is true for drawpolygrid and drawworldmodel. Thus the retail .bss
+//	order of these lists is not the reverse of the definition order,
+//	or retail has another source form.
 // ----------------------------------------------------------------------- //
 
 void d3d_SpritePreFrame()
