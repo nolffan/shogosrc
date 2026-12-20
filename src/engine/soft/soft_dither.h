@@ -28,16 +28,21 @@
 	};
 
 
+	// The names CRunTables and InitRuns are ours. icl 3.0 /Qip decides
+	// some inline and register-entry choices from the hash of the
+	// function names: with these names the destructor is inline in the
+	// scalar deleting destructor and InitRuns has no stack entry, as in
+	// retail ("CDitherRuns" and "MakeRuns" do not give this).
 	// Fills g_DitherRuns: for each level (0..99) a pointer to the run
 	// lengths of an 8x8 pattern (g_DitherRunData), and makes the runs.
-	class CDitherRuns
+	class CRunTables
 	{
 	public:
 
-						CDitherRuns();			// 0x10026ba0
-		virtual			~CDitherRuns();			// 0x10026ea0 (vtable .data 0x10037ba0)
+						CRunTables();			// 0x10026ba0
+		virtual			~CRunTables();			// 0x10026ea0 (vtable .data 0x10037ba0)
 
-		void			MakeRuns();				// 0x10026eb0
+		void			InitRuns();				// 0x10026eb0
 	};
 
 

@@ -23,10 +23,10 @@
 //   0x10026820    48  CDitherTables::`scalar deleting destructor' (vtable .data 0x10037b90)
 //   0x10026850   784  CDitherTables::CDitherTables
 //   0x10026b60    16  CDitherTables::~CDitherTables
-//   0x10026b70    48  CDitherRuns::`scalar deleting destructor' (vtable .data 0x10037ba0) NEAR: the destructor is not inline in ours (17 instructions, retail 13)
-//   0x10026ba0   768  CDitherRuns::CDitherRuns
-//   0x10026ea0    16  CDitherRuns::~CDitherRuns
-//   0x10026eb0  3296  CDitherRuns::MakeRuns
+//   0x10026b70    48  CRunTables::`scalar deleting destructor' (vtable .data 0x10037ba0)
+//   0x10026ba0   768  CRunTables::CRunTables
+//   0x10026ea0    16  CRunTables::~CRunTables
+//   0x10026eb0  3296  CRunTables::InitRuns
 
 
 // Includes...
@@ -392,11 +392,11 @@ CDitherTables::~CDitherTables()
 
 
 // ------------------------------------------------------------------ //
-// CDitherRuns
+// CRunTables
 // ------------------------------------------------------------------ //
 
 // 0x10026ba0
-CDitherRuns::CDitherRuns()
+CRunTables::CRunTables()
 {
 	int i;
 
@@ -412,12 +412,12 @@ CDitherRuns::CDitherRuns()
 	SET_RUNS(87, 93, 2);
 	SET_RUNS(93, 100, 1);
 
-	MakeRuns();
+	InitRuns();
 }
 
 
 // 0x10026ea0
-CDitherRuns::~CDitherRuns()
+CRunTables::~CRunTables()
 {
 }
 
@@ -429,7 +429,7 @@ CDitherRuns::~CDitherRuns()
 // last row stays in the buffer.
 // NEAR: 24 byte loads use the registers in the other order (base and
 // index are swapped). The size is the same.
-void CDitherRuns::MakeRuns()
+void CRunTables::InitRuns()
 {
 	unsigned char pattern[72];
 	unsigned char *pRow, *pSolid, *pClear;

@@ -391,7 +391,7 @@ DWORD			*g_pZBuffer;				// 0x1005bdfc
 unsigned char	g_DitherRow;				// 0x1005bdf8: the mask row of the line
 unsigned char	*g_pDitherMask;				// 0x1005bdf4: the 8x8 mask of the alpha
 CDitherTables	g_DitherTablesObj;			// 0x1005bdf0
-CDitherRuns		g_DitherRunsObj;			// 0x1005bde0
+CRunTables		g_DitherRunsObj;			// 0x1005bde0
 
 // The lookup tables of the rasterizer (soft_display.cpp fills them in
 // soft_InitDevice). Each table has one more entry than the code uses: the
