@@ -124,15 +124,27 @@
 
 		DLink			m_Link;				// +0x00 in CServerMgr::m_SoundTrackList (server 0x10026969 RemoveSounds)
 		DLink			*m_pIDLink;			// +0x0c the object ID (server 0x10026998 Term)
-		DDWORD			m_Unknown_0x10;		// +0x10 not 0: remove the sound (server 0x100268f5 UpdateSounds)
+		union {
+		DDWORD			m_Unknown_0x10;		// +0x10 (old name)
+		BOOL			m_bRemove;			// +0x10 not 0: remove the sound (server 0x100268f5 UpdateSounds; 3.x name)
+		};
 		UsedFile		*m_pFile;			// +0x14 the sound file (server 0x10027f44 sm_RemoveAllUnusedSoundTracks)
-		DDWORD			m_Unknown_0x18;		// +0x18 (server 0x100269ad Term)
+		union {
+		DDWORD			m_Unknown_0x18;		// +0x18 (old name)
+		CSoundData		*m_pSoundData;		// +0x18 (server 0x100269ad Term, 0x10028e3d Init)
+		};
 		union {
 		DDWORD			m_Unknown_0x1c;		// +0x1c (old name)
 		float			m_fStartTime;		// +0x1c the game time at the start (s_net.cpp, server 0x1001e2a6)
 		};
-		float			m_Unknown_0x20;		// +0x20 a time; Update counts it down (server 0x10028f62)
-		DDWORD			m_Unknown_0x24;		// +0x24 not known
+		union {
+		float			m_Unknown_0x20;		// +0x20 (old name)
+		float			m_fTimeLeft;		// +0x20 Update counts it down (server 0x10028f62; 3.x name)
+		};
+		union {
+		DDWORD			m_Unknown_0x24;		// +0x24 (old name)
+		float			m_fDuration;		// +0x24 seconds (server 0x10028e43 Init)
+		};
 		DDWORD			m_nClientRefs;		// +0x28 (server 0x100268fe UpdateSounds)
 		D_WORD			m_wChangeFlags;		// +0x2c (server 0x100265b4 sm_ClearChangedSoundTrackList)
 		D_WORD			m_Unknown_0x2e;		// +0x2e not known

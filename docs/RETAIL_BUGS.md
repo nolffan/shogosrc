@@ -697,6 +697,34 @@ Fixed in the modern build: not yet (package 9).
 
 Fixed in the modern build: not yet (package 9).
 
+### Sprites: a division by the frame rate without a test
+
+`Client.exe` and `server.dll` (`spr_Create`, `src/engine/client/sprite.cpp`).
+A short or empty sprite file gives a frame rate of 0, and the function divides by it.
+
+Fixed in the modern build: not yet (package 9).
+
+### Stream and font allocation is not tested
+
+`Client.exe` and `server.dll` (`streamsim_Open`, `streamsim_OpenFile`, `src/engine/shared/streamsim.cpp`; `cf_CreateFont`, `src/engine/client/text_mgr.cpp`).
+`streamsim_Open` leaves the file open when `new` fails. `streamsim_OpenFile` does not test the result of `new`, and `cf_CreateFont` does not test the result of `malloc`.
+
+Fixed in the modern build: not yet (package 9).
+
+### PVS visit can write past its 5000 entries
+
+`Client.exe` and `server.dll` (`vis_AddObjects`, `vis_AddServerObjects`, `src/engine/shared/visit_pvs.cpp`).
+The test compares the start of the list with the end of the buffer, not the current position.
+
+Fixed in the modern build: not yet (package 9).
+
+### TCP/IP driver errors
+
+`Client.exe` and `server.dll` (`src/engine/shared/tcpdriver.cpp`).
+`SendDisconnect` sends 3 bytes but sets only 2. `JoinSession` prints a format with 6 numbers but gives 5 values, and leaves the socket open when it times out. A host ignores every driver message from an address that is already connected, the disconnect message too.
+
+Fixed in the modern build: not yet (package 9).
+
 ## Known from the 2.2 release notes
 
 Monolith's notes (`READTHIS.txt` in the patch) name known problems of

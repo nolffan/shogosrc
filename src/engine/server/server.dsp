@@ -187,6 +187,14 @@ SOURCE=..\shared\game_serialize.cpp
 # End Source File
 # Begin Source File
 
+SOURCE=..\shared\geomroutines.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=..\shared\huffman.cpp
+# End Source File
+# Begin Source File
+
 SOURCE=..\shared\impl_common.cpp
 # End Source File
 # Begin Source File
@@ -236,6 +244,10 @@ SOURCE=..\shared\packet.cpp
 # Begin Source File
 
 SOURCE=..\shared\parse_world_info.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=..\shared\ratetracker.cpp
 # End Source File
 # Begin Source File
 
@@ -296,6 +308,10 @@ SOURCE=..\shared\sounddata.cpp
 # Begin Source File
 
 SOURCE=..\shared\soundtrack.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=..\shared\streamsim.cpp
 # End Source File
 # Begin Source File
 

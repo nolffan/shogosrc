@@ -172,7 +172,7 @@
 		}
 
 		// The packet.cpp functions (names ours).
-		DBOOL			AddPacket(CPacket *pPacket);			// Client 0x43ff40
+		BOOL			AddPacket(CPacket *pPacket);			// Client 0x43ff40 (BOOL: `mov eax,1`)
 		char*			ReadStringPtr();						// Client 0x43ff90, server 0x1001ae6b
 		void			ReadRaw(void *pData, D_WORD len);		// Client 0x43ffe0
 		void			WriteString(char *pStr);				// Client 0x440060
@@ -360,8 +360,9 @@
 	// 0x43fc70 through atexit).
 	extern CMultiLinkList<CPacket*> g_FreePackets;
 
-	// Client 0x48bf10: the count of packet_Init calls.
-	extern DDWORD g_PacketInitCount;
+	// Client 0x48bf10: the count of packet_Init calls. Signed: packet_Term
+	// tests it with `jle` (Client 0x43fc97).
+	extern int g_PacketInitCount;
 
 	// Client 0x48bf14: the number of packets that packet_Get made.
 	extern DDWORD g_nPacketsAllocated;

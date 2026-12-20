@@ -389,10 +389,10 @@
 		DRESULT			GetServiceList(NetService* &pListHead);		// Client 0x43c300, server 0x1001856a
 		DRESULT			FreeServiceList(NetService *pListHead);		// Client 0x43c340, server 0x10018596
 		DRESULT			SelectService(HNETSERVICE hNetService);		// Client 0x43c370, server 0x100185b8
-		DRESULT			GetSessionList(NetSession* &pListHead, char *pInfo);	// Client 0x43c3e0, server 0x10018607
+		DRESULT			GetSessionList(NetSession* &pListHead, char *pInfo);	// Client 0x43c3e0 (not in server.dll)
 		DRESULT			FreeSessionList(NetSession *pListHead);		// Client 0x43c410 (not in server.dll)
-		DRESULT			GetSessionName(char *pName, DDWORD bufferSize);	// Client 0x43c440, server 0x1001862c
-		DRESULT			UpdateSessionName(char *pName);				// Client 0x43c470 (not in server.dll)
+		DRESULT			GetSessionName(char *pName, DDWORD bufferSize);	// Client 0x43c440, server 0x10018607
+		DRESULT			UpdateSessionName(char *pName);				// Client 0x43c470, server 0x1001862c
 		DRESULT			GetTcpIpAddress(char *pAddress, DDWORD bufferSize, D_WORD &hostPort);	// Client 0x43c490, server 0x10018647
 
 		// pTraceName goes to m_pTraceName (Client 0x43c4c0).

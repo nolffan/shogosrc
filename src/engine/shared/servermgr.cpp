@@ -30,6 +30,7 @@
 #include "soundtrack.h"
 #include "smoveabstract.h"
 #include "s_object.h"
+#include "huffman.h"
 
 
 // Defined in other files (to headers at integration)
@@ -76,19 +77,6 @@
 	DStream*	streamsim_OpenFile(char *pFilename);				// server 0x100292f5
 	typedef void (*StringWhineFn)(char *pString);
 	void		str_ShowAllStringsAllocated(StringWhineFn fn, void *pUser);	// Client 0x460b70, server 0x100293d6
-
-	// The packet compression table (impl_common.cpp's range; name
-	// ours). 0x814 bytes: Init allocates 0x814 (server 0x1002601b).
-	class CCompressTable
-	{
-	public:
-						CCompressTable();				// server 0x1000e401
-		BOOL			Load(DStream *pStream);			// server 0x1000e41b
-
-		DDWORD			m_Unknown_0x0[0x808/4];			// +0x000 not known
-		CMoArray<DDWORD> m_Unknown_0x808;				// +0x808 (the destructor: SetSize(0), server 0x100262f3)
-	};
-
 
 	// s_client.cpp (names ours, after LithTech 3.x).
 	void		sm_UpdateClientState(CServerMgr *pServerMgr, Client *pClient);		// server 0x1001c424
@@ -1440,13 +1428,13 @@ BOOL CServerMgr::Update(long flags, float curTime)
 		if (m_pCompressTables[0])
 		{
 			dsi_PrintToConsole("Guaranteed ratio: %.3f",
-				(float)m_pCompressTables[0]->m_Unknown_0x0[0] / m_pCompressTables[0]->m_Unknown_0x0[1]);
+				(float)m_pCompressTables[0]->m_nCompressedBytes / m_pCompressTables[0]->m_nUncompressedBytes);
 		}
 
 		if (m_pCompressTables[1])
 		{
 			dsi_PrintToConsole("Unguaranteed ratio: %.3f",
-				(float)m_pCompressTables[1]->m_Unknown_0x0[0] / m_pCompressTables[1]->m_Unknown_0x0[1]);
+				(float)m_pCompressTables[1]->m_nCompressedBytes / m_pCompressTables[1]->m_nUncompressedBytes);
 		}
 	}
 

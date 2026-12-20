@@ -247,6 +247,14 @@ SOURCE=..\shared\game_serialize.cpp
 # End Source File
 # Begin Source File
 
+SOURCE=..\shared\geomroutines.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=..\shared\huffman.cpp
+# End Source File
+# Begin Source File
+
 SOURCE=..\shared\impl_common.cpp
 # End Source File
 # Begin Source File
@@ -335,7 +343,7 @@ SOURCE=.\predict.cpp
 # End Source File
 # Begin Source File
 
-SOURCE=.\ratetracker.cpp
+SOURCE=..\shared\ratetracker.cpp
 # End Source File
 # Begin Source File
 
@@ -423,7 +431,7 @@ SOURCE=.\sprite.cpp
 # End Source File
 # Begin Source File
 
-SOURCE=.\spritecontrolimpl.cpp
+SOURCE=..\shared\streamsim.cpp
 # End Source File
 # Begin Source File
 
