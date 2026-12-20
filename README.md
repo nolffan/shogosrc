@@ -55,22 +55,22 @@ binary's code, by size, those functions make up.
 
 | Binary | | Byte-identical functions | Byte-identical code | | Unwritten | Unplaced |
 |---|---|--:|--:|---|--:|--:|
-| `Client.exe` | the engine | 0 / 2,240 | 0 / 395,906 bytes | `░░░░░░░░░░░░░░░░░░░░` 0.0% | 2,240 | 0 |
-| `server.dll` | the engine's server | 0 / 1,415 | 0 / 175,808 bytes | `░░░░░░░░░░░░░░░░░░░░` 0.0% | 1,415 | 0 |
-| `d3d.ren` | the Direct3D renderer | 0 / 337 | 0 / 208,900 bytes | `░░░░░░░░░░░░░░░░░░░░` 0.0% | 337 | 0 |
-| `soft.ren` | the software renderer | 0 / 304 | 0 / 161,805 bytes | `░░░░░░░░░░░░░░░░░░░░` 0.0% | 304 | 0 |
-| `SoftSnd.dll` | the sound driver | 0 / 71 | 0 / 10,544 bytes | `░░░░░░░░░░░░░░░░░░░░` 0.0% | 71 | 0 |
-| `cdaudio.dll` | the CD-audio music driver | 0 / 57 | 0 / 3,286 bytes | `░░░░░░░░░░░░░░░░░░░░` 0.0% | 57 | 0 |
-| `ima.dll` | the Interactive Music driver | 0 / 88 | 0 / 6,751 bytes | `░░░░░░░░░░░░░░░░░░░░` 0.0% | 88 | 0 |
-| `Launch.dll` | the engine's command-line helper | 0 / 19 | 0 / 3,902 bytes | `░░░░░░░░░░░░░░░░░░░░` 0.0% | 19 | 0 |
-| `Shogo.exe` | the launcher | 0 / 164 | 0 / 30,172 bytes | `░░░░░░░░░░░░░░░░░░░░` 0.0% | 164 | 0 |
+| `Client.exe` | the engine | 1,899 / 2,146 | 261,413 / 395,750 bytes | `█████████████░░░░░░░` 66.0% | 15 | 12 |
+| `server.dll` | the engine's server | 1,285 / 1,412 | 130,385 / 175,797 bytes | `██████████████░░░░░░` 74.1% | 5 | 8 |
+| `d3d.ren` | the Direct3D renderer | 222 / 332 | 47,875 / 206,985 bytes | `████░░░░░░░░░░░░░░░░` 23.1% | 6 | 2 |
+| `soft.ren` | the software renderer | 199 / 291 | 33,004 / 160,685 bytes | `████░░░░░░░░░░░░░░░░` 20.5% | 9 | 10 |
+| `SoftSnd.dll` | the sound driver | 142 / 166 | 13,526 / 19,765 bytes | `█████████████░░░░░░░` 68.4% | 0 | 0 |
+| `cdaudio.dll` | the CD-audio music driver | 50 / 57 | 3,856 / 4,383 bytes | `█████████████████░░░` 87.9% | 1 | 0 |
+| `ima.dll` | the Interactive Music driver | 67 / 77 | 5,408 / 6,751 bytes | `████████████████░░░░` 80.1% | 0 | 0 |
+| `Launch.dll` | the engine's command-line helper | 18 / 18 | 3,902 / 3,902 bytes | `████████████████████` 100.0% | 0 | 0 |
+| `Shogo.exe` | the launcher | 125 / 137 | 29,802 / 29,947 bytes | `███████████████████░` 99.5% | 0 | 0 |
 | `ShogoSrv.exe` | the dedicated server | 165 / 207 | 28,256 / 28,873 bytes | `███████████████████░` 97.8% | 14 | 0 |
 | `CShell.dll` | the game: client | 1,232 / 1,232 | 351,127 / 351,127 bytes | `████████████████████` 100.0% | 0 | 0 |
 | `Object.lto` | the game: server objects | 3,358 / 3,358 | 422,375 / 422,375 bytes | `████████████████████` 100.0% | 0 | 0 |
 | `DE_Msg.dll` | the engine's messages, not in the total | 0 / 8 resources | 0 / 3,322 bytes | `░░░░░░░░░░░░░░░░░░░░` 0.0% | 8 | -- |
 | `CRes.dll` | the game's client resources, not in the total | 149 / 149 resources | 141,738 / 141,738 bytes | `████████████████████` 100.0% | 0 | -- |
 | `SRes.dll` | the game's server resources, not in the total | 21 / 21 resources | 8,974 / 8,974 bytes | `████████████████████` 100.0% | 0 | -- |
-| **All** | | **4,755 / 9,492** | **801,758 / 1,799,449 bytes** | `████████░░░░░░░░░░░░` **44.5%** | **4,709** | **0** |
+| **All** | | **8,762 / 9,433** | **1,330,929 / 1,806,340 bytes** | `██████████████░░░░░░` **73.6%** | **50** | **32** |
 <!-- progress:end -->
 
 Every function in that table is recorded in `progress/identical.txt`, and
