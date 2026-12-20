@@ -143,6 +143,25 @@ so the game is not affected.
 
 Not fixed: it has no effect on the game.
 
+### "Disable fog" never reaches the engine
+
+`Launch.dll` 0x100012d0 (`GetLithTechCommandLine`, `src/engine/launch/launch.cpp`).
+For the registry option "Disable Fog", the DLL adds `+DisableFox 1` to
+the engine's command line, not `+DisableFog 1`. The engine does not
+know the variable, so the option has no effect when the game starts
+through Launch.dll. Blood II's LAUNCH.DLL has the same typo. (The
+launcher Shogo.exe writes `+DisableFog 1` correctly.)
+
+Fixed in the modern build: not yet (package 9).
+
+### Launch.dll can leave a long argument without its terminator
+
+`Launch.dll` 0x100012d0 (`GetLithTechCommandLine`, `src/engine/launch/launch.cpp`).
+Each argument is copied with `strncpy(pArgs[n], s, nMaxArgLen)`. An
+argument of `nMaxArgLen` characters or more has no terminating zero.
+
+Fixed in the modern build: not yet (package 9).
+
 ## Known from the 2.2 release notes
 
 Monolith's notes (`READTHIS.txt` in the patch) name known problems of
