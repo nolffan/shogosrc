@@ -372,4 +372,9 @@
 	typedef char __check_MainWorld[(sizeof(MainWorld) == 0xcc) ? 1 : -1];
 
 
+	// impl_common.cpp: TRUE if the point is inside the BSP (the 3.x
+	// name is ic_IsPointInsideWorld). Client 0x427570, server 0x1000f238.
+	BOOL	w_IsPointInsideBSP(Node *pRoot, DVector *pPoint);
+
+
 #endif  // __DE_WORLD_H__

@@ -18,6 +18,7 @@
 
 // Includes....
 #include "bdefs.h"
+#include "bindmgr.h"
 #include "servermgr.h"
 #include "classmgr.h"
 #include "dhashtable.h"
@@ -26,8 +27,7 @@
 
 // Defined in other files (to headers at integration)
 
-	// bindmgr.cpp.
-	void	bm_UnbindModule(void *hModule);							// Client 0x401520, server 0x100013dc
+	// bindmgr.cpp: bindmgr.h.
 
 	// dsys_interface.cpp. Binds object.lto, sres.dll and the server
 	// shell into the class manager.
@@ -38,8 +38,6 @@
 	DRESULT	sm_AddObjectToWorld(CServerMgr *pServerMgr, LPBASECLASS pBaseClass, ClassDef *pClass,
 		ObjectCreateStruct *pStruct, D_WORD objectID, float initialUpdateReason, LTObject **ppOut);	// Client 0x453770, server 0x100270ca
 
-	// The owner is not known (_linkstubs.cpp).
-	extern char g_EmptyString[];									// Client 0x489d18, server 0x1004d8d4
 
 
 // A new object of the class from the object bank of the class, with
@@ -65,6 +63,13 @@ static DRESULT InitExtraClassData(CClassMgr *pClassMgr);
 static void cm_InheritClassFunctions(CClassMgr *pClassMgr);
 static void cm_InheritFunction(ClassDef *pClass, DDWORD fnOffset);
 static DRESULT cm_CreateStaticObjects(CClassMgr *pClassMgr);
+
+
+// The empty string of bdefs.h. Client 0x489d18, server 0x1004d8d4: the
+// .bss order puts it after c_util.cpp (Client 0x489d14) and before
+// client.cpp (Client 0x489d20) and collision.cpp (server 0x1004d8d8).
+// classbind.cpp is also possible.
+char g_EmptyString[4];
 
 
 // ------------------------------------------------------------------ //

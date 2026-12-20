@@ -40,13 +40,10 @@
 	extern float	g_CV_IPQueryTimeout;				// Client 0x482748, server 0x10046c28
 
 	// debugging.cpp.
-	void			DebugOut(char *pMsg, ...);			// Client 0x41cb00, server 0x100088bb
 
 	// timemgr.cpp (name ours).
 	float			time_GetTime();						// Client 0x464310, server 0x1002b537
 
-	// Client 0x489d18, server 0x1004d8d4 (owner not known).
-	extern char		g_EmptyString[];
 
 
 // ------------------------------------------------------------------ //

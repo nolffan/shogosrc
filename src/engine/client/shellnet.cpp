@@ -31,6 +31,7 @@
 #include "objectmgr.h"
 #include "clientshell_de.h"
 #include "huffman.h"
+#include "soundmgr.h"
 
 
 // ------------------------------------------------------------------ //
@@ -121,37 +122,7 @@ struct SharedTextureView
 	DDWORD			m_Flags;				// +0x00 bit 0: used (the preload list)
 };
 
-// A sound instance of the sound manager (sound.cpp).
-class CSoundInstance
-{
-public:
-	virtual void	Unknown00();
-	virtual void	Unknown04();
-	virtual void	Unknown08();
-	virtual void	Unknown0c();
-	virtual void	Unknown10();
-	virtual void	Unknown14();
-	virtual void	Unknown18();
-	virtual void	Unknown1c();
-	virtual void	Unknown20();
-	virtual void	Unknown24();
-	virtual void	Unknown28();
-	virtual void	Unknown2c();
-	virtual void	SetPosition(DVector *pPos, BOOL bForce);	// 0x30
-};
-
-// The sound manager (sound.cpp; names ours).
-class CSoundMgr
-{
-public:
-	void			KillSound(CSoundInstance *pInstance);				// Client 0x45e850
-	void			UntagAllSounds();									// Client 0x45f850
-	void			FreeUntaggedSounds();								// Client 0x45f890
-	void			PreloadSound(FileIdentifier *pIdent, DBOOL bUnknown);	// Client 0x45e640
-};
-
-// Client 0x40d960.
-CSoundMgr*	GetSoundMgr();
+// The sound manager and its sound instances (soundmgr.cpp): soundmgr.h.
 
 // clientmgr.cpp, c_unknown.cpp (cdecl; names ours).
 void		cm_SetupError(CClientMgr *pClientMgr, DRESULT theError, ...);	// Client 0x401da0
@@ -162,7 +133,7 @@ void		cm_RelinkLight(CClientMgr *pClientMgr, LTObject *pLight);		// Client 0x402
 void		cm_OnModelAnimChange(CClientMgr *pClientMgr, LTObject *pModel);	// Client 0x4025d0
 void		cm_UntagAllTextures(CClientMgr *pClientMgr);					// Client 0x402160
 SharedTexture*	cm_GetSharedTexture(CClientMgr *pClientMgr, FileRef *pRef);	// Client 0x401fa0
-DRESULT		cm_AddObjectToClientWorld(CClientMgr *pClientMgr, D_WORD objectID, InternalObjectSetup *pSetup, LTObject **ppObject, DBOOL bMove, DBOOL bRotate);	// Client 0x40f7a0
+DRESULT		cm_AddObjectToClientWorld(CClientMgr *pClientMgr, D_WORD objectID, InternalObjectSetup *pSetup, LTObject **ppObject, BOOL bMove, BOOL bRotate);	// Client 0x40f7a0
 DRESULT		cm_RemoveObject(CClientMgr *pClientMgr, LTObject *pObject);	// Client 0x40f930
 
 // clientshell.cpp (cdecl; name ours). Client 0x410ce0.
@@ -176,12 +147,10 @@ DRESULT		LoadModel(CClientMgr *pClientMgr, FileRef *pFilename, Model **ppModel);
 DRESULT		spr_Load(CClientMgr *pClientMgr, FileRef *pRef, Sprite **ppSprite);
 DRESULT		so_ExtraInit(CClientMgr *pClientMgr, LTObject *pObject, InternalObjectSetup *pSetup, BOOL bLocalFromServer);
 
-// animtracker.cpp (the 3.x names). Client 0x4010d0, 0x401120.
-void		trk_SetCurTime(LTAnimTracker *pTracker, DDWORD time, DBOOL bAllowTransition);
-void		trk_SetCurAnim(LTAnimTracker *pTracker, DDWORD iAnim, DBOOL bAllowTransition);
+// animtracker.cpp: animtracker.h.
 
-// model.cpp (name ours). Client 0x4353b0.
-void		model_Free(ModelView *pModel);
+// model.cpp (the 3.x name). Client 0x4353b0.
+void		model_Delete(Model *pModel);
 
 // impl_common.cpp: the compressed vectors and rotations (names ours).
 void		ic_ReadCompPos(CPacket *pPacket, DVector *pPos, MainWorld *pWorld);	// Client 0x428f20
@@ -189,7 +158,7 @@ void		ic_ReadCompRotation(CPacket *pPacket, DRotation *pRot);			// Client 0x4297
 void		ic_ReadYRotation(CPacket *pPacket, DRotation *pRot);				// Client 0x429fa0
 
 // objectmgr.cpp (the 3.x name). Client 0x43fa60.
-void		om_CreateAttachment(ObjectMgr *pMgr, LTObject *pParent, D_WORD childID, DDWORD iSocket, DVector *pOffset, DRotation *pRotOffset, Attachment **ppAttachment);
+DRESULT		om_CreateAttachment(ObjectMgr *pMgr, LTObject *pParent, D_WORD childID, DDWORD iSocket, DVector *pOffset, DRotation *pRotOffset, Attachment **ppAttachment);
 
 // parse_world_info.cpp (name ours). Client 0x440390: uncompresses
 // the packet with the table.
@@ -1538,13 +1507,13 @@ static DRESULT OnPreloadListPacket(CClientShell *pShell, CPacket *pPacket)
 			}
 
 			cm_UntagAllTextures(pShell->m_pClientMgr);
-			GetSoundMgr()->UntagAllSounds();
+			GetSoundMgr()->ClearSoundBufferFlags();
 		}
 		break;
 
 		case PRELOADTYPE_END:
 		{
-			GetSoundMgr()->FreeUntaggedSounds();
+			GetSoundMgr()->RemoveServerSounds();
 
 			// Tag the models of the objects of the server.
 			pHead = &CLIENT_OBJMGR(pShell->m_pClientMgr)->m_ObjectLists[OT_MODEL].m_Head;
@@ -1565,7 +1534,7 @@ static DRESULT OnPreloadListPacket(CClientShell *pShell, CPacket *pPacket)
 				if (!(pModel->m_Flags & 1))
 				{
 					dl_Remove((DLink*)pModel);
-					model_Free(pModel);
+					model_Delete((Model*)pModel);
 				}
 				pCur = pNext;
 			}
@@ -1617,7 +1586,7 @@ static DRESULT OnPreloadListPacket(CClientShell *pShell, CPacket *pPacket)
 				FILEREF_ID(fileRef) = pPacket->ReadType((D_WORD)0);
 				pIdent = cfm_GetFileIdentifier(pShell->m_pClientMgr->m_hFileMgr, &fileRef, 4);
 				if (pIdent)
-					GetSoundMgr()->PreloadSound((FileIdentifier*)pIdent, FALSE);
+					GetSoundMgr()->GetSoundBuffer((ClientFileIdent*)pIdent, FALSE);
 			}
 		}
 		break;
@@ -1763,4 +1732,11 @@ LTObject* CClientShell::GetClientObject()
 		return DNULL;
 
 	return cm_FindObject(m_pClientMgr, m_Unknown_0x8c);
+}
+
+
+// Client 0x4577f0 (the linker folds it with the other empty
+// constructors). The sky definition of the client manager (clientmgr.h).
+CSkyDef::CSkyDef()
+{
 }

@@ -22,6 +22,7 @@
 
 // Includes....
 #include "bdefs.h"
+#include "bindmgr.h"
 #include <io.h>
 #include <setjmp.h>
 #include "servermgr.h"
@@ -29,6 +30,7 @@
 #include "classbind.h"
 #include "shellbind.h"
 #include "filemgr.h"
+#include "stringmgr.h"
 
 #ifdef LT_CLIENT_BUILD
 	#define CLIENTGLOB_COMPAT_NAMES
@@ -54,8 +56,6 @@
 
 	// stringmgr.cpp (the 3.x names). Client 0x460b00, server 0x1002937f;
 	// Client 0x460b20, server 0x1002939e.
-	void	str_Init();
-	void	str_Term();
 
 	// de_file.cpp. Client 0x417c90, server 0x100051a1. df_Term is empty:
 	// the linker shares its `ret` (Client 0x446920, server 0x1001d6f4).
@@ -63,16 +63,12 @@
 
 	// de_objects.cpp. Client 0x41b9a0, server 0x10007f45; Client
 	// 0x41b9d0, server 0x10007f66.
-	void	obj_InitLeafLinkBank();
-	void	obj_TermLeafLinkBank();
 
 	// packet.cpp (packet.h). Server 0x1001ad93, 0x1001ad9a.
 	void	packet_Init();
 	void	packet_Term();
 
-	// bindmgr.cpp. Client 0x4014e0, server 0x100013ad. Gives -1 if it
-	// loads the module.
-	int		bm_BindModule(char *pModuleName, void **pModule);
+	// bindmgr.cpp: bindmgr.h.
 
 	// console.cpp. Client 0x416000.
 	void	con_PrintString(unsigned long color, int filterLevel, char *pMsg);

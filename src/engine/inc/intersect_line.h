@@ -16,6 +16,9 @@
 
 
 	class Node;
+	class WorldBsp;
+	class IntersectQuery;
+	struct IntersectInfo_t;
 
 
 	// The query of i_IntersectLineNode (name ours).
@@ -35,6 +38,11 @@
 
 	// Client 0x42fb10, server 0x10011447 (name ours).
 	int		i_IntersectLineNode(Node *pRoot, LineQuery *pQuery);
+
+	// fullintersectline.cpp (name ours): the intersection of a segment
+	// with the world and the objects. bServer selects the server or the
+	// client objects. Client 0x422dbc, server 0x1000b711.
+	BOOL	i_IntersectSegment(IntersectQuery *pQuery, IntersectInfo_t *pInfo, WorldBsp *pWorldBsp, BOOL bServer);
 
 
 #endif  // __INTERSECT_LINE_H__

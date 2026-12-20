@@ -23,6 +23,7 @@
 
 // Includes....
 #include "bdefs.h"
+#include "geomroutines.h"
 #include "de_world.h"
 #include "de_objects.h"
 #include "motion.h"
@@ -84,46 +85,8 @@ public:
 };
 
 
-// The matrix of a rotation (the 3.x name). The same inline function as
-// in de_objects.cpp (server 0x100084dc is the out-of-line copy).
-inline void quat_ConvertToMatrix(DRotation *pRot, DMatrix *pMat)
-{
-	float s, xs, ys, zs, wx, wy, wz, xx, xy, xz, yy, yz, zz;
-	float *pQuat = (float*)pRot;
-
-	s = 2.0f / (pQuat[0]*pQuat[0] + pQuat[1]*pQuat[1] + pQuat[2]*pQuat[2] + pQuat[3]*pQuat[3]);
-
-	xs = s * pQuat[0];
-	ys = s * pQuat[1];
-	zs = s * pQuat[2];
-
-	wx = xs * pQuat[3];
-	wy = ys * pQuat[3];
-	wz = zs * pQuat[3];
-
-	xx = xs * pQuat[0];
-	xy = ys * pQuat[0];
-	xz = zs * pQuat[0];
-
-	yy = ys * pQuat[1];
-	yz = zs * pQuat[1];
-	zz = zs * pQuat[2];
-
-	pMat->m[0][0] = 1.0f - (yy + zz);
-	pMat->m[0][1] = xy - wz;
-	pMat->m[0][2] = xz + wy;
-
-	pMat->m[1][0] = xy + wz;
-	pMat->m[1][1] = 1.0f - (xx + zz);
-	pMat->m[1][2] = yz - wx;
-
-	pMat->m[2][0] = xz - wy;
-	pMat->m[2][1] = yz + wx;
-	pMat->m[2][2] = 1.0f - (xx + yy);
-
-	pMat->m[0][3] = pMat->m[1][3] = pMat->m[2][3] = pMat->m[3][0] = pMat->m[3][1] = pMat->m[3][2] = 0.0f;
-	pMat->m[3][3] = 1.0f;
-}
+// The matrix of a rotation: geomroutines.h (server 0x100084dc is the
+// out-of-line copy).
 
 
 // ------------------------------------------------------------------ //
@@ -1825,10 +1788,10 @@ void RotateWorldModel(MoveState *pState, DRotation *pNewRot)
 		0.0f, 0.0f, 1.0f, pObj->m_Pos.z,
 		0.0f, 0.0f, 0.0f, 1.0f);
 
-	quat_ConvertToMatrix(&pObj->m_Rotation, &backRot);
+	quat_ConvertToMatrix((float*)&pObj->m_Rotation, backRot.m);
 	MatTranspose3x3(&backRot);
 
-	quat_ConvertToMatrix(pNewRot, &forwardRot);
+	quat_ConvertToMatrix((float*)pNewRot, forwardRot.m);
 
 	MatMul(&fullTransform, &forwardTrans, &forwardRot);
 	MatMul(&temp, &fullTransform, &backRot);

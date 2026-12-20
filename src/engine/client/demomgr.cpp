@@ -18,6 +18,7 @@
 #include "clientmgr.h"
 #include "clientshell.h"
 #include "clientshell_de.h"
+#include "demomgr.h"
 
 
 // Defined in other files (to headers at integration)
@@ -53,11 +54,6 @@
 // Definitions.
 // ------------------------------------------------------------------ //
 
-// The states of the demo manager (CDemoMgr::m_State).
-#define DEMO_NONE			0
-#define DEMO_RECORDING		1
-#define DEMO_PLAYING		2
-
 // The first dword of a demo file.
 #define DEMO_VERSION		0xF0F0AABC
 
@@ -75,43 +71,8 @@
 
 
 // ------------------------------------------------------------------ //
-// CDemoMgr. 0x1c bytes, in CClientMgr at +0x109c (clientmgr.h:
-// m_DemoMgr, m_pSelf and m_Unknown_0x10ac are its parts).
+// CDemoMgr (demomgr.h).
 // ------------------------------------------------------------------ //
-
-class CDemoMgr
-{
-public:
-
-				CDemoMgr();
-				~CDemoMgr();
-
-	BOOL		IsConsoleUp();
-	void		SRand();
-	void		DemoSerialize(DStream *pStream, DBOOL bLoad);
-
-	DRESULT		StartRecording(char *pWorldName, char *pFilename);
-	DRESULT		StartPlayback(char *pFilename, char *pWorldName, DDWORD maxWorldNameLen);
-	void		Term();
-
-	DRESULT		ProcessInput(DDWORD *pChanged, DDWORD *pnChanged, DDWORD *pOn, DDWORD *pnOn,
-					BOOL bClear);
-	DRESULT		Update();
-	DRESULT		CheckSyncByte(int wanted);
-
-public:
-
-	DDWORD		m_nFrames;			// +0x00 the frames of the playback
-	float		m_TimeOffset;		// +0x04 added to the time after a playback
-	float		m_StartTime;		// +0x08 the start of the playback (-1 = not yet)
-	CClientMgr	*m_pClientMgr;		// +0x0c
-	DStream		*m_pStream;			// +0x10 the demo file
-	DStream		*m_pInputState;		// +0x14 the state of the client shell before the playback
-	DDWORD		m_State;			// +0x18 DEMO_
-};
-
-typedef char __check_CDemoMgr[(sizeof(CDemoMgr) == 0x1c) ? 1 : -1];
-
 
 // Client 0x41cb40.
 CDemoMgr::CDemoMgr()

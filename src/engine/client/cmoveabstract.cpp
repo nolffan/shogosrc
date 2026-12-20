@@ -26,6 +26,7 @@
 #include "moveobject.h"
 #include "shellbind.h"
 #include "clientshell_de.h"
+#include "stringmgr.h"
 
 
 // Defined in other files (to headers at integration)
@@ -35,8 +36,6 @@
 
 	// stringmgr.cpp: formats string messageCode of the resource
 	// module (names from smoveabstract.cpp).
-	void*		str_FormatString(void *hModule, int messageCode, va_list *pList, int *pLen);	// Client 0x460bb0
-	void		str_FreeString(void *pString);								// Client 0x460c70
 
 
 // The fields of CClientMgr that the header does not name.

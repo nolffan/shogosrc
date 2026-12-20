@@ -37,7 +37,6 @@
 // Defined in other files (to headers at integration)
 
 	// animtracker.cpp. Plays the animation of the tracker forward.
-	void	trk_Update(LTAnimTracker *pTracker, DDWORD msDelta);			// Client 0x401070
 
 	// client_filemgr.cpp. Gives the FileData of the file, or NULL.
 	void*	cfm_GetFileIdentifier(ClientFileMgr *pMgr, FileRef *pRef, int typeCode);	// Client 0x4044e0
@@ -55,23 +54,20 @@
 	DRESULT	dsi_DoErrorMessage(char *pMessage);								// Client 0x4212a0
 
 	// de_objects.cpp.
-	ObjectTreeNode*	obj_LinkIntoWorld(WorldBsp *pWorldBsp, LTObject *pObj, DVector *pPos, float radius);	// Client 0x41bdd0
-	void	obj_SetupWorldModelTransform(WorldModelInstance *pWorldModel);	// Client 0x41bf00
 
 	// moveobject.cpp.
-	void	obj_RetransformWorldModel(LTObject *pObj);						// Client 0x437680
-	BOOL	ChangeObjectDimensions(MoveState *pState, DVector *pNewDims, BOOL bPushObjects, BOOL bUnknown);	// Client 0x43a880
 
 	// render.cpp (the 3.x names).
 	void	ps_StartUpdatingPositions(LTParticleSystem *pSystem);			// Client 0x440f00
 	void	ps_UpdateParticles(LTParticleSystem *pSystem, float frameTime);	// Client 0x440b40
 	int		ps_EndUpdatingPositions(LTParticleSystem *pSystem);			// Client 0x440f40
-	void	r_TermRender(CClientMgr *pClientMgr, int bFull);				// Client 0x442910
+	DRESULT	r_TermRender(CClientMgr *pClientMgr, int bFull);			// Client 0x442910
 	void	r_BindTexture(SharedTexture *pTexture);							// Client 0x442a40
 	void	r_UnbindTexture(SharedTexture *pTexture);						// Client 0x442a60
 
 	// An empty function (the linker folds it with the other empty
-	// functions, Client 0x446920). Where it is defined is not known.
+	// functions, Client 0x446920). Where it is defined is not known;
+	// clientmgr.cpp has it for now.
 	void	cm_OnTextureBound(CClientMgr *pClientMgr);						// Client 0x446920 (name ours)
 
 	// sprite.cpp (the 3.x name).
@@ -964,7 +960,7 @@ void cm_MoveObject(CClientMgr *pClientMgr, LTObject *pObj, DVector *pNewPos, BOO
 		if ((pObj->m_ObjectType == OT_WORLDMODEL || pObj->m_ObjectType == OT_CONTAINER) &&
 			((WorldModelInstance*)pObj)->m_pWorldData)
 		{
-			obj_RetransformWorldModel(pObj);
+			RetransformWorldModel(pObj);
 		}
 
 		radius = pObj->m_Radius = g_ObjectTypeFns[pObj->m_ObjectType].m_GetRadiusFn(pObj);

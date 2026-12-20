@@ -10,7 +10,7 @@
 //
 //	NOTE	  : The names are from the LithTech 3.x engine
 //              (kernel/io/src/sys/win/de_file.cpp) where 3.x has the
-//              same function. 1.0 has no df_Term, df_GetDirInfo,
+//              same function. 1.0 has no df_GetDirInfo,
 //              df_FindClose and df_GetRawInfo.
 //
 //------------------------------------------------------------------
@@ -271,6 +271,14 @@ void df_Init()
 {
 	g_pDeFileLastRezItm = NULL;
 	g_nDeFileLastRezPos = 0;
+}
+
+
+// dsi_TermResources calls it. It is empty: the call goes to the shared
+// `ret` of all the empty functions (Client 0x446920, server
+// 0x1001d6f4), thus its place in the file is not known.
+void df_Term()
+{
 }
 
 

@@ -513,4 +513,22 @@
 	typedef char __check_LineSystem[(sizeof(LineSystem) == 0x19c) ? 1 : -1];
 
 
+	// ---------------------------------------------------------------- //
+	// The world tree links of the objects (de_objects.cpp; the 3.x
+	// names where it has them).
+	// ---------------------------------------------------------------- //
+
+	void			obj_InitLeafLinkBank();										// Client 0x41b9a0, server 0x10007f45
+	void			obj_TermLeafLinkBank();										// Client 0x41b9d0, server 0x10007f66
+	void			pg_LinkIntoWorld(WorldBsp *pWorldBsp, LTPolyGrid *pGrid);	// de_objects.cpp
+	void			pg_UnlinkFromWorld(LTPolyGrid *pGrid);						// de_objects.cpp
+	ObjectTreeNode*	obj_LinkIntoWorld(WorldBsp *pWorldBsp, LTObject *pObj, DVector *pPos, float radius);	// Client 0x41bdd0, server 0x1000823f
+	void			obj_UnlinkFromWorld(LTObject *pObj);						// Client 0x41bec0, server 0x10008313
+	void			obj_SetupWorldModelTransform(WorldModelInstance *pWorldModel);	// Client 0x41bf00, server 0x10008340
+
+
+	// The trk_ functions of the animation trackers.
+	#include "animtracker.h"
+
+
 #endif  // __DE_OBJECTS_H__

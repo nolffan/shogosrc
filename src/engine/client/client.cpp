@@ -38,8 +38,7 @@
 	void		dsi_MessageBox(char *pMessage, char *pTitle);	// Client 0x4212e0
 	BOOL		dsi_IsConsoleUp();							// Client 0x4211c0
 
-	// debugging.cpp (name ours). Client 0x41cb00.
-	void		DebugOut(char *pMsg, ...);
+	// debugging.cpp: DebugOut (bdefs.h).
 
 	// render.cpp (the 3.x names).
 	DRESULT		r_InitRender(CClientMgr *pClientMgr, RMode *pMode);	// Client 0x442510
@@ -58,8 +57,6 @@
 	extern int	g_CV_NumConsoleLines;						// Client 0x482780 "NumConsoleLines"
 	extern char	g_SSFile[];									// Client 0x482784 "Screenshot"
 
-	// Client 0x489d18 (owner not known).
-	extern char	g_EmptyString[];
 
 	// input.cpp: the table of functions of the input manager (the first
 	// part; consolecommands.cpp has all of it).

@@ -36,6 +36,9 @@
 #include "dhashtable.h"
 #include "soundtrack.h"
 #include "counter.h"
+#ifdef LT_CLIENT_BUILD
+	#include "clientshell.h"	// g_pServerMainWorld.
+#endif
 
 
 // ------------------------------------------------------------------ //
@@ -248,8 +251,6 @@ void sm_TellClientAboutGlobalLights(CServerMgr *pServerMgr, Client *pClient);
 DRESULT sm_TellClientToPreloadStuff(CServerMgr *pServerMgr, Client *pClient);
 // Server 0x1001bc75, Client 0x443a90.
 void sm_SendCompressionTables(CServerMgr *pServerMgr, Client *pClient);
-// Server 0x1001c188, Client 0x444290.
-BOOL sm_SetClientState(CServerMgr *pServerMgr, Client *pClient, int state);
 // Server 0x1001d17e, Client 0x446000.
 Client* sm_FindClient(CServerMgr *pServerMgr, CBaseConn *connID);
 // Server 0x1001d1fe, Client 0x4460a0.
@@ -585,7 +586,7 @@ Client* sm_OnNewConnection(CServerMgr *pServerMgr, CBaseConn *connID, int bIsLoc
 		pServerMgr->m_InternalFlags |= SIF_LOCALCLIENT;
 	}
 
-	pClient->m_UpdateTimer.SetRate(10.0f);
+	pClient->m_UpdateTimer.SetUpdateRate(10.0f);
 	pClient->m_ClientFlags |= CFLAG_SENDCOBJROTATION;
 	pClient->m_State = CLIENT_WAITINGTOENTERWORLD;
 	pClient->m_pName = (char*)dalloc(1);
@@ -1033,7 +1034,6 @@ BOOL sm_CanClientEnterWorld(CServerMgr *pServerMgr, Client *pClient)
 
 
 // Server 0x1001c251, Client 0x444390.
-// NEAR: Client: WriteType expansion. Server is identical.
 DRESULT sm_ConnectClientToWorld(CServerMgr *pServerMgr, Client *pClient)
 {
 	CPacketRef packet;
@@ -1047,6 +1047,13 @@ DRESULT sm_ConnectClientToWorld(CServerMgr *pServerMgr, Client *pClient)
 	{
 		packet->Reset();
 		sm_SendToClient(pServerMgr, pClient, SMSG_UNLOADWORLD, packet, FALSE, MESSAGE_GUARANTEED);
+
+#ifdef LT_CLIENT_BUILD
+		// A local client takes over the world of the server
+		// (clientshell.cpp). Client 0x4443f2; server.dll does not have it.
+		if (pClient->m_ClientFlags & CFLAG_LOCAL)
+			g_pServerMainWorld = pServerMgr->m_pWorldData;
+#endif
 
 		// Send the client the console state.
 		hIterator = hs_GetFirstElement(pServerMgr->m_ConsoleState.m_VarHash);
@@ -1526,7 +1533,7 @@ void sm_UpdateClientInWorld(CServerMgr *pServerMgr, Client *pClient)
 
 	if (!(pClient->m_ClientFlags & (CFLAG_LOCAL|CFLAG_SENDSKYDEF)))
 	{
-		if (!pClient->m_UpdateTimer.IsTimeToUpdate())
+		if (!pClient->m_UpdateTimer.Update())
 			return;
 	}
 

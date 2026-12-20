@@ -31,14 +31,13 @@
 #include "shellbind.h"
 #include "packet.h"
 #include "ltmessage.h"
+#include "interlink.h"
+#include "stringmgr.h"
 
 
 // Defined in other files (to headers at integration)
 
-	// The links between objects (3.x interlink.cpp; the code is in
-	// the range of lasm.cpp's file in both binaries).
-	void		CreateInterLink(CServerMgr *pServerMgr, LTObject *pOwner, void *pOther, DDWORD linkType);	// Client 0x42f6d0, server 0x1001111f
-	void		BreakInterLinks(CServerMgr *pServerMgr, LTObject *pObj, DDWORD linkType, DBOOL bNotify);		// Client 0x42f5f0, server 0x1001104d
+	// The links between objects: interlink.h.
 
 	// s_object.cpp: the object of an object ID (3.x sm_FindObject).
 	LTObject*	sm_FindObject(CServerMgr *pServerMgr, D_WORD objectID);		// Client 0x449f00, server 0x1001f4bf
@@ -46,15 +45,10 @@
 	// stringmgr.cpp: formats string messageCode of the resource
 	// module. The string goes to the packet as raw bytes; *pLen
 	// gets its length (names ours).
-	void*		str_FormatString(void *hModule, int messageCode, va_list *pList, int *pLen);	// Client 0x460bb0, server 0x100293ff
-	void		str_FreeString(void *pString);								// Client 0x460c70, server 0x1002948e
 
 	// The console variable DebugMaxPos (Client 0x48b274, server 0x1004de7c).
 	extern float g_DebugMaxPos;
 
-
-// The link type of a container and an object in it (3.x interlink.h).
-#define LINKTYPE_CONTAINER	1
 
 // The MoveObject flags of an attachment (3.x: MO_DETACHSTANDING |
 // MO_MOVESTANDINGONS | MO_TELEPORT; the values are not known yet).
@@ -225,7 +219,7 @@ void SMoveAbstract::DoCrush(LTObject *pObject, LTObject *pCrusher)
 // Client 0x45a110, server 0x100289aa.
 void SMoveAbstract::PutObjectInContainer(LTObject *pObj, LTObject *pContainer)
 {
-	CreateInterLink(m_pServerMgr, pContainer, pObj, LINKTYPE_CONTAINER);
+	sm_CreateInterObjectLink(m_pServerMgr, pContainer, pObj, LINKTYPE_CONTAINER);
 }
 
 

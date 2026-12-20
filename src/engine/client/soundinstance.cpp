@@ -242,7 +242,7 @@ DRESULT CSoundInstance::Init(CSoundBuffer *pSoundBuffer, PlaySoundInfo *pPlaySou
 	else
 	{
 		m_hSound = (DDWORD)pPlaySoundInfo->m_hSound;
-		cm_ReserveObjectID(g_pClientMgr, (D_WORD)pPlaySoundInfo->m_hSound);
+		cm_AddToObjectMap(g_pClientMgr, (D_WORD)pPlaySoundInfo->m_hSound);
 		pEntry = (ObjectIDEntry*)g_pClientMgr->m_Unknown_0xd2c;
 		pEntry[(D_WORD)pPlaySoundInfo->m_hSound].m_Type = 2;
 		pEntry = (ObjectIDEntry*)g_pClientMgr->m_Unknown_0xd2c;
@@ -290,7 +290,7 @@ void CSoundInstance::Term()
 
 	// If this is a server sound, remove it from the ID table.
 	if ((D_WORD)m_hSound != SOUNDINSTANCE_NOID && !(m_dwPlaySoundFlags & PLAYSOUND_CLIENT))
-		cm_ClearObjectID(g_pClientMgr, (D_WORD)m_hSound);
+		cm_ClearObjectMapEntry(g_pClientMgr, (D_WORD)m_hSound);
 
 	m_hSound = SOUNDINSTANCE_NOID;
 	m_dwSoundInstanceFlags = 0;

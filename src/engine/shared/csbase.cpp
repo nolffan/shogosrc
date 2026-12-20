@@ -12,8 +12,8 @@
 //	NOTE	  : The functions that return a DRESULT use RETURN_ERROR.
 //              The other functions cannot return the code: they use
 //              GENERATE_ERROR with g_EmptyString as the description.
-//              CSBase::WriteToLoadSaveMessageObject is not in this
-//              file (ClientDE and ServerDE give their own).
+//              CSBase::WriteToLoadSaveMessageObject has the same
+//              code as WriteToMessageObject (the linker folds them).
 //
 //------------------------------------------------------------------
 
@@ -25,10 +25,8 @@
 
 // Defined in other files (to headers at integration)
 
-	// An empty string (all zero). Client 0x489d18, server 0x1004d8d4:
-	// the global after g_DebugLevel. The classes give it back as an
-	// empty name too (Client 0x403174). AVP2's name.
-	extern char g_EmptyString[];
+	// g_EmptyString: bdefs.h (classmgr.cpp). The classes give it back
+	// as an empty name too (Client 0x403174). AVP2's name.
 
 
 // The error of a function that does not return a DRESULT.
@@ -178,6 +176,19 @@ DRESULT CSBase::WriteToMessageObject(HMESSAGEWRITE hMessage, HOBJECT hObj)
 		RETURN_ERROR(2, CSBase::WriteToMessageObject, DE_INVALIDPARAMS);
 
 	return hMessage->WriteObject(hObj);
+}
+
+
+// Client 0x417620, server 0x10004c20: the CSBase vtables (Client
+// 0x47b46c, server 0x100426f8) have WriteToMessageObject in this slot
+// too. The linker folds the two functions, thus the code (and the
+// function name of the error message) is the same.
+DRESULT CSBase::WriteToLoadSaveMessageObject(HMESSAGEWRITE hMessage, HOBJECT hObject)
+{
+	if (!hMessage)
+		RETURN_ERROR(2, CSBase::WriteToMessageObject, DE_INVALIDPARAMS);
+
+	return hMessage->WriteObject(hObject);
 }
 
 

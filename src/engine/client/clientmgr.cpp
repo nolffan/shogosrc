@@ -40,32 +40,19 @@
 #include "ltmessage.h"
 #include "clientshell_de.h"
 #include "../d3d/renderstruct.h"
+#include "stringmgr.h"
+#include "engine_vars.h"
+#include "de_smacker.h"
+#include "bindmgr.h"
+#include "demomgr.h"
+#include "soundmgr.h"
 
 
 // ------------------------------------------------------------------ //
 // Defined in other files (to headers at integration)
 // ------------------------------------------------------------------ //
 
-	// The engine variables (the table at Client 0x482800; the owner
-	// is not known). Names from the 3.x engine where it has them.
-	extern int		g_ScreenWidth;				// Client 0x482778 "ScreenWidth"
-	extern int		g_ScreenHeight;				// Client 0x48277c "ScreenHeight"
-	extern int		g_CV_NumConsoleLines;		// Client 0x482780 "NumConsoleLines"
-	extern int		g_bMusicEnable;				// Client 0x4827e8 "MusicEnable"
-	extern int		g_bSoundEnable;				// Client 0x4827ec "SoundEnable"
-	extern float	g_CV_FarZ;					// Client 0x482770 "FarZ"
-	extern int		g_CV_ForceConsole;			// Client 0x48b1dc "ForceConsole"
-	extern float	g_CV_MaxFPS;				// Client 0x48b1e8 "MaxFPS"
-	extern int		g_CV_FullLightScale;		// Client 0x48b200 "FullLightScale"
-	extern int		g_bNullRender;				// Client 0x48b21c "NullRender"
-	extern int		g_ClientSleepMS;			// Client 0x48b23c "ClientSleepMS"
-	extern int		g_bShowMemStats;			// Client 0x48b244 "ShowMemStats"
-	extern int		g_CV_DebugNumSounds;		// Client 0x48b254 "DebugNumSounds"
-	extern int		g_CV_ShowFrameRate;			// Client 0x48b268 "ShowFrameRate"
-
-	// consolecommands.cpp. The 3.x model add and model direction add.
-	extern DVector	g_ConsoleModelAdd;			// Client 0x48b1b8
-	extern DVector	g_ConsoleModelDirAdd;		// Client 0x48b1a8
+	// The engine variables: engine_vars.h.
 
 	// render.cpp. Client 0x48c0d8.
 	extern RenderStruct g_RenderStruct;
@@ -83,16 +70,14 @@
 	void	ctik_ResetCounters();								// Client 0x404840
 	void	ctik_ShowTickStatus();								// Client 0x404880
 
-	// The command line (dsys_interface.cpp; names ours). Client
-	// 0x48cc60, 0x48cc64.
-	extern int		g_nCommandLineArgs;
-	extern char		**g_pCommandLineArgs;
+	// The command line: __argc and __argv of the C library (Client
+	// 0x48cc60, 0x48cc64).
 
 	// The model reference type of objectmgr.cpp (name ours). Client
 	// 0x484090 = {0x43ee10, 0}.
 
 	// clientde_impl.cpp.
-	ClientDE*	CreateClientDE(CClientMgr *pClientMgr);			// Client 0x404a70
+	ClientDE*	ci_CreateClientDE(CClientMgr *pClientMgr);		// Client 0x404a70
 	void		ci_TermSurfaces();								// Client 0x40ab80 (a jmp to 0x40d490)
 
 	// c_unknown.cpp (cdecl; names ours).
@@ -118,9 +103,7 @@
 	DDWORD		dm_GetBytesAllocated();							// Client 0x41b7b0
 	DDWORD		dm_GetNumAllocations();							// Client 0x41b7c0
 
-	// de_smacker.cpp (names ours).
-	void		smk_Init();										// Client 0x41c500
-	void		smk_Term();										// Client 0x41c540
+	// de_smacker.cpp: de_smacker.h.
 
 	// consolecommands.cpp.
 	void		c_InitConsoleCommands();						// Client 0x417000
@@ -141,8 +124,10 @@
 	void*		dsi_GetInstanceHandle();						// Client 0x421280
 	void*		dsi_GetMainWindow();							// Client 0x421290
 
+	// dutil.cpp (name ours). Client 0x421e20.
+	void		du_FreeSurfaceEffects(CClientMgr *pClientMgr);
+
 	// errorlog.cpp (names ours).
-	void		cm_FreeErrorLog(CClientMgr *pClientMgr);		// Client 0x421e20
 	void		InitErrorLog();									// Client 0x421f10
 	void		CloseErrorLog();								// Client 0x421f60
 
@@ -150,16 +135,16 @@
 	void		mw_ResetWatches();								// Client 0x434100
 	void		mw_ShowMemoryWatches();							// Client 0x434120
 
-	// model.cpp (name ours). Client 0x4353b0.
-	void		model_Free(void *pModel);
+	// model.cpp (the 3.x name). Client 0x4353b0.
+	class Model;
+	void		model_Delete(Model *pModel);
 
 	// moveobject.cpp (names from 3.x).
 	void		DetachObjectStanding(LTObject *pObj);			// Client 0x437590
 	void		DetachObjectsStandingOn(LTObject *pObj);		// Client 0x4375e0
 	void		InitialWorldModelRotate(LTObject *pObj);		// Client 0x4379f0
 
-	// bindmgr.cpp. Client 0x401520.
-	void		bm_UnbindModule(void *hModule);
+	// bindmgr.cpp: bindmgr.h.
 
 	// musicdriver.cpp (the 3.x names). The return codes of
 	// music_InitDriver.
@@ -167,20 +152,20 @@
 	#define MUSICDRIVER_CANTLOADLIBRARY		1
 	#define MUSICDRIVER_INVALIDDLL			2
 	#define MUSICDRIVER_INVALIDOPTIONS		3
-	int			music_InitDriver(char *pDriverDLL, void *pMusicMgr);	// Client 0x43bdb0
+	int			music_InitDriver(char *pDriverDLL, struct SMusicMgr_t *pMusicMgr);	// Client 0x43bdb0
 	void		music_TermDriver();								// Client 0x43be60
 
 	// objectmgr.cpp.
-	DRESULT		om_Init(ObjectMgr *pMgr, DBOOL bClient);		// Client 0x43f4d0
+	DRESULT		om_Init(ObjectMgr *pMgr, BOOL bClient);		// Client 0x43f4d0
 	DRESULT		om_Term(ObjectMgr *pMgr);						// Client 0x43f650
 	DRESULT		om_CreateObject(ObjectMgr *pMgr, ObjectCreateStruct *pStruct, LTObject **ppObject);	// Client 0x43f6d0
 	DRESULT		om_DestroyObject(ObjectMgr *pMgr, LTObject *pObject);	// Client 0x43f920
 	D_WORD		om_GetNextFrameCode(ObjectMgr *pMgr);			// Client 0x43fb90
 
 	// render.cpp (the 3.x names where it has them).
-	void		r_InitRenderStruct(DBOOL bFull);				// Client 0x442170
+	void		r_InitRenderStruct(BOOL bFull);				// Client 0x442170
 	DRESULT		r_InitRender(CClientMgr *pClientMgr, RMode *pMode);	// Client 0x442510
-	void		r_TermRender(CClientMgr *pClientMgr, int bFull);	// Client 0x442910
+	DRESULT		r_TermRender(CClientMgr *pClientMgr, int bFull);	// Client 0x442910
 	void		r_BindTexture(SharedTexture *pTexture);			// Client 0x442a40
 	void		r_UnbindTexture(SharedTexture *pTexture);		// Client 0x442a60
 
@@ -253,59 +238,15 @@
 	void		spr_Destroy(void *pSprite);
 
 	// stringmgr.cpp.
-	typedef void (*StringWhineFn)(char *pString);
-	void		str_ShowAllStringsAllocated(StringWhineFn fn, void *pUser);	// Client 0x460b70
 
 	// timemgr.cpp. Client 0x464310.
 	float		time_GetTime();
 
-	// The demo manager (demomgr.cpp), 0x1c bytes at CClientMgr+0x109c.
-	class CDemoMgr
-	{
-	public:
-					CDemoMgr();						// Client 0x41cb40
-					~CDemoMgr();					// Client 0x41cb60
-		BOOL		IsConsoleUp();					// Client 0x41cb70
-		DRESULT		StartRecording(char *pWorldName, char *pFilename);	// Client 0x41cbf0
-		DRESULT		StartPlayback(char *pFilename, char *pWorldName, DDWORD maxWorldNameLen);	// Client 0x41ccd0
-		void		Term();							// Client 0x41ce40
-		DRESULT		ProcessInput(DDWORD *pChanged, DDWORD *pnChanged, DDWORD *pOn, DDWORD *pnOn,
-						DBOOL bClear);				// Client 0x41ceb0
-		DRESULT		Update();						// Client 0x41d1a0
+	// The demo manager (demomgr.cpp), 0x1c bytes at CClientMgr+0x109c:
+	// demomgr.h.
 
-		DDWORD		m_nFrames;			// +0x00
-		float		m_TimeOffset;		// +0x04
-		float		m_StartTime;		// +0x08
-		CClientMgr	*m_pClientMgr;		// +0x0c
-		DStream		*m_pStream;			// +0x10
-		DStream		*m_pInputState;		// +0x14
-		DDWORD		m_State;			// +0x18 0: no demo
-	};
-
-	// The sound manager (soundmgr.cpp; client/soundmgr.h has the whole
-	// class), 0x644 bytes at CClientMgr+0x284. The parts that this file
-	// uses.
-	struct ClientFileIdent;
-	class CSoundMgr
-	{
-	public:
-					CSoundMgr();					// Client 0x45d000
-					~CSoundMgr();					// Client 0x45d2e0
-		void		Term(BOOL bRemoveSounds);		// Client 0x45dbd0
-		void		Update();						// Client 0x45e9e0
-		DRESULT		PlaySound(PlaySoundInfo *pPlaySoundInfo, ClientFileIdent *pFileIdent, DDWORD dwOffsetTime);	// Client 0x45f3a0
-		DRESULT		PauseSounds();					// Client 0x45fb30
-		DRESULT		ResumeSounds();					// Client 0x45fb80
-
-		DBYTE		m_Unknown_0x000[0x120];
-		DDWORD		m_bValid;				// +0x120
-		DDWORD		m_bEnabled;				// +0x124 (soundmgr.h: m_bInited)
-		DBYTE		m_Unknown_0x128[0x530 - 0x128];
-		DDWORD		m_dwNumSoundInstances;	// +0x530
-		DBYTE		m_Unknown_0x534[0x588 - 0x534];
-		DBYTE		m_nNumSoundsHeard;		// +0x588
-		DBYTE		m_Unknown_0x589[0x644 - 0x589];
-	};
+	// The sound manager (soundmgr.cpp), 0x644 bytes at CClientMgr+0x284:
+	// soundmgr.h.
 
 	// The music driver (musicdriver.cpp), 0x5c bytes at CClientMgr+0x8c8,
 	// and the two flags after it. The parts that this file uses.
@@ -319,14 +260,7 @@
 		char		m_bEnabled;						// +0x5d (CClientMgr+0x925)
 	};
 
-	// shellnet.cpp: the 0x30-byte object at CClientMgr+0xcf4 (the sky
-	// definition, SkyDef of basetypes_de.h, with a constructor). Client
-	// 0x4577f0.
-	class CSkyDef : public SkyDef
-	{
-	public:
-					CSkyDef();
-	};
+	// shellnet.cpp: CSkyDef (clientmgr.h).
 
 	// The scene description of RenderStruct::RenderScene (renderstruct.h
 	// +0x90). The layout is from cm_Render (Client 0x40f440); names
@@ -434,8 +368,12 @@ struct SurfaceSprite
 // Globals.
 // ------------------------------------------------------------------ //
 
+// The client manager (clientmgr.h). Client 0x48a898.
+CClientMgr *g_pClientMgr;
+
+
 DRESULT cm_ModelRefFn(void *pUnknown, ModelRef *pRef);
-void ClientStringWhine(char *pString);
+void ClientStringWhine(char *pString, void *pUser);
 void cm_FreeModelList(DLink *pListHead);
 void cm_FreeSpriteList(DList *pList);
 void cm_OnEnterServer(CClientMgr *pClientMgr);
@@ -511,7 +449,7 @@ DRESULT CClientMgr::Init(char **pResTrees, DDWORD nResTrees, char *pConfigFile)
 	m_Unknown_0x1014 = 0;
 
 	// Init our ClientDE interface..
-	m_pClientDE = CreateClientDE(this);
+	m_pClientDE = ci_CreateClientDE(this);
 
 	// Setup some default data.
 	m_Unknown_0xff0 = m_Unknown_0xff4 = m_Unknown_0xff8 = 0;
@@ -579,7 +517,7 @@ DRESULT CClientMgr::Init(char **pResTrees, DDWORD nResTrees, char *pConfigFile)
 
 	smk_Init();
 
-	if (g_bNullRender)
+	if (g_CV_NullRender)
 	{
 		dsi_ConsolePrint("Warning: NullRender is ON.");
 	}
@@ -870,7 +808,7 @@ DRESULT CClientMgr::InitMusic(char *pMusicDLL)
 	m_MusicDLLName[sizeof(m_MusicDLLName)-1] = 0;
 
 	// Initialize music...
-	switch (music_InitDriver(m_MusicDLLName, m_MusicDriver))
+	switch (music_InitDriver(m_MusicDLLName, (struct SMusicMgr_t*)m_MusicDriver))
 	{
 		case MUSICDRIVER_CANTLOADLIBRARY:
 			cm_SetupError(this, DE_MISSINGMUSICDLL, m_MusicDLLName);
@@ -1056,9 +994,9 @@ DRESULT CClientMgr::Update()
 	// Pause sound if disabled...
 	if (CM_SOUNDMGR(this)->m_bValid)
 	{
-		if (g_bSoundEnable != CM_SOUNDMGR(this)->m_bEnabled)
+		if (g_bSoundEnable != CM_SOUNDMGR(this)->m_bInited)
 		{
-			CM_SOUNDMGR(this)->m_bEnabled = g_bSoundEnable;
+			CM_SOUNDMGR(this)->m_bInited = g_bSoundEnable;
 			if (!g_bSoundEnable)
 				CM_SOUNDMGR(this)->PauseSounds();
 			else
@@ -1193,7 +1131,7 @@ DRESULT CClientMgr::PlaySound(PlaySoundInfo *pPlaySoundInfo, FileRef *pFile, flo
 	ClientFileIdent *pIdent;
 	char *pFileName;
 
-	if (!pPlaySoundInfo || !CM_SOUNDMGR(this)->m_bValid || !CM_SOUNDMGR(this)->m_bEnabled)
+	if (!pPlaySoundInfo || !CM_SOUNDMGR(this)->m_bValid || !CM_SOUNDMGR(this)->m_bInited)
 		return DE_ERROR;
 
 	pIdent = (ClientFileIdent*)cfm_GetFileIdentifier(m_hFileMgr, pFile, 4);
@@ -1215,7 +1153,7 @@ DRESULT CClientMgr::PlaySound(PlaySoundInfo *pPlaySoundInfo, FileRef *pFile, flo
 // Client 0x40ebe0.
 void CClientMgr::UpdateAllSounds(float frameTime)
 {
-	if (!CM_SOUNDMGR(this)->m_bValid || !CM_SOUNDMGR(this)->m_bEnabled)
+	if (!CM_SOUNDMGR(this)->m_bValid || !CM_SOUNDMGR(this)->m_bInited)
 		return;
 
 	CM_SOUNDMGR(this)->Update();
@@ -1338,7 +1276,7 @@ CClientMgr::~CClientMgr()
 	cm_SaveAutoConfig(this, "autoexec.cfg");
 
 	m_InputMgr->Term(m_InputMgr);
-	cm_FreeErrorLog(this);
+	du_FreeSurfaceEffects(this);
 
 	memset(m_Unknown_0xcb4, 0xff, sizeof(m_Unknown_0xcb4));
 
@@ -1412,7 +1350,7 @@ CClientMgr::~CClientMgr()
 
 // The string manager calls it for each string that is not freed (name
 // ours). Client 0x40f1a0.
-void ClientStringWhine(char *pString)
+void ClientStringWhine(char *pString, void *pUser)
 {
 	con_WhitePrintf("Unfreed string: %s", pString);
 }
@@ -1427,7 +1365,7 @@ void cm_FreeModelList(DLink *pListHead)
 	while (pCur != pListHead)
 	{
 		pNext = pCur->m_pNext;
-		model_Free(pCur->m_pData);
+		model_Delete((Model*)pCur->m_pData);
 		pCur = pNext;
 	}
 
@@ -1506,11 +1444,11 @@ void cm_RunCommandLine(CClientMgr *pClientMgr, DDWORD flags)
 	int i;
 	char tempStr[256];
 
-	for (i=0; i < (g_nCommandLineArgs-1); i++)
+	for (i=0; i < (__argc-1); i++)
 	{
-		if (g_pCommandLineArgs[i][0] == '+')
+		if (__argv[i][0] == '+')
 		{
-			sprintf(tempStr, "\"%s\" \"%s\"", &g_pCommandLineArgs[i][1], g_pCommandLineArgs[i+1]);
+			sprintf(tempStr, "\"%s\" \"%s\"", &__argv[i][1], __argv[i+1]);
 			cc_HandleCommand2(&g_ClientConsoleState, tempStr, flags);
 		}
 	}
@@ -1873,6 +1811,13 @@ void cm_SetMasterPalette(CClientMgr *pClientMgr, char *pFilename)
 
 // Client 0x446920 (an empty function).
 void cm_OnLoadWorldProgress(CClientMgr *pClientMgr)
+{
+}
+
+// Client 0x446920 (an empty function; c_util.cpp calls it when it
+// binds a texture). It can be the same function as
+// cm_OnLoadWorldProgress: the arguments are the same.
+void cm_OnTextureBound(CClientMgr *pClientMgr)
 {
 }
 

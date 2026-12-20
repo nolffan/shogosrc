@@ -19,6 +19,7 @@
 
 	#include "bdefs.h"
 	#include "packet.h"
+	#include "lttimer.h"
 
 
 	class CServerMgr;
@@ -75,23 +76,9 @@
 	typedef char __check_ClientPacketSlot[(sizeof(ClientPacketSlot) == 0xc) ? 1 : -1];
 
 
-	// The object at Client+0x14 (name ours): it says when the next
-	// update of the client is due. Its functions are in another file
-	// (server 0x100135c3..0x1001365c, after localdriver.cpp).
-	class CUpdateTimer
-	{
-	public:
-						CUpdateTimer();				// Server 0x100135c3: Counter(0), then +0x8 and +0xc to 0.
-		void			SetRate(float rate);		// Server 0x100135db (10.0 at 0x1001b936).
-		float			GetRate();					// Server 0x100135ef.
-		int				IsTimeToUpdate();			// Server 0x100135f3 (sm_UpdateClientInWorld 0x1001cb57).
-
-		DBYTE			m_Counter[8];		// +0x00 a Counter (counter.h)
-		float			m_Rate;				// +0x08 the updates per second
-		float			m_Unknown_0x0c;		// +0x0c
-	};
-
-	typedef char __check_CUpdateTimer[(sizeof(CUpdateTimer) == 0x10) ? 1 : -1];
+	// The object at Client+0x14 says when the next update of the
+	// client is due: an LTTimer (lttimer.h; lttimer.cpp, server
+	// 0x100135c3..0x1001365c).
 
 
 	// The list of the object IDs sent in one update (3.x name). The
@@ -127,10 +114,10 @@
 		DDWORD			m_ClientDataLen;	// +0x10 to OnClientEnterWorld (server 0x1001b37e)
 		};
 		};
-		// +0x14 was m_Unknown_0x14[0x10] (old name). CUpdateTimer has a
+		// +0x14 was m_Unknown_0x14[0x10] (old name). LTTimer has a
 		// constructor (the Client constructor calls it, server
 		// 0x1001be05), so it cannot be in a union with the old name.
-		CUpdateTimer	m_UpdateTimer;		// +0x14 (server 0x100135c3 the constructor; SetRate(10.0) at 0x1001b936)
+		LTTimer			m_UpdateTimer;		// +0x14 (server 0x100135c3 the constructor; SetUpdateRate(10.0) at 0x1001b936)
 		float			m_Unknown_0x24;		// +0x24 35.0 at the start (server 0x1001ba96)
 		DDWORD			m_Unknown_0x28;		// +0x28 not known
 		ClientPacketSlot	m_PacketSlots[2][2];	// +0x2c (server 0x1001b99d)
@@ -193,6 +180,11 @@
 		D_WORD			m_ObjectID;			// +0x10 (server 0x10024121 GetClientRefObject)
 		char			m_ClientName[1];	// +0x12 (server 0x10024103 GetClientRefName)
 	};
+
+
+	// s_client.cpp: puts the client in a new state (CLIENT_). Client
+	// 0x444290, server 0x1001c188. Name ours.
+	BOOL	sm_SetClientState(CServerMgr *pServerMgr, Client *pClient, int state);
 
 
 #endif  // __S_CLIENT_H__

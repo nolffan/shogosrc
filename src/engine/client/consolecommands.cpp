@@ -92,8 +92,9 @@
 	void* cfm_GetFileIdentifier(ClientFileMgr *pMgr, FileRef *pRef, int typeCode);	// Client 0x4044e0
 
 	// c_unknown.cpp (names ours, from the 3.x CClientMgr).
-	void c_ProcessError(CClientMgr *pClientMgr, DRESULT theError);	// Client 0x401dd0
-	void* c_AddSharedTexture(CClientMgr *pClientMgr, FileRef *pRef);	// Client 0x401fa0
+	DRESULT c_ProcessError(CClientMgr *pClientMgr, DRESULT theError);	// Client 0x401dd0
+	class SharedTexture;
+	SharedTexture* cm_GetSharedTexture(CClientMgr *pClientMgr, FileRef *pRef);	// Client 0x401fa0
 
 	// clientmgr.cpp (cdecl; names ours, from the 3.x CClientMgr).
 	DRESULT cm_StartRenderFromGlobals(CClientMgr *pClientMgr);	// Client 0x40f410
@@ -101,7 +102,7 @@
 	void cm_SetMasterPalette(CClientMgr *pClientMgr, char *pFilename);	// Client 0x40fab0
 
 	// render.cpp (the 3.x name).
-	void r_TermRender(CClientMgr *pClientMgr, int bFull);		// Client 0x442910
+	DRESULT r_TermRender(CClientMgr *pClientMgr, int bFull);		// Client 0x442910
 
 	// The memory manager (the 3.x name).
 	void dm_HeapCompact();										// Client 0x41b6e0
@@ -625,7 +626,7 @@ static void con_EnvMap(int argc, char *argv[])
 	{
 		ref.m_FileType = FILE_CLIENTFILE;
 		ref.m_pFilename = argv[0];
-		g_RenderStruct.m_DataDC = (DWORD)c_AddSharedTexture(g_pConClientMgr, &ref);
+		g_RenderStruct.m_DataDC = (DWORD)cm_GetSharedTexture(g_pConClientMgr, &ref);
 		if(g_RenderStruct.m_DataDC)
 		{
 			dsi_ConsolePrint("Environment map set to %s.", argv[0]);
@@ -698,7 +699,7 @@ static void con_SetSkyTexture(CClientMgr *pClientMgr, int iTexture, char *pBaseN
 	sprintf(fullName, "%s%s", pBaseName, pPostfix);
 	ref.m_FileType = FILE_ANYFILE;
 	ref.m_pFilename = fullName;
-	pClientMgr->m_Unknown_0x101c[iTexture] = (DDWORD)c_AddSharedTexture(pClientMgr, &ref);
+	pClientMgr->m_Unknown_0x101c[iTexture] = (DDWORD)cm_GetSharedTexture(pClientMgr, &ref);
 	if(!pClientMgr->m_Unknown_0x101c[iTexture])
 	{
 		dsi_ConsolePrint("Unable to find sky texture '%s'", fullName);

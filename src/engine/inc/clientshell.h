@@ -177,6 +177,12 @@
 	// 0x40fdc2, 0x40ff14). Client 0x48a8a0.
 	extern CClientShell *g_pCurClientShell;
 
+	// The main world of the local server. The client takes it over (it
+	// does not load the world again). sm_ConnectClientToWorld sets it
+	// for a local client (Client 0x444405). Client 0x48a89c (name ours).
+	class MainWorld;
+	extern MainWorld *g_pServerMainWorld;
+
 
 	// clientshell.cpp. Client 0x410ce0 (the 3.x name).
 	void cs_UnloadWorld(CClientShell *pShell);

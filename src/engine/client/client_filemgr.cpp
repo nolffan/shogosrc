@@ -25,36 +25,19 @@
 #include "de_world.h"
 #include "console.h"
 #include "soundmgr.h"
+#include "ftclient.h"
+#include "intersect_line.h"
 
 
 // Defined in other files (to headers at integration)
 
-	// filetransfer.cpp: the file transfer client (names from 3.x).
-	struct FTCInitStruct
-	{
-		int			(*m_NewFileFn)(FTClient *hClient, char *pFilename, DDWORD fileSize, DDWORD fileID);	// +0x00
-		int			(*m_Fn_0x04)();						// +0x04 (Client 0x4042d0 here)
-		void		(*m_Fn_0x08)();						// +0x08
-		void		(*m_Fn_0x0c)();						// +0x0c
-		void		(*m_Fn_0x10)();						// +0x10
-		void		*m_pNetMgr;							// +0x14 &CClientMgr::m_NetMgr
-		void		*m_ConnID;							// +0x18
-	};
-
-	FTClient*	ftc_Init(FTCInitStruct *pStruct);					// Client 0x421f90
-	void		ftc_Term(FTClient *hClient);						// Client 0x421fd0
-	void*		ftc_GetUserData(FTClient *hClient);					// Client 0x422010
-	void		ftc_SetUserData(FTClient *hClient, void *pUser);	// Client 0x422020
-	void		ftc_ProcessPacket(FTClient *hClient, void *pPacket);	// Client 0x422030
+	// filetransfer.cpp: the file transfer client: ftclient.h.
 
 	// impl_common.cpp (the 3.x name). Client 0x42a600.
 	FileEntry*	ic_GetFileList(HLTFileTree *pTrees, int nTrees, char *pDirName);
 
-	// game_serialize.cpp's range (name ours). Client 0x422dbc.
-	DBOOL		i_IntersectSegment(IntersectQuery *pQuery, IntersectInfo *pInfo, WorldBsp *pWorldBsp, DBOOL bServer);
+	// fullintersectline.cpp: intersect_line.h.
 
-	// Client 0x489d18 (owner not known).
-	extern char	g_EmptyString[];
 
 
 // ------------------------------------------------------------------ //
@@ -148,7 +131,7 @@ static void cfm_NullFn2()
 {
 }
 
-static void cfm_NullFn3()
+static void cfm_NullFn3(FTClient *hClient, void *pFile, DDWORD fileID)
 {
 }
 
@@ -243,7 +226,7 @@ void cfm_Term(ClientFileMgr *pMgr)
 void cfm_ProcessPacket(ClientFileMgr *pMgr, void *pPacket)
 {
 	if (pMgr)
-		ftc_ProcessPacket(pMgr->m_pFTClient, pPacket);
+		ftc_ProcessPacket(pMgr->m_pFTClient, (CPacket*)pPacket);
 }
 
 
@@ -264,13 +247,13 @@ void cfm_OnConnect(ClientFileMgr *pMgr, void *pConnID)
 	df_OpenTree("c:\\de_cache", pMgr->m_hCacheTree);
 
 	// Start the file transfer client.
-	initStruct.m_pNetMgr = pMgr->m_pClientMgr->m_NetMgr;
-	initStruct.m_ConnID = pConnID;
-	initStruct.m_NewFileFn = cfm_OnNewFile;
-	initStruct.m_Fn_0x04 = cfm_ReturnZero;
-	initStruct.m_Fn_0x08 = cfm_NullFn1;
-	initStruct.m_Fn_0x0c = cfm_NullFn2;
-	initStruct.m_Fn_0x10 = cfm_NullFn3;
+	initStruct.m_pNetMgr = (CNetMgr*)pMgr->m_pClientMgr->m_NetMgr;
+	initStruct.m_ConnID = (CBaseConn*)pConnID;
+	initStruct.m_OnNewFileFn = cfm_OnNewFile;
+	initStruct.m_Unknown_0x4 = (void*)cfm_ReturnZero;
+	initStruct.m_Unknown_0x8 = (void*)cfm_NullFn1;
+	initStruct.m_Unknown_0xc = (void*)cfm_NullFn2;
+	initStruct.m_CloseFileFn = cfm_NullFn3;
 
 	pMgr->m_pFTClient = ftc_Init(&initStruct);
 	ftc_SetUserData(pMgr->m_pFTClient, pMgr);

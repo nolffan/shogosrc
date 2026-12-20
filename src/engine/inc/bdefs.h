@@ -81,6 +81,10 @@
 	// object with initialized data defines it.
 	extern char *g_ReturnErrString;
 
+	// An empty string (all zero). Client 0x489d18, server 0x1004d8d4.
+	// classmgr.cpp defines it (by the .bss order).
+	extern char g_EmptyString[];
+
 	// Empty in server.dll (0x1001d6f4, a bare `ret` that the linker shares);
 	// in Client.exe (0x4202e0) it calls DebugBreak if a console variable
 	// says so.
@@ -92,6 +96,11 @@
 	// two bodies: dsys_interface.cpp. (NOLF calls it dsi_ServerError.)
 	void dsi_PrintToConsole(char *pMsg, ...);
 	#define dsi_ConsolePrint dsi_PrintToConsole
+
+	// Formats the message and sends it to the debugger
+	// (OutputDebugString). debugging.cpp: Client 0x41cb00, server
+	// 0x100088bb. Name ours.
+	void DebugOut(char *pMsg, ...);
 
 
 	// The parameter checks of the interface functions:

@@ -52,8 +52,9 @@
 	extern DDWORD	g_Ticks_Intersect;		// Client 0x48c69c, server 0x1004e544
 	extern DDWORD	g_nIntersectCalls;		// Client 0x48c6a0, server 0x1004e548
 
-	// The DLink bank (the 3.x g_DLinkBank). Client 0x48a878 (clientmgr
-	// area), server 0x1004e550 (servermgr.cpp).
+	// The DLink bank (the 3.x g_DLinkBank; servermgr.h has it too).
+	// Client 0x48a878 (clientde_impl.cpp), server 0x1004e550
+	// (servermgr.cpp).
 	extern ObjectBank<DLink> g_DLinkBank;
 
 

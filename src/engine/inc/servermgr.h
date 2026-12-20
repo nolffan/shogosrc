@@ -290,7 +290,7 @@
 	struct SMessage
 	{
 		// Gives back a reference; the last one frees the message
-		// (Client 0x451dd0, server 0x10025a97; servermgr.cpp).
+		// (Client 0x451dd0, server 0x10025a97; serverde_impl.cpp).
 		void				Release();
 
 		void				*m_pUnknown_0x0;		// +0x000 (server 0x1001e0f6)
@@ -303,10 +303,23 @@
 
 	typedef char __check_SMessage[(sizeof(SMessage) == 0x158) ? 1 : -1];
 
+	// The node of a message in a client's list (name ours; 0x18 bytes:
+	// the bank at CServerMgr::m_MessageNodeBank).
+	struct SMessageNode
+	{
+		DLink		m_ClientLink;		// +0x00 in Client::m_Messages, m_pData = the message
+		DLink		m_MessageLink;		// +0x0c in SMessage::m_Clients, m_pData = this
+	};
+
 
 	// Client 0x48c6a8, server 0x1004e570 (servermgr.cpp by the .bss
 	// order). SetupGlobals sets it; Term clears it.
 	extern CServerMgr *g_pServerMgr;
+
+	// The DLink bank of the server (the 3.x g_DLinkBank). server.dll:
+	// 0x1004e550, servermgr.cpp. Client.exe: 0x48a878, clientde_impl.cpp
+	// (by its static initializer, Client 0x40d910).
+	extern ObjectBank<DLink> g_DLinkBank;
 
 
 	// Server 0x10027de1: sets m_LastErrorCode and puts the message of
@@ -314,6 +327,16 @@
 	// 0x12c chars). For example LoadServerBinaries (server 0x100016d5):
 	// sm_SetupError(pServerMgr, 0x34, "%s", "BaseClass").
 	DRESULT sm_SetupError(CServerMgr *pServerMgr, int errorCode, ...);	// Returns the dsi_SetupMessage result (eax, server 0x10027df8).
+
+	// Prints the formatted message on the console of each client.
+	// Client 0x4546b0, server 0x10027cb2.
+	void	sm_BroadcastPrint(char *pMsg, ...);
+
+	// Sends the packet to the clients that can see the position.
+	// Client 0x455030, server 0x10028278.
+	class CPacket;
+	DRESULT	sm_SendToVisibleClients(CServerMgr *pServerMgr, int packetID, CPacket *pPacket,
+		BOOL bUnknown, DVector &pos, DDWORD flags);
 
 
 #endif  // __SERVERMGR_H__

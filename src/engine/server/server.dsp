@@ -60,7 +60,7 @@ BSC32=bscmake.exe
 # ADD BSC32 /nologo
 LINK32=link.exe
 # ADD BASE LINK32 kernel32.lib user32.lib gdi32.lib /nologo /subsystem:windows /dll /machine:I386
-# ADD LINK32 kernel32.lib user32.lib winmm.lib ole32.lib wsock32.lib dplayx.lib /nologo /subsystem:windows /dll /machine:I386 /out:"Release/server.dll"
+# ADD LINK32 kernel32.lib user32.lib winmm.lib ole32.lib wsock32.lib dplayx.lib dxguid.lib /nologo /subsystem:windows /dll /machine:I386 /out:"Release/server.dll"
 
 !ELSEIF  "$(CFG)" == "server - Win32 Debug"
 
@@ -86,7 +86,7 @@ BSC32=bscmake.exe
 # ADD BSC32 /nologo
 LINK32=link.exe
 # ADD BASE LINK32 kernel32.lib user32.lib gdi32.lib /nologo /subsystem:windows /dll /machine:I386
-# ADD LINK32 kernel32.lib user32.lib winmm.lib ole32.lib wsock32.lib dplayx.lib /nologo /subsystem:windows /dll /debug /machine:I386 /out:"Debug/server.dll"
+# ADD LINK32 kernel32.lib user32.lib winmm.lib ole32.lib wsock32.lib dplayx.lib dxguid.lib /nologo /subsystem:windows /dll /debug /machine:I386 /out:"Debug/server.dll"
 
 !ENDIF 
 
@@ -328,10 +328,6 @@ SOURCE=..\shared\timemgr.cpp
 # Begin Source File
 
 SOURCE=..\shared\visit_pvs.cpp
-# End Source File
-# Begin Source File
-
-SOURCE=..\shared\_linkstubs.cpp
 # End Source File
 # End Group
 # Begin Group "Header Files"

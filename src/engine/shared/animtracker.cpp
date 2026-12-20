@@ -82,9 +82,6 @@ public:
 // Internal functions.
 // ------------------------------------------------------------------ //
 
-void trk_ScanToKeyFrame(LTAnimTracker *pTracker, DDWORD msDelta, DBOOL bProcessKeys);
-void trk_ProcessKey(LTAnimTracker *pTracker, AnimKeyFrame *pFrame, DDWORD iFrame);
-AnimKeyFrame* trk_NextPositionFrame(LTAnimTracker *pTracker, DDWORD iStart, DDWORD &iNextFrame);
 
 
 // Client: inline in trk_ScanToKeyFrame. Server 0x1000136e.

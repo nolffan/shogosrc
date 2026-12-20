@@ -27,6 +27,7 @@
 // Includes....
 #include "bdefs.h"
 #include "packet.h"
+#include "stringmgr.h"
 
 
 class MainWorld;
@@ -43,11 +44,7 @@ class MainWorld;
 	void	ic_ReadCompRotation(CPacket *pPacket, DRotation *pRot);					// Client 0x429750, server 0x100100b7
 
 	// stringmgr.cpp.
-	HSTRING	str_CreateStringAnsi(char *pString);									// Client 0x460c80, server 0x100294a0
-	DBYTE*	str_GetStringBytes(HSTRING hString, int *pNumBytes);					// Client 0x460e80, server 0x10029628
 
-	// g_EmptyString: "" (Client 0x489d18, server 0x1004d8d4; owner not known).
-	extern char	g_EmptyString[];
 
 
 // ------------------------------------------------------------------ //

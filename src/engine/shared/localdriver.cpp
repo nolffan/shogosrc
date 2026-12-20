@@ -32,7 +32,6 @@
 	extern long	g_bForceRemote;							// Client 0x48b214, server 0x1004de1c
 
 	// debugging.cpp.
-	void		DebugOut(char *pMsg, ...);				// Client 0x41cb00, server 0x100088bb
 
 
 // The retail code of this file is not optimized. Client.exe has the

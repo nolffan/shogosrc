@@ -191,7 +191,10 @@ ENV_soft := WINEPREFIX=$(PFX) ICLCFG='$(call ws,$(ROOT)/build/icl30.cfg)' WINEPA
 # and ENV_GAME, the defaults (docs/surveys/engine-client-server.md). Both
 # import Miles by its decorated names (_AIL_startup@0 and so on), as the
 # launcher does: its mss32dec.lib (below).
-XLIBS_Client := out/build/launcher/mss32dec.lib
+# Client.exe also imports one function by its older decoration (an older
+# Miles than the launcher's): _AIL_set_3D_sample_distances@20, where
+# mss32.def has @12 (mss32old.lib). mss32.lib gives the import descriptor.
+XLIBS_Client := out/build/launcher/mss32dec.lib out/build/engine/mss32old.lib out/build/launcher/mss32.lib
 XLIBS_server := out/build/launcher/mss32dec.lib
 
 # The prefix: made the first time, then only checked; every tool run waits
@@ -291,6 +294,8 @@ $(eval $(call tool,out/build/launcher/mss32.lib,$(LAUNCHER_DIR)/libs/mss32.def |
     '/out:$(call ws,$(LAUNCHER_LIB))\mss32.lib' >/dev/null))
 $(eval $(call tool,out/build/launcher/mss32dec.lib,$(LAUNCHER_DIR)/libs/mss32.def,\
     python3 ext/tools/mkimplib.py --keep-decoration out/build/launcher/mss32dec.lib mss32.dll $(MSS32_DECORATED) >/dev/null))
+$(eval $(call tool,out/build/engine/mss32old.lib,ext/tools/mkimplib.py,\
+    mkdir -p out/build/engine && python3 ext/tools/mkimplib.py --keep-decoration out/build/engine/mss32old.lib mss32.dll _AIL_set_3D_sample_distances@20 >/dev/null))
 # ima.dll's import libraries (IMA's imusic25.dll and msynth25.dll): LIB
 # /DEF gives the hints that retail has. They are not in git.
 IMA_DIR := src/engine/ima

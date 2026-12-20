@@ -46,7 +46,6 @@ Model*	model_Load(DStream *pStream);
 char*	model_AddString(Model *pModel, char *pString);
 
 // animtracker.cpp. Client 0x401000, server 0x10001000.
-void	trk_Init(LTAnimTracker *pTracker, Model *pModel, DDWORD iAnim);
 
 // de_mainworld.cpp. Client 0x41b330, server 0x10007ae4.
 WorldData* w_FindWorldModel(DLink *pListHead, char *pName);

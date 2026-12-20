@@ -18,16 +18,13 @@
 
 // Includes....
 #include "bdefs.h"
+#include "bindmgr.h"
 #include "shellbind.h"
 
 
 // Defined in other files (to headers at integration)
 
-	// bindmgr.cpp (names from the retail strings and the 3.x engine).
-	int			bm_BindModule(char *pModuleName, void **pModule);		// Client 0x4014e0, server 0x100013ad
-	void		bm_UnbindModule(void *hModule);							// Client 0x401520, server 0x100013dc
-	DRESULT		bm_SetInstanceHandle(void *hModule);					// Client 0x401540, server 0x100013f8
-	void*		bm_GetFunctionPointer(void *hModule, char *pFunctionName);	// Client 0x4015f0, server 0x1000144e
+	// bindmgr.cpp: bindmgr.h.
 
 
 // The two functions of the shell DLL.

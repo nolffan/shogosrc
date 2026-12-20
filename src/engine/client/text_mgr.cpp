@@ -17,6 +17,7 @@
 #include "bdefs.h"
 #include "client_de.h"
 #include "../d3d/renderstruct.h"
+#include "stringmgr.h"
 
 
 // Defined in other files (to headers at integration)
@@ -46,8 +47,6 @@
 	int			cr_ClipRect(int srcWidth, int srcHeight, int left, int top, int right, int bottom,
 					int destWidth, int destHeight, int destX, int destY, DRect *pSrcOut, CisPoint *pDestOut);	// Client 0x42e3d0 (interface_helpers.cpp)
 
-	DBYTE*		str_GetStringBytes(HSTRING hString, int *pNumBytes);	// Client 0x460e80 (stringmgr.cpp)
-	int			str_GetNumStringCharacters(HSTRING hString);			// Client 0x460e60 (stringmgr.cpp)
 
 
 // LockScreen returns a byte (Client 0x463e4c: test al,al).

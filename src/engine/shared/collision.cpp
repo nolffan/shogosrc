@@ -54,7 +54,6 @@
 	};
 
 	// impl_common.cpp (names ours).
-	int	w_IsPointInsideBSP(Node *pRoot, DVector *pPoint);			// Client 0x427570, server 0x1000f238
 	DDWORD	w_GetSphereStatus(Node *pRoot, DVector *pCenter, float radius);	// Client 0x4274c0, server 0x1000f1b1
 
 	// lasm.cpp. The segment tests of the point physics (the d3d.ren copy

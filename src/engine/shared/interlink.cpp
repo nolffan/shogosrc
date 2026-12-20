@@ -24,9 +24,7 @@
 
 // Defined in other files (to headers at integration)
 
-	// The DLink bank (the 3.x g_DLinkBank). Client 0x48a878 (another
-	// file), server 0x1004e550 (servermgr.cpp).
-	extern ObjectBank<DLink> g_DLinkBank;
+	// The DLink bank g_DLinkBank: servermgr.h.
 
 
 // ----------------------------------------------------------------------- //

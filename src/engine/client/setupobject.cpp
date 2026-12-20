@@ -113,7 +113,6 @@ void		cm_SetupError(CClientMgr *pClientMgr, DRESULT theError, ...);
 SharedTexture*	cm_GetSharedTexture(CClientMgr *pClientMgr, FileRef *pRef);
 
 // animtracker.cpp (the 3.x name). Client 0x401000.
-void		trk_Init(LTAnimTracker *pTracker, Model *pModel, HMODELANIM hAnim);
 
 // sprite.cpp (names ours). Client 0x4601f0.
 Sprite*		spr_Create(CClientMgr *pClientMgr, DStream *pStream);

@@ -31,7 +31,6 @@
 // Defined in other files (to headers at integration)
 
 	// animtracker.cpp. Client 0x401000, server 0x10001000.
-	void	trk_Init(LTAnimTracker *pTracker, Model *pModel, DDWORD iAnim);
 
 	// de_objects.cpp. Client 0x41bec0, server 0x10008313.
 	void	obj_UnlinkFromWorld(LTObject *pObj);

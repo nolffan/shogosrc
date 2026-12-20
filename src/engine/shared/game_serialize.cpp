@@ -63,9 +63,7 @@ struct WorldPortal
 	DBYTE		m_Unknown_0x8[0x1c];// +0x08 not known
 };
 
-// The owner is not known (_linkstubs.cpp). Client 0x489d18,
-// server 0x1004d8d4.
-extern char g_EmptyString[];
+// g_EmptyString: bdefs.h (classmgr.cpp).
 
 // objectmgr.cpp: sets m_SerializeID of all the objects to
 // INVALID_SERIALIZEID (name ours). Client 0x43fc00, server 0x1001ad34.
@@ -75,9 +73,12 @@ void om_ClearSerializeIDs(ObjectMgr *pMgr);
 DRESULT om_CreateAttachment(ObjectMgr *pMgr, LTObject *pParent, D_WORD childID, DDWORD iSocket,
 	DVector *pOffset, DRotation *pRotOffset, Attachment **ppAttachment);
 
-// netmgr.cpp: the checksum of a block of data (name ours).
-// Server 0x10018251.
-DDWORD nm_GetChecksum(DBYTE *pData, D_WORD dataLen);
+// netmgr.cpp: net_Checksum (netmgr.h). It returns D_WORD, but this
+// file uses the return value as a DDWORD: retail does not zero-extend
+// it (server 0x1000d20d stores eax as a dword; the load compares the
+// low word). Thus the retail declaration in this file returned a
+// DDWORD. The cast gives the same call with that return type.
+#define gs_Checksum(pData, len)	(((DDWORD (*)(DBYTE*, D_WORD))net_Checksum)((pData), (len)))
 
 // s_object.cpp (the NOLF name). Client 0x449f00, server 0x1001f4bf.
 LTObject* sm_FindObject(CServerMgr *pServerMgr, D_WORD objectID);
@@ -103,8 +104,6 @@ float time_GetTime();
 
 // animtracker.cpp. Client 0x401120, server 0x100010e1; Client
 // 0x4010d0, server 0x10001099.
-DBOOL trk_SetCurAnim(LTAnimTracker *pTracker, DDWORD iAnim, DBOOL bTransition);
-void trk_SetCurTime(LTAnimTracker *pTracker, DDWORD msTime, DBOOL bTransition);
 
 // moveobject.cpp. Client 0x43a880, server 0x1001775b.
 BOOL ChangeObjectDimensions(MoveState *pState, DVector *pNewDims, BOOL bPushObjects, BOOL bUnknown);
@@ -420,7 +419,7 @@ static void sm_SaveObjectData(CServerMgr *pServerMgr, LTObject *pObj, DStream *p
 	pStream->Write(&pPacket->m_DataLen, 2);
 	pStream->Write(pPacket->m_Data.GetArray(), pPacket->m_DataLen);
 
-	checksum = nm_GetChecksum(pPacket->m_Data.GetArray(), pPacket->m_DataLen);
+	checksum = gs_Checksum(pPacket->m_Data.GetArray(), pPacket->m_DataLen);
 	pStream->Write(&checksum, 2);
 
 	// Write the end of the data.
@@ -868,7 +867,7 @@ static DRESULT sm_RestoreNextObject(CServerMgr *pServerMgr, DStream *pStream, LT
 	pStream->Read(cPacket->m_Data.GetArray(), cPacket->m_DataLen);
 
 	pStream->Read(&checksum, 2);
-	if (checksum == (D_WORD)nm_GetChecksum(cPacket->m_Data.GetArray(), cPacket->m_DataLen))
+	if (checksum == (D_WORD)gs_Checksum(cPacket->m_Data.GetArray(), cPacket->m_DataLen))
 	{
 		pObj->sd->m_pClass->m_EngineMessageFn(pObj->sd->m_pObject, MID_LOADOBJECT,
 			&cPacket->m_Msg, (float)dwParam);

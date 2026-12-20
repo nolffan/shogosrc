@@ -51,8 +51,6 @@ DRESULT sm_RemoveObjectFromWorld(CServerMgr *pServerMgr, LPBASECLASS pObject);
 
 // de_objects.cpp. Client 0x41bdd0, server 0x1000823f; Client 0x41be90,
 // server 0x10008313.
-ObjectTreeNode* obj_LinkIntoWorld(WorldBsp *pWorldBsp, LTObject *pObj, DVector *pPos, float radius);
-void obj_UnlinkFromWorld(LTObject *pObj);
 
 // model.cpp (name ours). Server 0x10014475.
 void model_Delete(Model *pModel);
@@ -69,11 +67,7 @@ ClassDef* cb_IsClassFlagSet(ClassBindModule *hModule, ClassDef *pClass, DDWORD f
 void sm_RemoveObject(CServerMgr *pServerMgr, LTObject *pObj);
 
 // animtracker.cpp: moves the animation on (name ours). Server 0x10001055.
-void trk_Update(LTAnimTracker *pTracker, DDWORD msDelta);
 
-// The bank of DLinks (the 3.x name). Server 0x1004e550 (servermgr.cpp),
-// Client 0x48a878.
-extern ObjectBank<DLink> g_DLinkBank;
 
 // classmgr.cpp: inline (server.dll calls its out of line copy at
 // 0x100019d6; Client.exe expands it). The same as in serverde_impl.cpp.

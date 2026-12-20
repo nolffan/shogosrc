@@ -17,13 +17,7 @@
 // Includes....
 #include "bdefs.h"
 #include "console.h"
-
-
-// ------------------------------------------------------------------ //
-// Defined in other files (to headers at integration).
-// ------------------------------------------------------------------ //
-
-extern int		g_DebugLevel;								// Client 0x489d10, server 0x1004d8d0 ("DebugLevel")
+#include "engine_vars.h"
 
 
 // ------------------------------------------------------------------ //

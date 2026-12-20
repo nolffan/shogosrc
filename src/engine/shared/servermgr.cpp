@@ -6,8 +6,8 @@
 //              the server, loads and runs the world, makes and
 //              removes the objects, and keeps the sounds.
 //
-//	NOTE	  : In both binaries. Client.exe 0x451a90..0x4554bf,
-//              server.dll 0x10025826..0x100286d4. The name and most
+//	NOTE	  : In both binaries. Client.exe 0x451e40..0x4554bf,
+//              server.dll 0x10025af5..0x100286d4. The name and most
 //              function names are from the LithTech 3.x engine
 //              (server/src/servermgr.cpp), which has almost the same
 //              functions. The first functions are ServerDE functions
@@ -31,15 +31,11 @@
 #include "smoveabstract.h"
 #include "s_object.h"
 #include "huffman.h"
+#include "interlink.h"
+#include "stringmgr.h"
 
 
 // Defined in other files (to headers at integration)
-
-	// concommand.cpp. Client 0x415010, server 0x1000469d.
-	int			cp_Parse(char *pCommand, char **pNewCommandPos, char *argBuffer, char **argPointers, int *nArgs);
-
-	// impl_common.cpp. Client 0x427570, server 0x1000f238.
-	BOOL		ic_IsPointInsideWorld(Node *pRoot, DVector *pPoint);
 
 	// dplaydriver.cpp's range (the engine hash table).
 	class HHashTable;
@@ -56,7 +52,6 @@
 	// s_concommand.cpp (names ours).
 	void		sm_InitConsoleCommands(CServerMgr *pServerMgr, ConsoleState *pState);	// server 0x1001d8b7
 	void		sm_TermConsoleCommands(ConsoleState *pState);		// Client 0x446bb0, server 0x1001d920
-	void		sm_EmptyConsoleFn();								// Client 0x446920, server 0x1001d6f4 (an empty function)
 
 	// s_net.cpp (the 3.x name). Server 0x1001e6cd.
 	void		InitServerNetHandlers();
@@ -75,13 +70,10 @@
 
 	// stringmgr.cpp (names ours).
 	DStream*	streamsim_OpenFile(char *pFilename);				// server 0x100292f5
-	typedef void (*StringWhineFn)(char *pString);
-	void		str_ShowAllStringsAllocated(StringWhineFn fn, void *pUser);	// Client 0x460b70, server 0x100293d6
 
 	// s_client.cpp (names ours, after LithTech 3.x).
 	void		sm_UpdateClientState(CServerMgr *pServerMgr, Client *pClient);		// server 0x1001c424
 	void		sm_UpdateClientInWorld(CServerMgr *pServerMgr, Client *pClient);	// server 0x1001cab1
-	void		sm_SetClientState(CServerMgr *pServerMgr, Client *pClient, int state);	// server 0x1001c188
 	void		sm_MarkSkyChanged(CServerMgr *pServerMgr);							// server 0x1001d1da
 	DRESULT		sm_RemoveObjectFromSky(CServerMgr *pServerMgr, LTObject *pObject);	// server 0x1001d289
 
@@ -135,8 +127,6 @@
 	void		InitialWorldModelRotate(LTObject *pObject);		// server 0x10015cb6
 
 	// de_objects.cpp.
-	void		obj_LinkIntoWorld(WorldBsp *pWorld, LTObject *pObject, DVector *pPos, float radius);	// server 0x1000823f
-	void		obj_UnlinkFromWorld(LTObject *pObject);		// server 0x10008313
 
 	// objectmgr.cpp. Server 0x1001acda.
 	D_WORD		om_GetNextFrameCode(ObjectMgr *pMgr);
@@ -221,9 +211,7 @@
 	HHashIterator*	hs_GetFirstElement(HHashTable *hTable);							// server 0x10008da0
 	HHashElement*	hs_GetNextElement(HHashIterator *&pIterator);					// server 0x10008de3
 
-	// The links between objects (lasm.cpp's range; the 3.x names).
-	void		DisconnectLinks(CServerMgr *pServerMgr, LTObject *pObject, void *pOther);	// server 0x10010fa3
-	void		BreakInterLinks(CServerMgr *pServerMgr, LTObject *pObject, DDWORD linkType, DBOOL bNotify);	// server 0x1001104d
+	// The links between objects: interlink.h.
 
 	// model.cpp. Server 0x10014475 (name ours).
 	void		model_Delete(Model *pModel);
@@ -282,8 +270,6 @@
 // The update infos of a client: the IDs and this many more.
 #define UPDATEINFO_CACHESIZE	40
 
-#define LINKTYPE_SOUND			2
-
 // The first byte of an SMSG_MESSAGE from sm_BroadcastPrint (server 0x10027cfd).
 #define STC_BPRINT				0
 
@@ -307,7 +293,8 @@ DRESULT		sm_RemoveObjectFromWorld(CServerMgr *pServerMgr, LPBASECLASS pBaseClass
 void		sm_RemoveAllSounds(CServerMgr *pServerMgr);
 void		sm_RemoveAllUnusedSoundData(CServerMgr *pServerMgr);
 void		sm_RemoveAllUnusedSoundTracks(CServerMgr *pServerMgr);
-static void	sm_StringWhine(char *pString);
+static void	sm_StringWhine(char *pString, void *pUser);
+static void	sm_EmptyConsoleFn();
 void		sm_FinishUpdateFrame(CServerMgr *pServerMgr);
 void		sm_UpdateClientStates(CServerMgr *pServerMgr);
 void		sm_UpdateClientsInWorld(CServerMgr *pServerMgr);
@@ -347,216 +334,18 @@ CClassMgr	*g_pClassMgr;		// Client 0x48c6ac, server 0x1004e574
 
 // The object ID links (3.x: g_DLinkBank). Server 0x1004e550: its
 // static constructor (server 0x10025af5) and destructor (0x10025b1d)
-// are in this object. In Client.exe it is at 0x48a878, in another
-// file (the client has no static constructor in this object).
+// are in this object. In Client.exe it is at 0x48a878, in
+// clientde_impl.cpp (the client has no static constructor in this
+// object).
 #ifdef LT_SERVER_BUILD
 	ObjectBank<DLink> g_DLinkBank;
-#else
-	extern ObjectBank<DLink> g_DLinkBank;
 #endif
 
 
-// The server's link between two objects (3.x interlink.h). 0x14 bytes:
-// the bank at CServerMgr::m_InterLinkBank.
-#define LINKTYPE_INTERLINK		0
-#define LINKTYPE_CONTAINER		1
-
-struct InterLink
-{
-	DDWORD		m_Type;			// +0x00 LINKTYPE_
-	LTObject	*m_pOwner;		// +0x04
-	void		*m_pOther;		// +0x08
-	DLink		*m_pOwnerLink;	// +0x0c
-	DLink		*m_pOtherLink;	// +0x10
-};
-
-
-// ----------------------------------------------------------------------- //
-// The ServerDE functions.
-// ----------------------------------------------------------------------- //
-
-// ServerDE::Parse. Server 0x10025826 (Client.exe folds it into the
-// ClientDE copy at 0x40ab50).
-int si_Parse(char *pCommand, char **pNewCommandPos, char *argBuffer, char **argPointers, int *nArgs)
-{
-	return cp_Parse(pCommand, pNewCommandPos, argBuffer, argPointers, nArgs);
-}
-
-
-// ServerDE::GetContainerCode. Client 0x451a90, server 0x10025842.
-// NEAR: (both) the same instructions; retail puts the "return FALSE"
-// block before the success block. Five forms of the condition gave
-// the same order.
-DBOOL si_GetContainerCode(HOBJECT hObj, D_WORD *pCode)
-{
-	if (hObj && hObj->m_ObjectType == OT_CONTAINER)
-	{
-		*pCode = ((ContainerInstance*)hObj)->m_ContainerCode;
-		return TRUE;
-	}
-
-	return FALSE;
-}
-
-
-// ServerDE::GetObjectContainers. Client 0x451ac0, server 0x10025864.
-DDWORD si_GetObjectContainers(HOBJECT hObj, HOBJECT *pContainerList, DDWORD *pFlagList, DDWORD maxListSize)
-{
-	DLink *pListHead, *pCur;
-	InterLink *pLink;
-	DDWORD count;
-
-	if (!hObj)
-		return 0;
-
-	count = 0;
-	pListHead = &hObj->sd->m_Links;
-	for (pCur=pListHead->m_pNext; pCur != pListHead; pCur=pCur->m_pNext)
-	{
-		pLink = (InterLink*)pCur->m_pData;
-
-		if (pLink->m_Type == LINKTYPE_CONTAINER && hObj != pLink->m_pOwner)
-		{
-			if (count >= maxListSize)
-				return count;
-
-			pContainerList[count] = pLink->m_pOwner;
-			pFlagList[count] = 0;
-			++count;
-		}
-	}
-
-	return count;
-}
-
-
-// ServerDE::GetContainedObjects. Client 0x451b20, server 0x100258bf.
-DDWORD si_GetContainedObjects(HOBJECT hContainer, HOBJECT *pObjectList, DDWORD *pFlagList, DDWORD maxListSize)
-{
-	DLink *pListHead, *pCur;
-	InterLink *pLink;
-	DDWORD count;
-
-	if (!hContainer)
-		return 0;
-
-	count = 0;
-	pListHead = &hContainer->sd->m_Links;
-	for (pCur=pListHead->m_pNext; pCur != pListHead; pCur=pCur->m_pNext)
-	{
-		pLink = (InterLink*)pCur->m_pData;
-
-		if (pLink->m_Type == LINKTYPE_CONTAINER && hContainer == pLink->m_pOwner)
-		{
-			if (count >= maxListSize)
-				return count;
-
-			pObjectList[count] = (HOBJECT)pLink->m_pOther;
-			pFlagList[count] = 0;
-			++count;
-		}
-	}
-
-	return count;
-}
-
-
-// Walks the object tree to the point and puts each container that
-// holds the point in the list. Client 0x451bb0, server 0x10025943.
-// NEAR: (server) ours is 15 bytes longer: the register allocation of
-// the loop is different. (Client) the same size; the register
-// allocation is different.
-static DDWORD sm_FindPointContainers(ObjectTreeNode *pNode, DVector *pPoint, HOBJECT *pList, DDWORD maxListSize)
-{
-	DLink *pCur;
-	LTObject *pObj;
-	WorldModelInstance *pWorldModel;
-	DVector delta, localPt;
-	float radius;
-	DDWORD count;
-	DPlane *pPlane;
-
-	count = 0;
-	while (!(pNode->m_pNode->m_Flags & 3))
-	{
-		for (pCur=pNode->m_Objects.m_pNext; pCur != &pNode->m_Objects; pCur=pCur->m_pNext)
-		{
-			pObj = (LTObject*)pCur->m_pData;
-			if (!pObj->sd)
-				break;
-
-			if (pObj->m_ObjectType == OT_CONTAINER)
-			{
-				pWorldModel = (WorldModelInstance*)pObj;
-				if (pWorldModel->m_pWorldData)
-				{
-					radius = pWorldModel->m_pWorldData->m_pOriginalBsp->m_RootNode->m_Radius;
-					VEC_SUB(delta, *pPoint, pObj->m_Pos);
-					if (VEC_MAGSQR(delta) < radius*radius)
-					{
-						MatVMul_H(&localPt, &pWorldModel->m_BackTransform, pPoint);
-						if (!ic_IsPointInsideWorld(pWorldModel->m_pWorldData->m_pWorldBsp->m_RootNode, &localPt))
-						{
-							pList[count] = pObj;
-							pObj->m_Flags |= 0x40000000;
-							++count;
-							if (count >= maxListSize)
-								return count;
-						}
-					}
-				}
-			}
-		}
-
-		pPlane = pNode->m_pNode->m_pPlane;
-		pNode = pNode->m_Sides[DIST_TO_PLANE(*pPoint, *pPlane) > 0.0f];
-	}
-
-	return count;
-}
-
-
-// ServerDE::GetPointContainers. Client 0x451b80, server 0x1002591d.
-DDWORD si_GetPointContainers(DVector *pPoint, HOBJECT *pList, DDWORD maxListSize)
-{
-	return sm_FindPointContainers(g_pServerMgr->m_pWorldData->m_pWorldBsp->m_ObjRootNode,
-		pPoint, pList, maxListSize);
-}
-
-
-// ServerDE::GetFileList. Client 0x451db0, server 0x10025a76.
-FileEntry* si_GetFileList(char *pDirName)
-{
-	if (!pDirName)
-		return DNULL;
-
-	return sfm_GetFileList(&g_pServerMgr->m_FileMgr, pDirName);
-}
-
-
-// ----------------------------------------------------------------------- //
-// The outgoing messages.
-// ----------------------------------------------------------------------- //
-
-// Gives back a reference. With the last reference, frees the client
-// nodes and the message. Client 0x451dd0, server 0x10025a97.
-void SMessage::Release()
-{
-	DLink *pCur, *pNext;
-
-	--m_RefCount;
-	if (m_RefCount == 0)
-	{
-		for (pCur=m_Clients.m_Head.m_pNext; pCur != &m_Clients.m_Head; pCur=pNext)
-		{
-			pNext = pCur->m_pNext;
-			sb_Free(&g_pServerMgr->m_MessageNodeBank, pCur->m_pData);
-		}
-		dl_InitList(&m_Clients);
-
-		sb_Free(&g_pServerMgr->m_MessageBank, this);
-	}
-}
+// The ServerDE functions Parse .. GetFileList (server 0x10025826..
+// 0x10025a76) and SMessage::Release (server 0x10025a97) come before the
+// static constructor of this file (server 0x10025af5): they are in
+// serverde_impl.cpp.
 
 
 // ----------------------------------------------------------------------- //
@@ -961,8 +750,16 @@ void sm_RemoveAllObjectsFromWorld(CServerMgr *pServerMgr, BOOL bRemoveStatic)
 }
 
 
+// Term calls it before sm_TermConsoleCommands. It is empty: the call
+// goes to the shared `ret` of all the empty functions (Client 0x446920,
+// server 0x1001d6f4), thus its place is not known. Name ours.
+static void sm_EmptyConsoleFn()
+{
+}
+
+
 // Client 0x452770, server 0x100263ad.
-static void sm_StringWhine(char *pString)
+static void sm_StringWhine(char *pString, void *pUser)
 {
 	dsi_PrintToConsole("Unfreed (server) string: %s", pString);
 }
@@ -1400,7 +1197,7 @@ void CServerMgr::RemoveSounds()
 			{
 				pObj = pSoundTrack->GetObject();
 				if (pObj)
-					DisconnectLinks(this, pObj, pSoundTrack);
+					sm_BreakInterObjectLink(this, pObj, (LTObject*)pSoundTrack);
 			}
 
 			dl_RemoveAt(&m_SoundTrackList, &pSoundTrack->m_Link);
@@ -2516,7 +2313,7 @@ DRESULT sm_CreateNewID(CServerMgr *pServerMgr, DLink **ppIDLink)
 
 	if (pServerMgr->m_nAllocatedIDs + 1 >= MAX_OBJECTIDS)
 	{
-		RETURN_ERROR_PARAM(1, sm_CreateNewID, LT_ERROR, " ");	// Not RETURN_ERROR: it expands LT_ERROR before #err.
+		RETURN_ERROR(1, sm_CreateNewID, LT_ERROR);
 	}
 
 	*ppIDLink = DNULL;
@@ -2910,7 +2707,7 @@ DRESULT sm_CacheFile(CServerMgr *pServerMgr, DDWORD fileType, char *pFilename)
 
 	if (!pFilename || (pServerMgr->m_InternalFlags & SIF_BUILDINGCACHELIST) == 0)
 	{
-		RETURN_ERROR_PARAM(1, ServerDE::CacheFile, LT_ERROR, " ");	// Not RETURN_ERROR: it expands LT_ERROR before #err.
+		RETURN_ERROR(1, ServerDE::CacheFile, LT_ERROR);
 	}
 
 	switch (fileType)

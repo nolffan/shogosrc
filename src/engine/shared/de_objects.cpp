@@ -20,60 +20,13 @@
 #include "bdefs.h"
 #include "de_world.h"
 #include "de_objects.h"
+#include "geomroutines.h"
 
 
-// Defined in other files (to headers at integration)
-
-	// The transform of a position, a rotation and a scale (the 3.x name,
-	// geomroutines.cpp). impl_common.cpp: Client 0x425f00, server 0x1000e210.
-	void gr_SetupTransformation(DVector *pPos, DRotation *pRot, DVector *pScale, DMatrix *pMat);
-
-
-// ------------------------------------------------------------------ //
-// Inline functions of the engine. Server.dll does not expand them: its
-// copies follow obj_SetupWorldModelTransform (quat_ConvertToMatrix
-// 0x100084dc). Client.exe expands them here; its own copy of
-// quat_ConvertToMatrix is at 0x442020. (To a header at integration.)
-// ------------------------------------------------------------------ //
-
-inline void quat_ConvertToMatrix(DRotation *pRot, DMatrix *pMat)
-{
-	float s, xs, ys, zs, wx, wy, wz, xx, xy, xz, yy, yz, zz;
-	float *pQuat = (float*)pRot;
-
-	s = 2.0f / (pQuat[0]*pQuat[0] + pQuat[1]*pQuat[1] + pQuat[2]*pQuat[2] + pQuat[3]*pQuat[3]);
-
-	xs = s * pQuat[0];
-	ys = s * pQuat[1];
-	zs = s * pQuat[2];
-
-	wx = xs * pQuat[3];
-	wy = ys * pQuat[3];
-	wz = zs * pQuat[3];
-
-	xx = xs * pQuat[0];
-	xy = ys * pQuat[0];
-	xz = zs * pQuat[0];
-
-	yy = ys * pQuat[1];
-	yz = zs * pQuat[1];
-	zz = zs * pQuat[2];
-
-	pMat->m[0][0] = 1.0f - (yy + zz);
-	pMat->m[0][1] = xy - wz;
-	pMat->m[0][2] = xz + wy;
-
-	pMat->m[1][0] = xy + wz;
-	pMat->m[1][1] = 1.0f - (xx + zz);
-	pMat->m[1][2] = yz - wx;
-
-	pMat->m[2][0] = xz - wy;
-	pMat->m[2][1] = yz + wx;
-	pMat->m[2][2] = 1.0f - (xx + yy);
-
-	pMat->m[0][3] = pMat->m[1][3] = pMat->m[2][3] = pMat->m[3][0] = pMat->m[3][1] = pMat->m[3][2] = 0.0f;
-	pMat->m[3][3] = 1.0f;
-}
+// The quaternion inline functions: geomroutines.h. Server.dll does not
+// expand them: its copy of quat_ConvertToMatrix follows
+// obj_SetupWorldModelTransform (0x100084dc). Client.exe expands them
+// here.
 
 
 // ------------------------------------------------------------------ //
@@ -122,7 +75,6 @@ static int			g_LeafLinkBankRefCount;
 // ------------------------------------------------------------------ //
 
 ObjectTreeNode* FindObjectTreeNode(ObjectTreeNode *pNode, DVector *pPos, float radius);
-void obj_UnlinkFromWorld(LTObject *pObj);
 
 
 // Client 0x41b9a0, server 0x10007f45. dsi_InitResources calls it.
@@ -342,7 +294,7 @@ void obj_SetupWorldModelTransform(WorldModelInstance *pWorldModel)
 		0.0f, 0.0f, 1.0f, pos.z + pTrans->z,
 		0.0f, 0.0f, 0.0f, 1.0f);
 
-	quat_ConvertToMatrix(&pWorldModel->m_Rotation, &mRotation);
+	quat_ConvertToMatrix((float*)&pWorldModel->m_Rotation, mRotation.m);
 
 	// Forward = mForward * mRotation * mBack.
 	MatMul(&mTemp, &mForward, &mRotation);

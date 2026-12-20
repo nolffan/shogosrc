@@ -292,9 +292,9 @@
 	typedef char __check_CClientMgr[(sizeof(CClientMgr) == 0x10b8) ? 1 : -1];
 
 
-	// Client 0x48a898. clientmgr.cpp sets it (Client 0x40e690). The
-	// .bss order puts it after the globals of clientde_impl.cpp
-	// (0x48a870): probably clientde_impl.cpp defines it.
+	// Client 0x48a898. clientmgr.cpp sets it (Client 0x40e690) and
+	// defines it. The .bss order puts it after the last global of
+	// clientde_impl.cpp (g_DLinkBank, 0x48a878..0x48a897).
 	extern CClientMgr *g_pClientMgr;
 
 	// Note: Client 0x40e690 is a member function (CClientMgr::Init
@@ -303,6 +303,19 @@
 
 	// Makes the client manager. Client 0x40ec40.
 	CClientMgr* CreateClientMgr();
+
+
+	// The 0x30-byte object at CClientMgr+0xcf4 (m_ShellNet_0xcf4): the
+	// sky definition (SkyDef of basetypes_de.h) with a constructor.
+	// shellnet.cpp defines the constructor. It is empty, and the linker
+	// folds it with the other empty constructors (Client 0x4577f0,
+	// `mov eax,ecx; ret`). CClientMgr::CClientMgr calls it (Client
+	// 0x40ecb0).
+	class CSkyDef : public SkyDef
+	{
+	public:
+					CSkyDef();
+	};
 
 
 #endif  // __CLIENTMGR_H__

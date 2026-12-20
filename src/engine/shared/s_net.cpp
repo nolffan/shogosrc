@@ -133,13 +133,6 @@ struct FileIDInfo
 	DBYTE		m_Unknown_0x9;				// +0x09 not known
 };
 
-// The node of a message in a client's list (name ours; 0x18 bytes: the
-// bank at CServerMgr::m_MessageNodeBank).
-struct SMessageNode
-{
-	DLink		m_ClientLink;		// +0x00 in Client::m_Messages, m_pData = the message
-	DLink		m_MessageLink;		// +0x0c in SMessage::m_Clients, m_pData = this
-};
 
 // The parts of a model (model.cpp) that this file reads (names ours).
 #define MODELANIM_SIZE		0x74	// sizeof(ModelAnim)
@@ -987,8 +980,8 @@ static DRESULT OnClientUpdatePacket(CServerMgr *pServerMgr, CPacket *pPacket, Cl
 
 	// The update rate.
 	rate = (float)pPacket->ReadType((DBYTE)0);
-	if (pClient->m_UpdateTimer.GetRate() != rate)
-		pClient->m_UpdateTimer.SetRate(rate);
+	if (pClient->m_UpdateTimer.GetUpdateRate() != rate)
+		pClient->m_UpdateTimer.SetUpdateRate(rate);
 
 	// The commands that are on.
 	nCommands = pPacket->ReadType((DBYTE)0);

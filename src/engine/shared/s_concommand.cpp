@@ -27,6 +27,7 @@
 #include "packetdefs.h"
 #include "dhashtable.h"
 #include "filemgr.h"
+#include "intersect_line.h"
 
 
 // Defined in other files (to headers at integration)
@@ -40,7 +41,6 @@
 	float			time_GetTime();
 
 	// servermgr.cpp (names ours).
-	void			sm_BroadcastPrint(char *pMsg, ...);								// Client 0x4546b0, server 0x10027cb2
 	DRESULT			sm_SetPortalFlags(CServerMgr *pServerMgr, char *pPortalName, DDWORD flags);	// Client 0x454e10, server 0x100280f8
 	void			sm_ResetDeactivationTimers(CServerMgr *pServerMgr);				// Client 0x454c50, server 0x10027fce
 
@@ -50,11 +50,6 @@
 
 	// s_net.cpp (names ours). Client 0x447af0, server 0x1001de48.
 	void			sm_SendToAllClients(CServerMgr *pServerMgr, DBYTE packetID, CPacket *pPacket, DDWORD flags);
-
-	// The intersection of a segment with the world (name ours; in the
-	// game_serialize.cpp range of server.dll). Client 0x422dbc, server
-	// 0x1000b711.
-	BOOL			i_IntersectSegment(IntersectQuery *pQuery, IntersectInfo *pInfo, WorldBsp *pWorldBsp, BOOL bServer);
 
 
 // The number of classes that objectinfo shows.

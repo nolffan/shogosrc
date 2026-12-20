@@ -18,15 +18,13 @@
 
 // Includes....
 #include "bdefs.h"
+#include "bindmgr.h"
 #include "classbind.h"
 
 
 // Defined in other files (to headers at integration)
 
-	// bindmgr.cpp.
-	int			bm_BindModule(char *pModuleName, void **pModule);		// Client 0x4014e0, server 0x100013ad
-	void		bm_UnbindModule(void *hModule);							// Client 0x401520, server 0x100013dc
-	void*		bm_GetFunctionPointer(void *hModule, char *pFunctionName);	// Client 0x4015f0, server 0x1000144e
+	// bindmgr.cpp: bindmgr.h.
 
 
 typedef ClassDef** (*ObjectDLLSetupFn)(int *nDefs, void *pServer, int *version);

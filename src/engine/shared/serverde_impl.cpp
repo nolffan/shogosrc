@@ -38,6 +38,11 @@
 #include "physics_lt.h"
 #include "matrix_ops.h"
 #include "filemgr.h"
+#include "stringmgr.h"
+#include "geomroutines.h"
+#include "moveobject.h"
+#include "interlink.h"
+#include "engine_vars.h"
 
 
 // The game sees a Client as an HCLIENT (s_client.h).
@@ -52,46 +57,18 @@
 // server 0x10046cdc (.data, just before g_EngineVars). Name ours.
 extern float g_DebugMaxDims;
 
-class CMoveAbstract;
-
-// The move state of moveobject.cpp (the 3.x name MoveState; the same
-// as in clientde_impl.cpp). 0x64 bytes.
-struct MoveState
-{
-	void Setup(WorldBsp *pWorldBsp, CMoveAbstract *pAbstract, LTObject *pObj, DDWORD blockingPriority)
-	{
-		m_pWorldBsp = pWorldBsp;
-		m_pAbstract = pAbstract;
-		m_pObj = pObj;
-		m_BlockingPriority = blockingPriority;
-		m_CustomTestObjects = DNULL;
-		m_nCustomTestObjects = 0;
-	}
-
-	WorldBsp		*m_pWorldBsp;			// +0x00
-	CMoveAbstract	*m_pAbstract;			// +0x04
-	LTObject		*m_pObj;				// +0x08
-	DDWORD			m_BlockingPriority;		// +0x0c
-	LTObject		**m_CustomTestObjects;	// +0x10
-	DDWORD			m_nCustomTestObjects;	// +0x14
-	DBYTE			m_Unknown_0x18[0x64 - 0x18];
-};
-
-// moveobject.cpp. Client 0x43a880, server 0x1001775b.
-BOOL ChangeObjectDimensions(MoveState *pState, DVector *pNewDims, BOOL bPushObjects, BOOL bUnknown);
+// moveobject.cpp: MoveState, ChangeObjectDimensions, RotateWorldModel,
+// RetransformWorldModel (moveobject.h).
 
 // smoveabstract.cpp: MoveObject with a MoveState for the server
 // (the 3.x name). Client 0x45a340, server 0x10028b37.
 void FullMoveObject(CServerMgr *pServerMgr, LTObject *pObj, DVector *pNewPos, DDWORD flags);
 
-// impl_common.cpp. Client 0x427570, server 0x1000f238: TRUE if the
-// point is inside the world (the 3.x ic_IsPointInsideWorld).
-BOOL ic_IsPointInsideWorld(Node *pRoot, DVector *pPoint);
+// impl_common.cpp: w_IsPointInsideBSP (de_world.h).
 
 // servermgr.cpp (cdecl; names ours).
 DRESULT sm_SendPacketToClient(CServerMgr *pServerMgr, Client *pClient, DBYTE packetID, CPacket *pPacket, DDWORD flags);	// Client 0x445bxx, server 0x1001defd
 void sm_SetObjectSpecialEffectMessage(CServerMgr *pServerMgr, LTObject *pObj, CPacket *pPacket);	// server 0x1001f536
-void sm_SendToVisibleClients(CServerMgr *pServerMgr, int packetID, CPacket *pPacket, DBOOL bUnknown, DVector &pos, DDWORD flags);	// server 0x10028278
 
 
 // impl_common.cpp: the functions that ClientDE and ServerDE share
@@ -120,8 +97,7 @@ DBOOL		ci_GetModelNodeTransform(HOBJECT hObj, char *pNodeName, DVector *pPos, DR
 HMODELANIM	ci_GetAnimIndex(HOBJECT hObj, char *pAnimName);		// Client 0x42a5a0, server 0x10010776
 void		ci_FreeFileList(FileEntry *pHead);					// Client 0x42a7f0, server 0x10010918
 
-// debugging.cpp. Client 0x41cb00, server 0x100088bb (name ours).
-void		dsi_DebugOut(char *pMsg, ...);
+// debugging.cpp: DebugOut (bdefs.h).
 
 // The server's IntersectSegment (the NOLF name). Client 0x446bf0,
 // server 0x1001d947.
@@ -133,7 +109,7 @@ DStream*	streamsim_Open(char *pFilename, char *pMode);
 
 // game_serialize.cpp (the 3.x names). Client 0x4243d0, server
 // 0x1000cb5d; Client 0x424d20, server 0x1000d406.
-DRESULT		sav_SaveObjects(CServerMgr *pServerMgr, DStream *pStream, ObjectList *pList, DDWORD dwParam, DDWORD flags);
+void		sav_SaveObjects(CServerMgr *pServerMgr, DStream *pStream, ObjectList *pList, DDWORD dwParam, DDWORD flags);
 DRESULT		sav_RestoreObjects(CServerMgr *pServerMgr, DStream *pStream, DDWORD dwParam, DDWORD flags);
 
 
@@ -268,22 +244,13 @@ DRESULT sm_AddObjectToWorld(CServerMgr *pServerMgr, LPBASECLASS pObject, ClassDe
 	ObjectCreateStruct *pStruct, D_WORD objectID, float precreateType, LTObject **ppObject);	// server 0x100270ca, Client 0x453770
 void	sm_RemoveObject(CServerMgr *pServerMgr, LTObject *pObject);		// server 0x1001f410, Client 0x449e00
 DRESULT	sm_CacheFile(CServerMgr *pServerMgr, DDWORD fileType, char *pFilename);	// server 0x1002838b, Client 0x455200
-void	sm_BroadcastPrint(char *pMsg);										// server 0x10027cb2, Client 0x4546b0
 void	sm_MarkSkyChanged(CServerMgr *pServerMgr);							// server 0x1001d1da, Client 0x446070
 DRESULT	sm_RemoveObjectFromSky(CServerMgr *pServerMgr, LTObject *pObject);	// server 0x1001d289, Client 0x446280
 DRESULT	sm_AttachClient(CServerMgr *pServerMgr, Client *pParent, Client *pChild);	// server 0x1001be43, Client 0x443da0
 DRESULT	sm_DetachClient(CServerMgr *pServerMgr, Client *pClient);			// server 0x1001bf32, Client 0x443f20
 void	sm_KickClient(CServerMgr *pServerMgr, Client *pClient);				// server 0x1001bfc2, Client 0x4440a0
 
-// stringmgr.cpp / bindmgr.cpp (names ours).
-char*	bm_FormatString(void *hModule, int messageCode, va_list *pMarker, DDWORD *pLen);	// server 0x100293ff, Client 0x460bb0
-void	bm_FreeString(char *pString);										// server 0x1002948e, Client 0x460c70
-HSTRING	str_CreateStringAnsi(char *pString);								// server 0x100294a0, Client 0x460c80
-HSTRING	str_CopyString(HSTRING hString);									// server 0x10029593, Client 0x460db0
-HSTRING	str_CreateString(char *pString);									// server 0x1002951f, Client 0x460d10
-DBOOL	str_CompareStrings(HSTRING hString1, HSTRING hString2);			// server 0x100295cb, Client 0x460df0
-DBOOL	str_CompareStringsUpper(HSTRING hString1, HSTRING hString2);		// server 0x100295f3, Client 0x460e20
-char*	str_GetStringData(HSTRING hString);								// server 0x1002961b, Client 0x460e50
+// stringmgr.cpp: stringmgr.h.
 
 
 // (ServerDE functions, server 0x10024276..0x10024d13)
@@ -312,15 +279,11 @@ public:
 	DBYTE		m_Unknown_0x38[0x20];	// +0x38 not known
 };
 
-// "AutoDeactivate" (a console variable). Client 0x48b270, server
-// 0x1004de78. The NOLF name.
-extern long g_bAutoDeactivate;
+// "AutoDeactivate" (a console variable): g_CV_AutoDeactivate
+// (engine_vars.h).
 
-// The quaternion routines (the LithTech names, ltquatbase.cpp).
-// Client 0x442020, server 0x100084dc.
-void quat_ConvertToMatrix(DRotation *pRot, DMatrix *pMat);
-// Client 0x4282d0, server 0x1000f54f.
-void quat_ConvertFromMatrix(DRotation *pRot, DMatrix *pMat);
+// The quaternion routines (the LithTech names, ltquatbase.cpp):
+// geomroutines.h. Server 0x100084dc, 0x1000f54f.
 
 // The right, up and forward vectors of a rotation (name ours). Server
 // 0x1000ea5e; Client.exe expands it in its callers.
@@ -328,7 +291,7 @@ inline void gr_GetRotationVectors(DRotation *pRot, DVector *pRight, DVector *pUp
 {
 	DMatrix mat;
 
-	quat_ConvertToMatrix(pRot, &mat);
+	quat_ConvertToMatrix((float*)pRot, mat.m);
 	pRight->x = mat.m[0][0];
 	pRight->y = mat.m[1][0];
 	pRight->z = mat.m[2][0];
@@ -345,7 +308,7 @@ inline void gr_GetRotationVectors(DRotation *pRot, DVector *pRight, DVector *pUp
 BOOL model_FindNode(Model *pModel, char *pName, DDWORD *pIndex);
 // The position and rotation of a node of a model object in the world.
 // Client 0x427620, server 0x1000f2c6.
-BOOL ic_GetModelNodeTransform(LTObject *pObj, DDWORD iNode, DVector *pPos, DRotation *pRot);
+void ic_GetModelNodeTransform(LTObject *pObj, DDWORD iNode, DVector *pPos, DRotation *pRot);
 // The matrix of a node of a model object. Client 0x4279f0, server
 // 0x1000f6d3.
 void ic_GetModelNodeMatrix(LTObject *pObj, DVector *pPos, DRotation *pRot, DVector *pScale, DDWORD iNode, DMatrix *pMat);
@@ -353,13 +316,9 @@ void ic_GetModelNodeMatrix(LTObject *pObj, DVector *pPos, DRotation *pRot, DVect
 // The hash table. Client 0x41d8e0, server 0x10008d68.
 void* hs_GetElementKey(HHashElement *hElement, DDWORD *pKeyLen);
 
-// The world tree. Client 0x41bdd0, server 0x1000823f.
-void obj_LinkIntoWorld(WorldBsp *pWorldBsp, LTObject *pObj, DVector *pPos, float radius);
+// The world tree: obj_LinkIntoWorld (de_objects.h).
 
-// The links between objects (the NOLF names). Client 0x42f6d0, server
-// 0x1001111f; Client 0x42f530, server 0x10010fa3.
-DRESULT sm_CreateInterObjectLink(CServerMgr *pServerMgr, LTObject *pOwner, LTObject *pLinked, DDWORD flags);
-void sm_BreakInterObjectLink(CServerMgr *pServerMgr, LTObject *pOwner, LTObject *pLinked);
+// The links between objects: interlink.h.
 
 // The attachments (objectmgr.cpp; names ours). Client 0x43fa60, server
 // 0x1001abe2; Client 0x43fb20, server 0x1001ac75.
@@ -412,10 +371,7 @@ inline DDWORD trk_GetCurAnimIndex(LTAnimTracker *pTracker)
 	return (DDWORD)(((DBYTE*)pTracker->m_Unknown_0x30 - MODEL_ANIMS(pTracker->m_pModel)) / MODELANIM_SIZE);
 }
 
-// animtracker.cpp (the 3.x names).
-DBOOL	trk_IsStopped(LTAnimTracker *pTracker);									// Client 0x401090, server 0x1000106f
-DBOOL	trk_SetCurAnim(LTAnimTracker *pTracker, DDWORD iAnim, DBOOL bTransition);	// Client 0x401120, server 0x100010e1
-void	trk_Reset(LTAnimTracker *pTracker);										// Client 0x4011c0, server 0x1000115f
+// animtracker.cpp: animtracker.h.
 
 // impl_common.cpp (names ours). The common part of
 // SetModelNodeHideStatus: Client 0x42a3f0, server 0x1001060b.
@@ -426,10 +382,6 @@ void	sm_PingObjects(CServerMgr *pServerMgr, LTObject *pObj);				// Client 0x454c
 DRESULT	sm_UpdateObjectBBox(CServerMgr *pServerMgr, LTObject *pObj);		// Client 0x4493b0, server 0x1001eadd
 void	sm_SendToClient(CServerMgr *pServerMgr, Client *pClient, DBYTE packetID, CPacket *pPacket, DDWORD unknown, DDWORD flags);	// Client 0x447b40, server 0x1001de92
 
-// The object state flags of SetObjectState (IFLAG_ of de_objects.h).
-// moveobject.cpp: a world model that loses FLAG_BOXPHYSICS (the NOLF
-// name). Client 0x437680, server 0x10015a46.
-void	obj_RetransformWorldModel(LTObject *pObj);
 
 // The server object change flags (the bits of SObjData::m_ChangeFlags).
 // Names ours.
@@ -443,8 +395,6 @@ void	obj_RetransformWorldModel(LTObject *pObj);
 #define OCF_ROTGUARANTEED	(1<<10)
 
 
-// moveobject.cpp. Client 0x43ad80, server 0x10017b47.
-void	RotateWorldModel(MoveState *pState, DRotation *pNewRot);
 
 // server_extradata.cpp (the 3.x names). The data that each object type
 // keeps (the model, the sprite): Client 0x44ae30..0x44af10, server
@@ -467,26 +417,7 @@ char*	sfm_GetUsedFilename(ServerFileMgr *pMgr, UsedFile *pFile);
 // concommand.cpp. Client 0x415010, server 0x1000469d.
 int		cp_Parse(char *pCommand, char **pNewCommandPos, char *argBuffer, char **argPointers, int *nArgs);
 
-// A message for the clients (name ours). 0x158 bytes: the bank
-// CServerMgr::m_MessageBank (server 0x1001e039). Each client that gets
-// it has a MessageNode in its m_Messages list; the message has a list
-// of its nodes.
-struct MessageNodeP9
-{
-	DLink		m_ClientLink;		// +0x00 in Client::m_Messages (server 0x1001e0bb)
-	DLink		m_MessageLink;		// +0x0c in ServerMessageP9::m_Nodes; m_pData = this
-};
-
-struct ServerMessageP9
-{
-	void		Release();
-
-	DBYTE		m_Unknown_0x0[0x138];	// +0x000 not known
-	DList		m_Nodes;			// +0x138 (server 0x1001e05a)
-	DDWORD		m_RefCount;			// +0x148 (server 0x1001e0e5)
-	DBYTE		m_Unknown_0x14c[0xc];
-};
-typedef char __check_ServerMessageP9[(sizeof(ServerMessageP9) == 0x158) ? 1 : -1];
+// A message for the clients: SMessage and SMessageNode (servermgr.h).
 
 
 // ------------------------------------------------------------------ //
@@ -891,7 +822,7 @@ DRESULT CLTPhysicsServer::SetObjectDims(HOBJECT hObj, DVector *pNewDims, DDWORD 
 	// Not allowed to change a WorldModel's dimensions!
 	if (hObj->m_ObjectType != OT_CONTAINER && hObj->m_ObjectType != OT_WORLDMODEL)
 	{
-		moveState.Setup(g_pServerMgr->m_pWorldData->m_pWorldBsp, (CMoveAbstract*)g_pServerMgr->m_MoveAbstract, hObj, hObj->m_BPriority);
+		moveState.Setup(g_pServerMgr->m_pWorldData->m_pWorldBsp, (MoveAbstract*)g_pServerMgr->m_MoveAbstract, hObj, hObj->m_BPriority);
 		if (ChangeObjectDimensions(&moveState, &newDims, flags & SETDIMS_PUSHOBJECTS, TRUE))
 		{
 			return DE_OK;
@@ -939,7 +870,7 @@ DRESULT CLTCommonServer::GetPointStatus(DVector *pPoint)
 	if (!m_pServerMgr->m_pWorldData)
 		return DE_NOTINWORLD;
 
-	return ic_IsPointInsideWorld(m_pServerMgr->m_pWorldData->m_pWorldBsp->m_RootNode, pPoint) ? DE_INSIDE : DE_OUTSIDE;
+	return w_IsPointInsideBSP(m_pServerMgr->m_pWorldData->m_pWorldBsp->m_RootNode, pPoint) ? DE_INSIDE : DE_OUTSIDE;
 }
 
 
@@ -1827,7 +1758,7 @@ void si_SetupServerDE(ServerDE *pServerDE)
 	pServerDE->RandomScale                 = si_RandomScale;
 	pServerDE->BPrint                      = si_BPrint;
 	pServerDE->CPrint                      = si_CPrint;
-	pServerDE->DebugOut                    = dsi_DebugOut;
+	pServerDE->DebugOut                    = DebugOut;
 	pServerDE->GetSkyDef                   = si_GetSkyDef;
 	pServerDE->SetSkyDef                   = si_SetSkyDef;
 	pServerDE->AddObjectToSky              = si_AddObjectToSky;
@@ -2875,6 +2806,9 @@ void si_BPrint(char *pMsg, ...)
 	vsprintf(msg, pMsg, marker);
 	va_end(marker);
 
+	// RETAIL BUG: the formatted message goes to sm_BroadcastPrint as
+	// its format string. A '%' in the message reads arguments that
+	// are not there.
 	sm_BroadcastPrint(msg);
 }
 
@@ -2945,20 +2879,20 @@ DRESULT si_RemoveObjectFromSky(HOBJECT hObj)
 HSTRING si_FormatString(int messageCode, ...)
 {
 	va_list marker;
-	DDWORD len;
+	int len;
 	char *pString;
 	HSTRING hRet;
 
 	if (g_pServerMgr->m_ClassMgr.m_hServerResourceModule)
 	{
 		va_start(marker, messageCode);
-		pString = bm_FormatString(g_pServerMgr->m_ClassMgr.m_hServerResourceModule, messageCode, &marker, &len);
+		pString = (char*)str_FormatString(g_pServerMgr->m_ClassMgr.m_hServerResourceModule, messageCode, &marker, &len);
 		va_end(marker);
 
 		if (pString)
 		{
 			hRet = str_CreateStringAnsi(pString);
-			bm_FreeString(pString);
+			str_FreeString(pString);
 			return hRet;
 		}
 	}
@@ -3527,10 +3461,10 @@ DRESULT si_GetAttachedModelNodeTransform(HATTACHMENT hAttachment, char *pChildNo
 	VEC_ADDSCALED(*pPos, *pPos, vUp, pAttach->m_OffsetPos.y);
 	VEC_ADDSCALED(*pPos, *pPos, vForward, pAttach->m_OffsetPos.z);
 
-	quat_ConvertToMatrix(pRot, &mParent);
-	quat_ConvertToMatrix(&pAttach->m_OffsetRot, &mOffset);
+	quat_ConvertToMatrix((float*)pRot, mParent.m);
+	quat_ConvertToMatrix((float*)&pAttach->m_OffsetRot, mOffset.m);
 	MatMul(&mFull, &mOffset, &mParent);
-	quat_ConvertFromMatrix(pRot, &mFull);
+	quat_ConvertFromMatrix((float*)pRot, mFull.m);
 
 	// Add the transform of the child's node.
 	ic_GetModelNodeMatrix(pChild, DNULL, DNULL, &pParent->m_Scale, iNode, &mChild);
@@ -3542,9 +3476,9 @@ DRESULT si_GetAttachedModelNodeTransform(HATTACHMENT hAttachment, char *pChildNo
 	pPos->y += vChildPos.x*vRight.y + vChildPos.y*vUp.y + vChildPos.z*vForward.y;
 	pPos->z += vChildPos.x*vRight.z + vChildPos.y*vUp.z + vChildPos.z*vForward.z;
 
-	quat_ConvertToMatrix(&rChildRot, &mOffset);
+	quat_ConvertToMatrix((float*)&rChildRot, mOffset.m);
 	MatMul(&mParent, &mOffset, &mFull);
-	quat_ConvertFromMatrix(pRot, &mParent);
+	quat_ConvertFromMatrix((float*)pRot, mParent.m);
 
 	return DE_OK;
 }
@@ -3713,7 +3647,7 @@ void si_SetDeactivationTime(HOBJECT hObj, DFLOAT fDeactivationTime)
 	if (hObj->m_InternalFlags & IFLAG_INACTIVE_UNKNOWN)
 		sm_SetObjectStateFlags(g_pServerMgr, hObj, hObj->m_InternalFlags & (IFLAG_INACTIVE|IFLAG_INACTIVE_TOUCH));
 
-	if (g_bAutoDeactivate && !hObj->m_pObjNode)
+	if (g_CV_AutoDeactivate && !hObj->m_pObjNode)
 		obj_LinkIntoWorld(g_pServerMgr->m_pWorldData->m_pWorldBsp, hObj, &hObj->m_Pos, hObj->m_Radius);
 }
 
@@ -3779,7 +3713,7 @@ void si_SetObjectFlags(HOBJECT hObj, DDWORD flags)
 	if ((type == OT_WORLDMODEL || type == OT_CONTAINER) &&
 		(oldFlags & FLAG_BOXPHYSICS) && !(flags & FLAG_BOXPHYSICS))
 	{
-		obj_RetransformWorldModel(hObj);
+		RetransformWorldModel(hObj);
 	}
 
 	sm_UpdateObjectBBox(g_pServerMgr, hObj);
@@ -3801,7 +3735,7 @@ void si_SetObjectState(HOBJECT hObj, int state)
 			break;
 
 		case OBJSTATE_AUTODEACTIVATE_NOW:
-			if (!g_bAutoDeactivate)
+			if (!g_CV_AutoDeactivate)
 				return;
 			stateFlags = IFLAG_INACTIVE_UNKNOWN;
 			break;
@@ -3884,7 +3818,7 @@ DRESULT sm_SetObjectRotation(HOBJECT hObj, DRotation *pRotation, int bGuaranteed
 
 	if (sm_IsWorldModelType(hObj))
 	{
-		moveState.Setup(g_pServerMgr->m_pWorldData->m_pWorldBsp, (CMoveAbstract*)g_pServerMgr->m_MoveAbstract, hObj, hObj->m_BPriority);
+		moveState.Setup(g_pServerMgr->m_pWorldData->m_pWorldBsp, (MoveAbstract*)g_pServerMgr->m_MoveAbstract, hObj, hObj->m_BPriority);
 		RotateWorldModel(&moveState, pRotation);
 	}
 	else
@@ -4403,7 +4337,7 @@ DDWORD sm_GetPointContainers(ObjectTreeNode *pNode, DVector *pPoint, HOBJECT *pL
 				continue;
 
 			MatVMul_H(&localPt, &pWorldModel->m_BackTransform, pPoint);
-			if (!ic_IsPointInsideWorld(pWorldModel->m_pWorldData->m_pWorldBsp->m_RootNode, &localPt))
+			if (!w_IsPointInsideBSP(pWorldModel->m_pWorldData->m_pWorldBsp->m_RootNode, &localPt))
 			{
 				pList[nFound] = pObj;
 				pObj->m_Flags |= FLAG_INTERNAL2;
@@ -4433,22 +4367,20 @@ FileEntry* si_GetFileList(char *pDirName)
 
 // Server 0x10025a97, Client 0x451dd0. The last Release gives the
 // nodes and the message back to their banks.
-void ServerMessageP9::Release()
+void SMessage::Release()
 {
 	DLink *pCur, *pNext;
 
 	--m_RefCount;
 	if (m_RefCount == 0)
 	{
-		pCur = m_Nodes.m_Head.m_pNext;
-		while (pCur != &m_Nodes.m_Head)
+		for (pCur=m_Clients.m_Head.m_pNext; pCur != &m_Clients.m_Head; pCur=pNext)
 		{
 			pNext = pCur->m_pNext;
 			sb_Free(&g_pServerMgr->m_MessageNodeBank, pCur->m_pData);
-			pCur = pNext;
 		}
+		dl_InitList(&m_Clients);
 
-		dl_InitList(&m_Nodes);
 		sb_Free(&g_pServerMgr->m_MessageBank, this);
 	}
 }

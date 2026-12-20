@@ -31,6 +31,8 @@
 #include "de_objects.h"
 #include "filemgr.h"
 #include "matrix_ops.h"
+#include "geomroutines.h"
+#include "de_smacker.h"
 #include "../d3d/renderstruct.h"
 
 
@@ -62,8 +64,7 @@ BOOL		cis_RendererGoingAway();
 // dsys_interface.cpp. Client 0x421290.
 void*		dsi_GetMainWindow();
 
-// de_smacker.cpp. Client 0x41c870.
-void		smk_StopVideo();
+// de_smacker.cpp: de_smacker.h.
 
 // consolecommands.cpp. Client 0x417090.
 void		c_CommandHandler(char *pCommand);
@@ -202,104 +203,9 @@ RenderStruct	g_RenderStruct;			// Client 0x48c0d8
 HINSTANCE		g_hRenderDLL;			// Client 0x48c1e0
 void			*g_pPaletteTable;		// Client 0x48c1e4
 
-// The table of quat_ConvertFromMatrix. Client 0x4841a4.
-#define QX	0
-#define QY	1
-#define QZ	2
-#define QW	3
-static int g_QNext[3] = {QY, QZ, QX};
-
-
-// ------------------------------------------------------------------ //
-// Inline functions (to a header at integration). Client.exe expands
-// some calls and calls its own copy of quat_ConvertToMatrix (0x442020)
-// for the others. The form of the SDK (ltquatbase.cpp: float *pQuat,
-// float mat[4][4]) gives the retail code; the DRotation* / DMatrix*
-// form of impl_common.cpp moves the zero stores.
-// ------------------------------------------------------------------ //
-
-inline void quat_ConvertToMatrix(float *pQuat, float mat[4][4])
-{
-	float s, xs, ys, zs, wx, wy, wz, xx, xy, xz, yy, yz, zz;
-
-	// get the values for matrix calcuation...
-	s = 2.0f / ((pQuat[0] * pQuat[0]) + (pQuat[1] * pQuat[1]) +
-		(pQuat[2] * pQuat[2]) + (pQuat[3] * pQuat[3]));
-
-	xs = pQuat[0] * s;
-	ys = pQuat[1] * s;
-	zs = pQuat[2] * s;
-
-	wx = pQuat[3] * xs;
-	wy = pQuat[3] * ys;
-	wz = pQuat[3] * zs;
-
-	xx = pQuat[0] * xs;
-	xy = pQuat[0] * ys;
-	xz = pQuat[0] * zs;
-
-	yy = pQuat[1] * ys;
-	yz = pQuat[1] * zs;
-
-	zz = pQuat[2] * zs;
-
-	// Fill in matrix
-	mat[0][0] = 1.0f - (yy + zz);
-	mat[0][1] = xy - wz;
-	mat[0][2] = xz + wy;
-
-	mat[1][0] = xy + wz;
-	mat[1][1] = 1.0f - (xx + zz);
-	mat[1][2] = yz - wx;
-
-	mat[2][0] = xz - wy;
-	mat[2][1] = yz + wx;
-	mat[2][2] = 1.0f - (xx + yy);
-
-	mat[0][3] = mat[1][3] = mat[2][3] = mat[3][0] = mat[3][1] = mat[3][2] = 0.0f;
-	mat[3][3] = 1.0f;
-}
-
-
-inline void quat_ConvertFromMatrix(float *pQuat, float mat[4][4])
-{
-	float diag, s;
-	int i, j, k;
-
-	diag = mat[0][0] + mat[1][1] + mat[2][2] + 1.0f;
-
-	if (diag < 0.00001f)
-	{
-		i = QX;
-		if (mat[QY][QY] > mat[QX][QX])
-			i = QY;
-		if (mat[QZ][QZ] > mat[i][i])
-			i = QZ;
-
-		j = g_QNext[i];
-		k = g_QNext[j];
-
-		s = (float)sqrt(mat[i][i] - (mat[j][j] + mat[k][k]) + 1.0f);
-
-		pQuat[i] = s * 0.5f;
-		s = 0.5f / s;
-		pQuat[QW] = (mat[k][j] - mat[j][k]) * s;
-		pQuat[j] = (mat[j][i] + mat[i][j]) * s;
-		pQuat[k] = (mat[k][i] + mat[i][k]) * s;
-		return;
-	}
-	else
-	{
-		s = (float)sqrt(diag);
-	}
-
-	pQuat[3] = s * 0.5f;
-	s = 0.5f / s;
-
-	pQuat[0] = (mat[2][1] - mat[1][2]) * s;
-	pQuat[1] = (mat[0][2] - mat[2][0]) * s;
-	pQuat[2] = (mat[1][0] - mat[0][1]) * s;
-}
+// The quaternion inline functions and g_QNext (Client 0x4841a4):
+// geomroutines.h. Client.exe expands some calls and calls its own copy
+// of quat_ConvertToMatrix (0x442020) for the others.
 
 
 // The three vectors of a rotation (the 3.x name).

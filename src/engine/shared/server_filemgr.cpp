@@ -28,7 +28,6 @@
 
 
 // Defined in other files (to headers at integration)
-extern char	g_EmptyString[];		// Client 0x489d18, server 0x1004d8d4 (owner not known)
 
 // The file list of the trees (Client 0x42a600, server 0x100107c0;
 // impl_common.cpp; the 3.x name).

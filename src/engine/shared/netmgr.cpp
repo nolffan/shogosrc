@@ -132,7 +132,7 @@ public:
 
 // Client 0x43bec0, server 0x10018251. The checksum of a packet: the
 // sum of its words, then of its last byte (a signed char).
-static D_WORD net_Checksum(DBYTE *pData, D_WORD len)
+D_WORD net_Checksum(DBYTE *pData, D_WORD len)
 {
 	D_WORD nWords, nBytes, sum;
 

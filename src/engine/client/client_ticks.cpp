@@ -36,8 +36,6 @@
 	extern DDWORD	g_nIntersectCalls;				// Client 0x48c6a0
 	extern float	g_SphereFindTime;				// Client 0x48c6a4 (the total segment length)
 
-	// Client 0x489d18 (owner not known).
-	extern char		g_EmptyString[];
 
 
 // ------------------------------------------------------------------ //

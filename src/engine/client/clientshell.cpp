@@ -60,9 +60,6 @@
 	// 0x482760.
 	extern int g_CV_MasterPaletteMode;
 
-	// The main world of the local server. The client takes it over
-	// (it does not load the world again). Client 0x48a89c (name ours).
-	extern MainWorld *g_pServerMainWorld;
 
 	// render.cpp. Client 0x48c0d8.
 	extern RenderStruct g_RenderStruct;
@@ -79,7 +76,7 @@
 	SharedTexture*	cm_GetSharedTexture(CClientMgr *pClientMgr, FileRef *pRef);
 	void		cm_UntagAllTextures(CClientMgr *pClientMgr);
 	void		cm_TagUsedTextures(CClientMgr *pClientMgr);
-	void		cm_FreeUntaggedTextures(CClientMgr *pClientMgr);
+	void		cm_FreeUnusedSharedTextures(CClientMgr *pClientMgr);
 	void		cm_BindUnboundTextures(CClientMgr *pClientMgr);
 
 	// clientmgr.cpp (names ours). Client 0x40f9b0, 0x40fa00, 0x40fab0.
@@ -105,14 +102,12 @@
 	};
 	DRESULT		w_LoadWorld(WorldLoadInfo *pInfo);
 	void		w_DeleteWorld(MainWorld *pWorld);
-	DBOOL		w_LoadLightMaps(MainWorld *pWorld, DStream *pStream);
+	BOOL		w_LoadLightMaps(MainWorld *pWorld, DStream *pStream);
 	void		w_FreeLightMaps(MainWorld *pWorld);
 	void		w_SetupPolyTexCoords(WorldPoly *pPoly);
 
 	// de_objects.cpp. Client 0x41bdd0, 0x41bec0.
 	struct ObjectTreeNode;
-	ObjectTreeNode*	obj_LinkIntoWorld(WorldBsp *pWorldBsp, LTObject *pObj, DVector *pPos, float radius);
-	void		obj_UnlinkFromWorld(LTObject *pObj);
 
 	// moveobject.cpp (the 3.x names). Client 0x437590, 0x4375e0.
 	void		DetachObjectStanding(LTObject *pObj);
@@ -271,6 +266,13 @@ struct RenderContextInit
 
 // The color of the messages of the shell. Client 0x481284.
 CONCOLOR g_ShellMsgColor = CONRGB(0, 255, 0);
+
+// The current client shell (clientshell.h). Client 0x48a8a0.
+CClientShell	*g_pCurClientShell;
+
+// The main world of the local server (clientshell.h). Client 0x48a89c:
+// by the .bss order in this object or in clientmgr.cpp.
+MainWorld		*g_pServerMainWorld;
 
 
 // ------------------------------------------------------------------ //
@@ -761,7 +763,7 @@ DRESULT CClientShell::DoLoadWorld(CPacket *pPacket, DBOOL bLocal)
 	{
 		cm_UntagAllTextures(m_pClientMgr);
 		cm_TagUsedTextures(m_pClientMgr);
-		cm_FreeUntaggedTextures(m_pClientMgr);
+		cm_FreeUnusedSharedTextures(m_pClientMgr);
 	}
 
 	if (g_CV_MasterPaletteMode == 2)

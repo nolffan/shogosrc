@@ -18,6 +18,7 @@
 #include <ddraw.h>
 #include "soundmgr.h"
 #include "../d3d/renderstruct.h"
+#include "de_smacker.h"
 
 
 // Defined in other files (to headers at integration)

@@ -24,8 +24,6 @@
 
 // Defined in other files (to headers at integration)
 
-	// _linkstubs.cpp now (owner not known). Client 0x489d18, server 0x1004d8d4.
-	extern char g_EmptyString[];
 
 	// objectmgr.cpp (name ours). Calls the callbacks of each link of the
 	// list. Client 0x43ee70, server 0x1001a142.

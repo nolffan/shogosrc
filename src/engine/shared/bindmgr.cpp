@@ -20,14 +20,11 @@
 
 // Includes....
 #include "bdefs.h"
+#include "bindmgr.h"
 
 
 #define BINDTYPE_SERVER	0
 #define BINDTYPE_DLL	1
-
-// The return codes of bm_BindModule.
-#define BIND_NOERROR			-1
-#define BIND_CANTFINDMODULE		0
 
 
 typedef struct
@@ -38,6 +35,23 @@ typedef struct
 } WinBind;
 
 typedef void (*SetInstanceHandleFn)(void *handle);
+
+
+// ------------------------------------------------------------------ //
+// The error globals of bdefs.h. The order of .data and .bss gives the
+// object (the owner is not certain):
+//  - g_ReturnErrString is the first item of the engine .data (Client
+//    0x4800d0, server 0x100460d0). Its string follows it, then the
+//    strings of this file (server 0x100460f4 "SetInstanceHandle").
+//  - g_DebugLevel is the first item of the engine .bss (Client
+//    0x489d10, server 0x1004d8d0), before the .bss of c_util.cpp
+//    (Client 0x489d14).
+// animtracker.cpp (the first object) has no other data: it can also
+// be the owner.
+// ------------------------------------------------------------------ //
+
+char	*g_ReturnErrString = "DE ERROR: %s returned %s (%s)";
+int		g_DebugLevel;
 
 
 // --------------------------------------------------------- //

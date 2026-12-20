@@ -28,57 +28,7 @@
 // Includes....
 #include "bdefs.h"
 #include "matrix_ops.h"
-
-
-// ------------------------------------------------------------------ //
-// Inline functions of the engine (to a header at integration). This is
-// the SDK form (ltquatbase.cpp: a float pointer and a float[4][4], the
-// operands in the order pQuat[i] * s). Client.exe expands it with the
-// retail order of the FPU instructions. de_objects.cpp and
-// impl_common.cpp have local copies in other forms.
-// ------------------------------------------------------------------ //
-
-// The matrix of a rotation (the 3.x name, the SDK's ltquatbase.cpp).
-// Server 0x100084dc.
-inline void quat_ConvertToMatrix(float *pQuat, float mat[4][4])
-{
-	float s, xs, ys, zs, wx, wy, wz, xx, xy, xz, yy, yz, zz;
-
-	s = 2.0f / ((pQuat[0] * pQuat[0]) + (pQuat[1] * pQuat[1]) +
-		(pQuat[2] * pQuat[2]) + (pQuat[3] * pQuat[3]));
-
-	xs = pQuat[0] * s;
-	ys = pQuat[1] * s;
-	zs = pQuat[2] * s;
-
-	wx = pQuat[3] * xs;
-	wy = pQuat[3] * ys;
-	wz = pQuat[3] * zs;
-
-	xx = pQuat[0] * xs;
-	xy = pQuat[0] * ys;
-	xz = pQuat[0] * zs;
-
-	yy = pQuat[1] * ys;
-	yz = pQuat[1] * zs;
-
-	zz = pQuat[2] * zs;
-
-	mat[0][0] = 1.0f - (yy + zz);
-	mat[0][1] = xy - wz;
-	mat[0][2] = xz + wy;
-
-	mat[1][0] = xy + wz;
-	mat[1][1] = 1.0f - (xx + zz);
-	mat[1][2] = yz - wx;
-
-	mat[2][0] = xz - wy;
-	mat[2][1] = yz + wx;
-	mat[2][2] = 1.0f - (xx + yy);
-
-	mat[0][3] = mat[1][3] = mat[2][3] = mat[3][0] = mat[3][1] = mat[3][2] = 0.0f;
-	mat[3][3] = 1.0f;
-}
+#include "geomroutines.h"
 
 
 // ------------------------------------------------------------------ //

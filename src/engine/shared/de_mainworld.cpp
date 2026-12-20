@@ -50,7 +50,7 @@
 
 	// parse_world_info.cpp: the "AmbientLight" key of the world info
 	// string (name ours).
-	void	w_GetAmbientLight(char *pInfoString, DVector *pColor);	// Client 0x440630, server 0x1001b11d
+	BOOL	w_GetAmbientLight(char *pInfoString, DVector *pColor);	// Client 0x440630, server 0x1001b11d
 
 	// The "LightTableRes" engine variable (console.cpp's data).
 	extern float g_LightTableRes;							// Client 0x482768, server 0x10046c48

@@ -18,6 +18,7 @@
 //------------------------------------------------------------------
 
 // Includes....
+#define CLIENTGLOB_COMPAT_NAMES
 #include "bdefs.h"
 #include "client_de.h"
 #include "physics_lt.h"
@@ -30,6 +31,14 @@
 #include "packet.h"
 #include "packetdefs.h"
 #include "netmgr.h"
+#include "stringmgr.h"
+#include "geomroutines.h"
+#include "moveobject.h"
+#include "cmoveabstract.h"
+#include "clientglob.h"
+#include "de_smacker.h"
+#include "bindmgr.h"
+#include "soundmgr.h"
 #include "../d3d/renderstruct.h"
 #include "../cdaudio/musicmgr.h"
 
@@ -38,53 +47,16 @@
 // Defined in other files (to headers at integration)
 // ------------------------------------------------------------------ //
 
-// The move state of moveobject.cpp (the 3.x name MoveState). 0x64 bytes:
-// the stack frame of CPhysicsLT::MoveObject (Client 0x404bf4).
-struct MoveState
-{
-	void Setup(WorldBsp *pWorldBsp, CMoveAbstract *pAbstract, LTObject *pObj, DDWORD blockingPriority)
-	{
-		m_pWorldBsp = pWorldBsp;
-		m_pAbstract = pAbstract;
-		m_pObj = pObj;
-		m_BlockingPriority = blockingPriority;
-		m_CustomTestObjects = DNULL;
-		m_nCustomTestObjects = 0;
-	}
+// moveobject.cpp: MoveState, CalcMotion, MoveObject,
+// ChangeObjectDimensions, RotateWorldModel (moveobject.h).
 
-	WorldBsp		*m_pWorldBsp;			// +0x00
-	CMoveAbstract	*m_pAbstract;			// +0x04
-	LTObject		*m_pObj;				// +0x08
-	DDWORD			m_BlockingPriority;		// +0x0c
-	LTObject		**m_CustomTestObjects;	// +0x10 (Client 0x405063 MovePushObjects)
-	DDWORD			m_nCustomTestObjects;	// +0x14
-	DBYTE			m_Unknown_0x18[0x64 - 0x18];
-};
-
-// The flags of MoveObject (the 3.x names; the values are from the calls).
-#define MO_DETACHSTANDING	(1<<0)
-#define MO_MOVESTANDINGONS	(1<<2)
-#define MO_TELEPORT			(1<<3)
-#define MO_GOTHRUWORLD		(1<<4)
-
-// moveobject.cpp. Client 0x436b50: the physics of one frame.
-void CalcMotion(MotionInfo *pInfo);
-// Client 0x437a80.
-void MoveObject(MoveState *pState, DVector newPos, DDWORD flags);
-// Client 0x43a880. The last argument is not known (TRUE here).
-BOOL ChangeObjectDimensions(MoveState *pState, DVector *pNewDims, BOOL bPushObjects, BOOL bUnknown);
-// Client 0x43ad80.
-void RotateWorldModel(MoveState *pState, DRotation *pNewRot);
-
-// impl_common.cpp. Client 0x427570: TRUE if the point is inside the
-// world (the 3.x ic_IsPointInsideWorld).
-BOOL ic_IsPointInsideWorld(Node *pRoot, DVector *pPoint);
+// impl_common.cpp: w_IsPointInsideBSP (de_world.h).
 
 // client_filemgr.cpp. Client 0x404700.
 DStream* cfm_OpenFile(ClientFileMgr *pMgr, FileRef *pFileRef);
 
 // render.cpp. Client 0x441970.
-void r_ProcessAttachment(LTObject *pObj, Attachment *pAttachment);
+LTObject* r_ProcessAttachment(LTObject *pObj, Attachment *pAttachment);
 
 // The render struct (renderstruct.h). Client 0x48c0d8. m_Data3C is
 // the "initialized" flag and m_Data34, m_Data38 are the screen width
@@ -178,30 +150,8 @@ struct InputMgr
 	BOOL			(*IsDeviceEnabled)(char *pDeviceName);					// 0x54
 };
 
-// The sound manager (sound.cpp, the 3.x CSoundMgr). CClientMgr has it at
-// +0x284 (0x644 bytes). The names of the functions are ours.
-class CSoundInstance;
-class CSoundMgr
-{
-public:
-	DRESULT			GetSound3DProviderLists(void* &pList, BOOL bVerify);	// Client 0x45de70
-	DRESULT			InitSound(InitSoundInfo *pSoundInfo);					// Client 0x45d3b0
-	void			KillSound(CSoundInstance *pInstance);					// Client 0x45e850
-	CSoundInstance*	FindSoundInstance(HSOUNDDE hSound, BOOL bClientSound);	// Client 0x45e980
-	void			SetVolume(unsigned short nVolume);						// Client 0x45f1f0
-	DBYTE			GetVolume();											// Client 0x45f340
-	void			SetListener(BOOL bListenerInClient, DVector *pPos, DVector *pUp, DVector *pForward, BOOL bTeleport);	// Client 0x45f920
-	void			PauseSounds();											// Client 0x45fb30
-	void			ResumeSounds();											// Client 0x45fb80
-	DRESULT			SetReverbProperties(ReverbProperties *pReverbProperties);	// Client 0x45fbd0
-	DRESULT			GetReverbProperties(ReverbProperties *pReverbProperties);	// Client 0x45fde0
-
-	DBYTE			m_Unknown_0x0[0x120];
-	DDWORD			m_bValid;				// +0x120
-	DBYTE			m_Unknown_0x124[0x544 - 0x124];
-	DVector			m_ListenerPos;			// +0x544
-	DBYTE			m_Unknown_0x550[0x644 - 0x550];
-};
+// The sound manager (soundmgr.cpp): soundmgr.h. CClientMgr has it at
+// +0x284 (0x644 bytes).
 
 // A provider of the sound manager (the list that
 // CSoundMgr::GetSound3DProviderLists gives; Client 0x408059).
@@ -215,37 +165,7 @@ struct SoundMgrProvider
 	SoundMgrProvider	*m_pNext;			// +0x114
 };
 
-// A sound buffer of the sound manager (Client 0x408411).
-struct SoundBuffer
-{
-	DBYTE			m_Unknown_0x0[0x2c];
-	DDWORD			m_dwDuration;			// +0x2c milliseconds
-};
-
-// A sound instance of the sound manager (Client 0x408411, 0x4084e0).
-class CSoundInstance
-{
-public:
-	virtual void	Unknown00();
-	virtual void	Unknown04();
-	virtual void	Unknown08();
-	virtual void	Unknown0c();
-	virtual void	Unknown10();
-	virtual void	Unknown14();
-	virtual void	Unknown18();
-	virtual void	Unknown1c();
-	virtual void	Unknown20();
-	virtual void	Unknown24();
-	virtual void	Unknown28();
-	virtual void	Unknown2c();
-	virtual void	SetPosition(DVector *pPos, BOOL bForce);	// 0x30
-	virtual void	GetPosition(DVector *pPos);					// 0x34
-
-	DDWORD			m_Unknown_0x4;
-	SoundBuffer		*m_pSoundBuffer;		// +0x08
-	DBYTE			m_Unknown_0xc[0x3c - 0xc];
-	DDWORD			m_dwFlags;				// +0x3c bit 2: done
-};
+// The sound buffers and the sound instances: soundmgr.h.
 
 // The music driver of the client manager (+0x8c8; cdaudio/musicmgr.h).
 // Client 0x40d970 gives it.
@@ -254,66 +174,16 @@ SMusicMgr* GetMusicMgr();
 // The sound manager of the client manager. Client 0x40d960 gives it.
 CSoundMgr* GetSoundMgr();
 
-// The quaternion to a rotation matrix (an inline of the engine:
-// d3d/common_draw.cpp has the same).
-__inline void quat_ConvertToMatrix(float *pQuat, DMatrix *pMat)
-{
-	float s, xs, ys, zs, wx, wy, wz, xx, xy, xz, yy, yz, zz;
-
-	s = 2.0f / (pQuat[0]*pQuat[0] + pQuat[1]*pQuat[1] + pQuat[2]*pQuat[2] + pQuat[3]*pQuat[3]);
-
-	xs = s * pQuat[0];
-	ys = s * pQuat[1];
-	zs = s * pQuat[2];
-
-	wx = xs * pQuat[3];
-	wy = ys * pQuat[3];
-	wz = zs * pQuat[3];
-
-	xx = xs * pQuat[0];
-	xy = ys * pQuat[0];
-	xz = zs * pQuat[0];
-
-	yy = ys * pQuat[1];
-	yz = zs * pQuat[1];
-	zz = zs * pQuat[2];
-
-	pMat->m[0][0] = 1.0f - (yy + zz);
-	pMat->m[0][1] = xy - wz;
-	pMat->m[0][2] = xz + wy;
-
-	pMat->m[1][0] = xy + wz;
-	pMat->m[1][1] = 1.0f - (xx + zz);
-	pMat->m[1][2] = yz - wx;
-
-	pMat->m[2][0] = xz - wy;
-	pMat->m[2][1] = yz + wx;
-	pMat->m[2][2] = 1.0f - (xx + yy);
-
-	pMat->m[0][3] = pMat->m[1][3] = pMat->m[2][3] = pMat->m[3][0] = pMat->m[3][1] = pMat->m[3][2] = 0.0f;
-	pMat->m[3][3] = 1.0f;
-}
+// The quaternion to a rotation matrix: geomroutines.h (an inline of
+// the engine: d3d/common_draw.cpp has the same).
 
 
-// de_smacker.cpp (names ours). Client 0x41c550, 0x41c870, 0x41c8c0,
-// 0x41c8d0.
-BOOL smk_StartVideo(char *pFilename, DDWORD flags);
-void smk_StopVideo();
-BOOL smk_IsVideoPlaying();
-void smk_UpdateVideo();
+// de_smacker.cpp: de_smacker.h.
 
 
-// stringmgr.cpp (names ours). Client 0x460bb0: formats a string of the
-// resource module; 0x460c80: makes an HSTRING of the result; 0x460c70:
+// stringmgr.cpp: stringmgr.h. Client 0x460bb0 formats a string of the
+// resource module; 0x460c80 makes an HSTRING of the result; 0x460c70
 // frees the result.
-void*	str_FormatString(void *hModule, int messageCode, va_list *pMarker, int *pLength);
-HSTRING	str_CreateStringFromFormat(void *pFormatted);
-void	str_FreeFormat(void *pFormatted);
-HSTRING	str_CreateString(char *pString);					// Client 0x460d10
-HSTRING	str_CopyString(HSTRING hString);					// Client 0x460db0
-DBOOL	str_CompareStrings(HSTRING hString1, HSTRING hString2);	// Client 0x460df0
-DBOOL	str_CompareStringsUpper(HSTRING hString1, HSTRING hString2);	// Client 0x460e20
-char*	str_GetStringData(HSTRING hString);					// Client 0x460e50
 
 // The 0x404790 file (SPLIT.md: client_ticks.cpp; the 3.x name).
 // Client 0x404800.
@@ -340,7 +210,7 @@ struct InternalObjectSetup
 };
 
 // clientmgr.cpp (cdecl; names ours). Client 0x40f7a0, 0x40f930.
-DRESULT cm_AddObjectToClientWorld(CClientMgr *pClientMgr, D_WORD objectID, InternalObjectSetup *pSetup, LTObject **ppObject, DBOOL bMove, DBOOL bRotate);
+DRESULT cm_AddObjectToClientWorld(CClientMgr *pClientMgr, D_WORD objectID, InternalObjectSetup *pSetup, LTObject **ppObject, BOOL bMove, BOOL bRotate);
 DRESULT cm_RemoveObject(CClientMgr *pClientMgr, LTObject *pObject);
 
 
@@ -348,12 +218,9 @@ DRESULT cm_RemoveObject(CClientMgr *pClientMgr, LTObject *pObject);
 void		cm_RelinkLight(CClientMgr *pClientMgr, LTObject *pLight);		// Client 0x4025b0
 void		cm_OnModelAnimChange(CClientMgr *pClientMgr, LTObject *pModel);	// Client 0x4025d0
 void		cm_RotateObject(CClientMgr *pClientMgr, LTObject *pObj, DRotation *pRotation);	// Client 0x402830
-void		cm_MoveObject(CClientMgr *pClientMgr, LTObject *pObj, DVector *pPos, DBOOL bForce);	// Client 0x402690
+void		cm_MoveObject(CClientMgr *pClientMgr, LTObject *pObj, DVector *pPos, BOOL bForce);	// Client 0x402690
 
-// animtracker.cpp (the 3.x names). Client 0x401090, 0x401120, 0x4011c0.
-DBOOL		trk_IsStopped(LTAnimTracker *pTracker);
-void		trk_SetCurAnim(LTAnimTracker *pTracker, HMODELANIM hAnim, DBOOL bAllowTransition);
-void		trk_Reset(LTAnimTracker *pTracker);
+// animtracker.cpp: animtracker.h.
 
 // The other files of the ClientDE table (names ours where the file is
 // not written).
@@ -362,7 +229,6 @@ void		dsi_RelinquishRenderModes(RMode *pModes);			// Client 0x420aa0
 DRESULT		dsi_GetRenderMode(RMode *pMode);					// Client 0x420ac0
 DRESULT		dsi_SetRenderMode(RMode *pMode);					// Client 0x420ae0
 DRESULT		dsi_ShutdownRender(DDWORD flags);					// Client 0x420c40
-void		dsi_DebugOut(char *pMsg, ...);						// Client 0x41cb00
 float		ci_GetVarValueFloat(HCONSOLEVAR hVar);				// Client 0x4424f0
 void		ci_StartCounter(struct DCounter_t *pCounter);		// Client 0x427c40
 DDWORD		ci_EndCounter(struct DCounter_t *pCounter);			// Client 0x427c50
@@ -396,7 +262,7 @@ int			cp_Parse(char *pCommand, char **pNewCommandPos, char *argBuffer, char **ar
 DRESULT		ps_SetTexture(LTParticleSystem *pSystem, CClientMgr *pClientMgr, char *pTextureName);	// Client 0x440760
 void		ps_AddParticles(LTParticleSystem *pSystem, DDWORD nParticles, DVector *pMinOffset, DVector *pMaxOffset, DVector *pMinVelocity, DVector *pMaxVelocity, DVector *pMinColor, DVector *pMaxColor, float minLifetime, float maxLifetime);	// Client 0x440860
 void		ps_CalcExtents(LTParticleSystem *pSystem);					// Client 0x440fb0
-DBOOL		pg_Setup(LTPolyGrid *pGrid, DDWORD width, DDWORD height, BOOL bHalfTrianges);	// Client 0x4410f0
+BOOL		pg_Setup(LTPolyGrid *pGrid, DDWORD width, DDWORD height, BOOL bHalfTrianges);	// Client 0x4410f0
 
 // sprite.cpp / spritecontrolimpl.cpp (names ours). Client 0x4554c0,
 // 0x460440.
@@ -845,7 +711,7 @@ DRESULT CLTCommonClient::GetPointStatus(DVector *pPoint)
 	if (!pShell || !pShell->m_pWorld)
 		return DE_NOTINWORLD;
 
-	return ic_IsPointInsideWorld(pShell->m_pWorld->m_pWorldBsp->m_RootNode, pPoint) ? DE_INSIDE : DE_OUTSIDE;
+	return w_IsPointInsideBSP(pShell->m_pWorld->m_pWorldBsp->m_RootNode, pPoint) ? DE_INSIDE : DE_OUTSIDE;
 }
 
 
@@ -1820,7 +1686,7 @@ void ci_SetupClientDE(ClientDE *pClientDE)
 	pClientDE->GetGameTime = ci_GetGameTime;
 	pClientDE->GetGameFrameTime = ci_GetGameFrameTime;
 	pClientDE->CPrint = ci_CPrint;
-	pClientDE->DebugOut = dsi_DebugOut;
+	pClientDE->DebugOut = DebugOut;
 	pClientDE->IsCommandOn = ci_IsCommandOn;
 	pClientDE->RunConsoleString = ci_RunConsoleString;
 	pClientDE->GetClientShell = ci_GetClientShell;
@@ -2595,7 +2461,7 @@ DBOOL ci_IsDone(HSOUNDDE pSoundHandle)
 	{
 		pInstance = GetSoundMgr()->FindSoundInstance(pSoundHandle, TRUE);
 		if (pInstance)
-			return (DBOOL)((pInstance->m_dwFlags >> 2) & 1);
+			return (DBOOL)((pInstance->m_dwSoundInstanceFlags >> 2) & 1);
 	}
 
 	return TRUE;
@@ -2628,13 +2494,13 @@ void ci_SetListener(DBOOL bListenerInClient, DVector *pPos, DRotation *pRot)
 	bTeleport = FALSE;
 	if (pPos)
 	{
-		if (VEC_DISTSQR(*pPos, GetSoundMgr()->m_ListenerPos) > 1024.0f * 1024.0f)
+		if (VEC_DISTSQR(*pPos, GetSoundMgr()->m_vLastListenerPosition) > 1024.0f * 1024.0f)
 			bTeleport = TRUE;
 	}
 
 	if (!bListenerInClient && pRot)
 	{
-		quat_ConvertToMatrix((float*)pRot, &mat);
+		quat_ConvertToMatrix((float*)pRot, mat.m);
 		vUp.x = mat.m[0][1];
 		vUp.y = mat.m[1][1];
 		vUp.z = mat.m[2][1];
@@ -2696,8 +2562,8 @@ HSTRING ci_FormatString(int messageCode, ...)
 
 		if (pFormatted)
 		{
-			hRet = str_CreateStringFromFormat(pFormatted);
-			str_FreeFormat(pFormatted);
+			hRet = str_CreateStringAnsi((char*)pFormatted);
+			str_FreeString(pFormatted);
 			return hRet;
 		}
 	}
@@ -3486,7 +3352,7 @@ DRESULT ci_Get3DCameraPt(HLOCALOBJ hCamera, int sx, int sy, DVector *pOut)
 	yScale = 1.0f / (1.0f / (float)tan(MATH_HALFPI - pCamera->m_yFov * 0.5f));
 	wy = -((((float)sy - ((float)top + halfHeight)) / halfHeight) / yScale);
 
-	quat_ConvertToMatrix((float*)&pCamera->m_Rotation, &mat);
+	quat_ConvertToMatrix((float*)&pCamera->m_Rotation, mat.m);
 	vRight.x = mat.m[0][0];
 	vRight.y = mat.m[1][0];
 	vRight.z = mat.m[2][0];
@@ -3979,7 +3845,7 @@ static DDWORD ci_FindPointContainers(ObjectTreeNode *pNode, DVector *pPoint, HLO
 			vTransformed.y = (pMat->m[1][0]*pPoint->x + pMat->m[1][1]*pPoint->y + pMat->m[1][2]*pPoint->z + pMat->m[1][3]) * w;
 			vTransformed.z = (pMat->m[2][0]*pPoint->x + pMat->m[2][1]*pPoint->y + pMat->m[2][2]*pPoint->z + pMat->m[2][3]) * w;
 
-			if (!ic_IsPointInsideWorld(pContainer->m_pWorldData->m_pWorldBsp->m_RootNode, &vTransformed))
+			if (!w_IsPointInsideBSP(pContainer->m_pWorldData->m_pWorldBsp->m_RootNode, &vTransformed))
 			{
 				pList[nFound] = pObj;
 				nFound++;
@@ -4154,7 +4020,7 @@ int		cr_ClipScaleRects(int srcWidth, int srcHeight, int srcLeft, int srcTop, int
 int		cr_ClipRect(int srcWidth, int srcHeight, int left, int top, int right, int bottom,
 			int destWidth, int destHeight, int destX, int destY, DRect *pSrcOut, CisPoint *pDestOut);
 void	cr_SetupWarp(void *pRightEdges, void *pLeftEdges, DWarpPt *pCoords, int nCoords, int *pMinY, int *pMaxY);
-int		cr_ClipWarpPoly(DWarpPt **ppCoords, int *pnCoords, int left, int top, float right, float bottom);
+int		cr_ClipWarpPoly(DWarpPt **ppCoords, int *pnCoords, float left, float top, float right, float bottom);
 
 // The scan line functions of a warp (names ours). Client 0x42eb50,
 // 0x42ee10, 0x42f0d0.
@@ -4190,24 +4056,20 @@ DRESULT	cr_WarpSolidColor(CisSurface *pDest, CisSurface *pSrc, void *pEdges, voi
 // 0x463870.
 void	cf_SetupFontFunctions(ClientDE *pClientDE);
 
-// The resource module of the client shell (name ours). Client
-// 0x4015a0.
-DRESULT	cres_GetHook(void *hResourceModule, void **pData);
+// The resource module of the client shell: bm_GetInstanceHandle
+// (bindmgr.h).
 
-// The colors of ClientDE (name ours). Client 0x402a70.
-void	ci_DeleteColor(HDECOLOR hColor);
+// The colors of ClientDE (name ours). An empty function: the linker
+// folds it with the other empty functions (Client 0x402a70).
+static void	ci_DeleteColor(HDECOLOR hColor)
+{
+}
 
 // The 2D code of another file (name ours). Client 0x464250.
 void	cf_Term();
 
-extern HWND				g_hMainWnd;			// Client 0x489d64 (name ours)
-extern CClientMgr		*g_pClientMgrWin;	// Client 0x489d74 (client.cpp)
-
-// A bank of 12-byte records (the user is not known; name ours).
-struct Unknown12
-{
-	DDWORD		m_Data[3];
-};
+// g_hMainWnd (Client 0x489d64) and g_pClientMgrWin (Client 0x489d74):
+// fields of g_ClientGlob (clientglob.h, CLIENTGLOB_COMPAT_NAMES).
 
 
 // The surface record. 0x28 bytes: sb_Init(&g_SurfaceBank, 0x28, 10)
@@ -5276,7 +5138,7 @@ DRESULT cis_WarpSurfaceToSurface(CisSurface *pDest, CisSurface *pSrc, DWarpPt *p
 		pCoords[i].source_y = DCLAMP(pCoords[i].source_y, 0.0f, (float)(pSrc->m_Height - 1));
 	}
 
-	if (!cr_ClipWarpPoly(&pCoords, &nCoords, 0, 0, (float)(pDest->m_Width - 1), (float)(pDest->m_Height - 1)))
+	if (!cr_ClipWarpPoly(&pCoords, &nCoords, 0.0f, 0.0f, (float)(pDest->m_Width - 1), (float)(pDest->m_Height - 1)))
 		return DE_OK;
 
 	cr_SetupWarp(rightEdges, leftEdges, pCoords, nCoords, &minY, &maxY);
@@ -5476,7 +5338,7 @@ DRESULT ci_GetEngineHook(char *pName, void **pData)
 	}
 
 	if (stricmp(pName, "cres_hinstance") == 0)
-		return cres_GetHook(g_pClientMgrWin->m_hClientResourceModule, pData);
+		return bm_GetInstanceHandle(g_pClientMgrWin->m_hClientResourceModule, pData);
 
 	return DE_ERROR;
 }
@@ -5625,11 +5487,15 @@ BOOL cis_Restore(CisSurface *pSurface)
 }
 
 
-// The renderer stops. Client 0x40d7d0.
-void cis_RendererGoingAway()
+// The renderer stops. Client 0x40d7d0. Returns the result of the
+// backup (r_TermRender, Client 0x44293c, tests eax).
+BOOL cis_RendererGoingAway()
 {
-	cis_BackupAll();
+	BOOL bRet;
+
+	bRet = cis_BackupAll();
 	g_pCisRender = DNULL;
+	return bRet;
 }
 
 
@@ -5699,8 +5565,11 @@ DDWORD cis_GetMemoryUsage()
 }
 
 
-// Client 0x48a878. The initializer is Client 0x40d910.
-ObjectBank<Unknown12> g_Unknown12Bank(0x40, 0x400);
+// The DLink bank of the server part (the 3.x g_DLinkBank; interlink.cpp,
+// fullintersectline.cpp, s_object.cpp use it). Client 0x48a878: its
+// static initializer (Client 0x40d910) is the last one of this file.
+// server.dll has it in servermgr.cpp.
+ObjectBank<DLink> g_DLinkBank(0x40, 0x400);
 
 
 // Client 0x40d960.

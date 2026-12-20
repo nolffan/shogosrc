@@ -72,11 +72,9 @@
 	extern DDWORD g_EngineStartMS;
 
 
-	// Other files give these fields their own extern names now (names
-	// ours: dsys_interface.cpp, clientde_impl.cpp, console.cpp,
-	// _linkstubs.cpp). At integration, remove those externs, define
-	// CLIENTGLOB_COMPAT_NAMES and include this header: these macros give
-	// the same names.
+	// The names of the fields that dsys_interface.cpp, clientde_impl.cpp
+	// and console.cpp use (names ours). Define CLIENTGLOB_COMPAT_NAMES
+	// and include this header to use them.
 	#ifdef CLIENTGLOB_COMPAT_NAMES
 		#define g_bProcessWindowMessages	(g_ClientGlob.m_bProcessWindowMessages)
 		#define g_MemoryJmp					(g_ClientGlob.m_MemoryJmp)

@@ -16,19 +16,22 @@
 //------------------------------------------------------------------
 
 // Includes....
+#define CLIENTGLOB_COMPAT_NAMES
 #include "bdefs.h"
 #include "console.h"
 #include "clientmgr.h"
 #include "client_de.h"
 #include "../d3d/renderstruct.h"
 #include "GoodLinkList.h"
+#include "load_pcx.h"
+#include "clientglob.h"
 
 
 // Defined in other files (to headers at integration)
 
-	// The client manager that client.cpp keeps (name ours). Its
-	// m_pClientDE draws the console background.
-	extern CClientMgr *g_pClientMgrWin;							// Client 0x489d74 (client.cpp)
+	// g_pClientMgrWin (Client 0x489d74): the client manager of
+	// g_ClientGlob (clientglob.h). Its m_pClientDE draws the console
+	// background.
 
 	// The console variable TraceConsole (3.x: g_CV_TraceConsole).
 	extern int g_CV_TraceConsole;								// Client 0x48b1f4
@@ -40,23 +43,13 @@
 	DStream* streamsim_Open(char *pFilename, char *pMode);		// Client 0x460500
 	DStream* streamsim_MemStream();								// Client 0x460720
 
-	// A PCX image (load_pcx.cpp). The fields that the console uses.
-	struct PcxImage
-	{
-		DDWORD	m_Width;			// +0x00
-		DDWORD	m_Height;			// +0x04
-		DDWORD	m_Pitch;			// +0x08 bytes per line
-		DBYTE	m_Palette[0x300];	// +0x0c
-		DBYTE	m_Data[1];			// +0x30c (Client 0x415a5a)
-	};
+	// load_pcx.cpp: load_pcx.h.
 
-	PcxImage*	pcx_Load(DStream *pStream);						// Client 0x433640 (load_pcx.cpp)
-	void		pcx_Free(PcxImage *pImage);						// Client 0x4337c0 (load_pcx.cpp)
-
-	// Makes a surface from a PCX image (clientde_impl.cpp; name ours).
-	HSURFACE	cis_CreateSurfaceFromPcx(PcxImage *pImage);		// Client 0x40ad80
+	// Makes a surface from a bitmap (clientde_impl.cpp; name ours).
+	struct CisSurface;
+	CisSurface*	cis_CreateSurfaceFromBitmap(LoadedBitmap *pBitmap);	// Client 0x40ad80
 	// ClientDE::DeleteSurface (clientde_impl.cpp).
-	DRESULT		cis_DeleteSurface(HSURFACE hSurface);			// Client 0x40aff0
+	DRESULT		ci_DeleteSurface(HSURFACE hSurface);			// Client 0x40aff0
 
 
 // The number of characters in the console font.
@@ -455,7 +448,7 @@ static void con_InitTextLines(CConsole *pConsole)
 DRESULT con_LoadBackground()
 {
 	DStream *pStream;
-	PcxImage *pPcx;
+	LoadedBitmap *pPcx;
 	DRESULT dResult;
 
 	con_FreeBackground(&g_Console);
@@ -464,11 +457,11 @@ DRESULT con_LoadBackground()
 	pStream = streamsim_Open("console.pcx", "rb");
 	if(pStream)
 	{
-		pPcx = pcx_Load(pStream);
+		pPcx = pcx_Create(pStream);
 		if(pPcx)
 		{
-			g_Console.m_hBackground = cis_CreateSurfaceFromPcx(pPcx);
-			pcx_Free(pPcx);
+			g_Console.m_hBackground = (HSURFACE)cis_CreateSurfaceFromBitmap(pPcx);
+			pcx_Destroy(pPcx);
 			dResult = DE_OK;
 		}
 
@@ -484,7 +477,7 @@ static void con_FreeBackground(CConsole *pConsole)
 {
 	if(pConsole->m_hBackground)
 	{
-		cis_DeleteSurface(pConsole->m_hBackground);
+		ci_DeleteSurface(pConsole->m_hBackground);
 		pConsole->m_hBackground = NULL;
 	}
 }
@@ -538,7 +531,7 @@ static BOOL con_InitFont(CConsole *pConsole)
 	HGLOBAL hGlobal;
 	void *pData;
 	DStream *pStream;
-	PcxImage *pPcx;
+	LoadedBitmap *pPcx;
 	HDC hDC;
 	BOOL bRet;
 	DDWORD charWidth, charHeight, i, offset, xChar, yChar, y, x;
@@ -574,7 +567,7 @@ static BOOL con_InitFont(CConsole *pConsole)
 	pStream->SeekTo(0);
 
 	bRet = FALSE;
-	pPcx = pcx_Load(pStream);
+	pPcx = pcx_Create(pStream);
 	if(pPcx)
 	{
 		hDC = GetDC(pConsole->m_hWnd);
@@ -630,7 +623,7 @@ static BOOL con_InitFont(CConsole *pConsole)
 			ReleaseDC(pConsole->m_hWnd, hDC);
 		}
 
-		pcx_Free(pPcx);
+		pcx_Destroy(pPcx);
 	}
 
 	pStream->Release();

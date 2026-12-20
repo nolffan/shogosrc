@@ -24,6 +24,7 @@
 // Includes....
 #include "bdefs.h"
 #include <mbstring.h>
+#include "stringmgr.h"
 
 
 // Defined in other files (to headers at integration)
@@ -33,9 +34,6 @@ extern long	g_bDebugStrings;	// Client 0x48b248, server 0x1004de50 (engine_vars.
 // ----------------------------------------------------------------------- //
 // Structures.
 // ----------------------------------------------------------------------- //
-
-// The function that str_ShowAllStringsAllocated calls for each string.
-typedef void (*StringShowFn)(char *pString, void *pUser);
 
 // A string. 0x18 bytes and the characters (Client 0x460cb4 allocates
 // the length + 0x17).

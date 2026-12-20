@@ -25,8 +25,7 @@
 
 // Defined in other files (to headers at integration)
 
-	// debugging.cpp. Client 0x41cb00, server 0x100088bb (name ours).
-	void	DebugOut(char *pMsg, ...);
+	// debugging.cpp: DebugOut (bdefs.h).
 
 
 // ------------------------------------------------------------------ //
@@ -40,13 +39,13 @@ GUID g_DPSPGuid_TCPIP	= {0x36e95ee0, 0x8577, 0x11cf, {0x96, 0xc, 0x0, 0x80, 0xc7
 GUID g_DPSPGuid_Modem	= {0x44eaa760, 0xcb68, 0x11cf, {0x9c, 0x4e, 0x0, 0xa0, 0xc9, 0x5, 0x42, 0x5e}};
 GUID g_DPSPGuid_Serial	= {0x0f1d6860, 0x88d9, 0x11cf, {0x9c, 0x4e, 0x0, 0xa0, 0xc9, 0x5, 0x42, 0x5e}};
 
-// The interface GUIDs. In the retail images they are in .rdata
-// (Client 0x47cb10, 0x47cbf0, 0x47ccc0, 0x47d720): library data
-// (dxguid.lib, uuid.lib). The projects do not link those libraries,
-// thus they are defined here.
-extern "C" const GUID IID_IDirectPlay3A			= {0x133efe41, 0x32dc, 0x11d0, {0x9c, 0xfb, 0x0, 0xa0, 0xc9, 0xa, 0x43, 0xcb}};
-extern "C" const GUID IID_IDirectPlayLobby3A	= {0x2db72491, 0x652c, 0x11d1, {0xa7, 0xa8, 0x0, 0x0, 0xf8, 0x3, 0xab, 0xfc}};
-extern "C" const GUID DPAID_INet				= {0xc4a54da0, 0xe0af, 0x11cf, {0x9c, 0x4e, 0x0, 0xa0, 0xc9, 0x5, 0x42, 0x5e}};
+// The interface GUIDs IID_IDirectPlay3A, IID_IDirectPlayLobby3A and
+// DPAID_INet come from dxguid.lib (Client.dsp and server.dsp link it).
+// In the retail images they are library data in .rdata (Client
+// 0x47cb10, 0x47cbf0, 0x47ccc0; server 0x100435c8 and on).
+//
+// The null GUID is also in .rdata (Client 0x47d720; uuid.lib has
+// GUID_NULL). The projects do not link uuid.lib, thus it is here.
 static const GUID s_NullGuid					= {0, 0, 0, {0, 0, 0, 0, 0, 0, 0, 0}};
 
 

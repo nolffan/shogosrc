@@ -469,4 +469,10 @@
 	typedef char __check_CNetMgr[(sizeof(CNetMgr) == 0xd4) ? 1 : -1];
 
 
+	// The checksum of a packet: the sum of its words, then of its last
+	// byte. netmgr.cpp: Client 0x43bec0, server 0x10018251 (name ours;
+	// game_serialize.cpp also calls it).
+	D_WORD	net_Checksum(DBYTE *pData, D_WORD len);
+
+
 #endif  // __NETMGR_H__

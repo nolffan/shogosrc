@@ -26,12 +26,14 @@
 #include "common_de.h"
 #include "physics_lt.h"
 #include "matrix_ops.h"
+#include "geomroutines.h"
 #include "de_objects.h"
 #include "de_world.h"
 #include "packet.h"
 #include "counter.h"
 #include "model.h"
 #include "filemgr.h"
+#include "stringmgr.h"
 
 
 // ------------------------------------------------------------------ //
@@ -41,10 +43,8 @@
 // The transform of a position, a rotation and a scale (the 3.x name,
 // geomroutines.cpp). Client 0x425f00, server 0x1000e210 (the file
 // before this one).
-void gr_SetupTransformation(DVector *pPos, DRotation *pRot, DVector *pScale, DMatrix *pMat);
 
 // stringmgr.cpp (name ours). Client 0x460dc0, server 0x100295a0.
-void str_DeleteString(HSTRING hString);
 
 // objectmgr.cpp (names ours). Server 0x1001abb3: TRUE if the node is in
 // the hidden node list, and its position in the list. Server 0x1001ab95:
@@ -79,13 +79,8 @@ public:
 };
 
 
-// The table of quat_ConvertFromMatrix. Client 0x483268, server
-// 0x10047798.
-#define QX	0
-#define QY	1
-#define QZ	2
-#define QW	3
-static int g_QNext[3] = {QY, QZ, QX};
+// The table of quat_ConvertFromMatrix (Client 0x483268, server
+// 0x10047798): g_QNext in geomroutines.h.
 
 
 // Three angles (pitch, yaw, roll) as one object (name ours). The
@@ -117,92 +112,9 @@ DRESULT ic_SetupEuler(DRotation *pRotation, float pitch, float yaw, float roll);
 // Inline helpers.
 // ------------------------------------------------------------------ //
 
+// quat_ConvertToMatrix and quat_ConvertFromMatrix: geomroutines.h.
 // Client.exe expands these. Server.dll has its copies after their first
 // user.
-
-// The matrix of a rotation (the 3.x name). Server 0x100084dc (the copy
-// of de_objects.cpp).
-inline void quat_ConvertToMatrix(DRotation *pRot, DMatrix *pMat)
-{
-	float s, xs, ys, zs, wx, wy, wz, xx, xy, xz, yy, yz, zz;
-	float *pQuat = (float*)pRot;
-
-	s = 2.0f / (pQuat[0]*pQuat[0] + pQuat[1]*pQuat[1] + pQuat[2]*pQuat[2] + pQuat[3]*pQuat[3]);
-
-	xs = pQuat[0] * s;
-	ys = pQuat[1] * s;
-	zs = pQuat[2] * s;
-
-	wx = pQuat[3] * xs;
-	wy = pQuat[3] * ys;
-	wz = pQuat[3] * zs;
-
-	xx = pQuat[0] * xs;
-	xy = pQuat[0] * ys;
-	xz = pQuat[0] * zs;
-
-	yy = pQuat[1] * ys;
-	yz = pQuat[1] * zs;
-	zz = pQuat[2] * zs;
-
-	pMat->m[0][0] = 1.0f - (yy + zz);
-	pMat->m[0][1] = xy - wz;
-	pMat->m[0][2] = xz + wy;
-
-	pMat->m[1][0] = xy + wz;
-	pMat->m[1][1] = 1.0f - (xx + zz);
-	pMat->m[1][2] = yz - wx;
-
-	pMat->m[2][0] = xz - wy;
-	pMat->m[2][1] = yz + wx;
-	pMat->m[2][2] = 1.0f - (xx + yy);
-
-	pMat->m[0][3] = pMat->m[1][3] = pMat->m[2][3] = pMat->m[3][0] = pMat->m[3][1] = pMat->m[3][2] = 0.0f;
-	pMat->m[3][3] = 1.0f;
-}
-
-
-// The rotation of a matrix (the SDK's ltquatbase.cpp). Server 0x1000f54f,
-// Client 0x4282d0.
-inline void quat_ConvertFromMatrix(float *pQuat, float mat[4][4])
-{
-	float diag, s;
-	int i, j, k;
-
-	diag = mat[0][0] + mat[1][1] + mat[2][2] + 1.0f;
-
-	if (diag < 0.00001f)
-	{
-		i = QX;
-		if (mat[QY][QY] > mat[QX][QX])
-			i = QY;
-		if (mat[QZ][QZ] > mat[i][i])
-			i = QZ;
-
-		j = g_QNext[i];
-		k = g_QNext[j];
-
-		s = (float)sqrt(mat[i][i] - (mat[j][j] + mat[k][k]) + 1.0f);
-
-		pQuat[i] = s * 0.5f;
-		s = 0.5f / s;
-		pQuat[QW] = (mat[k][j] - mat[j][k]) * s;
-		pQuat[j] = (mat[j][i] + mat[i][j]) * s;
-		pQuat[k] = (mat[k][i] + mat[i][k]) * s;
-		return;
-	}
-	else
-	{
-		s = (float)sqrt(diag);
-	}
-
-	pQuat[3] = s * 0.5f;
-	s = 0.5f / s;
-
-	pQuat[0] = (mat[2][1] - mat[1][2]) * s;
-	pQuat[1] = (mat[0][2] - mat[2][0]) * s;
-	pQuat[2] = (mat[1][0] - mat[0][1]) * s;
-}
 
 
 // The three vectors of a rotation (the 3.x name). Server 0x1000ea5e.
@@ -210,7 +122,7 @@ inline void gr_GetRotationVectors(DRotation *pRot, DVector *pRight, DVector *pUp
 {
 	DMatrix mat;
 
-	quat_ConvertToMatrix(pRot, &mat);
+	quat_ConvertToMatrix((float*)pRot, mat.m);
 
 	pRight->x = mat.m[0][0];
 	pRight->y = mat.m[1][0];
@@ -839,7 +751,7 @@ void ci_RotateAroundAxis(DRotation *pRotation, DVector *pAxis, float amount)
 	IC_Matrix rot;
 	DMatrix temp;
 
-	quat_ConvertToMatrix(pRotation, &mat);
+	quat_ConvertToMatrix((float*)pRotation, mat.m);
 	rot.SetupRot(*pAxis, amount);
 	rot.Mul(&mat, &temp);
 	mat = temp;
@@ -1224,7 +1136,7 @@ void ic_CompressRotation(DRotation *pRot, CompRot *pCompRot)
 	DVector realUp;
 	float dot;
 
-	quat_ConvertToMatrix(pRot, &mat);
+	quat_ConvertToMatrix((float*)pRot, mat.m);
 	realUp.x = mat.m[0][1];
 	realUp.y = mat.m[1][1];
 	realUp.z = mat.m[2][1];
@@ -1373,7 +1285,7 @@ void ic_WriteYRotation(CPacket *pPacket, DRotation *pRot)
 	DVector right, up, forward;
 	char angle;
 
-	quat_ConvertToMatrix(pRot, &mat);
+	quat_ConvertToMatrix((float*)pRot, mat.m);
 	Mat_GetBasisVectors(&mat, &right, &up, &forward);
 
 	angle = (char)((float)atan2(forward.x, forward.z) * (127.0f / MATH_PI));
