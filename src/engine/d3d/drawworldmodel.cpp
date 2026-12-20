@@ -254,10 +254,10 @@ int		ClipFar(void *pUnused, ClipVert **ppVerts, int *pnVerts, ClipVert **ppOut);
 #define MAX_WMPOLY_VERTS	40
 
 
-// Globals... (.bss is in the reverse order of definition)
+// Globals... (static: .bss is in the order of definition)
 
-DLink	g_TranslucentWorldModels;		// 0x100477bc
-DLink	g_WorldModels;					// 0x100477b0
+static DLink	g_WorldModels;					// 0x100477b0
+static DLink	g_TranslucentWorldModels;		// 0x100477bc
 
 
 // Functions...
@@ -293,8 +293,8 @@ void d3d_GetPolyVertices(WorldPoly *pPoly, SPolyVertex **ppVerts, DWORD *pnVerts
 
 void d3d_WorldModelPreFrame()
 {
-	dl_TieOff(&g_TranslucentWorldModels);
 	dl_TieOff(&g_WorldModels);
+	dl_TieOff(&g_TranslucentWorldModels);
 }
 
 
