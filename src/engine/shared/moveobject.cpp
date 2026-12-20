@@ -396,8 +396,9 @@ static void SetupWorldModelDims(LTObject *pObj, DMatrix *pTransform)
 	int i;
 
 	pWorldModel = (WorldModelInstance*)pObj;
-	VEC_SUB(pObj->m_Dims, pWorldModel->m_pWorldData->m_pOriginalBsp->m_MaxBox,
-		pWorldModel->m_pWorldData->m_pOriginalBsp->m_MinBox);
+	pObj->m_Dims[0] = pWorldModel->m_pWorldData->m_pOriginalBsp->m_MaxBox.x - pWorldModel->m_pWorldData->m_pOriginalBsp->m_MinBox.x;
+	pObj->m_Dims[1] = pWorldModel->m_pWorldData->m_pOriginalBsp->m_MaxBox.y - pWorldModel->m_pWorldData->m_pOriginalBsp->m_MinBox.y;
+	pObj->m_Dims[2] = pWorldModel->m_pWorldData->m_pOriginalBsp->m_MaxBox.z - pWorldModel->m_pWorldData->m_pOriginalBsp->m_MinBox.z;
 	VEC_MULSCALAR(pObj->m_Dims, pObj->m_Dims, 0.5f);
 
 	pPos = &pObj->m_Pos;
