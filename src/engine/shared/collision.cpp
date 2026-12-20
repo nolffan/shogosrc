@@ -53,8 +53,7 @@
 		DDWORD	*m_pNum;
 	};
 
-	// impl_common.cpp (names ours).
-	DDWORD	w_GetSphereStatus(Node *pRoot, DVector *pCenter, float radius);	// Client 0x4274c0, server 0x1000f1b1
+	// impl_common.cpp: w_GetSphereStatus (de_world.h).
 
 	// lasm.cpp. The segment tests of the point physics (the d3d.ren copy
 	// of i_IntersectLine is d3d/intersect_line.cpp).

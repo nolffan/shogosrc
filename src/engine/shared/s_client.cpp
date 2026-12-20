@@ -36,6 +36,9 @@
 #include "dhashtable.h"
 #include "soundtrack.h"
 #include "counter.h"
+#include "visit_pvs.h"
+#include "ftserv.h"
+#include "model.h"
 #ifdef LT_CLIENT_BUILD
 	#include "clientshell.h"	// g_pServerMainWorld.
 #endif
@@ -103,29 +106,7 @@ DRESULT	sm_DemoRemoveClient(CServerMgr *pServerMgr, Client *pClient);		// Client
 DStream*	sfm_OpenFile(ServerFileMgr *pMgr, char *pFilename);				// Client 0x44b0f0, server 0x10020310
 void		sfm_CloseFile(ServerFileMgr *pMgr, DStream *pStream);			// Client 0x44b1b0, server 0x100203ac
 
-// filetransfer.cpp: the file transfer server (the 3.x names).
-struct FTServ;
-typedef DStream* (*FTOpenFn)(FTServ *hServ, char *pFilename);
-typedef void (*FTCloseFn)(FTServ *hServ, DStream *pStream);
-typedef int (*FTCantOpenFileFn)(FTServ *hServ, char *pFilename);
-struct FTSInitStruct
-{
-	FTOpenFn			m_OpenFn;			// +0x00
-	FTCloseFn			m_CloseFn;			// +0x04
-	FTCantOpenFileFn	m_CantOpenFileFn;	// +0x08
-	CNetMgr				*m_pNetMgr;			// +0x0c
-	CBaseConn			*m_ConnID;			// +0x10
-};
-#define FTSFLAG_LOCAL	4
-FTServ*	fts_Init(FTSInitStruct *pStruct, DDWORD flags);			// Client 0x422c30, server 0x1000ae2d
-void	fts_Term(FTServ *hServ);								// Client 0x4224a0, server 0x1000aede
-void*	fts_GetUserData(FTServ *hServ);							// Client 0x4224e0, server 0x1000af2b
-void	fts_SetUserData(FTServ *hServ, void *pUser);			// server 0x1000af3a
-DDWORD	fts_GetNumNeededFiles(FTServ *hServ);					// Client 0x422500, server 0x1000af4a
-DDWORD	fts_GetNumTotalFiles(FTServ *hServ);					// Client 0x422510, server 0x1000af59
-int		fts_AddFile(FTServ *hServ, char *pFilename, DDWORD fileSize, DDWORD fileID, D_WORD flags);	// server 0x1000af68
-void	fts_FlushAddedFiles(FTServ *hServ);						// server 0x1000b07c
-void	fts_Update(FTServ *hServ, float timeDelta);				// Client 0x422a50, server 0x1000b2e5
+// filetransfer.cpp: the file transfer server: ftserv.h.
 
 // stringmgr.cpp's range: a DStream on a file (the 3.x name).
 DStream*	streamsim_Open(char *pFilename, char *pMode);		// Client 0x460500, server 0x10029015
@@ -139,10 +120,7 @@ void	ic_WriteCompPosition(CPacket *pPacket, DVector *pPos, MainWorld *pWorld);	/
 void	ic_WriteCompRotation(CPacket *pPacket, DRotation *pRot);			// server 0x10010095
 void	ic_WriteYRotation(CPacket *pPacket, DRotation *pRot);				// server 0x1001039f
 
-// model.cpp: the animations of a model (0x74 bytes each, at Model+0xf4;
-// serverde_impl.cpp's macro).
-#define MODEL_ANIMS(pModel)			(*(DBYTE**)((DBYTE*)(pModel) + 0xf4))
-#define MODELANIM_SIZE				0x74
+// model.cpp: the animations of a model: model.h.
 
 // The packet measure and the packet compression (names ours; the
 // code before netmgr.h's CRateTracker, server 0x1001affc..0x1001b20c).
@@ -163,37 +141,8 @@ BOOL	ct_CompressPacket(CCompressTable *pTable, CPacket *pPacket);	// Client 0x44
 // servermgr.cpp: the leaf of a point and the visit of the PVS (P10's
 // declarations).
 Leaf*	FindLeaf(Node *pRoot, DVector *pPos);	// this file
-typedef void (*VisitObjectFn)(LTObject *pObject, void *pUser);
-typedef void (*VisitListFn)(DLink *pListHead, LTObject ***pppList, DDWORD *pCount);
-typedef int (*VisitFilterFn)(LTObject *pObject);
-void		vis_DefaultObjectFn(LTObject *pObject, void *pUser);	// server 0x1001d6f4 (an empty function)
-void		vis_AddObjects(DLink *pListHead, LTObject ***pppList, DDWORD *pCount);	// server 0x1002b55a
-int			vis_DefaultFilter(LTObject *pObject);				// server 0x10028b14 (returns 1)
-struct VisitPVSRequest
-{
-	// Inline: server.dll calls the copy at 0x1001cebe (this file).
-	VisitPVSRequest()
-	{
-		m_pLeaf = DNULL;
-		m_pWorldBsp = DNULL;
-		m_ObjectCB = vis_DefaultObjectFn;
-		m_ObjectCB2 = vis_DefaultObjectFn;
-		m_ListCB = vis_AddObjects;
-		m_FilterFn = vis_DefaultFilter;
-		m_pUser = DNULL;
-	}
-
-	Leaf			*m_pLeaf;		// +0x00
-	WorldBsp		*m_pWorldBsp;	// +0x04
-	VisitObjectFn	m_ObjectCB;		// +0x08
-	VisitObjectFn	m_ObjectCB2;	// +0x0c
-	VisitListFn		m_ListCB;		// +0x10
-	VisitFilterFn	m_FilterFn;		// +0x14
-	void			*m_pUser;		// +0x18
-	D_WORD			m_FrameCode;	// +0x1c
-};
 DRESULT	sm_IterateVisList(CServerMgr *pServerMgr, VisitPVSRequest *pRequest);	// Client 0x454fb0, server 0x1002820b
-extern VisitPVSRequest *g_pVisitRequest;		// server 0x1004e5a8
+// VisitPVSRequest: visit_pvs.h.
 
 // A portal of the world (servermgr.cpp's declaration).
 struct WorldPortal
@@ -1373,7 +1322,7 @@ void sm_WriteUnguaranteedInfo(UpdateInfo *pInfo, LTObject *pObject, ObjInfo *pOb
 	if (flags & UUF_ANIMINFO)
 	{
 		pTracker = &((ModelInstance*)pObject)->m_AnimTracker;
-		animInfo = (DBYTE)(((DBYTE*)pTracker->m_Unknown_0x30 - MODEL_ANIMS(pTracker->m_pModel)) / MODELANIM_SIZE);
+		animInfo = (DBYTE)(((DBYTE*)pTracker->m_Unknown_0x30 - (DBYTE*)pTracker->m_pModel->m_Anims) / (int)sizeof(ModelAnim));
 		if (pTracker->m_Flags & AT_LOOPING)
 			animInfo |= 0x80;
 

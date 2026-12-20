@@ -31,8 +31,7 @@
 
 // Defined in other files (to headers at integration)
 
-	// c_unknown.cpp: the object of an object ID (name ours).
-	LTObject*	cm_FindObject(CClientMgr *pClientMgr, D_WORD objectID);	// Client 0x402440
+	// c_util.cpp: cm_FindObject (clientmgr.h).
 
 	// stringmgr.cpp: formats string messageCode of the resource
 	// module (names from smoveabstract.cpp).

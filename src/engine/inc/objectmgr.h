@@ -68,5 +68,12 @@
 	// it; at 0 it sets it to 1 and clears the code of all objects.
 	extern unsigned short g_CurFrameCode;		// name ours
 
+	// The attachments (names ours). om_CreateAttachment attaches the
+	// object childID to pParent. Client 0x43fa60, server 0x1001abe2;
+	// Client 0x43fb20, server 0x1001ac75.
+	DRESULT om_CreateAttachment(ObjectMgr *pMgr, LTObject *pParent, D_WORD childID, DDWORD iSocket,
+		DVector *pOffset, DRotation *pRotOffset, Attachment **ppAttachment);
+	DRESULT om_RemoveAttachment(ObjectMgr *pMgr, LTObject *pParent, Attachment *pAttachment);
+
 
 #endif  // __OBJECTMGR_H__

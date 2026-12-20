@@ -429,8 +429,9 @@ int df_GetFileInfo(HLTFileTree hTree, char *pName, LTFindInfo *pInfo)
 }
 
 
-// Client 0x417fb0, server 0x10005400.
-int df_GetFullFilename(HLTFileTree hTree, char *pName, char *pOutName)
+// Client 0x417fb0, server 0x10005400. The callers give the size of
+// pOutName too; the function does not use it.
+int df_GetFullFilename(HLTFileTree hTree, char *pName, char *pOutName, int maxLen)
 {
 	FileTree *pTree;
 

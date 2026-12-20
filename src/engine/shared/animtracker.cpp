@@ -21,6 +21,7 @@
 // Includes....
 #include "bdefs.h"
 #include "de_objects.h"
+#include "model.h"
 
 
 // Defined in other files (to headers at integration)
@@ -31,51 +32,8 @@
 	extern long g_CV_ModelTransitionMS;
 
 
-// ------------------------------------------------------------------ //
-// The parts of the model that the tracker uses (model.cpp has the
-// full structures).
-// ------------------------------------------------------------------ //
-
-// The key types (AnimKeyFrame::m_KeyType).
-#define KEYTYPE_POSITION	0
-#define KEYTYPE_CALLBACK	1
-
-// 0x2c bytes (the stride: Client 0x4012db, server 0x10001232).
-struct AnimKeyFrame
-{
-	DDWORD				m_Time;				// +0x00 in ms
-	DBYTE				m_Unknown_0x04[0x18];	// +0x04 not used here
-	char				*m_pString;			// +0x1c (Client 0x4013bc)
-	DBYTE				m_KeyType;			// +0x20 (Client 0x401396)
-	DBYTE				m_Unknown_0x21[3];	// +0x21
-	StringKeyCallback	m_pCallback;		// +0x24 (Client 0x4013a7)
-	DDWORD				m_Unknown_0x28;		// +0x28 not used here
-};
-
-typedef char __check_AnimKeyFrame[(sizeof(AnimKeyFrame) == 0x2c) ? 1 : -1];
-
-// 0x74 bytes (the stride: Client 0x401033, server 0x1000102b).
-struct ModelAnim
-{
-	DBYTE				m_Unknown_0x00[0x34];	// +0x00 not used here
-	AnimKeyFrame		*m_KeyFrames;		// +0x34 (Client 0x401049)
-	DDWORD				m_nKeyFrames;		// +0x38 (Client 0x4010a1)
-	DBYTE				m_Unknown_0x3c[0x74 - 0x3c];	// +0x3c not used here
-};
-
-typedef char __check_ModelAnim[(sizeof(ModelAnim) == 0x74) ? 1 : -1];
-
-class Model
-{
-public:
-	DBYTE				m_Unknown_0x00[0xf4];	// +0x00 not used here
-	ModelAnim			*m_Anims;			// +0xf4 (Client 0x40102d)
-	DDWORD				m_nAnims;			// +0xf8 (Client 0x401021)
-};
-
-
-// The flags are a D_WORD (de_objects.h keeps the byte name).
-#define TRK_FLAGS(pTracker)		(*(D_WORD*)&(pTracker)->m_Flags)
+// The model structures: model.h. The tracker flags are a D_WORD
+// (LTAnimTracker::m_wFlags).
 
 
 // ------------------------------------------------------------------ //
@@ -119,11 +77,11 @@ void trk_Init(LTAnimTracker *pTracker, Model *pModel, DDWORD iAnim)
 
 		pTracker->m_Prev.m_pAnim = pTracker->m_Cur.m_pAnim = &pModel->m_Anims[iAnim];
 		pTracker->m_Prev.m_pFrame = pTracker->m_Cur.m_pFrame = pTracker->m_Cur.m_pAnim->m_KeyFrames;
-		TRK_FLAGS(pTracker) |= AT_PLAYING;
+		pTracker->m_wFlags |= AT_PLAYING;
 		pTracker->m_InterpolationMS = NOT_INTERPOLATING;
 	}
 
-	TRK_FLAGS(pTracker) |= AT_LOOPING;
+	pTracker->m_wFlags |= AT_LOOPING;
 }
 
 

@@ -19,6 +19,7 @@
 #include "clientshell.h"
 #include "clientshell_de.h"
 #include "demomgr.h"
+#include "input.h"
 
 
 // Defined in other files (to headers at integration)
@@ -37,17 +38,7 @@
 	BOOL		dsi_IsConsoleUp();
 	void		dsi_SetConsoleUp(BOOL bUp);
 
-	// input.cpp: the table of functions of the input manager (the first
-	// part; consolecommands.cpp has all of it).
-	struct InputMgr
-	{
-		DBOOL	(*Init)(InputMgr *pMgr, ConsoleState *pState);		// +0x00
-		void	(*Term)(InputMgr *pMgr);							// +0x04
-		DBOOL	(*IsInitted)(InputMgr *pMgr);						// +0x08
-		void	(*ListDevices)(InputMgr *pMgr);						// +0x0c
-		long	(*PlayJoystickEffect)(InputMgr *pMgr, char *pEffectName, float x, float y);	// +0x10
-		void	(*ReadInput)(InputMgr *pMgr, DBYTE *pActionsOn, float axisOffsets[3]);	// +0x14
-	};
+	// InputMgr: input.h.
 
 
 // ------------------------------------------------------------------ //

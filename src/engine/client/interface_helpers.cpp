@@ -24,39 +24,13 @@
 
 // Includes....
 #include "bdefs.h"
-#include "../d3d/renderstruct.h"
+#include "render.h"
+#include "clientsurface.h"
 
 
-// Defined in other files (to headers at integration)
-
-	// The surface record (clientde_impl.cpp).
-	struct CisSurface : public CGLLNode		// +0x00 m_pGPrev, +0x04 m_pGNext
-	{
-		DWORD			*m_pBackup;			// +0x08 the pixels when the renderer is away
-		void			*m_hBuffer;			// +0x0c the buffer of the renderer
-		DDWORD			m_Width;			// +0x10
-		DDWORD			m_Height;			// +0x14
-		DDWORD			m_Pitch;			// +0x18 in pixels
-		DDWORD			m_Flags;			// +0x1c
-		HDECOLOR		m_TransparentColor;	// +0x20
-		void			*m_pUserData;		// +0x24
-	};
-
-	// clientde_impl.cpp declares the destination point of cr_ClipRect
-	// with this type. The function writes a whole DRect into it.
-	struct CisPoint
-	{
-		int x, y;
-	};
-
-	extern CisSurface	g_ScreenSurface;		// Client 0x48a730 (clientde_impl.cpp)
-	extern RenderStruct	*g_pCisRender;			// Client 0x48a870 (clientde_impl.cpp)
-	extern D_WORD		g_TransparentColor16;	// Client 0x48a72c (clientde_impl.cpp)
-	extern D_WORD		g_FillColor16;			// Client 0x48a85a (clientde_impl.cpp)
+// CisSurface, CisPoint, g_ScreenSurface, g_pCisRender: clientsurface.h.
 
 
-// LockScreen returns a byte (Client 0x42eb9a: test al,al).
-typedef DBOOL (*LockScreenFn)(int left, int top, int right, int bottom, void **pData, long *pPitch);
 
 
 // Lock a surface or the screen. The pitch is in pixels. The same
@@ -71,7 +45,7 @@ inline D_WORD* cis_Lock(CisSurface *pSurface, DDWORD *pPitch)
 
 	if (pSurface == &g_ScreenSurface)
 	{
-		if (!((LockScreenFn)g_pCisRender->LockScreen)(0, 0, g_ScreenSurface.m_Width, g_ScreenSurface.m_Height, &pData, &pitch))
+		if (!g_pCisRender->LockScreen(0, 0, g_ScreenSurface.m_Width, g_ScreenSurface.m_Height, &pData, &pitch))
 			return DNULL;
 
 		*pPitch = (DDWORD)pitch >> 1;

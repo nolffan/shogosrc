@@ -81,6 +81,30 @@
 	}
 
 
+	// The right, up and forward vectors of a rotation (the 3.x name):
+	// the columns of its matrix. Server.dll has its copy at 0x1000ea5e
+	// (impl_common.cpp); Client.exe expands it in its callers
+	// (render.cpp, impl_common.cpp, soundmgr.cpp CSoundMgr::Update).
+	inline void gr_GetRotationVectors(DRotation *pRot, DVector *pRight, DVector *pUp, DVector *pForward)
+	{
+		DMatrix mat;
+
+		quat_ConvertToMatrix((float*)pRot, mat.m);
+
+		pRight->x = mat.m[0][0];
+		pRight->y = mat.m[1][0];
+		pRight->z = mat.m[2][0];
+
+		pUp->x = mat.m[0][1];
+		pUp->y = mat.m[1][1];
+		pUp->z = mat.m[2][1];
+
+		pForward->x = mat.m[0][2];
+		pForward->y = mat.m[1][2];
+		pForward->z = mat.m[2][2];
+	}
+
+
 	// The rotation of a matrix.
 	inline void quat_ConvertFromMatrix(float *pQuat, float mat[4][4])
 	{

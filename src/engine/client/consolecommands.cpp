@@ -20,46 +20,15 @@
 #include "clientmgr.h"
 #include "clientshell.h"
 #include "filemgr.h"
-#include "../d3d/renderstruct.h"
+#include "input.h"
+#include "render.h"
+#include "dhashtable.h"
 
 
 // Defined in other files (to headers at integration)
 
-	// The input manager (input.cpp). The 3.x InputMgr without
-	// GetDeviceObjectName. clientde_impl.cpp has the same struct up to
-	// +0x54. ScaleTrigger has the 3.x range arguments (Client 0x416913
-	// removes 0x1c bytes).
-	struct InputMgr
-	{
-		DBOOL			(*Init)(InputMgr *pMgr, ConsoleState *pState);			// +0x00
-		void			(*Term)(InputMgr *pMgr);								// +0x04
-		DBOOL			(*IsInitted)(InputMgr *pMgr);							// +0x08
-		void			(*ListDevices)(InputMgr *pMgr);							// +0x0c (Client 0x416cfc)
-		long			(*PlayJoystickEffect)(InputMgr *pMgr, char *pEffectName, float x, float y);	// +0x10
-		void			(*ReadInput)(InputMgr *pMgr, DBYTE *pActionsOn, float axisOffsets[3]);	// +0x14
-		DBOOL			(*FlushInputBuffers)(InputMgr *pMgr);					// +0x18
-		DRESULT			(*ClearInput)();										// +0x1c
-		void			(*AddAction)(InputMgr *pMgr, char *pActionName, int actionCode);	// +0x20 (Client 0x416a71)
-		BOOL			(*EnableDevice)(InputMgr *pMgr, char *pDeviceName);	// +0x24 (Client 0x41676d)
-		DBOOL			(*ClearBindings)(InputMgr *pMgr, char *pDeviceName, char *pTriggerName);	// +0x28 (Client 0x4167b2)
-		BOOL			(*AddBinding)(InputMgr *pMgr, char *pDeviceName, char *pTriggerName, char *pActionName, float rangeLow, float rangeHigh);	// +0x2c (Client 0x4167de)
-		BOOL			(*ScaleTrigger)(InputMgr *pMgr, char *pDeviceName, char *pTriggerName, float scale, float rangeScaleMin, float rangeScaleMax, float rangeScalePreCenterOffset);	// +0x30 (Client 0x416910)
-		DeviceBinding*	(*GetDeviceBindings)(DDWORD nDevice);					// +0x34
-		void			(*FreeDeviceBindings)(DeviceBinding *pBindings);		// +0x38
-		BOOL			(*StartDeviceTrack)(InputMgr *pMgr, DDWORD nDevices, DDWORD nBufferSize);	// +0x3c
-		BOOL			(*TrackDevice)(DeviceInput *pInputArray, DDWORD *pInOut);	// +0x40
-		BOOL			(*EndDeviceTrack)();									// +0x44
-		DeviceObject*	(*GetDeviceObjects)(DDWORD nDeviceFlags);				// +0x48
-		void			(*FreeDeviceObjects)(DeviceObject *pList);				// +0x4c
-		BOOL			(*GetDeviceName)(DDWORD nDeviceType, char *pStrBuffer, DDWORD nBufferSize);	// +0x50
-		BOOL			(*IsDeviceEnabled)(char *pDeviceName);					// +0x54
-		BOOL			(*ShowDeviceObjects)(char *pDeviceName);				// +0x58 (Client 0x4169ec)
-		BOOL			(*ShowInputDevices)();									// +0x5c (Client 0x416a1b)
-	};
+	// InputMgr, input_SaveBindings: input.h.
 
-	// Writes the input bindings into a config file (input.cpp; the
-	// 3.x name).
-	void input_SaveBindings(FILE *fp);							// Client 0x42cfa0
 
 	// The engine variables (the 3.x names).
 	LTEngineVar* GetEngineVars();								// Client 0x421eb0
@@ -92,17 +61,14 @@
 	void* cfm_GetFileIdentifier(ClientFileMgr *pMgr, FileRef *pRef, int typeCode);	// Client 0x4044e0
 
 	// c_unknown.cpp (names ours, from the 3.x CClientMgr).
-	DRESULT c_ProcessError(CClientMgr *pClientMgr, DRESULT theError);	// Client 0x401dd0
 	class SharedTexture;
-	SharedTexture* cm_GetSharedTexture(CClientMgr *pClientMgr, FileRef *pRef);	// Client 0x401fa0
 
 	// clientmgr.cpp (cdecl; names ours, from the 3.x CClientMgr).
 	DRESULT cm_StartRenderFromGlobals(CClientMgr *pClientMgr);	// Client 0x40f410
 	void cm_RebindTextures(CClientMgr *pClientMgr);				// Client 0x40f780
 	void cm_SetMasterPalette(CClientMgr *pClientMgr, char *pFilename);	// Client 0x40fab0
 
-	// render.cpp (the 3.x name).
-	DRESULT r_TermRender(CClientMgr *pClientMgr, int bFull);		// Client 0x442910
+	// render.cpp: render.h.
 
 	// The memory manager (the 3.x name).
 	void dm_HeapCompact();										// Client 0x41b6e0
@@ -110,11 +76,7 @@
 	// dsys_interface.cpp (the 3.x name).
 	void dsi_OnClientShutdown(char *pMsg);						// Client 0x4211f0
 
-	// The hash table (dplaydriver.cpp's range; names from 3.x).
-	class HHashIterator;
-	void*			hs_GetElementUserData(HHashElement *hElement);	// Client 0x41d900
-	HHashIterator*	hs_GetFirstElement(HHashTable *hTable);			// Client 0x41d920
-	HHashElement*	hs_GetNextElement(HHashIterator *&pIterator);	// Client 0x41d970
+	// The hash table: dhashtable.h.
 
 
 // The input manager of the client manager.

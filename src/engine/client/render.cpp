@@ -17,8 +17,7 @@
 //              In retail, the RenderStruct is 0x108 bytes: the
 //              full clear is 0x42 dwords (Client 0x442177), and the
 //              handle of the render DLL follows it (Client 0x48c1e0).
-//              renderstruct.h has 0x128 bytes; this file does not use
-//              the fields after 0x108.
+//              render.h has the engine copy of the struct.
 //
 //------------------------------------------------------------------
 
@@ -33,18 +32,16 @@
 #include "matrix_ops.h"
 #include "geomroutines.h"
 #include "de_smacker.h"
-#include "../d3d/renderstruct.h"
+#include "render.h"
+#include "dtxmgr.h"
+#include "clientsurface.h"
 
 
 // ------------------------------------------------------------------ //
 // Defined in other files (to headers at integration)
 // ------------------------------------------------------------------ //
 
-// c_util.cpp. Client 0x401da0, 0x402440, 0x402690, 0x402830.
-void		cm_SetupError(CClientMgr *pClientMgr, DRESULT theError, ...);
-LTObject*	cm_FindObject(CClientMgr *pClientMgr, D_WORD id);
-void		cm_MoveObject(CClientMgr *pClientMgr, LTObject *pObj, DVector *pPos, BOOL bForce);
-void		cm_RotateObject(CClientMgr *pClientMgr, LTObject *pObj, DRotation *pRotation);
+// c_util.cpp: clientmgr.h.
 
 // impl_common.cpp. Client 0x427620.
 void		ic_GetModelNodeTransform(LTObject *pObj, DDWORD iNode, DVector *pPos, DRotation *pRot);
@@ -52,14 +49,9 @@ void		ic_GetModelNodeTransform(LTObject *pObj, DDWORD iNode, DVector *pPos, DRot
 // client_filemgr.cpp. Client 0x4046d0.
 DStream*	cfm_OpenFileIdent(ClientFileMgr *pMgr, ClientFileIdent *pIdent);
 
-// dtxmgr.cpp. Client 0x421460, 0x421780.
-struct TextureData;
-DRESULT		dtx_Create(DStream *pStream, void *pPaletteTable, TextureData **ppOut, DBOOL bLoadSections);
-void		dtx_Destroy(TextureData *pData);
+// dtxmgr.cpp: dtxmgr.h.
 
-// clientde_impl.cpp. Client 0x40d530, 0x40d7d0.
-BOOL		cis_Init(RenderStruct *pStruct);
-BOOL		cis_RendererGoingAway();
+// clientde_impl.cpp: clientsurface.h.
 
 // dsys_interface.cpp. Client 0x421290.
 void*		dsi_GetMainWindow();
@@ -92,41 +84,7 @@ void		r_RemovePalette(void *pTable, void *pPalette);				// Client 0x440600
 // Structures (to headers at integration).
 // ------------------------------------------------------------------ //
 
-struct FileData;
-
-// A texture that the engine shares between its users (c_util.cpp has
-// the same class).
-class SharedTexture
-{
-public:
-	DDWORD			m_Flags;			// +0x00
-	TextureData		*m_pEngineData;		// +0x04 the system memory copy (Client 0x442214)
-	void			*m_pRenderData;		// +0x08 (Client 0x442464)
-	DLink			m_Link;				// +0x0c
-	DDWORD			m_Unknown_0x18[2];	// +0x18
-	FileData		*m_pFile;			// +0x20 (Client 0x4422a6)
-};
-
-// A texture in memory (dtxmgr.cpp has the same structure).
-struct TextureData
-{
-	DDWORD			m_Unknown00;		// +0x00
-	DDWORD			m_Header[9];		// +0x04 DtxHeader (0x24 bytes)
-	DLink			m_Link;				// +0x28 in g_SysCache.m_List (Client 0x44221b)
-	DDWORD			m_AllocSize;		// +0x34 (Client 0x4422fe)
-	void			*m_pPalette;		// +0x38 (Client 0x442ade)
-	void			*m_pSections;		// +0x3c
-	SharedTexture	*m_pSharedTexture;	// +0x40 (Client 0x442386)
-	DDWORD			m_Unknown44;		// +0x44 (Client 0x442333)
-};
-
-// The system memory cache of the texture data (the 3.x name).
-struct SysCache
-{
-	DDWORD			m_MaxMem;			// +0x00 (Client 0x442908)
-	DDWORD			m_CurMem;			// +0x04
-	DList			m_List;				// +0x08 most recently used first
-};
+// SharedTexture, SysCache: render.h. TextureData: dtxmgr.h.
 
 // Sets a variable and sets it to a second value at the end of the
 // scope (the 3.x engine has this class).
@@ -154,7 +112,6 @@ private:
 // Adds a link at the start of the list of the cache (name ours). Retail
 // reads the list head again after the store to pLink->m_pNext, which
 // dl_AddHead does not do.
-extern SysCache g_SysCache;
 inline void r_AddToSysCache(DLink *pLink, void *pObj)
 {
 	pLink->m_pData = pObj;
@@ -208,25 +165,7 @@ void			*g_pPaletteTable;		// Client 0x48c1e4
 // of quat_ConvertToMatrix (0x442020) for the others.
 
 
-// The three vectors of a rotation (the 3.x name).
-inline void gr_GetRotationVectors(DRotation *pRot, DVector *pRight, DVector *pUp, DVector *pForward)
-{
-	DMatrix mat;
-
-	quat_ConvertToMatrix((float*)pRot, mat.m);
-
-	pRight->x = mat.m[0][0];
-	pRight->y = mat.m[1][0];
-	pRight->z = mat.m[2][0];
-
-	pUp->x = mat.m[0][1];
-	pUp->y = mat.m[1][1];
-	pUp->z = mat.m[2][1];
-
-	pForward->x = mat.m[0][2];
-	pForward->y = mat.m[1][2];
-	pForward->z = mat.m[2][2];
-}
+// gr_GetRotationVectors: geomroutines.h.
 
 
 // ------------------------------------------------------------------ //

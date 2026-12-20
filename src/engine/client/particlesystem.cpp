@@ -21,6 +21,7 @@
 #include "clientmgr.h"
 #include "de_objects.h"
 #include "filemgr.h"
+#include "sprite.h"
 
 
 // ------------------------------------------------------------------ //
@@ -30,14 +31,9 @@
 // dutil.cpp. Client 0x421820: TRUE if the strings are the same (no case).
 BOOL			str_UpperCompare(char *pStr1, char *pStr2);
 
-// c_util.cpp. Client 0x401fa0.
-SharedTexture*	cm_GetSharedTexture(CClientMgr *pClientMgr, FileRef *pRef);
+// c_util.cpp: cm_GetSharedTexture (clientmgr.h).
 
-// setupobject.cpp. Client 0x4554c0 (LoadSprite).
-DRESULT			spr_Load(CClientMgr *pClientMgr, FileRef *pRef, Sprite **ppSprite);
-
-// spritecontrolimpl.cpp. Client 0x460440.
-void			spr_InitTracker(void *pTracker, Sprite *pSprite);
+// spr_Load, spr_InitTracker: sprite.h.
 
 // client_filemgr.cpp. Client 0x404800 (ClientDE::IntersectSegment).
 DBOOL			ci_IntersectSegment(ClientIntersectQuery *pQuery, ClientIntersectInfo *pInfo);

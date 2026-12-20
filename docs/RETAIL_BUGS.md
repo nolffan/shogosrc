@@ -841,6 +841,23 @@ to-animation too, so shadows do not blend between animations.
 
 Fixed in the modern build: not yet (package 9).
 
+### Sound: the listener's up vector goes in as the right vector
+
+`Client.exe` 0x4086df (`ci_SetListener`, `src/engine/client/clientde_impl.cpp`).
+The function gives forward, then up, to `CSoundMgr::SetListener`, which
+takes forward, then right. `m_vListenerUp` thus becomes up x forward
+(the right vector), and the Miles listener is turned 90 degrees.
+
+Fixed in the modern build: not yet (package 9).
+
+### Sound: GetReverbProperties copies damping for the decay time flag
+
+`Client.exe` 0x45fde0 (`CSoundMgr::GetReverbProperties`,
+`src/engine/client/soundmgr.cpp`). When `REVERBPARAM_DECAYTIME` is set,
+the function copies the damping value.
+
+Fixed in the modern build: not yet (package 9).
+
 ## Known from the 2.2 release notes
 
 Monolith's notes (`READTHIS.txt` in the patch) name known problems of

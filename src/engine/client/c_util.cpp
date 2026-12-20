@@ -31,7 +31,8 @@
 #include "objectmgr.h"
 #include "netmgr.h"
 #include "moveobject.h"
-#include "../d3d/renderstruct.h"
+#include "render.h"
+#include "sprite.h"
 
 
 // Defined in other files (to headers at integration)
@@ -61,17 +62,11 @@
 	void	ps_StartUpdatingPositions(LTParticleSystem *pSystem);			// Client 0x440f00
 	void	ps_UpdateParticles(LTParticleSystem *pSystem, float frameTime);	// Client 0x440b40
 	int		ps_EndUpdatingPositions(LTParticleSystem *pSystem);			// Client 0x440f40
-	DRESULT	r_TermRender(CClientMgr *pClientMgr, int bFull);			// Client 0x442910
-	void	r_BindTexture(SharedTexture *pTexture);							// Client 0x442a40
-	void	r_UnbindTexture(SharedTexture *pTexture);						// Client 0x442a60
 
 	// An empty function (the linker folds it with the other empty
 	// functions, Client 0x446920). Where it is defined is not known;
 	// clientmgr.cpp has it for now.
 	void	cm_OnTextureBound(CClientMgr *pClientMgr);						// Client 0x446920 (name ours)
-
-	// sprite.cpp (the 3.x name).
-	void	spr_UpdateTracker(SpriteTracker *pTracker, DDWORD msDelta);	// Client 0x460480
 
 	// The render struct (render.cpp). Client 0x48c0d8.
 	extern RenderStruct g_RenderStruct;
@@ -84,21 +79,7 @@
 // Structures.
 // ------------------------------------------------------------------ //
 
-// A texture that the engine shares between its users (the 3.x name).
-// 0x24 bytes: the bank at CClientMgr+0xc94 (Client 0x40eca2).
-class SharedTexture
-{
-public:
-	DDWORD			m_Flags;			// +0x00 ST_ flags (Client 0x402108)
-	DDWORD			m_Unknown_0x4;		// +0x04 not known
-	void			*m_pRenderData;		// +0x08 the renderer's texture (Client 0x401fce)
-	DLink			m_Link;				// +0x0c in CClientMgr::m_List_0xa50 (Client 0x402020)
-	DDWORD			m_Unknown_0x18[2];	// +0x18 not known
-	struct FileData	*m_pFile;			// +0x20 (Client 0x402048)
-};
-
-// SharedTexture::m_Flags.
-#define ST_TAGGED			1
+// SharedTexture: render.h.
 
 // The record that the client file manager keeps for each file (the
 // first dword of FileIdentifier::m_pData; setupobject.cpp).
@@ -107,40 +88,9 @@ struct FileData
 	void			*m_pData;			// +0x00 the SharedTexture (Client 0x401fc7)
 };
 
-// One frame of a sprite animation (sprite.cpp).
-struct SpriteEntry
-{
-	SharedTexture	*m_pTex;			// +0x00
-};
+// The sprites: sprite.h.
 
-// One animation of a sprite (sprite.cpp). 0x3c bytes (Client 0x40214f).
-struct SpriteAnim
-{
-	DBYTE			m_Unknown_0x0[0x20];	// +0x00 not known
-	SpriteEntry		*m_Frames;			// +0x20 (Client 0x402131)
-	DDWORD			m_nFrames;			// +0x24 (Client 0x40212a)
-	DBYTE			m_Unknown_0x28[0x14];	// +0x28 not known
-};
-
-// A sprite (sprite.cpp).
-struct Sprite
-{
-	DLink			m_Link;				// +0x00 in CClientMgr::m_Sprites
-	SpriteAnim		*m_Anims;			// +0x0c (Client 0x402123)
-	DDWORD			m_nAnims;			// +0x10 (Client 0x402118)
-};
-
-// A record of the object map of the client. m_nRecordType: 1 = an
-// object, 2 = a sound. 8 bytes (Client 0x40239c). shellnet.cpp has
-// the same structure.
-struct ClientRecord
-{
-	DBYTE			m_nRecordType;		// +0x00
-	DBYTE			m_Unknown_0x01[3];	// +0x01
-	void			*m_pRecordData;		// +0x04
-};
-
-#define RECORDTYPE_LTOBJECT		1
+// ClientRecord: clientmgr.h.
 
 // A surface effect that the client shell adds (de_mainworld.cpp has
 // the same structure). The name follows the structure.

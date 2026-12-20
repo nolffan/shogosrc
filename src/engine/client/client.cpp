@@ -22,8 +22,9 @@
 #include "clientmgr.h"
 #include "console.h"
 #include "soundmgr.h"
+#include "input.h"
 #include "../cdaudio/musicmgr.h"
-#include "../d3d/renderstruct.h"
+#include "render.h"
 
 
 // Defined in other files (to headers at integration)
@@ -41,8 +42,6 @@
 	// debugging.cpp: DebugOut (bdefs.h).
 
 	// render.cpp (the 3.x names).
-	DRESULT		r_InitRender(CClientMgr *pClientMgr, RMode *pMode);	// Client 0x442510
-	DRESULT		r_TermRender(CClientMgr *pClientMgr, int bFull);	// Client 0x442910
 	extern RMode		g_RMode;							// Client 0x48bf30
 	extern RenderStruct	g_RenderStruct;						// Client 0x48c0d8
 
@@ -58,18 +57,7 @@
 	extern char	g_SSFile[];									// Client 0x482784 "Screenshot"
 
 
-	// input.cpp: the table of functions of the input manager (the first
-	// part; consolecommands.cpp has all of it).
-	struct InputMgr
-	{
-		DBOOL		(*Init)(InputMgr *pMgr, ConsoleState *pState);		// +0x00
-		void		(*Term)(InputMgr *pMgr);							// +0x04
-		DBOOL		(*IsInitted)(InputMgr *pMgr);						// +0x08
-		void		(*ListDevices)(InputMgr *pMgr);						// +0x0c
-		long		(*PlayJoystickEffect)(InputMgr *pMgr, char *pEffectName, float x, float y);	// +0x10
-		void		(*ReadInput)(InputMgr *pMgr, DBYTE *pActionsOn, float axisOffsets[3]);	// +0x14
-		DBOOL		(*FlushInputBuffers)(InputMgr *pMgr);				// +0x18
-	};
+	// InputMgr: input.h.
 
 	// Two functions that WinMain calls with the instance handle (names
 	// ours). Their code is shared with other functions by the linker:

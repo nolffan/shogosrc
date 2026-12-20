@@ -18,8 +18,8 @@
 #include "soundmgr.h"
 
 
-// The memory of all the sound buffers, in bytes. Client 0x48bddc.
-DDWORD g_SoundBufferMemory;
+// The memory of all the sound buffers (g_SoundBufferMemory, Client
+// 0x48bddc): memorywatch.cpp defines it.
 
 
 //------------------------------------------------------------------

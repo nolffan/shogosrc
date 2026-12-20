@@ -17,10 +17,7 @@
 #include "de_objects.h"
 #include "filemgr.h"
 #include "sprite.h"
-
-
-// Defined in other files (to headers at integration)
-SharedTexture*	cm_GetSharedTexture(CClientMgr *pClientMgr, FileRef *pRef);	// Client 0x401fa0 (c_util.cpp)
+#include "clientmgr.h"
 
 
 #define TRACKER(pTracker)	((SpriteTrackerFields*)(pTracker))
@@ -109,9 +106,8 @@ Sprite* spr_Create(CClientMgr *pClientMgr, DStream *pStream)
 
 
 // Client 0x4603e0. The caller takes the sprite out of its list.
-void spr_Destroy(void *pData)
+void spr_Destroy(Sprite *pSprite)
 {
-	#define pSprite ((Sprite*)pData)
 	DDWORD i;
 
 	if (pSprite->m_Anims)
@@ -126,12 +122,11 @@ void spr_Destroy(void *pData)
 	}
 
 	dfree(pSprite);
-	#undef pSprite
 }
 
 
 // Client 0x460440.
-void spr_InitTracker(void *pTracker, Sprite *pSprite)
+void spr_InitTracker(SpriteTracker *pTracker, Sprite *pSprite)
 {
 	TRACKER(pTracker)->m_pSprite = pSprite;
 	TRACKER(pTracker)->m_pCurAnim = &pSprite->m_Anims[0];

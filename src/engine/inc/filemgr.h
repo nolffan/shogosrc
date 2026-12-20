@@ -143,8 +143,9 @@
 	TreeType df_GetTreeType(HLTFileTree hTree);
 	// Client 0x417e80, server 0x100052fe.
 	int df_GetFileInfo(HLTFileTree hTree, char *pName, LTFindInfo *pInfo);
-	// "%s\%s" of a DosTree only. Client 0x417fb0, server 0x10005400.
-	int df_GetFullFilename(HLTFileTree hTree, char *pName, char *pOutName);
+	// "%s\%s" of a DosTree only. maxLen is not used. Client 0x417fb0,
+	// server 0x10005400.
+	int df_GetFullFilename(HLTFileTree hTree, char *pName, char *pOutName, int maxLen);
 	// Client 0x417ff0, server 0x1000542d.
 	DStream* df_Open(HLTFileTree hTree, char *pName, int openMode);
 	// Client 0x418440, server 0x10005524.

@@ -36,7 +36,7 @@
 	#define CLIENTGLOB_COMPAT_NAMES
 	#include "clientglob.h"
 	#include "clientmgr.h"
-	#include "../d3d/renderstruct.h"
+	#include "render.h"
 	#include "../client/soundmgr.h"		// ClientFileIdent
 #endif
 
@@ -75,15 +75,13 @@
 
 #ifdef LT_CLIENT_BUILD
 
-	// render.cpp (the 3.x names). Client 0x442910, 0x442510.
-	DRESULT	r_TermRender(CClientMgr *pClientMgr, int bFull);
-	DRESULT	r_InitRender(CClientMgr *pClientMgr, RMode *pMode);
+	// render.cpp: r_InitRender, r_TermRender (render.h).
 
 	// The mode of the renderer (render.cpp, the 3.x g_RMode). Client
 	// 0x48bf30.
 	extern RMode g_RMode;
 
-	// The render struct (renderstruct.h). Client 0x48c0d8. m_Data3C is
+	// The render struct (render.h). Client 0x48c0d8. m_Data3C is
 	// the "initialized" flag (the 3.x g_Render.m_bInitted).
 	extern RenderStruct g_RenderStruct;
 
@@ -440,8 +438,7 @@ static DRESULT GetOrCopyFile(CServerMgr *pServerMgr, char *pTempPath, char *pFil
 	if(sfm_DoesFileExist(&pServerMgr->m_FileMgr, pFilename, &pTreeLink, DNULL) &&
 		df_GetTreeType(pTreeLink->m_hTree) == DosTree)
 	{
-		// The caller gives the size too; df_GetFullFilename does not use it.
-		((int (*)(HLTFileTree, char*, char*, int))df_GetFullFilename)(pTreeLink->m_hTree, pFilename, pOutName, outNameLen);
+		df_GetFullFilename(pTreeLink->m_hTree, pFilename, pOutName, outNameLen);
 		return LT_OK;
 	}
 
@@ -719,8 +716,7 @@ static DRESULT GetOrCopyClientFile(CClientMgr *pClientMgr, char *pTempPath, char
 	pIdent = (ClientFileIdent*)cfm_GetFileIdentifier(pClientMgr->m_hFileMgr, &ref, TYPECODE_DLL);
 	if(pIdent && df_GetTreeType(pIdent->m_hFileTree) == DosTree)
 	{
-		// The caller gives the size too; df_GetFullFilename does not use it.
-		((int (*)(HLTFileTree, char*, char*, int))df_GetFullFilename)(pIdent->m_hFileTree, pFilename, pOutName, outNameLen);
+		df_GetFullFilename(pIdent->m_hFileTree, pFilename, pOutName, outNameLen);
 		return LT_OK;
 	}
 

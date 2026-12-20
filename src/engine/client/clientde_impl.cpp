@@ -30,6 +30,7 @@
 #include "filemgr.h"
 #include "packet.h"
 #include "packetdefs.h"
+#include "input.h"
 #include "netmgr.h"
 #include "stringmgr.h"
 #include "geomroutines.h"
@@ -39,8 +40,12 @@
 #include "de_smacker.h"
 #include "bindmgr.h"
 #include "soundmgr.h"
-#include "../d3d/renderstruct.h"
+#include "render.h"
 #include "../cdaudio/musicmgr.h"
+#include "sprite.h"
+#include "model.h"
+#include "load_pcx.h"
+#include "clientsurface.h"
 
 
 // ------------------------------------------------------------------ //
@@ -55,10 +60,9 @@
 // client_filemgr.cpp. Client 0x404700.
 DStream* cfm_OpenFile(ClientFileMgr *pMgr, FileRef *pFileRef);
 
-// render.cpp. Client 0x441970.
-LTObject* r_ProcessAttachment(LTObject *pObj, Attachment *pAttachment);
+// render.cpp: r_ProcessAttachment (render.h).
 
-// The render struct (renderstruct.h). Client 0x48c0d8. m_Data3C is
+// The render struct (render.h). Client 0x48c0d8. m_Data3C is
 // the "initialized" flag and m_Data34, m_Data38 are the screen width
 // and height (ClientDE::ClearScreen, Client 0x407520).
 extern RenderStruct g_RenderStruct;
@@ -83,15 +87,10 @@ struct GlobalPanInfo
 #define CLIENT_OBJECTLISTS(pMgr)	((DList*)&(pMgr)->m_ObjectMgr[0x178])
 
 // The flags of the animation tracker are a WORD (ClientDE::SetModelLooping
-// clears bit 1 with a 16-bit and, Client 0x40ab3e). de_objects.h has a
-// DBYTE. Bit 1 is "looping".
-#define TRACKER_FLAGS(pTracker)		(*(D_WORD*)&(pTracker)->m_Flags)
-#define AT_LOOPING					(1<<1)
+// clears bit 1 with a 16-bit and, Client 0x40ab3e): m_wFlags.
 
 // The model of a model instance (ClientDE::GetModelAnimation, Client
-// 0x40aa3e): the animations are 0x74 bytes each, at Model +0xf4.
-#define MODEL_ANIMS(pModel)			(*(DBYTE**)((DBYTE*)(pModel) + 0xf4))
-#define MODELANIM_SIZE				0x74
+// 0x40aa3e): model.h.
 
 // The sprite of a poly grid (+0x130) and its tracker (+0x134):
 // ClientDE::SetPolyGridTexture (Client 0x40a20d, 0x40a234).
@@ -102,9 +101,8 @@ struct GlobalPanInfo
 #define DRAWMODE_NORMAL		1
 #define DRAWMODE_OBJECTLIST	2
 
-// IsIn3D gives a byte (Client 0x407676 tests al). renderstruct.h has
-// int, so cast the result.
-#define RENDER_ISIN3D()		((DBOOL)g_RenderStruct.IsIn3D())
+// IsIn3D gives a byte (render.h).
+#define RENDER_ISIN3D()		g_RenderStruct.IsIn3D()
 
 // The "always clear the screen" console variable (the 3.x
 // g_CV_ForceClear). Client 0x48b204.
@@ -117,38 +115,9 @@ BOOL cm_Render(CClientMgr *pClientMgr, LTObject *pCamera, int drawMode, LTObject
 // dsys_interface.cpp (the 3.x name). Client 0x4211f0.
 void dsi_OnClientShutdown(char *pMsg);
 
-// de_mainworld.cpp (name ours). Reads the info string of a world file.
-// Client 0x41b020.
-DRESULT w_GetWorldInfoString(DStream *pStream, char *pInfoString, DDWORD maxLen, DDWORD *pActualLen);
+// de_mainworld.cpp: w_GetWorldInfoString (de_world.h).
 
-// The input manager (input.cpp; the 3.x InputMgr, without
-// GetDeviceObjectName). The offsets are from clientde_impl.cpp
-// (Client 0x407c0b .. 0x408fbb).
-struct InputMgr
-{
-	DBOOL			(*Init)(InputMgr *pMgr, ConsoleState *pState);			// 0x00
-	void			(*Term)(InputMgr *pMgr);								// 0x04
-	DBOOL			(*IsInitted)(InputMgr *pMgr);							// 0x08
-	void			(*ListDevices)(InputMgr *pMgr);							// 0x0c
-	long			(*PlayJoystickEffect)(InputMgr *pMgr, char *pEffectName, float x, float y);	// 0x10
-	void			(*ReadInput)(InputMgr *pMgr, DBYTE *pActionsOn, float axisOffsets[3]);	// 0x14
-	DBOOL			(*FlushInputBuffers)(InputMgr *pMgr);					// 0x18
-	DRESULT			(*ClearInput)();										// 0x1c
-	void			(*AddAction)(InputMgr *pMgr, char *pActionName, int actionCode);	// 0x20
-	BOOL			(*EnableDevice)(InputMgr *pMgr, char *pDeviceName);	// 0x24
-	DBOOL			(*ClearBindings)(InputMgr *pMgr, char *pDeviceName, char *pTriggerName);	// 0x28
-	DBOOL			(*AddBinding)(InputMgr *pMgr, char *pDeviceName, char *pTriggerName, char *pActionName, float rangeLow, float rangeHigh);	// 0x2c
-	DBOOL			(*ScaleTrigger)(InputMgr *pMgr, char *pDeviceName, char *pTriggerName, float scale);	// 0x30
-	DeviceBinding*	(*GetDeviceBindings)(DDWORD nDevice);					// 0x34
-	void			(*FreeDeviceBindings)(DeviceBinding *pBindings);		// 0x38
-	BOOL			(*StartDeviceTrack)(InputMgr *pMgr, DDWORD nDevices, DDWORD nBufferSize);	// 0x3c
-	BOOL			(*TrackDevice)(DeviceInput *pInputArray, DDWORD *pInOut);	// 0x40
-	BOOL			(*EndDeviceTrack)();									// 0x44
-	DeviceObject*	(*GetDeviceObjects)(DDWORD nDeviceFlags);				// 0x48
-	void			(*FreeDeviceObjects)(DeviceObject *pList);				// 0x4c
-	BOOL			(*GetDeviceName)(DDWORD nDeviceType, char *pStrBuffer, DDWORD nBufferSize);	// 0x50
-	BOOL			(*IsDeviceEnabled)(char *pDeviceName);					// 0x54
-};
+// InputMgr: input.h.
 
 // The sound manager (soundmgr.cpp): soundmgr.h. CClientMgr has it at
 // +0x284 (0x644 bytes).
@@ -193,12 +162,8 @@ DBOOL ci_IntersectSegment(ClientIntersectQuery *pQuery, ClientIntersectInfo *pIn
 // 0x417090.
 void c_CommandHandler(char *pCommand);
 
-// The 0x401000 .. 0x403000 client files (cdecl; names ours).
-SharedTexture*	cm_GetSharedTexture(CClientMgr *pClientMgr, FileRef *pRef);	// Client 0x401fa0
-DRESULT		cm_AddSurfaceEffect(CClientMgr *pClientMgr, SurfaceEffectDesc *pDesc);	// Client 0x401d20
-LTObject*	cm_FindObject(CClientMgr *pClientMgr, D_WORD objectID);		// Client 0x402440
-void		cm_ScaleObject(CClientMgr *pClientMgr, LTObject *pObj, DVector *pScale);	// Client 0x4024a0
-void		cm_MoveAndRotateObject(CClientMgr *pClientMgr, LTObject *pObj, DVector *pPos, DRotation *pRot);	// Client 0x402890
+// The 0x401000 .. 0x403000 client files (c_util.cpp, cdecl; names
+// ours): clientmgr.h.
 
 // The setup of a new client object (the 3.x InternalObjectSetup).
 // 0x1c bytes (ClientDE::CreateObject, Client 0x409360).
@@ -213,12 +178,6 @@ struct InternalObjectSetup
 DRESULT cm_AddObjectToClientWorld(CClientMgr *pClientMgr, D_WORD objectID, InternalObjectSetup *pSetup, LTObject **ppObject, BOOL bMove, BOOL bRotate);
 DRESULT cm_RemoveObject(CClientMgr *pClientMgr, LTObject *pObject);
 
-
-// The 0x401000 .. 0x403000 client files (cdecl; names ours).
-void		cm_RelinkLight(CClientMgr *pClientMgr, LTObject *pLight);		// Client 0x4025b0
-void		cm_OnModelAnimChange(CClientMgr *pClientMgr, LTObject *pModel);	// Client 0x4025d0
-void		cm_RotateObject(CClientMgr *pClientMgr, LTObject *pObj, DRotation *pRotation);	// Client 0x402830
-void		cm_MoveObject(CClientMgr *pClientMgr, LTObject *pObj, DVector *pPos, BOOL bForce);	// Client 0x402690
 
 // animtracker.cpp: animtracker.h.
 
@@ -242,7 +201,7 @@ void		ci_AlignRotation(DRotation *pRotation, DVector *pVector, DVector *pUp);	//
 DRESULT		ci_GetNextModelNode(HOBJECT hObject, HMODELNODE hNode, HMODELNODE *pNext);	// Client 0x42a210
 DRESULT		ci_GetModelNodeName(HOBJECT hObject, HMODELNODE hNode, char *pName, DDWORD maxLen);	// Client 0x42a290
 DRESULT		ci_GetModelNodeHideStatus(HOBJECT hObj, char *pNodeName, DBOOL *bHidden);	// Client 0x42a330
-DRESULT		si_SetModelNodeHideStatus(HOBJECT hObj, char *pNodeName, DBOOL bHidden);	// Client 0x42a3f0
+DRESULT		ic_SetModelNodeHideStatus(HOBJECT hObj, char *pNodeName, DBOOL bHidden);	// Client 0x42a3f0
 HMODELANIM	ci_GetAnimIndex(HOBJECT hObj, char *pAnimName);		// Client 0x42a5a0
 void		ci_FreeString(HSTRING hString);						// Client 0x42a5f0
 void		ci_FreeFileList(FileEntry *pHead);					// Client 0x42a7f0
@@ -264,10 +223,7 @@ void		ps_AddParticles(LTParticleSystem *pSystem, DDWORD nParticles, DVector *pMi
 void		ps_CalcExtents(LTParticleSystem *pSystem);					// Client 0x440fb0
 BOOL		pg_Setup(LTPolyGrid *pGrid, DDWORD width, DDWORD height, BOOL bHalfTrianges);	// Client 0x4410f0
 
-// sprite.cpp / spritecontrolimpl.cpp (names ours). Client 0x4554c0,
-// 0x460440.
-DRESULT		spr_Load(CClientMgr *pClientMgr, FileRef *pRef, Sprite **ppSprite);
-void		spr_InitTracker(void *pTracker, Sprite *pSprite);
+// spr_Load, spr_InitTracker: sprite.h.
 
 
 // The part of CommonLT that the client and the server share
@@ -1758,7 +1714,7 @@ void ci_SetupClientDE(ClientDE *pClientDE)
 	pClientDE->GetNextModelNode = ci_GetNextModelNode;
 	pClientDE->GetModelNodeName = ci_GetModelNodeName;
 	pClientDE->GetModelNodeHideStatus = ci_GetModelNodeHideStatus;
-	pClientDE->SetModelNodeHideStatus = si_SetModelNodeHideStatus;
+	pClientDE->SetModelNodeHideStatus = ic_SetModelNodeHideStatus;
 	pClientDE->GetModelNodeTransform = ci_GetModelNodeTransform;
 	pClientDE->GetModelAnimation = ci_GetModelAnimation;
 	pClientDE->SetModelAnimation = ci_SetModelAnimation;
@@ -2507,7 +2463,11 @@ void ci_SetListener(DBOOL bListenerInClient, DVector *pPos, DRotation *pRot)
 		vForward.x = mat.m[0][2];
 		vForward.y = mat.m[1][2];
 		vForward.z = mat.m[2][2];
-		GetSoundMgr()->SetListener(FALSE, pPos, &vUp, &vForward, bTeleport);
+		// RETAIL BUG: the up vector goes in as the right vector of the
+		// listener (soundmgr.cpp, CSoundMgr::SetListener). Retail gives
+		// the forward vector (column 2) first, then the up vector
+		// (column 1) (Client 0x4086df).
+		GetSoundMgr()->SetListener(FALSE, pPos, &vForward, &vUp, bTeleport);
 	}
 	else
 	{
@@ -3627,7 +3587,7 @@ DRESULT ci_SetPolyGridTexture(HLOCALOBJ hObj, char *pFilename)
 	if (dResult != DE_OK)
 		return dResult;
 
-	spr_InitTracker(POLYGRID_TRACKER(pGrid), POLYGRID_SPRITE(pGrid));
+	spr_InitTracker((SpriteTracker*)POLYGRID_TRACKER(pGrid), POLYGRID_SPRITE(pGrid));
 	return DE_OK;
 }
 
@@ -3911,7 +3871,7 @@ DDWORD ci_GetModelAnimation(HLOCALOBJ hObj)
 	pModel = (ModelInstance*)hObj;
 	if (pModel && pModel->m_ObjectType == OT_MODEL)
 	{
-		return ((DBYTE*)pModel->m_AnimTracker.m_Unknown_0x30 - MODEL_ANIMS(pModel->m_AnimTracker.m_pModel)) / MODELANIM_SIZE;
+		return ((DBYTE*)pModel->m_AnimTracker.m_Unknown_0x30 - (DBYTE*)pModel->m_AnimTracker.m_pModel->m_Anims) / (int)sizeof(ModelAnim);
 	}
 
 	return (DDWORD)-1;
@@ -3972,9 +3932,9 @@ void ci_SetModelLooping(HLOCALOBJ hObj, DBOOL bLoop)
 	if (pModel && pModel->m_ObjectType == OT_MODEL)
 	{
 		if (bLoop)
-			TRACKER_FLAGS(&pModel->m_AnimTracker) |= AT_LOOPING;
+			pModel->m_AnimTracker.m_wFlags |= AT_LOOPING;
 		else
-			TRACKER_FLAGS(&pModel->m_AnimTracker) &= ~AT_LOOPING;
+			pModel->m_AnimTracker.m_wFlags &= ~AT_LOOPING;
 	}
 }
 
@@ -3994,39 +3954,14 @@ int ci_Parse(char *pCommand, char **pNewCommandPos, char *argBuffer, char **argP
 
 // Defined in other files (to headers at integration).
 
-// The PCX loader (client/load_pcx.cpp; names ours). Client 0x433640,
-// 0x4337c0.
-struct LoadedBitmap
-{
-	DDWORD		m_Width;			// +0x00
-	DDWORD		m_Height;			// +0x04
-	DDWORD		m_Pitch;			// +0x08 bytes for each line
-	DBYTE		m_Palette[256][3];	// +0x0c R, G, B
-	DBYTE		m_Data[1];			// +0x30c 8-bit indices
-};
-LoadedBitmap*	pcx_Create(DStream *pStream);					// Client 0x433640
-void			pcx_Destroy(LoadedBitmap *pBitmap);				// Client 0x4337c0
+// The PCX loader: load_pcx.h.
 
-// The 2D clip functions (names ours). Client 0x42e1a0, 0x42e210,
-// 0x42e3d0, 0x42e4c0, 0x42e620.
-struct CisPoint
-{
-	int x, y;
-};
-int		cr_ClipFillRect(DRect *pRect, int *pDestRect, DRect *pOut);
-int		cr_ClipScaleRects(int srcWidth, int srcHeight, int srcLeft, int srcTop, int srcRight, int srcBottom,
-			int destWidth, int destHeight, int destLeft, int destTop, int destRight, int destBottom,
-			DRect *pSrcOut, DRect *pDestOut);
-int		cr_ClipRect(int srcWidth, int srcHeight, int left, int top, int right, int bottom,
-			int destWidth, int destHeight, int destX, int destY, DRect *pSrcOut, CisPoint *pDestOut);
-void	cr_SetupWarp(void *pRightEdges, void *pLeftEdges, DWarpPt *pCoords, int nCoords, int *pMinY, int *pMaxY);
-int		cr_ClipWarpPoly(DWarpPt **ppCoords, int *pnCoords, float left, float top, float right, float bottom);
+// The 2D clip functions (interface_helpers.cpp): clientsurface.h.
 
-// The scan line functions of a warp (names ours). Client 0x42eb50,
-// 0x42ee10, 0x42f0d0.
-struct CisSurface;
-typedef DRESULT (*WarpFn)(CisSurface *pDest, CisSurface *pSrc, void *pEdges, void *pCoords, int minY, int maxY);
-CisSurface*		cis_CreateSurface(DDWORD width, DDWORD height);
+// The scan line functions of a warp, WarpFn (interface_helpers.cpp):
+// clientsurface.h.
+
+// The surface functions of this file (the forward declarations).
 void			cis_DrawBitmapToSurface(CisSurface *pDest, LoadedBitmap *pBitmap, DRect *pSrcRect, int destX, int destY);
 void			cis_FreeBuffer(CisSurface *pSurface);
 void			cis_FreeBackup(CisSurface *pSurface);
@@ -4047,10 +3982,6 @@ BOOL			cis_Backup(CisSurface *pSurface);
 void			cis_FreeAll();
 BOOL			cis_RestoreAll();
 BOOL			cis_BackupAll();
-void			cis_Term();
-DRESULT	cr_WarpNormal(CisSurface *pDest, CisSurface *pSrc, void *pEdges, void *pCoords, int minY, int maxY);
-DRESULT	cr_WarpTransparent(CisSurface *pDest, CisSurface *pSrc, void *pEdges, void *pCoords, int minY, int maxY);
-DRESULT	cr_WarpSolidColor(CisSurface *pDest, CisSurface *pSrc, void *pEdges, void *pCoords, int minY, int maxY);
 
 // The font and string functions of ClientDE (name ours). Client
 // 0x463870.
@@ -4072,24 +4003,7 @@ void	cf_Term();
 // fields of g_ClientGlob (clientglob.h, CLIENTGLOB_COMPAT_NAMES).
 
 
-// The surface record. 0x28 bytes: sb_Init(&g_SurfaceBank, 0x28, 10)
-// (Client 0x40b528). The surfaces are in the list g_Surfaces.
-#define CISF_OPTIMIZED		(1<<1)		// OptimizeSurface (Client 0x40b8fa)
-#define CISF_BACKUP555		(1<<2)		// The backup has 5-5-5 pixels (Client 0x40d838)
-
-struct CisSurface : public CGLLNode		// +0x00 m_pGPrev, +0x04 m_pGNext
-{
-					CisSurface() {}
-
-	DWORD			*m_pBackup;			// +0x08 the pixels when the renderer is away
-	void			*m_hBuffer;			// +0x0c the buffer of the renderer
-	DDWORD			m_Width;			// +0x10
-	DDWORD			m_Height;			// +0x14
-	DDWORD			m_Pitch;			// +0x18 in pixels
-	DDWORD			m_Flags;			// +0x1c CISF_
-	HDECOLOR		m_TransparentColor;	// +0x20 (OptimizeSurface)
-	void			*m_pUserData;		// +0x24
-};
+// The surface record CisSurface and the CISF_ flags: clientsurface.h.
 
 typedef DRESULT (*BlitFn)(D_WORD *pSrc, D_WORD *pDest, DDWORD srcPitch, DDWORD destPitch, DRect *pSrcRect, CisPoint *pDestPt);
 
@@ -4103,16 +4017,12 @@ struct BlitRequest
 	void		*m_pDestRect;		// +0x10
 };
 
-// LockScreen returns a byte (Client 0x40ae8b: test al,al).
-// renderstruct.h has an int.
-typedef DBOOL (*LockScreenFn)(int left, int top, int right, int bottom, void **pData, long *pPitch);
-// OptimizeSurface returns a byte too (Client 0x40b97a: neg al).
-typedef DBOOL (*OptimizeSurfaceFn)(void *pSurface, DWORD transparentColor);
+// LockScreen and OptimizeSurface return a byte (render.h).
 #define CIS_OPTIMIZE(hBuffer, color) \
-	((OptimizeSurfaceFn)g_pCisRender->OptimizeSurface)(hBuffer, color)
+	g_pCisRender->OptimizeSurface(hBuffer, color)
 
 #define CIS_LOCKSCREEN(pData, pPitch) \
-	((LockScreenFn)g_pCisRender->LockScreen)(0, 0, g_ScreenSurface.m_Width, g_ScreenSurface.m_Height, (void**)(pData), (long*)(pPitch))
+	g_pCisRender->LockScreen(0, 0, g_ScreenSurface.m_Width, g_ScreenSurface.m_Height, (void**)(pData), (long*)(pPitch))
 
 
 CisSurface				g_ScreenSurface;		// Client 0x48a730

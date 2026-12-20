@@ -23,6 +23,7 @@
 #include "classmgr.h"
 #include "dhashtable.h"
 #include "shellbind.h"
+#include "s_object.h"
 
 
 // Defined in other files (to headers at integration)
@@ -40,23 +41,8 @@
 
 
 
-// A new object of the class from the object bank of the class, with
-// the constructor of the class. Name ours. Inline: server.dll keeps
-// the out of line copy at 0x100019d6 (this file is its first user),
-// Client.exe expands it. serverde_impl.cpp has the same inline (to a
-// header at integration).
-inline LPBASECLASS sm_AllocateObjectOfClass(CServerMgr *pServerMgr, ClassDef *pClass)
-{
-	CClassData *pClassData;
-	LPBASECLASS pObject;
-
-	pClassData = (CClassData*)pClass->m_pInternal[pServerMgr->m_ClassMgr.m_ClassIndex];
-	pObject = (LPBASECLASS)sb_Allocate(&pClassData->m_ObjectBank);
-	pObject->m_hObject = DNULL;
-	pObject->m_pFirstAggregate = DNULL;
-	pClass->m_ConstructFn(pObject);
-	return pObject;
-}
+// sm_AllocateObjectOfClass: s_object.h (server.dll keeps the out of
+// line copy at 0x100019d6: this file is its first user).
 
 
 static DRESULT InitExtraClassData(CClassMgr *pClassMgr);

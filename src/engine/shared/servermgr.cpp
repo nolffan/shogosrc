@@ -33,14 +33,13 @@
 #include "huffman.h"
 #include "interlink.h"
 #include "stringmgr.h"
+#include "dhashtable.h"
+#include "visit_pvs.h"
 
 
 // Defined in other files (to headers at integration)
 
-	// dplaydriver.cpp's range (the engine hash table).
-	class HHashTable;
-	HHashTable*	hs_CreateHashTable(DDWORD mapSize, int hashType);	// Client 0x41d3a0, server 0x10008926
-	void		hs_DestroyHashTable(HHashTable *hTable);			// Client 0x41d640, server 0x10008b52
+	// The hash table (dplaydriver.cpp's range): dhashtable.h.
 
 	// objectmgr.cpp.
 	DRESULT		om_Init(ObjectMgr *pMgr, BOOL bClient);			// server 0x1001a6ec
@@ -65,8 +64,7 @@
 	// s_object.cpp. Client 0x4494f0, server 0x1001ec1e (name ours).
 	void		sm_TermObjects(CServerMgr *pServerMgr);
 
-	// de_mainworld.cpp. Client 0x41af70, server 0x10007a18 (name ours).
-	void		w_DeleteWorld(MainWorld *pWorld);
+	// de_mainworld.cpp: w_DeleteWorld (de_world.h).
 
 	// stringmgr.cpp (names ours).
 	DStream*	streamsim_OpenFile(char *pFilename);				// server 0x100292f5
@@ -108,18 +106,7 @@
 	// server_filemgr.cpp. Server 0x100205eb (name ours).
 	char*		sfm_GetUsedFilename(ServerFileMgr *pMgr, UsedFile *pFile);
 
-	// serverde_impl.cpp has the same inline (name ours): the destructor
-	// of the class, then the object back to the bank. server.dll calls
-	// its out of line copy (0x10023a45); Client.exe expands it (0x45373b).
-	// To a header at integration.
-	inline void sm_FreeObjectOfClass(CServerMgr *pServerMgr, ClassDef *pClass, LPBASECLASS pObject)
-	{
-		CClassData *pClassData;
-
-		pClassData = (CClassData*)pClass->m_pInternal[pServerMgr->m_ClassMgr.m_ClassIndex];
-		pClass->m_DestructFn(pObject);
-		sb_Free(&pClassData->m_ObjectBank, pObject);
-	}
+	// sm_FreeObjectOfClass: s_object.h.
 
 	// moveobject.cpp (the 3.x names).
 	void		DetachObjectStanding(LTObject *pObject);		// server 0x1001599c
@@ -143,7 +130,7 @@
 		DVector		m_Unknown_0xc[2];	// +0x0c not known
 	};
 	#define PORTAL_OPEN		1
-	WorldPortal*	w_FindPortal(WorldBsp *pWorld, char *pName);
+	// w_FindPortal: de_world.h.
 
 	// The packets to the clients (s_net.cpp; names ours).
 	void		sm_SendToAllClients(CServerMgr *pServerMgr, DBYTE packetID, CPacket *pPacket, DDWORD flags);	// server 0x1001de48
@@ -161,55 +148,13 @@
 	// s_client.cpp: the leaf of a point (name ours). Server 0x1001ce6f.
 	Leaf*		FindLeaf(Node *pRoot, DVector *pPos);
 
-	// visit_pvs.cpp: a visit of the potentially visible set (names
-	// ours). 0x20 bytes.
-	typedef void (*VisitObjectFn)(LTObject *pObject, void *pUser);
-	typedef void (*VisitListFn)(DLink *pListHead, LTObject ***pppList, DDWORD *pCount);
-	typedef int (*VisitFilterFn)(LTObject *pObject);
-	void		vis_DefaultObjectFn(LTObject *pObject, void *pUser);	// server 0x1001d6f4 (an empty function)
-	void		vis_AddObjects(DLink *pListHead, LTObject ***pppList, DDWORD *pCount);			// server 0x1002b55a
-	void		vis_AddServerObjects(DLink *pListHead, LTObject ***pppList, DDWORD *pCount);	// server 0x1002b5a8
-	int			vis_DefaultFilter(LTObject *pObject);				// server 0x10028b14 (returns 1)
-
-	struct VisitPVSRequest
-	{
-		// Inline: server.dll calls the copy at 0x1001cebe (s_client.cpp).
-		VisitPVSRequest()
-		{
-			m_pLeaf = DNULL;
-			m_pWorldBsp = DNULL;
-			m_ObjectCB = vis_DefaultObjectFn;
-			m_ObjectCB2 = vis_DefaultObjectFn;
-			m_ListCB = vis_AddObjects;
-			m_FilterFn = vis_DefaultFilter;
-			m_pUser = DNULL;
-		}
-
-		Leaf			*m_pLeaf;		// +0x00 the leaf of the viewer
-		WorldBsp		*m_pWorldBsp;	// +0x04 (server 0x1002826a sm_IterateVisList)
-		VisitObjectFn	m_ObjectCB;		// +0x08 called for each object
-		VisitObjectFn	m_ObjectCB2;	// +0x0c not known
-		VisitListFn		m_ListCB;		// +0x10 adds the objects of a list
-		VisitFilterFn	m_FilterFn;		// +0x14 not known
-		void			*m_pUser;		// +0x18 given to m_ObjectCB
-		D_WORD			m_FrameCode;	// +0x1c (server 0x1002825d sm_IterateVisList)
-	};
-	void		vis_VisitPVS(VisitPVSRequest *pRequest);		// server 0x1002b5f8
-	extern VisitPVSRequest	*g_pVisitRequest;				// server 0x1004e5a8
+	// visit_pvs.cpp: VisitPVSRequest (visit_pvs.h).
 
 	// objectmgr.cpp.
 	DRESULT		om_CreateObject(ObjectMgr *pMgr, ObjectCreateStruct *pStruct, LTObject **ppObject);	// server 0x1001a8b3
 	DRESULT		om_DestroyObject(ObjectMgr *pMgr, LTObject *pObject);	// server 0x1001aad9
 
-	// The hash table (dplaydriver.cpp's range).
-	class HHashElement;
-	class HHashIterator;
-	HHashElement*	hs_AddElement(HHashTable *hTable, void *pKey, DDWORD keyLen);	// server 0x10008bb4
-	void			hs_RemoveElement(HHashTable *hTable, HHashElement *hElement);	// server 0x10008c63
-	void*			hs_GetElementUserData(HHashElement *hElement);					// server 0x10008d83
-	void			hs_SetElementUserData(HHashElement *hElement, void *pUser);		// server 0x10008d90
-	HHashIterator*	hs_GetFirstElement(HHashTable *hTable);							// server 0x10008da0
-	HHashElement*	hs_GetNextElement(HHashIterator *&pIterator);					// server 0x10008de3
+	// The hash table: dhashtable.h.
 
 	// The links between objects: interlink.h.
 
@@ -226,7 +171,7 @@
 		DDWORD		m_Unknown_0xc;				// +0x0c
 		MainWorld	**m_ppWorld;				// +0x10
 	};
-	DRESULT		w_LoadWorld(WorldLoadInfo *pInfo);	// server 0x10005b92
+	// w_LoadWorld: de_world.h.
 
 	// counter.cpp: Counter, cnt_StartCounter, cnt_EndCounter (counter.h).
 	#include "counter.h"

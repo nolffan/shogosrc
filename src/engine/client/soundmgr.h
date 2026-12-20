@@ -165,10 +165,9 @@
 	DStream* cfm_OpenFileIdent(ClientFileMgr *pMgr, ClientFileIdent *pIdent);
 
 	// c_util.cpp: the object map of the client manager
-	// (CClientMgr+0xd2c, +0xd30; the 3.x names). Client 0x402380 makes
-	// the map big enough for the ID, 0x402410 clears the entry.
-	void cm_AddToObjectMap(CClientMgr *pClientMgr, D_WORD id);
-	void cm_ClearObjectMapEntry(CClientMgr *pClientMgr, D_WORD id);
+	// (CClientMgr+0xd2c, +0xd30): cm_AddToObjectMap makes the map big
+	// enough for the ID, cm_ClearObjectMapEntry clears the entry
+	// (clientmgr.h).
 
 	// One entry of the object ID table (8 bytes; Client 0x40245b).
 	struct ObjectIDEntry
@@ -443,7 +442,7 @@
 
 		DRESULT			InitSound(InitSoundInfo *pSoundInfo);			// Client 0x45d3b0
 		void			Term(BOOL bRemoveSounds);						// Client 0x45dbd0
-		void			Update();										// Client 0x45e9e0 (not written yet)
+		DRESULT			Update();										// Client 0x45e9e0
 		DRESULT			GetSound3DProviderLists(void* &pList, BOOL bVerify);	// Client 0x45de70
 		DRESULT			Set3DProvider(char *pProviderName);				// Client 0x45e170 (name ours)
 		void			ReleaseProviderList(CProvider *pList);			// Client 0x45de40
@@ -587,7 +586,7 @@
 	}
 
 
-	// The memory of the sound buffers, in bytes (soundbuffer.cpp).
+	// The memory of the sound buffers, in bytes (memorywatch.cpp).
 	extern DDWORD g_SoundBufferMemory;		// Client 0x48bddc
 
 

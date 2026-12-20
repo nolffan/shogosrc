@@ -43,6 +43,8 @@
 #include "moveobject.h"
 #include "interlink.h"
 #include "engine_vars.h"
+#include "dhashtable.h"
+#include "model.h"
 
 
 // The game sees a Client as an HCLIENT (s_client.h).
@@ -128,10 +130,7 @@ struct FrameBox
 
 // (ServerDE functions, server 0x10022b5e..0x100239d2)
 
-// The hash table of the engine (the 3.x names, as in concommand.cpp).
-HHashElement*	hs_FindElement(HHashTable *hTable, void *pKey, DDWORD keyLen);		// Client 0x41d7f0, server 0x10008ca5
-HHashElement*	hs_FindNextElement(HHashTable *hTable, HHashElement *hElement, void *pKey, DDWORD keyLen);	// Client 0x41d870, server 0x10008d0f
-void*			hs_GetElementUserData(HHashElement *hElement);						// Client 0x41d900, server 0x10008d83
+// The hash table of the engine: dhashtable.h.
 
 // A portal of the world BSP (WorldBsp::m_Unknown_0x5c, 0x24 bytes each).
 // Name ours.
@@ -143,9 +142,7 @@ struct WorldPortal
 	DBYTE		m_Unknown_0x8[0x1c];// +0x08 not known
 };
 
-// The portal with this name, or 0 (de_mainworld.cpp; name ours).
-// Client 0x41b670, server 0x10007d84.
-WorldPortal* w_FindPortal(WorldBsp *pWorldBsp, char *pName);
+// w_FindPortal (de_mainworld.cpp): de_world.h.
 
 // servermgr.cpp: sets the flags and sends them to the clients (name
 // ours). Client 0x454e10, server 0x100280f8.
@@ -171,24 +168,7 @@ DRESULT ic_SetupEuler(DRotation *pRotation, float pitch, float yaw, float roll);
 // case (name ours). Client 0x421820, server 0x1000ada6.
 BOOL str_UpperCompare(char *pStr1, char *pStr2);
 
-// One property of the object that the server makes now (a list:
-// CServerMgr::m_pCurProps; the NOLF name and layout).
-// RETAIL BUG candidate for servermgr.h: m_pCurProps is a list of these,
-// not of GenericProp.
-class ObjectProp
-{
-public:
-	DDWORD		m_Type;				// +0x00 PT_ (si_GetPropString server 0x10023626)
-	char		m_Name[0x50];		// +0x04 (si_FindProp server 0x1002365c)
-	ObjectProp	*m_pNext;			// +0x54 (si_FindProp server 0x1002366b)
-	union								// +0x58
-	{
-		char	m_String[0x68];
-		float	m_Float;
-		DBOOL	m_Bool;
-		float	m_Vec[3];			// also the euler angles of PT_ROTATION
-	};
-};
+// ObjectProp (CServerMgr::m_pCurProps): servermgr.h.
 
 // servermgr.cpp: the statistics of FindObjectsTouchingSphere (the 3.x
 // names). Client 0x48c694, 0x48c698; server 0x1004e53c, 0x1004e540.
@@ -209,35 +189,9 @@ extern DDWORD g_SphereFindCount;
 #define IFLAG_INSKY		(1<<8)
 
 
-// classmgr.cpp: inline (server.dll keeps an out of line copy at
-// 0x100019d6, its first user is classmgr.cpp; Client.exe expands it).
-// A new object of the class from the object bank of the class, with
-// the constructor of the class. Name ours.
-inline LPBASECLASS sm_AllocateObjectOfClass(CServerMgr *pServerMgr, ClassDef *pClass)
-{
-	CClassData *pClassData;
-	LPBASECLASS pObject;
-
-	pClassData = (CClassData*)pClass->m_pInternal[pServerMgr->m_ClassMgr.m_ClassIndex];
-	pObject = (LPBASECLASS)sb_Allocate(&pClassData->m_ObjectBank);
-	pObject->m_hObject = DNULL;
-	pObject->m_pFirstAggregate = DNULL;
-	pClass->m_ConstructFn(pObject);
-	return pObject;
-}
-
-// The opposite of sm_AllocateObjectOfClass: the destructor of the
-// class, then the object back to the bank. Inline (server.dll keeps
-// an out of line copy at 0x10023a45, here; Client.exe expands it).
-// Name ours.
-inline void sm_FreeObjectOfClass(CServerMgr *pServerMgr, ClassDef *pClass, LPBASECLASS pObject)
-{
-	CClassData *pClassData;
-
-	pClassData = (CClassData*)pClass->m_pInternal[pServerMgr->m_ClassMgr.m_ClassIndex];
-	pClass->m_DestructFn(pObject);
-	sb_Free(&pClassData->m_ObjectBank, pObject);
-}
+// sm_AllocateObjectOfClass, sm_FreeObjectOfClass: s_object.h (server.dll
+// keeps the out of line copy of sm_FreeObjectOfClass at 0x10023a45,
+// in this file).
 
 // servermgr.cpp (names ours, from LithTech 2.x where known).
 DRESULT sm_AddObjectToWorld(CServerMgr *pServerMgr, LPBASECLASS pObject, ClassDef *pClass,
@@ -285,23 +239,7 @@ public:
 // The quaternion routines (the LithTech names, ltquatbase.cpp):
 // geomroutines.h. Server 0x100084dc, 0x1000f54f.
 
-// The right, up and forward vectors of a rotation (name ours). Server
-// 0x1000ea5e; Client.exe expands it in its callers.
-inline void gr_GetRotationVectors(DRotation *pRot, DVector *pRight, DVector *pUp, DVector *pForward)
-{
-	DMatrix mat;
-
-	quat_ConvertToMatrix((float*)pRot, mat.m);
-	pRight->x = mat.m[0][0];
-	pRight->y = mat.m[1][0];
-	pRight->z = mat.m[2][0];
-	pUp->x = mat.m[0][1];
-	pUp->y = mat.m[1][1];
-	pUp->z = mat.m[2][1];
-	pForward->x = mat.m[0][2];
-	pForward->y = mat.m[1][2];
-	pForward->z = mat.m[2][2];
-}
+// gr_GetRotationVectors (server 0x1000ea5e): geomroutines.h.
 
 // Model nodes (impl_common.cpp; names ours).
 // The index of a node of a model. Client 0x4275d0, server 0x1000f283.
@@ -313,18 +251,12 @@ void ic_GetModelNodeTransform(LTObject *pObj, DDWORD iNode, DVector *pPos, DRota
 // 0x1000f6d3.
 void ic_GetModelNodeMatrix(LTObject *pObj, DVector *pPos, DRotation *pRot, DVector *pScale, DDWORD iNode, DMatrix *pMat);
 
-// The hash table. Client 0x41d8e0, server 0x10008d68.
-void* hs_GetElementKey(HHashElement *hElement, DDWORD *pKeyLen);
 
 // The world tree: obj_LinkIntoWorld (de_objects.h).
 
 // The links between objects: interlink.h.
 
-// The attachments (objectmgr.cpp; names ours). Client 0x43fa60, server
-// 0x1001abe2; Client 0x43fb20, server 0x1001ac75.
-DRESULT om_CreateAttachment(ObjectMgr *pMgr, LTObject *pParent, D_WORD childID, DDWORD iSocket,
-	DVector *pOffset, DRotation *pRotOffset, Attachment **ppAttachment);
-DRESULT om_RemoveAttachment(ObjectMgr *pMgr, LTObject *pParent, Attachment *pAttachment);
+// The attachments (objectmgr.cpp): objectmgr.h.
 
 // s_object.cpp (the NOLF names). Client 0x449f00, server 0x1001f4bf.
 LTObject* sm_FindObject(CServerMgr *pServerMgr, D_WORD objectID);
@@ -347,28 +279,17 @@ void sm_SetObjectStateFlags(CServerMgr *pServerMgr, LTObject *pObj, DDWORD state
 #define SD_MODELFILE(pObj)	((UsedFile*)(pObj)->sd->m_pModelFile)
 #define SD_SKINFILE(pObj)	((UsedFile*)(pObj)->sd->m_pSkinFile)
 
-// The parts of Model (model.cpp) that ServerDE reads. There is no
-// Model header yet.
-#define MODEL_NODES(pModel)			(*(CMoArray<ModelNodeP9*>*)((DBYTE*)(pModel) + 0x80))	// (server 0x100257a6, 0x100257b2)
-#define MODEL_COMMANDSTRING(pModel)	(*(char**)((DBYTE*)(pModel) + 0xd0))			// (server 0x10025329)
-#define MODEL_ANIMS(pModel)			(*(DBYTE**)((DBYTE*)(pModel) + 0xf4))			// 0x74 bytes each (server 0x100253ff)
-#define MODELANIM_SIZE				0x74
-
-// A model node: the name is at +0x00 (server 0x100257bb).
-struct ModelNodeP9
-{
-	char		*m_pName;
-};
+// Model (model.cpp): model.h. ServerDE reads m_FlatNodeList and
+// m_nNodes (server 0x100257a6, 0x100257b2), m_CommandString (server
+// 0x10025329) and m_Anims (server 0x100253ff).
 
 // The flags of LTAnimTracker are a word (server 0x100254ee: `mov ax`,
-// 0x1002551b: `mov word`). de_objects.h has m_Flags as a byte.
-#define TRK_FLAGS(pTracker)		(*(D_WORD*)&(pTracker)->m_Flags)
-#define AT_LOOPING				(1<<1)	// (server 0x100254f9)
+// 0x1002551b: `mov word`): LTAnimTracker::m_wFlags.
 
 // The index of the current animation (the 3.x name; an inline).
 inline DDWORD trk_GetCurAnimIndex(LTAnimTracker *pTracker)
 {
-	return (DDWORD)(((DBYTE*)pTracker->m_Unknown_0x30 - MODEL_ANIMS(pTracker->m_pModel)) / MODELANIM_SIZE);
+	return (DDWORD)(((DBYTE*)pTracker->m_Unknown_0x30 - (DBYTE*)pTracker->m_pModel->m_Anims) / (int)sizeof(ModelAnim));
 }
 
 // animtracker.cpp: animtracker.h.
@@ -2342,7 +2263,7 @@ ObjectProp* si_FindProp(char *pPropName)
 {
 	ObjectProp *pProp;
 
-	pProp = (ObjectProp*)g_pServerMgr->m_pCurProps;
+	pProp = g_pServerMgr->m_pCurProps;
 	while (pProp)
 	{
 		if (strcmp(pProp->m_Name, pPropName) == 0)
@@ -2650,8 +2571,8 @@ LPBASECLASS si_CreateObjectProps(HCLASS hClass, struct ObjectCreateStruct_t *pSt
 					strcat(pProp->m_String, parse.m_Args[i]);
 				}
 
-				pProp->m_pNext = (ObjectProp*)g_pServerMgr->m_pCurProps;
-				g_pServerMgr->m_pCurProps = (GenericProp*)pProp;
+				pProp->m_pNext = g_pServerMgr->m_pCurProps;
+				g_pServerMgr->m_pCurProps = pProp;
 			}
 		}
 	}
@@ -2659,7 +2580,7 @@ LPBASECLASS si_CreateObjectProps(HCLASS hClass, struct ObjectCreateStruct_t *pSt
 	((CClassData*)hClass)->m_pClass->m_EngineMessageFn(pObject, MID_PRECREATE, pStruct, PRECREATE_STRINGPROP);
 
 	// Free the properties.
-	pProp = (ObjectProp*)g_pServerMgr->m_pCurProps;
+	pProp = g_pServerMgr->m_pCurProps;
 	while (pProp)
 	{
 		pNext = pProp->m_pNext;
@@ -3985,12 +3906,12 @@ DRESULT si_GetModelCommandString(HOBJECT hObj, char *pStr, DDWORD maxLen)
 		RETURN_ERROR(1, ServerDE::GetModelCommandString, DE_INVALIDPARAMS);
 
 	pModel = ((ModelInstance*)hObj)->m_AnimTracker.m_pModel;
-	if (!MODEL_COMMANDSTRING(pModel))
+	if (!pModel->m_CommandString)
 		RETURN_ERROR(1, ServerDE::GetModelCommandString, DE_ERROR);
 
 	// RETAIL BUG: strncpy with the full length does not write the
 	// terminator when the string is maxLen characters or more.
-	strncpy(pStr, MODEL_COMMANDSTRING(pModel), maxLen);
+	strncpy(pStr, pModel->m_CommandString, maxLen);
 	return DE_OK;
 }
 
@@ -4072,13 +3993,13 @@ void si_SetModelLooping(HOBJECT hObj, DBOOL bLoop)
 		return;
 
 	pTracker = &pInst->m_AnimTracker;
-	if (((TRK_FLAGS(pTracker) >> 1) & 1) == (bLoop != 0))
+	if (((pTracker->m_wFlags >> 1) & 1) == (bLoop != 0))
 		return;
 
 	if (bLoop)
-		TRK_FLAGS(pTracker) |= AT_LOOPING;
+		pTracker->m_wFlags |= AT_LOOPING;
 	else
-		TRK_FLAGS(pTracker) &= ~AT_LOOPING;
+		pTracker->m_wFlags &= ~AT_LOOPING;
 
 	sm_SetObjectChangeFlags(g_pServerMgr, pInst, OCF_MODELINFO);
 }
@@ -4088,7 +4009,7 @@ void si_SetModelLooping(HOBJECT hObj, DBOOL bLoop)
 DBOOL si_GetModelLooping(HOBJECT hObj)
 {
 	if (hObj->m_ObjectType == OT_MODEL)
-		return (DBOOL)((TRK_FLAGS(&((ModelInstance*)hObj)->m_AnimTracker) >> 1) & 1);
+		return (DBOOL)((((ModelInstance*)hObj)->m_AnimTracker.m_wFlags >> 1) & 1);
 
 	return FALSE;
 }
@@ -4181,9 +4102,9 @@ DRESULT si_SetObjectFilenames(HOBJECT hObj, char *pFilename, char *pSkinName)
 		pNewModel = ((ModelInstance*)hObj)->m_AnimTracker.m_pModel;
 		for (pAttachment = hObj->m_Attachments; pAttachment; pAttachment = pAttachment->m_pNext)
 		{
-			if (pAttachment->m_iSocket != (DDWORD)-1 && pAttachment->m_iSocket < MODEL_NODES(pOldModel).GetSize())
+			if (pAttachment->m_iSocket != (DDWORD)-1 && pAttachment->m_iSocket < pOldModel->m_nNodes)
 			{
-				if (model_FindNode(pNewModel, MODEL_NODES(pOldModel)[pAttachment->m_iSocket]->m_pName, &index))
+				if (model_FindNode(pNewModel, pOldModel->m_FlatNodeList[pAttachment->m_iSocket]->m_pName, &index))
 					pAttachment->m_iSocket = index;
 			}
 		}
@@ -4215,21 +4136,14 @@ DBOOL si_GetContainerCode(HOBJECT hObj, D_WORD *pCode)
 }
 
 
-// The type of an inter-object link (name ours). The link is
-// m_pData of SObjData::m_Links (server 0x1002588e).
-struct InterLinkP9
-{
-	DDWORD		m_Type;				// +0x00 1 = a container link
-	LTObject	*m_pOwner;			// +0x04
-	LTObject	*m_pLinked;			// +0x08
-};
-#define LINKTYPE_CONTAINER	1
+// The links of SObjData::m_Links (server 0x1002588e): InterLink
+// (interlink.h).
 
 // Server 0x10025864, Client 0x451ac0.
 DDWORD si_GetObjectContainers(HOBJECT hObj, HOBJECT *pContainerList, DDWORD *pFlagList, DDWORD maxListSize)
 {
 	DLink *pHead, *pCur;
-	InterLinkP9 *pLink;
+	InterLink *pLink;
 	DDWORD nFound;
 
 	if (!hObj)
@@ -4239,7 +4153,7 @@ DDWORD si_GetObjectContainers(HOBJECT hObj, HOBJECT *pContainerList, DDWORD *pFl
 	nFound = 0;
 	for (pCur = pHead->m_pNext; pCur != pHead; pCur = pCur->m_pNext)
 	{
-		pLink = (InterLinkP9*)pCur->m_pData;
+		pLink = (InterLink*)pCur->m_pData;
 		if (pLink->m_Type != LINKTYPE_CONTAINER)
 			continue;
 
@@ -4262,7 +4176,7 @@ DDWORD si_GetObjectContainers(HOBJECT hObj, HOBJECT *pContainerList, DDWORD *pFl
 DDWORD si_GetContainedObjects(HOBJECT hContainer, HOBJECT *pObjectList, DDWORD *pFlagList, DDWORD maxListSize)
 {
 	DLink *pHead, *pCur;
-	InterLinkP9 *pLink;
+	InterLink *pLink;
 	DDWORD nFound;
 
 	if (!hContainer)
@@ -4272,7 +4186,7 @@ DDWORD si_GetContainedObjects(HOBJECT hContainer, HOBJECT *pObjectList, DDWORD *
 	nFound = 0;
 	for (pCur = pHead->m_pNext; pCur != pHead; pCur = pCur->m_pNext)
 	{
-		pLink = (InterLinkP9*)pCur->m_pData;
+		pLink = (InterLink*)pCur->m_pData;
 		if (pLink->m_Type != LINKTYPE_CONTAINER)
 			continue;
 
@@ -4282,7 +4196,7 @@ DDWORD si_GetContainedObjects(HOBJECT hContainer, HOBJECT *pObjectList, DDWORD *
 		if (nFound >= maxListSize)
 			return nFound;
 
-		pObjectList[nFound] = pLink->m_pLinked;
+		pObjectList[nFound] = (LTObject*)pLink->m_pOther;
 		pFlagList[nFound] = 0;
 		nFound++;
 	}

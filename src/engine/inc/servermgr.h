@@ -75,6 +75,26 @@
 	typedef char __check_LTRecord[(sizeof(LTRecord) == 0x8) ? 1 : -1];
 
 
+	// One property of the object that the server makes now (a list:
+	// CServerMgr::m_pCurProps; the NOLF name and layout). 0xc0 bytes.
+	class ObjectProp
+	{
+	public:
+		DDWORD		m_Type;				// +0x00 PT_ (si_GetPropString server 0x10023626)
+		char		m_Name[0x50];		// +0x04 (si_FindProp server 0x1002365c)
+		ObjectProp	*m_pNext;			// +0x54 (si_FindProp server 0x1002366b)
+		union								// +0x58
+		{
+			char	m_String[0x68];
+			float	m_Float;
+			DBOOL	m_Bool;
+			float	m_Vec[3];			// also the euler angles of PT_ROTATION
+		};
+	};
+
+	typedef char __check_ObjectProp[(sizeof(ObjectProp) == 0xc0) ? 1 : -1];
+
+
 	// The sky definition is SkyDef (basetypes_de.h, 0x30 bytes). Init
 	// sets m_Min to -10 and m_Max to 10, the view box to 0 (server
 	// 0x10025ed5..0x10025f47).
@@ -262,7 +282,7 @@
 		CStringHolder		m_StringHolder;			// +0x760 (server 0x10020d0e; Init 0x10025ff6 SetAllocSize(300))
 		ServerFileMgr		m_FileMgr;				// +0x770 (server 0x10025fd7 Init: sfm_Init, 0x100261cb Term)
 
-		GenericProp			*m_pCurProps;			// +0x7a8 the props of the object being made, a list (server 0x10023a9f CreateObjectProps, 0x1002364e)
+		ObjectProp			*m_pCurProps;			// +0x7a8 the props of the object being made, a list (server 0x10023a9f CreateObjectProps, 0x1002364e)
 		void				*m_pGameInfo;			// +0x7ac dalloc (server 0x10022b67, 0x100260c1 Term)
 		DDWORD				m_GameInfoLen;			// +0x7b0 (server 0x10022b78)
 

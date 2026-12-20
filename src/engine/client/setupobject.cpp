@@ -26,6 +26,7 @@
 #include "de_objects.h"
 #include "de_world.h"
 #include "filemgr.h"
+#include "sprite.h"
 
 
 // ------------------------------------------------------------------ //
@@ -48,13 +49,6 @@ struct InternalObjectSetup
 struct FileData
 {
 	void		*m_pData;				// +0x00
-};
-
-// A sprite (sprite.cpp). Only the start is known here.
-struct Sprite
-{
-	// In CClientMgr::m_Sprites. m_pData = this (Client 0x4555dd).
-	DLink		m_Link;					// +0x00
 };
 
 // A model (model.cpp). Only the fields that this file uses.
@@ -106,18 +100,13 @@ extern ModelRefType	g_ModelRefType;		// Client 0x481000 (= {0x40fa40})
 void*		cfm_GetFileIdentifier(ClientFileMgr *pMgr, FileRef *pRef, int typeCode);
 DStream*	cfm_OpenFile(ClientFileMgr *pMgr, FileRef *pFileRef);
 
-// c_unknown.cpp (names ours). Client 0x401da0: keeps the error code and
-// its string in CClientMgr (+0x12c, +0x130).
-void		cm_SetupError(CClientMgr *pClientMgr, DRESULT theError, ...);
-// Client 0x401fa0.
-SharedTexture*	cm_GetSharedTexture(CClientMgr *pClientMgr, FileRef *pRef);
+// c_util.cpp: cm_SetupError, cm_GetSharedTexture (clientmgr.h).
+// cm_SetupError keeps the error code and its string in CClientMgr
+// (+0x12c, +0x130).
 
 // animtracker.cpp (the 3.x name). Client 0x401000.
 
-// sprite.cpp (names ours). Client 0x4601f0.
-Sprite*		spr_Create(CClientMgr *pClientMgr, DStream *pStream);
-// spritecontrolimpl.cpp. Client 0x460440.
-void		spr_InitTracker(void *pTracker, Sprite *pSprite);
+// sprite.cpp: sprite.h.
 
 // model.cpp (names ours). Client 0x434370: loads a model from the
 // stream. Client 0x436890: adds a string to the string list of the
@@ -125,9 +114,7 @@ void		spr_InitTracker(void *pTracker, Sprite *pSprite);
 Model*		model_Load(DStream *pStream);
 char*		model_AddString(Model *pModel, char *pString);
 
-// de_mainworld.cpp (name ours). Client 0x41b330: finds a world model
-// of the world by name.
-WorldData*	w_FindWorldModel(DLink *pListHead, char *pName);
+// de_mainworld.cpp: w_FindWorldModel (de_world.h).
 
 
 // ------------------------------------------------------------------ //

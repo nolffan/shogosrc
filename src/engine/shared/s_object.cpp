@@ -35,6 +35,7 @@
 #include "packet.h"
 #include "dhashtable.h"
 #include "smoveabstract.h"
+#include "interlink.h"
 
 
 // ------------------------------------------------------------------ //
@@ -69,55 +70,15 @@ void sm_RemoveObject(CServerMgr *pServerMgr, LTObject *pObj);
 // animtracker.cpp: moves the animation on (name ours). Server 0x10001055.
 
 
-// classmgr.cpp: inline (server.dll calls its out of line copy at
-// 0x100019d6; Client.exe expands it). The same as in serverde_impl.cpp.
-inline LPBASECLASS sm_AllocateObjectOfClass(CServerMgr *pServerMgr, ClassDef *pClass)
-{
-	CClassData *pClassData;
-	LPBASECLASS pObject;
-
-	pClassData = (CClassData*)pClass->m_pInternal[pServerMgr->m_ClassMgr.m_ClassIndex];
-	pObject = (LPBASECLASS)sb_Allocate(&pClassData->m_ObjectBank);
-	pObject->m_hObject = DNULL;
-	pObject->m_pFirstAggregate = DNULL;
-	pClass->m_ConstructFn(pObject);
-	return pObject;
-}
+// sm_AllocateObjectOfClass: s_object.h.
 
 
 // ------------------------------------------------------------------ //
 // Structures.
 // ------------------------------------------------------------------ //
 
-// One property of the object that the server makes now (a list:
-// CServerMgr::m_pCurProps). The same as ObjectProp in serverde_impl.cpp.
-class ObjectProp
-{
-public:
-	DDWORD		m_Type;				// +0x00 PT_
-	char		m_Name[0x50];		// +0x04
-	ObjectProp	*m_pNext;			// +0x54
-	union							// +0x58
-	{
-		char	m_String[0x68];
-		float	m_Float;
-		DBOOL	m_Bool;
-		float	m_Vec[3];
-	};
-};
-
-// A link between two objects (lasm.cpp; the 3.x name). The same as in
-// servermgr.cpp.
-struct InterLink
-{
-	DDWORD		m_Type;			// +0x00 LINKTYPE_
-	LTObject	*m_pOwner;		// +0x04
-	void		*m_pOther;		// +0x08
-	DLink		*m_pOwnerLink;	// +0x0c
-	DLink		*m_pOtherLink;	// +0x10
-};
-
-#define LINKTYPE_CONTAINER	1
+// ObjectProp (CServerMgr::m_pCurProps): servermgr.h. InterLink:
+// interlink.h.
 
 // A key frame of a model animation (model.cpp). Only the string is used
 // here.
@@ -549,8 +510,8 @@ DRESULT sm_LoadObjects(CServerMgr *pServerMgr, DStream *pStream, char *pWorldNam
 				pStream->Read(pProp->m_String, propLen);
 			}
 
-			pProp->m_pNext = (ObjectProp*)g_pServerMgr->m_pCurProps;
-			g_pServerMgr->m_pCurProps = (GenericProp*)pProp;
+			pProp->m_pNext = g_pServerMgr->m_pCurProps;
+			g_pServerMgr->m_pCurProps = pProp;
 		}
 
 		// Send it the precreate message so it can read in its properties.
@@ -562,7 +523,7 @@ DRESULT sm_LoadObjects(CServerMgr *pServerMgr, DStream *pStream, char *pWorldNam
 		}
 
 		// Free the properties.
-		pProp = (ObjectProp*)g_pServerMgr->m_pCurProps;
+		pProp = g_pServerMgr->m_pCurProps;
 		while (pProp)
 		{
 			pNext = pProp->m_pNext;

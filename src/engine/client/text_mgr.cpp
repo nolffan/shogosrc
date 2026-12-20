@@ -16,41 +16,16 @@
 // Includes....
 #include "bdefs.h"
 #include "client_de.h"
-#include "../d3d/renderstruct.h"
+#include "render.h"
+#include "clientsurface.h"
 #include "stringmgr.h"
 
 
-// Defined in other files (to headers at integration)
-
-	// The surface record (clientde_impl.cpp).
-	struct CisSurface : public CGLLNode		// +0x00 m_pGPrev, +0x04 m_pGNext
-	{
-		DWORD			*m_pBackup;			// +0x08 the pixels when the renderer is away
-		void			*m_hBuffer;			// +0x0c the buffer of the renderer
-		DDWORD			m_Width;			// +0x10
-		DDWORD			m_Height;			// +0x14
-		DDWORD			m_Pitch;			// +0x18 in pixels
-		DDWORD			m_Flags;			// +0x1c
-		HDECOLOR		m_TransparentColor;	// +0x20
-		void			*m_pUserData;		// +0x24
-	};
-
-	struct CisPoint
-	{
-		int x, y;
-	};
-
-	extern CisSurface	g_ScreenSurface;		// Client 0x48a730 (clientde_impl.cpp)
-	extern RenderStruct	*g_pCisRender;			// Client 0x48a870 (clientde_impl.cpp)
-
-	CisSurface*	cis_CreateSurface(DDWORD width, DDWORD height);		// Client 0x40ac50 (clientde_impl.cpp)
-	int			cr_ClipRect(int srcWidth, int srcHeight, int left, int top, int right, int bottom,
-					int destWidth, int destHeight, int destX, int destY, DRect *pSrcOut, CisPoint *pDestOut);	// Client 0x42e3d0 (interface_helpers.cpp)
+// CisSurface, g_ScreenSurface, g_pCisRender, cis_CreateSurface,
+// cr_ClipRect: clientsurface.h.
 
 
 
-// LockScreen returns a byte (Client 0x463e4c: test al,al).
-typedef DBOOL (*LockScreenFn)(int left, int top, int right, int bottom, void **pData, long *pPitch);
 
 
 // A font: the GDI font in the list of fonts. 0xc bytes (malloc,
@@ -101,7 +76,7 @@ inline D_WORD* cf_Lock(CisSurface *pSurface, DDWORD *pPitch)
 
 	if (pSurface == &g_ScreenSurface)
 	{
-		if (!((LockScreenFn)g_pCisRender->LockScreen)(0, 0, g_ScreenSurface.m_Width, g_ScreenSurface.m_Height, &pData, &pitch))
+		if (!g_pCisRender->LockScreen(0, 0, g_ScreenSurface.m_Width, g_ScreenSurface.m_Height, &pData, &pitch))
 			return DNULL;
 
 		*pPitch = (DDWORD)pitch >> 1;

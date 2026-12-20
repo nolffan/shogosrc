@@ -32,6 +32,7 @@
 #include "clientshell_de.h"
 #include "huffman.h"
 #include "soundmgr.h"
+#include "sprite.h"
 
 
 // ------------------------------------------------------------------ //
@@ -47,17 +48,7 @@ struct InternalObjectSetup
 	ObjectCreateStruct	*m_pSetup;			// +0x18
 };
 
-// A record of the object map of the client (the server's ClientRecord,
-// servermgr.h). m_nRecordType: 1 = an object, 2 = a sound.
-struct ClientRecord
-{
-	DBYTE		m_nRecordType;		// +0x00
-	DBYTE		m_Unknown_0x01[3];	// +0x01
-	void		*m_pRecordData;		// +0x04
-};
-
-#define RECORDTYPE_LTOBJECT		1
-#define RECORDTYPE_SOUND		2
+// ClientRecord: clientmgr.h.
 
 // What the client keeps for each sound file ID (the 3.x FileIDInfo).
 // 10 bytes (the bank of the server, servermgr.h m_FileIDInfoBank).
@@ -125,14 +116,6 @@ struct SharedTextureView
 // The sound manager and its sound instances (soundmgr.cpp): soundmgr.h.
 
 // clientmgr.cpp, c_unknown.cpp (cdecl; names ours).
-void		cm_SetupError(CClientMgr *pClientMgr, DRESULT theError, ...);	// Client 0x401da0
-LTObject*	cm_FindObject(CClientMgr *pClientMgr, D_WORD objectID);		// Client 0x402440
-ClientRecord*	cm_FindRecord(CClientMgr *pClientMgr, D_WORD objectID);		// Client 0x402470
-void		cm_ScaleObject(CClientMgr *pClientMgr, LTObject *pObj, DVector *pScale);	// Client 0x4024a0
-void		cm_RelinkLight(CClientMgr *pClientMgr, LTObject *pLight);		// Client 0x4025b0
-void		cm_OnModelAnimChange(CClientMgr *pClientMgr, LTObject *pModel);	// Client 0x4025d0
-void		cm_UntagAllTextures(CClientMgr *pClientMgr);					// Client 0x402160
-SharedTexture*	cm_GetSharedTexture(CClientMgr *pClientMgr, FileRef *pRef);	// Client 0x401fa0
 DRESULT		cm_AddObjectToClientWorld(CClientMgr *pClientMgr, D_WORD objectID, InternalObjectSetup *pSetup, LTObject **ppObject, BOOL bMove, BOOL bRotate);	// Client 0x40f7a0
 DRESULT		cm_RemoveObject(CClientMgr *pClientMgr, LTObject *pObject);	// Client 0x40f930
 
@@ -142,9 +125,8 @@ void		cs_UnloadWorld(CClientShell *pShell);
 // client_filemgr.cpp (names ours). Client 0x4044e0, 0x404050.
 void*		cfm_GetFileIdentifier(ClientFileMgr *pMgr, FileRef *pRef, int typeCode);
 
-// setupobject.cpp. Client 0x455660, 0x4554c0, 0x455a40.
+// setupobject.cpp. Client 0x455660, 0x455a40 (spr_Load 0x4554c0: sprite.h).
 DRESULT		LoadModel(CClientMgr *pClientMgr, FileRef *pFilename, Model **ppModel);
-DRESULT		spr_Load(CClientMgr *pClientMgr, FileRef *pRef, Sprite **ppSprite);
 DRESULT		so_ExtraInit(CClientMgr *pClientMgr, LTObject *pObject, InternalObjectSetup *pSetup, BOOL bLocalFromServer);
 
 // animtracker.cpp: animtracker.h.
@@ -157,8 +139,7 @@ void		ic_ReadCompPos(CPacket *pPacket, DVector *pPos, MainWorld *pWorld);	// Cli
 void		ic_ReadCompRotation(CPacket *pPacket, DRotation *pRot);			// Client 0x429750
 void		ic_ReadYRotation(CPacket *pPacket, DRotation *pRot);				// Client 0x429fa0
 
-// objectmgr.cpp (the 3.x name). Client 0x43fa60.
-DRESULT		om_CreateAttachment(ObjectMgr *pMgr, LTObject *pParent, D_WORD childID, DDWORD iSocket, DVector *pOffset, DRotation *pRotOffset, Attachment **ppAttachment);
+// om_CreateAttachment: objectmgr.h.
 
 // parse_world_info.cpp (name ours). Client 0x440390: uncompresses
 // the packet with the table.
@@ -766,9 +747,9 @@ static DRESULT SwitchModelAnim(CClientShell *pShell, LTObject *pObject, DDWORD a
 		return DE_OK;
 
 	if ((animIndex >> 7) & 1)
-		*((D_WORD*)&pTracker->m_Flags) |= 2;
+		pTracker->m_wFlags |= 2;
 	else
-		*((D_WORD*)&pTracker->m_Flags) &= ~2;
+		pTracker->m_wFlags &= ~2;
 
 	trk_SetCurAnim(pTracker, iAnim, bTransition);
 	cm_OnModelAnimChange(pShell->m_pClientMgr, pObject);

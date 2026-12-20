@@ -26,6 +26,7 @@
 #include "packet.h"
 #include "packetdefs.h"
 #include "soundtrack.h"
+#include "ftserv.h"
 
 
 // Defined in other files (to headers at integration)
@@ -46,21 +47,21 @@
 	// clients (name ours). Client 0x44a3c0, server 0x1001f84c.
 	DRESULT		sm_DemoRecordPacket(CServerMgr *pServerMgr, Client *pClient, CPacket *pPacket);
 
-	// filetransfer.cpp: a packet for the file transfer server of a
-	// client (name ours). Client 0x4224f0, server 0x1000b23b.
-	struct FTServ;
-	BOOL		fts_ProcessPacket(FTServ *hServ, CPacket *pPacket);
+	// filetransfer.cpp: fts_ProcessPacket (ftserv.h).
 
 	// soundtrack.cpp: the client is done with the sound (name ours).
 	// Client 0x444210, server 0x1001c077.
 	// CSoundTrack::Release(DBYTE *pSoundFlags) (soundtrack.h).
 
 	// The compressed position and rotation (impl_common.cpp's range in
-	// server.dll; names ours). A compressed position is 3 words, a
-	// compressed rotation 6 bytes (server 0x1000fd1d, 0x10010042).
+	// server.dll; names ours; the same as impl_common.cpp's). A
+	// compressed position is 3 words and a byte with the bits above 16
+	// (only the words go into a packet), a compressed rotation 6 bytes
+	// (server 0x1000fd1d, 0x10010042).
 	struct CompPos
 	{
 		D_WORD		m_Pos[3];
+		DBYTE		m_Extra;
 	};
 
 	struct CompRot

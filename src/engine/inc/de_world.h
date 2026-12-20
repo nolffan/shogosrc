@@ -376,5 +376,53 @@
 	// name is ic_IsPointInsideWorld). Client 0x427570, server 0x1000f238.
 	BOOL	w_IsPointInsideBSP(Node *pRoot, DVector *pPoint);
 
+	// impl_common.cpp: where the sphere is to the BSP (name ours).
+	// Client 0x4274c0, server 0x1000f1b1.
+	DDWORD	w_GetSphereStatus(Node *pRoot, DVector *pCenter, float radius);
+
+
+	// ---------------------------------------------------------------- //
+	// de_mainworld.cpp and parse_world_info.cpp (names ours, after
+	// LithTech 3.x). The files that use them give the structures
+	// below (clientshell.cpp, servermgr.cpp, shellnet.cpp,
+	// serverde_impl.cpp: the layouts are not the same in all files).
+	// ---------------------------------------------------------------- //
+
+	struct WorldLoadInfo;		// the parameters of w_LoadWorld (0x14 bytes)
+	struct WorldPortal;			// a portal of a WorldBsp
+	class WorldModelInstance;	// de_objects.h
+
+	// Loads the world file. Client 0x418980, server 0x10005b92.
+	DRESULT		w_LoadWorld(WorldLoadInfo *pInfo);
+
+	// Client 0x41af70, server 0x10007a18.
+	void		w_DeleteWorld(MainWorld *pWorld);
+
+	// Reads the info string of a world file. Client 0x41b020.
+	DRESULT		w_GetWorldInfoString(DStream *pStream, char *pInfoString, DDWORD maxLen, DDWORD *pActualLen);
+
+	// The light maps of the client (LT_CLIENT_BUILD only). Client
+	// 0x41b0c0, 0x41b2b0.
+	BOOL		w_LoadLightMaps(MainWorld *pWorld, DStream *pStream);
+	void		w_FreeLightMaps(MainWorld *pWorld);
+
+	// Finds a world model of the world by name. Client 0x41b330,
+	// server 0x10007ae4.
+	WorldData*	w_FindWorldModel(DLink *pListHead, char *pName);
+
+	// Client 0x41b3a0, server 0x10007b19.
+	void		w_TransformWorldModel(WorldModelInstance *pWorldModel, DMatrix *pTransform);
+
+	// Client 0x41b600, server 0x10007d19.
+	void		w_SetupPolyTexCoords(WorldPoly *pPoly);
+
+	// The portal with this name, or 0. Client 0x41b670, server
+	// 0x10007d84.
+	WorldPortal*	w_FindPortal(WorldBsp *pWorldBsp, char *pName);
+
+	// parse_world_info.cpp: the "AmbientLight" key of the world info
+	// string. Client 0x440630, server 0x1001b11d.
+	BOOL		w_GetAmbientLight(char *pInfoString, DVector *pColor);
+
 
 #endif  // __DE_WORLD_H__

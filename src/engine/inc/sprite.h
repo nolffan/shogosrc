@@ -7,10 +7,7 @@
 //
 //	NOTE	  : The names are from the LithTech 3.x engine
 //              (client/src/sprite.h). The layout is from the retail
-//              code (the proof is at each field). c_util.cpp and
-//              setupobject.cpp have local copies of these structures
-//              (the same layout); they can use this header at
-//              integration.
+//              code (the proof is at each field).
 //
 //------------------------------------------------------------------
 
@@ -24,6 +21,7 @@
 
 	class CClientMgr;
 	class SharedTexture;
+	class FileRef;
 
 
 	// SpriteTracker::m_Flags (3.x SC_ values).
@@ -85,16 +83,18 @@
 	// Client 0x4601f0. Reads a sprite file. Returns DNULL for a bad file.
 	Sprite*	spr_Create(CClientMgr *pClientMgr, DStream *pStream);
 
-	// Client 0x4603e0. The argument is a Sprite. (void*: clientmgr.cpp
-	// declares it so; change both at integration.)
-	void	spr_Destroy(void *pSprite);
+	// Client 0x4603e0. The caller takes the sprite out of its list.
+	void	spr_Destroy(Sprite *pSprite);
 
-	// Client 0x460440. The tracker is a SpriteTracker. (void*: four
-	// callers declare it so; change them at integration.)
-	void	spr_InitTracker(void *pTracker, Sprite *pSprite);
+	// Client 0x460440.
+	void	spr_InitTracker(SpriteTracker *pTracker, Sprite *pSprite);
 
 	// Client 0x460480.
 	void	spr_UpdateTracker(SpriteTracker *pTracker, DDWORD msDelta);
+
+	// setupobject.cpp (LoadSprite). Gives the sprite of a file: the
+	// file manager keeps the loaded sprite. Client 0x4554c0.
+	DRESULT	spr_Load(CClientMgr *pClientMgr, FileRef *pFilename, Sprite **ppSprite);
 
 
 #endif  // __SPRITE_H__

@@ -39,13 +39,15 @@
 #include "collision.h"
 #include "ltmessage.h"
 #include "clientshell_de.h"
-#include "../d3d/renderstruct.h"
+#include "render.h"
 #include "stringmgr.h"
 #include "engine_vars.h"
 #include "de_smacker.h"
 #include "bindmgr.h"
 #include "demomgr.h"
 #include "soundmgr.h"
+#include "input.h"
+#include "sprite.h"
 
 
 // ------------------------------------------------------------------ //
@@ -80,19 +82,7 @@
 	ClientDE*	ci_CreateClientDE(CClientMgr *pClientMgr);		// Client 0x404a70
 	void		ci_TermSurfaces();								// Client 0x40ab80 (a jmp to 0x40d490)
 
-	// c_unknown.cpp (cdecl; names ours).
-	void		cm_SetupError(CClientMgr *pClientMgr, DRESULT theError, ...);	// Client 0x401da0
-	DRESULT		c_ProcessError(CClientMgr *pClientMgr, DRESULT theError);	// Client 0x401dd0
-	SharedTexture*	cm_GetSharedTexture(CClientMgr *pClientMgr, FileRef *pRef);	// Client 0x401fa0
-	void		cm_FreeSharedTextures(CClientMgr *pClientMgr);			// Client 0x4020c0
-	void		cm_AddToObjectMap(CClientMgr *pClientMgr, D_WORD objectID);	// Client 0x402380
-	void		cm_ClearObjectMapEntry(CClientMgr *pClientMgr, D_WORD objectID);	// Client 0x402410
-	LTObject*	cm_FindObject(CClientMgr *pClientMgr, D_WORD objectID);	// Client 0x402440
-	void		cm_ScaleObject(CClientMgr *pClientMgr, LTObject *pObj, DVector *pScale);	// Client 0x4024a0
-	void		cm_MoveObject(CClientMgr *pClientMgr, LTObject *pObj, DVector *pPos, BOOL bForce);	// Client 0x402690
-	void		cm_RotateObject(CClientMgr *pClientMgr, LTObject *pObj, DRotation *pRotation);	// Client 0x402830
-	void		cm_MoveAndRotateObject(CClientMgr *pClientMgr, LTObject *pObj, DVector *pPos, DRotation *pRotation);	// Client 0x402890
-
+	// c_util.cpp (cdecl; names ours): clientmgr.h.
 
 	// client_filemgr.cpp.
 	void*		cfm_GetFileIdentifier(ClientFileMgr *pMgr, FileRef *pRef, int typeCode);	// Client 0x4044e0
@@ -162,12 +152,7 @@
 	DRESULT		om_DestroyObject(ObjectMgr *pMgr, LTObject *pObject);	// Client 0x43f920
 	D_WORD		om_GetNextFrameCode(ObjectMgr *pMgr);			// Client 0x43fb90
 
-	// render.cpp (the 3.x names where it has them).
-	void		r_InitRenderStruct(BOOL bFull);				// Client 0x442170
-	DRESULT		r_InitRender(CClientMgr *pClientMgr, RMode *pMode);	// Client 0x442510
-	DRESULT		r_TermRender(CClientMgr *pClientMgr, int bFull);	// Client 0x442910
-	void		r_BindTexture(SharedTexture *pTexture);			// Client 0x442a40
-	void		r_UnbindTexture(SharedTexture *pTexture);		// Client 0x442a60
+	// render.cpp: render.h.
 
 	// setupobject.cpp. Client 0x455a40.
 	struct InternalObjectSetup
@@ -178,18 +163,7 @@
 	};
 	DRESULT		so_ExtraInit(CClientMgr *pClientMgr, LTObject *pObject, InternalObjectSetup *pSetup, BOOL bLocalFromServer);
 
-	// input.cpp (name ours). Client 0x42e190.
-	DRESULT		in_CreateInputMgr(InputMgr **ppMgr);
-
-	// The input manager (input.cpp): a table of functions (clientde_impl.cpp
-	// has the whole table). The parts that this file uses.
-	struct InputMgr
-	{
-		BOOL		(*Init)(InputMgr *pMgr, ConsoleState *pState);	// +0x00
-		void		(*Term)(InputMgr *pMgr);						// +0x04
-		void		*m_Unknown_0x08[5];								// +0x08
-		DRESULT		(*ClearInput)();								// +0x1c
-	};
+	// InputMgr, in_CreateInputMgr: input.h.
 
 	// cmoveabstract.cpp: the move abstraction of the client (the 3.x
 	// name). Vtable Client 0x47b63c, 12 slots (Client 0x411a10 ..
@@ -234,8 +208,7 @@
 		CClientMgr		*m_pClientMgr;		// +0x04
 	};
 
-	// sprite.cpp (name ours). Client 0x4603e0.
-	void		spr_Destroy(void *pSprite);
+	// spr_Destroy: sprite.h.
 
 	// stringmgr.cpp.
 
@@ -308,14 +281,7 @@
 
 #define CMD_USERCOMMAND			1		// LTExtraCommandStruct::flags: a command of the game DLL
 
-// The record of a server object ID (the 3.x object map). 8 bytes
-// (Client 0x40f837).
-struct ClientRecord
-{
-	DBYTE		m_bUsed;			// +0x00
-	DBYTE		m_Unknown_0x01[3];
-	LTObject	*m_pRecordData;		// +0x04
-};
+// ClientRecord (the 3.x object map): clientmgr.h.
 
 // The client file data of a model (setupobject.cpp's FileData).
 struct ModelFileData
@@ -1382,7 +1348,7 @@ void cm_FreeSpriteList(DList *pList)
 	while (pCur != &pList->m_Head)
 	{
 		pNext = pCur->m_pNext;
-		spr_Destroy(pCur->m_pData);
+		spr_Destroy((Sprite*)pCur->m_pData);
 		pCur = pNext;
 	}
 
@@ -1615,7 +1581,7 @@ DRESULT cm_AddObjectToClientWorld(CClientMgr *pClientMgr, D_WORD objectID, Inter
 	{
 		cm_AddToObjectMap(pClientMgr, pObject->m_ObjectID);
 
-		CM_OBJECTMAP(pClientMgr)[pObject->m_ObjectID].m_bUsed = TRUE;
+		CM_OBJECTMAP(pClientMgr)[pObject->m_ObjectID].m_nRecordType = RECORDTYPE_LTOBJECT;
 		CM_OBJECTMAP(pClientMgr)[pObject->m_ObjectID].m_pRecordData = pObject;
 	}
 

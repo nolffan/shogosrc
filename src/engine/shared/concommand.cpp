@@ -19,22 +19,12 @@
 #include "bdefs.h"
 #include "console.h"
 #include <ctype.h>
+#include "dhashtable.h"
 
 
 // Defined in other files (to headers at integration)
 
-	// The hash table of the engine (dplaydriver.cpp's range in both
-	// binaries; names from the 3.x engine, shared/src/dhashtable.h).
-	class HHashIterator;
-	HHashTable*		hs_CreateHashTable(DDWORD mapSize, int hashType);				// Client 0x41d3a0, server 0x10008926
-	void			hs_DestroyHashTable(HHashTable *hTable);						// Client 0x41d640, server 0x10008b52
-	HHashElement*	hs_AddElement(HHashTable *hTable, void *pKey, DDWORD keyLen);	// Client 0x41d6b0, server 0x10008bb4
-	HHashElement*	hs_FindElement(HHashTable *hTable, void *pKey, DDWORD keyLen);	// Client 0x41d7f0, server 0x10008ca5
-	void*			hs_GetElementKey(HHashElement *hElement, DDWORD *pKeyLen);		// Client 0x41d8e0, server 0x10008d68
-	void*			hs_GetElementUserData(HHashElement *hElement);					// Client 0x41d900, server 0x10008d83
-	void			hs_SetElementUserData(HHashElement *hElement, void *pUser);		// server 0x10008d90
-	HHashIterator*	hs_GetFirstElement(HHashTable *hTable);							// Client 0x41d920, server 0x10008da0
-	HHashElement*	hs_GetNextElement(HHashIterator *&pIterator);					// Client 0x41d970, server 0x10008de3
+	// The hash table of the engine: dhashtable.h.
 
 	// Makes the LASM machine. Not zero if it fails. (lasm.cpp; name ours)
 	int				lasm_CreateMachine(LasmMachine **ppMachine);					// Client 0x4307e0, server 0x10011eae

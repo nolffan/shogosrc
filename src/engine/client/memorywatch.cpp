@@ -18,7 +18,8 @@
 // Includes....
 #include "bdefs.h"
 #include "console.h"
-#include "../d3d/renderstruct.h"
+#include "render.h"
+#include "clientsurface.h"
 
 
 // Defined in other files (to headers at integration)
@@ -31,16 +32,16 @@
 	extern DDWORD		g_ModelAnimationMemory;		// Client 0x48bde4 (model.cpp)
 	extern RenderStruct	g_RenderStruct;				// Client 0x48c0d8 (render.cpp)
 
-	DDWORD	cis_GetMemoryUsage();					// Client 0x40d8d0 (clientde_impl.cpp)
 	DDWORD	GetInternalTextureMemory();				// Client 0x442150 (render.cpp)
 	DDWORD	GetRendererTextureMemory();				// Client 0x442160 (render.cpp)
 
-	// The memory of the sound buffers. Client 0x48bddc. Its address is
-	// between lasm.cpp's globals (0x48bdd8) and model.cpp's (0x48bde0),
-	// thus this file defines it (in LithTech 3.x it is g_dwSoundMemory
-	// of memorywatch.cpp). soundbuffer.cpp (P10) defines it now: move
-	// the definition here at integration.
-	extern DDWORD		g_SoundBufferMemory;
+
+
+// The memory of the sound buffers, in bytes (soundmgr.h). Client
+// 0x48bddc. Its address is between lasm.cpp's globals (0x48bdd8) and
+// model.cpp's (0x48bde0), thus this file defines it (in LithTech 3.x
+// it is g_dwSoundMemory of memorywatch.cpp).
+DDWORD g_SoundBufferMemory;
 
 
 // Client 0x434100.

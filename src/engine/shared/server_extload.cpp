@@ -47,8 +47,7 @@ char*	model_AddString(Model *pModel, char *pString);
 
 // animtracker.cpp. Client 0x401000, server 0x10001000.
 
-// de_mainworld.cpp. Client 0x41b330, server 0x10007ae4.
-WorldData* w_FindWorldModel(DLink *pListHead, char *pName);
+// de_mainworld.cpp: w_FindWorldModel (de_world.h).
 
 // moveobject.cpp. Client 0x43a880, server 0x1001775b.
 BOOL	ChangeObjectDimensions(MoveState *pState, DVector *pNewDims, BOOL bPushObjects, BOOL bUnknown);
@@ -203,7 +202,7 @@ static DRESULT se_InitModel(CServerMgr *pServerMgr, LTObject *pObj, ObjectCreate
 		return dResult;
 
 	trk_Init(&pInstance->m_AnimTracker, pModel, 0);
-	*(D_WORD*)&pInstance->m_AnimTracker.m_Flags |= AT_DOCALLBACKS;	// a word (see de_objects.h)
+	pInstance->m_AnimTracker.m_wFlags |= AT_DOCALLBACKS;
 	pInstance->m_AnimTracker.m_pUser1 = pInstance;
 	return DE_OK;
 }

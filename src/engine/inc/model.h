@@ -34,6 +34,15 @@
 	struct ModelAnim;
 	struct AnimNode;
 	struct AnimKeyFrame;
+	struct LTAnimTracker;	// de_objects.h
+
+	// The function of a key (the same typedef as de_objects.h).
+	typedef void (*StringKeyCallback)(LTAnimTracker *pTracker, AnimKeyFrame *pFrame);
+
+
+	// AnimKeyFrame::m_KeyType (animtracker.cpp).
+	#define KEYTYPE_POSITION	0
+	#define KEYTYPE_CALLBACK	1
 
 
 	// ModelNode::m_Flags.
@@ -103,9 +112,9 @@
 		DVector			m_vMin;				// +0x04 the bounding box
 		DVector			m_vMax;				// +0x10
 		char			*m_pString;			// +0x1c the command string (model_AddString)
-		DBYTE			m_KeyType;			// +0x20 = 0 at the load (animtracker.cpp sets it)
+		DBYTE			m_KeyType;			// +0x20 KEYTYPE_; = 0 at the load (Client 0x401396)
 		DBYTE			m_Unknown_0x21[3];	// +0x21
-		void			*m_pCallback;		// +0x24 (animtracker.cpp)
+		StringKeyCallback	m_pCallback;	// +0x24 (Client 0x4013a7)
 		DDWORD			m_Unknown_0x28;		// +0x28
 	};
 

@@ -305,6 +305,53 @@
 	CClientMgr* CreateClientMgr();
 
 
+	// A record of the object map of the client (CClientMgr+0xd2c; the
+	// server's LTRecord). 8 bytes (Client 0x40239c).
+	struct ClientRecord
+	{
+		DBYTE			m_nRecordType;		// +0x00 RECORDTYPE_
+		DBYTE			m_Unknown_0x01[3];	// +0x01
+		void			*m_pRecordData;		// +0x04 an LTObject or a CSoundInstance
+	};
+
+	typedef char __check_ClientRecord[(sizeof(ClientRecord) == 0x8) ? 1 : -1];
+
+	#define RECORDTYPE_LTOBJECT		1
+	#define RECORDTYPE_SOUND		2
+
+
+	// ---------------------------------------------------------------- //
+	// The functions of the client manager in c_util.cpp (cdecl; the 3.x
+	// names, the CClientMgr member functions there).
+	// ---------------------------------------------------------------- //
+
+	class SharedTexture;		// render.h
+	class FileRef;				// filemgr.h
+	class LTObject;				// de_objects.h
+	struct SurfaceEffectDesc_t;	// client_de.h (SurfaceEffectDesc)
+
+	DRESULT			cm_AddSurfaceEffect(CClientMgr *pClientMgr, struct SurfaceEffectDesc_t *pDesc);	// Client 0x401d20
+	void			cm_SetupError(CClientMgr *pClientMgr, DRESULT theError, ...);			// Client 0x401da0
+	DRESULT			c_ProcessError(CClientMgr *pClientMgr, DRESULT theError);				// Client 0x401dd0
+	SharedTexture*	cm_GetSharedTexture(CClientMgr *pClientMgr, FileRef *pRef);				// Client 0x401fa0
+	void			cm_FreeSharedTexture(CClientMgr *pClientMgr, SharedTexture *pTexture);	// Client 0x402070
+	void			cm_FreeSharedTextures(CClientMgr *pClientMgr);							// Client 0x4020c0
+	void			cm_UntagAllTextures(CClientMgr *pClientMgr);							// Client 0x402160
+	void			cm_TagUsedTextures(CClientMgr *pClientMgr);								// Client 0x402190
+	void			cm_BindUnboundTextures(CClientMgr *pClientMgr);							// Client 0x402300
+	void			cm_FreeUnusedSharedTextures(CClientMgr *pClientMgr);					// Client 0x402340
+	void			cm_AddToObjectMap(CClientMgr *pClientMgr, D_WORD id);					// Client 0x402380
+	void			cm_ClearObjectMapEntry(CClientMgr *pClientMgr, D_WORD id);				// Client 0x402410
+	LTObject*		cm_FindObject(CClientMgr *pClientMgr, D_WORD id);						// Client 0x402440
+	ClientRecord*	cm_FindRecord(CClientMgr *pClientMgr, D_WORD id);						// Client 0x402470
+	void			cm_ScaleObject(CClientMgr *pClientMgr, LTObject *pObj, DVector *pNewScale);	// Client 0x4024a0
+	void			cm_RelinkLight(CClientMgr *pClientMgr, LTObject *pObj);					// Client 0x4025b0
+	void			cm_OnModelAnimChange(CClientMgr *pClientMgr, LTObject *pObj);			// Client 0x4025d0
+	void			cm_MoveObject(CClientMgr *pClientMgr, LTObject *pObj, DVector *pNewPos, BOOL bForce);	// Client 0x402690
+	void			cm_RotateObject(CClientMgr *pClientMgr, LTObject *pObj, DRotation *pNewRot);	// Client 0x402830
+	void			cm_MoveAndRotateObject(CClientMgr *pClientMgr, LTObject *pObj, DVector *pNewPos, DRotation *pNewRot);	// Client 0x402890
+
+
 	// The 0x30-byte object at CClientMgr+0xcf4 (m_ShellNet_0xcf4): the
 	// sky definition (SkyDef of basetypes_de.h) with a constructor.
 	// shellnet.cpp defines the constructor. It is empty, and the linker

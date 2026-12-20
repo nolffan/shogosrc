@@ -69,9 +69,7 @@ struct WorldPortal
 // INVALID_SERIALIZEID (name ours). Client 0x43fc00, server 0x1001ad34.
 void om_ClearSerializeIDs(ObjectMgr *pMgr);
 
-// objectmgr.cpp (name ours). Client 0x43fa60, server 0x1001abe2.
-DRESULT om_CreateAttachment(ObjectMgr *pMgr, LTObject *pParent, D_WORD childID, DDWORD iSocket,
-	DVector *pOffset, DRotation *pRotOffset, Attachment **ppAttachment);
+// om_CreateAttachment: objectmgr.h.
 
 // netmgr.cpp: net_Checksum (netmgr.h). It returns D_WORD, but this
 // file uses the return value as a DDWORD: retail does not zero-extend

@@ -59,4 +59,36 @@
 	}
 
 
+	// A new object of the class from the object bank of the class, with
+	// the constructor of the class. Name ours. Server.dll keeps the out
+	// of line copy at 0x100019d6 (classmgr.cpp is its first user);
+	// Client.exe expands it.
+	inline LPBASECLASS sm_AllocateObjectOfClass(CServerMgr *pServerMgr, ClassDef *pClass)
+	{
+		CClassData *pClassData;
+		LPBASECLASS pObject;
+
+		pClassData = (CClassData*)pClass->m_pInternal[pServerMgr->m_ClassMgr.m_ClassIndex];
+		pObject = (LPBASECLASS)sb_Allocate(&pClassData->m_ObjectBank);
+		pObject->m_hObject = DNULL;
+		pObject->m_pFirstAggregate = DNULL;
+		pClass->m_ConstructFn(pObject);
+		return pObject;
+	}
+
+
+	// The opposite of sm_AllocateObjectOfClass: the destructor of the
+	// class, then the object back to the bank. Name ours. Server.dll
+	// keeps the out of line copy at 0x10023a45 (serverde_impl.cpp);
+	// Client.exe expands it.
+	inline void sm_FreeObjectOfClass(CServerMgr *pServerMgr, ClassDef *pClass, LPBASECLASS pObject)
+	{
+		CClassData *pClassData;
+
+		pClassData = (CClassData*)pClass->m_pInternal[pServerMgr->m_ClassMgr.m_ClassIndex];
+		pClass->m_DestructFn(pObject);
+		sb_Free(&pClassData->m_ObjectBank, pObject);
+	}
+
+
 #endif  // __S_OBJECT_H__

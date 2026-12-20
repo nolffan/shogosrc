@@ -21,9 +21,10 @@
 #include "console.h"
 #include "clientmgr.h"
 #include "client_de.h"
-#include "../d3d/renderstruct.h"
+#include "render.h"
 #include "GoodLinkList.h"
 #include "load_pcx.h"
+#include "clientsurface.h"
 #include "clientglob.h"
 
 
@@ -45,9 +46,7 @@
 
 	// load_pcx.cpp: load_pcx.h.
 
-	// Makes a surface from a bitmap (clientde_impl.cpp; name ours).
-	struct CisSurface;
-	CisSurface*	cis_CreateSurfaceFromBitmap(LoadedBitmap *pBitmap);	// Client 0x40ad80
+	// cis_CreateSurfaceFromBitmap: clientsurface.h.
 	// ClientDE::DeleteSurface (clientde_impl.cpp).
 	DRESULT		ci_DeleteSurface(HSURFACE hSurface);			// Client 0x40aff0
 
@@ -293,7 +292,7 @@ static void con_DrawText(RenderStruct *pStruct, char *pStr, DRect *pRect, CONCOL
 	if((pRect->top + fontHeight) >= (int)pStruct->m_Data38)
 		return;
 
-	if(!(DBOOL)pStruct->LockScreen(pRect->left, pRect->top, pRect->right, pRect->bottom, (void**)&pScreen, &pitch))
+	if(!pStruct->LockScreen(pRect->left, pRect->top, pRect->right, pRect->bottom, (void**)&pScreen, &pitch))
 		return;
 
 	screenPitch = pitch >> 1;
@@ -713,7 +712,7 @@ static void con_DrawBox(RenderStruct *pStruct, CONCOLOR fillColor, CONCOLOR bord
 	fill16 = CON_CONVERTCOLOR(pStruct, fillColor);
 	borderColor = CON_CONVERTCOLOR(pStruct, borderColor);
 
-	if(!(DBOOL)pStruct->LockScreen(rect.left, rect.top, rect.right, rect.bottom, (void**)&pScreen, &pitch))
+	if(!pStruct->LockScreen(rect.left, rect.top, rect.right, rect.bottom, (void**)&pScreen, &pitch))
 		return;
 
 	width = rect.right - rect.left;

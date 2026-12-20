@@ -286,11 +286,16 @@
 		};
 		Model		*m_pModel;			// +0x14 (trk_Init 0x10001018)
 		DDWORD		m_CurKey;			// +0x18 (trk_ScanToKeyFrame server 0x1000122d)
-		// A D_WORD in the retail code (shellnet.cpp, serverde_impl.cpp
-		// write it as a word), but the byte name stays (the AT_ bits are
-		// in the low byte).
+		// A D_WORD in the retail code (shellnet.cpp, serverde_impl.cpp,
+		// animtracker.cpp write it as a word: m_wFlags). The byte name
+		// stays for the reads of the low byte (the AT_ bits).
+		union {
+		struct {
 		DBYTE		m_Flags;			// +0x1c (trk_Init 0x10001039: or 1, or 2)
 		DBYTE		m_Unknown_0x1d;		// +0x1d
+		};
+		D_WORD		m_wFlags;			// +0x1c AT_ (server 0x100254ee `mov ax`, 0x1002551b `mov word`)
+		};
 		union {
 		D_WORD		m_Unknown_0x1e;		// +0x1e = 0xFFFF (trk_Init 0x1000103d)
 		D_WORD		m_InterpolationMS;	// +0x1e NOT_INTERPOLATING, or the time of the transition (server 0x10001195)

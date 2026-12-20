@@ -19,40 +19,10 @@
 #include "bdefs.h"
 #include "de_objects.h"
 #include "de_world.h"
+#include "visit_pvs.h"
 
 
-// The request of a visit (the same declaration as in servermgr.cpp
-// and s_client.cpp; to a header at integration). 0x20 bytes.
-typedef void (*VisitObjectFn)(LTObject *pObject, void *pUser);
-typedef void (*VisitListFn)(DLink *pListHead, LTObject ***pppList, DDWORD *pCount);
-typedef int (*VisitFilterFn)(LTObject *pObject);
-
-void		vis_DefaultObjectFn(LTObject *pObject, void *pUser);
-void		vis_AddObjects(DLink *pListHead, LTObject ***pppList, DDWORD *pCount);
-int			vis_DefaultFilter(LTObject *pObject);
-
-struct VisitPVSRequest
-{
-	VisitPVSRequest()
-	{
-		m_pLeaf = DNULL;
-		m_pWorldBsp = DNULL;
-		m_ObjectCB = vis_DefaultObjectFn;
-		m_ObjectCB2 = vis_DefaultObjectFn;
-		m_ListCB = vis_AddObjects;
-		m_FilterFn = vis_DefaultFilter;
-		m_pUser = DNULL;
-	}
-
-	Leaf			*m_pLeaf;		// +0x00 the leaf of the viewer
-	WorldBsp		*m_pWorldBsp;	// +0x04
-	VisitObjectFn	m_ObjectCB;		// +0x08 called for each visible object
-	VisitObjectFn	m_ObjectCB2;	// +0x0c called for each visible leaf (with the Leaf*)
-	VisitListFn		m_ListCB;		// +0x10 adds the objects of an object tree node
-	VisitFilterFn	m_FilterFn;		// +0x14 accepts a portal (the WorldBsp+0x5c entry)
-	void			*m_pUser;		// +0x18 given to the callbacks
-	D_WORD			m_FrameCode;	// +0x1c an object with this frame code is done
-};
+// The request of a visit: visit_pvs.h.
 
 
 // The size of the object list of a visit.

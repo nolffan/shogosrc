@@ -40,7 +40,8 @@
 #include "de_world.h"
 #include "dhashtable.h"
 #include "clientshell_de.h"
-#include "../d3d/renderstruct.h"
+#include "render.h"
+#include "sprite.h"
 
 
 // ------------------------------------------------------------------ //
@@ -70,14 +71,7 @@
 	// dsys_interface.cpp (the 3.x name). Client 0x4211e0.
 	int			dsi_IsClientActive();
 
-	// c_unknown.cpp (names ours). Client 0x401da0, 0x401fa0, 0x402160,
-	// 0x402190, 0x402340, 0x402300.
-	void		cm_SetupError(CClientMgr *pClientMgr, DRESULT theError, ...);
-	SharedTexture*	cm_GetSharedTexture(CClientMgr *pClientMgr, FileRef *pRef);
-	void		cm_UntagAllTextures(CClientMgr *pClientMgr);
-	void		cm_TagUsedTextures(CClientMgr *pClientMgr);
-	void		cm_FreeUnusedSharedTextures(CClientMgr *pClientMgr);
-	void		cm_BindUnboundTextures(CClientMgr *pClientMgr);
+	// c_util.cpp: clientmgr.h.
 
 	// clientmgr.cpp (names ours). Client 0x40f9b0, 0x40fa00, 0x40fab0.
 	void		cm_RemoveObjectsInList(CClientMgr *pClientMgr, DList *pList, BOOL bServerOnly);
@@ -100,11 +94,8 @@
 		void			*m_pLoadCallbackUser;	// +0x0c
 		MainWorld		**m_ppWorld;		// +0x10
 	};
-	DRESULT		w_LoadWorld(WorldLoadInfo *pInfo);
-	void		w_DeleteWorld(MainWorld *pWorld);
-	BOOL		w_LoadLightMaps(MainWorld *pWorld, DStream *pStream);
-	void		w_FreeLightMaps(MainWorld *pWorld);
-	void		w_SetupPolyTexCoords(WorldPoly *pPoly);
+	// w_LoadWorld, w_DeleteWorld, w_LoadLightMaps, w_FreeLightMaps,
+	// w_SetupPolyTexCoords: de_world.h.
 
 	// de_objects.cpp. Client 0x41bdd0, 0x41bec0.
 	struct ObjectTreeNode;
@@ -117,10 +108,7 @@
 	void*		cfm_GetFileIdentifier(ClientFileMgr *pMgr, FileRef *pRef, int typeCode);
 	DStream*	cfm_OpenFile(ClientFileMgr *pMgr, FileRef *pFileRef);
 
-	// setupobject.cpp, spritecontrolimpl.cpp. Client 0x4554c0, 0x460440.
-	struct Sprite;
-	DRESULT		spr_Load(CClientMgr *pClientMgr, FileRef *pRef, Sprite **ppSprite);
-	void		spr_InitTracker(void *pTracker, Sprite *pSprite);
+	// spr_Load, spr_InitTracker: sprite.h.
 
 	// s_concommand.cpp: an empty function (Client 0x446920). The
 	// linker folds the empty functions into one; this one has the
@@ -834,7 +822,7 @@ static void cs_SetBspTexturePointers(CClientMgr *pClientMgr, WorldBsp *pBsp)
 
 				pSurfaceSprite->m_pSurface = pSurface;
 				pSurfaceSprite->m_pSprite = pSprite;
-				spr_InitTracker(pSurfaceSprite->m_Tracker, pSprite);
+				spr_InitTracker((SpriteTracker*)pSurfaceSprite->m_Tracker, pSprite);
 
 				if (pSurfaceSprite->m_pCurFrame)
 				{

@@ -8,14 +8,16 @@
 //	NOTE	  : Client.exe 0x45d000..0x45feae. The file name and the
 //              class name are from the LithTech 3.x engine
 //              (sound/src/soundmgr.cpp); the survey had this code in
-//              ?sound.cpp. NOT COMPLETE: the functions that are not
-//              here are in the P10 report.
+//              ?sound.cpp.
 //
 //------------------------------------------------------------------
 
 // Includes....
 #include "bdefs.h"
 #include "soundmgr.h"
+#include "clientshell.h"
+#include "de_objects.h"
+#include "geomroutines.h"
 
 
 //------------------------------------------------------------------
@@ -124,6 +126,245 @@ void CSoundMgr::SetMilesPreferences()
 	AIL_set_preference(40, 0x40000);	// DIG_DS_DSBCAPS_CTRL3D (not sure)
 	AIL_set_preference(18, 0);			// DIG_DS_SECONDARY_SIZE (not sure)
 	AIL_unlock();
+}
+
+
+// Starts the sound system with the settings of the game: Miles, the
+// output format, the 3D provider, the samples and the stream thread.
+// With INITSOUNDINFOFLAG_RELOADSOUNDS, the sounds that play stay and
+// load their data again. Client 0x45d3b0.
+DRESULT CSoundMgr::InitSound(InitSoundInfo *pSoundInfo)
+{
+	BOOL bRemoveSounds;
+	DDWORD i, dwValue;
+	long nEnvironment;
+	CSoundInstance *pInstance;
+	CSoundBuffer *pSoundBuffer;
+	DLink *pCur;
+	WAVEFORMATEX waveFormat;
+	ReverbProperties reverb;
+
+	memcpy(&m_InitSoundInfo, pSoundInfo, sizeof(InitSoundInfo));
+	pSoundInfo->m_dwResults = 0;
+
+	bRemoveSounds = !(pSoundInfo->m_dwFlags & INITSOUNDINFOFLAG_RELOADSOUNDS);
+	if (m_dwNumSoundInstances == 0)
+	{
+		bRemoveSounds = TRUE;
+	}
+	else if (!bRemoveSounds)
+	{
+		// Unload the data of the sounds. The sounds that cannot unload stop.
+		if (m_bValid && m_hThread)
+			EnterCriticalSection(&m_CS);
+
+		for (i = 0; i < m_dwNumSoundInstances; i++)
+		{
+			pInstance = m_SoundInstanceList[i];
+			if (pInstance && pInstance->Unload())
+			{
+				KillSound(pInstance);
+				i--;
+			}
+		}
+
+		pCur = m_SoundBufferList.m_Head.m_pNext;
+		while (pCur != &m_SoundBufferList.m_Head)
+		{
+			pSoundBuffer = (CSoundBuffer*)pCur->m_pData;
+			pCur = pCur->m_pNext;
+
+			if (pSoundBuffer && pSoundBuffer->Unload())
+				FreeSoundBuffer(pSoundBuffer);
+		}
+
+		if (m_bValid && m_hThread)
+			LeaveCriticalSection(&m_CS);
+	}
+
+	Term(bRemoveSounds);
+
+	m_bValid = TRUE;
+	m_bInited = TRUE;
+
+	AIL_startup();
+	SetMilesPreferences();
+
+	pSoundInfo->m_nNumSWVoices = DMIN(pSoundInfo->m_nNumSWVoices, INITSOUNDINFO_MAXVOICES);
+	AIL_lock();
+	AIL_set_preference(1, pSoundInfo->m_nNumSWVoices);		// DIG_MIXER_CHANNELS
+	AIL_unlock();
+
+	// The output format.
+	memset(&waveFormat, 0, sizeof(waveFormat));
+	waveFormat.wFormatTag = WAVE_FORMAT_PCM;
+	waveFormat.nChannels = 2;
+	waveFormat.nSamplesPerSec = pSoundInfo->m_nSampleRate;
+	waveFormat.wBitsPerSample = pSoundInfo->m_nBitsPerSample;
+	waveFormat.nBlockAlign = (waveFormat.nChannels * waveFormat.wBitsPerSample) >> 3;
+	waveFormat.nAvgBytesPerSec = waveFormat.nSamplesPerSec * waveFormat.nBlockAlign;
+
+	m_bConvert16to8 = pSoundInfo->m_dwFlags & INITSOUNDINFOFLAG_CONVERT16TO8;
+
+	AIL_lock();
+	if (AIL_waveOutOpen(&m_hDigDriver, DNULL, -1, &waveFormat))
+	{
+		AIL_unlock();
+		Term(TRUE);
+		return DE_UNABLETOINITSOUND;
+	}
+	AIL_unlock();
+
+	m_bDigitalHandleReleased = FALSE;
+	m_bReacquireDigitalHandle = FALSE;
+
+	GetSound3DProviderLists((void*&)m_p3DProviderList, FALSE);
+
+	if (pSoundInfo->m_sz3DProvider[0])
+	{
+		if (Set3DProvider(pSoundInfo->m_sz3DProvider))
+		{
+			Term(TRUE);
+			return LT_NO3DSOUNDPROVIDER;
+		}
+	}
+
+	// The number of 3D samples.
+	if (m_3DProvider.m_hProvider)
+	{
+		AIL_lock();
+		AIL_3D_provider_attribute(m_3DProvider.m_hProvider, "Maximum supported samples", &dwValue);
+		AIL_unlock();
+
+		dwValue = DMIN(dwValue, 255);
+		m_nMax3DSamples = DMIN((DBYTE)dwValue, INITSOUNDINFO_MAXVOICES);
+		m_nMax3DSamples = DMIN(m_nMax3DSamples, pSoundInfo->m_nNum3DVoices);
+	}
+
+	// The number of software samples.
+	AIL_lock();
+	dwValue = AIL_get_preference(1);		// DIG_MIXER_CHANNELS
+	AIL_unlock();
+
+	m_nMaxSWSamples = DMIN(pSoundInfo->m_nNumSWVoices, dwValue);
+	m_nMaxSWSamples = DMIN(m_nMaxSWSamples, INITSOUNDINFO_MAXVOICES - m_nMax3DSamples);
+
+	Create3DSamples();
+	CreateSWSamples();
+
+	// The 3D listener.
+	if (m_3DProvider.m_hProvider)
+	{
+		AIL_lock();
+		m_h3DListener = AIL_open_3D_listener(m_3DProvider.m_hProvider);
+		AIL_unlock();
+
+		if (!m_h3DListener)
+		{
+			Term(TRUE);
+			return LT_NO3DSOUNDPROVIDER;
+		}
+
+		AIL_lock();
+		AIL_set_3D_position(m_h3DListener, 0.0f, 0.0f, 0.0f);
+		AIL_set_3D_velocity_vector(m_h3DListener, 0.0f, 0.0f, 0.0f);
+		AIL_set_3D_orientation(m_h3DListener,
+			m_vListenerForward.x, m_vListenerForward.y, m_vListenerForward.z,
+			m_vListenerUp.x, m_vListenerUp.y, m_vListenerUp.z);
+		AIL_unlock();
+
+		// A provider with EAX can do reverb.
+		AIL_lock();
+		AIL_3D_provider_attribute(m_3DProvider.m_hProvider, "EAX environment selection", &nEnvironment);
+		AIL_unlock();
+
+		if (nEnvironment != -1)
+		{
+			pSoundInfo->m_dwResults |= INITSOUNDINFORESULTS_REVERB;
+			m_b3DReverb = TRUE;
+		}
+	}
+
+	if (bRemoveSounds)
+	{
+		m_SoundBufferBank.Init(32, 32);
+		m_StreamingSoundBufferBank.Init(8, 8);
+		dl_InitList(&m_SoundBufferList);
+		m_LocalSoundInstanceBank.Init(16, 16);
+		m_AmbientSoundInstanceBank.Init(16, 16);
+		m_3DSoundInstanceBank.Init(32, 32);
+
+		memset(m_SoundInstanceList, 0, sizeof(m_SoundInstanceList));
+		m_dwNumSoundInstances = 0;
+	}
+	else
+	{
+		// Load the data of the sounds again.
+		pCur = m_SoundBufferList.m_Head.m_pNext;
+		while (pCur != &m_SoundBufferList.m_Head)
+		{
+			pSoundBuffer = (CSoundBuffer*)pCur->m_pData;
+			pCur = pCur->m_pNext;
+
+			if (pSoundBuffer && pSoundBuffer->Reload())
+				FreeSoundBuffer(pSoundBuffer);
+		}
+
+		for (i = 0; i < m_dwNumSoundInstances; i++)
+		{
+			pInstance = m_SoundInstanceList[i];
+			if (pInstance && pInstance->Reload())
+			{
+				KillSound(pInstance);
+				i--;
+			}
+		}
+	}
+
+	// The stream thread.
+	m_dwThreadSleep = 50;
+	m_bStopThread = FALSE;
+	m_dwThreadWait = 60000;
+	InitializeCriticalSection(&m_CS);
+
+	m_hThread = CreateThread(DNULL, 0x2800, SoundStreamThread, DNULL, 0, &m_Unknown_0x5b8);
+	if (!m_hThread)
+	{
+		DeleteCriticalSection(&m_CS);
+		Term(TRUE);
+		return DE_UNABLETOINITSOUND;
+	}
+
+	SetThreadPriority(m_hThread, THREAD_PRIORITY_HIGHEST);
+
+	m_nNumSoundsHeard = 0;
+	m_fStreamBufferTime = pSoundInfo->m_fMinStreamTime;
+	if (pSoundInfo->m_fDistanceFactor > 0.0f)
+		m_fDistanceFactor = pSoundInfo->m_fDistanceFactor;
+
+	pSoundInfo->m_nVolume = DMIN(pSoundInfo->m_nVolume, 100);
+	SetVolume((DBYTE)pSoundInfo->m_nVolume);
+
+	if (m_bSWReverb || m_b3DReverb)
+	{
+		reverb.m_dwParams = REVERBPARAM_ALL;
+		reverb.m_fVolume = 0.0f;
+		reverb.m_dwAcoustics = REVERB_ACOUSTICS_GENERIC;
+		reverb.m_fReflectTime = 0.0f;
+		reverb.m_fDecayTime = 0.1f;
+		reverb.m_fDamping = 0.99f;
+		SetReverbProperties(&reverb);
+	}
+
+	m_SoundUpdatePacket.Init(PACKET_DEFAULTSIZE, PACKET_DEFAULTSIZE);
+
+	AIL_lock();
+	m_dwCurTime = AIL_ms_count();
+	AIL_unlock();
+	m_dwCommitTime = 0;
+	m_bCommitChanges = FALSE;
+
+	return DE_OK;
 }
 
 
@@ -971,6 +1212,223 @@ int CompareSoundInstances(const void *pElem1, const void *pElem2)
 }
 
 
+// Once a frame: moves the listener, gives the Miles samples to the
+// sounds that are most important, updates the sounds and kills the
+// sounds that are done. The packet m_SoundUpdatePacket gets the IDs of
+// the server sounds that are done (name ours). Client 0x45e9e0.
+// NEAR: retail loads the 32-bit m_hSound into ebx for the D_WORD
+// write (ours loads 16 bits into bx, one byte more). With a DDWORD
+// local for the ID, the load agrees, but then the compiler subtracts
+// the orientation parts in the opposite order.
+DRESULT CSoundMgr::Update()
+{
+	DDWORD i, j;
+	DDWORD dwCurTime, dwFrameTime;
+	float fScale;
+	CSoundInstance *pInstance, *pOther;
+	LTObject *pClientObject;
+	HSAMPLE hSample;
+	H3DSAMPLE h3DSample;
+	DVector vFace, vUp;
+
+	if (!m_bValid || !m_bInited)
+		return 1;
+
+	if (m_bDigitalHandleReleased && m_bReacquireDigitalHandle)
+		ReacquireDigitalHandle();
+
+	m_SoundUpdatePacket.Reset();
+
+	AIL_lock();
+	dwCurTime = AIL_ms_count();
+	AIL_unlock();
+
+	dwFrameTime = dwCurTime - m_dwCurTime;
+	if (dwCurTime > m_dwCommitTime)
+	{
+		m_bCommitChanges = TRUE;
+		m_dwCommitTime = dwCurTime + 100;
+	}
+
+	// The listener is the client object.
+	if (m_bListenerInClient)
+	{
+		if (g_pClientMgr->m_pCurShell && g_pClientMgr->m_pCurShell->m_Unknown_0xac)
+		{
+			pClientObject = (LTObject*)g_pClientMgr->m_pCurShell->m_Unknown_0xac;
+			VEC_COPY(m_vListenerPosition, pClientObject->m_Pos);
+			gr_GetRotationVectors(&pClientObject->m_Rotation, &m_vListenerRight, &m_vListenerUp, &m_vListenerForward);
+		}
+		else
+		{
+			VEC_INIT(m_vListenerPosition);
+			VEC_SET(m_vListenerRight, 1.0f, 0.0f, 0.0f);
+			VEC_SET(m_vListenerUp, 0.0f, 1.0f, 0.0f);
+			VEC_SET(m_vListenerForward, 0.0f, 0.0f, 1.0f);
+		}
+	}
+
+	// The velocity of the listener.
+	if (dwFrameTime > 0)
+	{
+		fScale = m_fDistanceFactor / (float)dwFrameTime;
+		m_vListenerVelocity.x = (m_vListenerPosition.x - m_vLastListenerPosition.x) * fScale;
+		m_vListenerVelocity.y = (m_vListenerPosition.y - m_vLastListenerPosition.y) * fScale;
+		m_vListenerVelocity.z = (m_vListenerPosition.z - m_vLastListenerPosition.z) * fScale;
+	}
+	else
+	{
+		VEC_INIT(m_vListenerVelocity);
+	}
+	VEC_COPY(m_vLastListenerPosition, m_vListenerPosition);
+
+	// Give the orientation to Miles when it changes.
+	if (m_h3DListener && m_bCommitChanges)
+	{
+		AIL_lock();
+		AIL_3D_orientation(m_h3DListener, &vFace.x, &vFace.y, &vFace.z, &vUp.x, &vUp.y, &vUp.z);
+		// The DVector constructor gives the retail order (z first) and
+		// no copy of the member vectors (DVector::operator- takes its
+		// operand by value and copies it).
+		if (DVector(vFace.x - m_vListenerForward.x, vFace.y - m_vListenerForward.y, vFace.z - m_vListenerForward.z).MagSqr() > 0.001f ||
+			DVector(vUp.x - m_vListenerUp.x, vUp.y - m_vListenerUp.y, vUp.z - m_vListenerUp.z).MagSqr() > 0.001f)
+		{
+			AIL_set_3D_orientation(m_h3DListener,
+				m_vListenerForward.x, m_vListenerForward.y, m_vListenerForward.z,
+				m_vListenerUp.x, m_vListenerUp.y, m_vListenerUp.z);
+		}
+		AIL_unlock();
+	}
+
+	m_nNumSoundsHeard = 0;
+	if (m_dwNumSoundInstances == 0)
+		return DE_OK;
+
+	for (i = 0; i < m_dwNumSoundInstances; i++)
+	{
+		pInstance = m_SoundInstanceList[i];
+		if (pInstance && !(pInstance->m_dwSoundInstanceFlags & SOUNDINSTANCEFLAG_DONE))
+		{
+			pInstance->Preupdate(&m_vListenerPosition);
+			if (!(pInstance->m_dwSoundInstanceFlags & SOUNDINSTANCEFLAG_EARSHOT))
+				pInstance->Silence();
+		}
+	}
+
+	// Sort the sounds: the most important sounds first.
+	if (m_dwNumSoundInstances > 1)
+	{
+		Lock();
+
+		qsort(m_SoundInstanceList, m_dwNumSoundInstances, sizeof(CSoundInstance*), CompareSoundInstances);
+		for (i = 0; i < m_dwNumSoundInstances; i++)
+		{
+			if (!m_SoundInstanceList[i])
+			{
+				m_dwNumSoundInstances = i;
+				break;
+			}
+
+			m_SoundInstanceList[i]->m_dwListIndex = i;
+		}
+
+		Unlock();
+	}
+
+	// Give samples to the sounds in earshot that do not have one.
+	for (i = 0; i < m_dwNumSoundInstances; i++)
+	{
+		pInstance = m_SoundInstanceList[i];
+		if ((pInstance->m_dwSoundInstanceFlags & SOUNDINSTANCEFLAG_DONE) ||
+			!(pInstance->m_dwSoundInstanceFlags & SOUNDINSTANCEFLAG_EARSHOT) ||
+			pInstance->m_hSample || pInstance->m_h3DSample || !pInstance->CanPlay())
+		{
+			continue;
+		}
+
+		if (!(pInstance->m_pSoundBuffer->m_dwFlags & SOUNDBUFFERFLAG_STREAM) &&
+			(pInstance->m_eType == SOUNDTYPE_3D || (m_b3DReverb && (pInstance->m_dwPlaySoundFlags & PLAYSOUND_REVERB))))
+		{
+			h3DSample = GetFree3DSample();
+			if (h3DSample)
+			{
+				if (pInstance->Set3DSample(h3DSample) == DE_OK)
+					continue;
+			}
+		}
+
+		hSample = GetFreeSWSample();
+		if (hSample)
+		{
+			if (pInstance->SetSample(hSample) == DE_OK)
+				continue;
+		}
+
+		// Take the sample of a sound that is less important.
+		for (j = m_dwNumSoundInstances - 1; j > i; j--)
+		{
+			pOther = m_SoundInstanceList[j];
+			if (pOther->m_hSample)
+			{
+				pOther->Silence();
+				hSample = GetFreeSWSample();
+				if (hSample)
+					pInstance->SetSample(hSample);
+				break;
+			}
+
+			if (pOther->m_h3DSample && pInstance->m_eType == SOUNDTYPE_3D &&
+				!(pInstance->m_pSoundBuffer->m_dwFlags & SOUNDBUFFERFLAG_STREAM))
+			{
+				pOther->Silence();
+				h3DSample = GetFree3DSample();
+				if (h3DSample)
+					pInstance->Set3DSample(h3DSample);
+				break;
+			}
+		}
+	}
+
+	// Update the sounds.
+	for (i = 0; i < m_dwNumSoundInstances; i++)
+	{
+		pInstance = m_SoundInstanceList[i];
+		if (pInstance->m_h3DSample || pInstance->m_hSample)
+		{
+			m_nNumSoundsHeard++;
+			pInstance->UpdateOutput(dwFrameTime);
+		}
+
+		if (!pInstance->UpdateTimer(dwFrameTime))
+		{
+			pInstance->Stop();
+
+			if (!(pInstance->m_dwPlaySoundFlags & (PLAYSOUND_LOOP | PLAYSOUND_ATTACHED | PLAYSOUND_GETHANDLE | PLAYSOUND_TIME | PLAYSOUND_TIMESYNC)))
+			{
+				KillSound(pInstance);
+				i--;
+			}
+			else if (!(pInstance->m_dwPlaySoundFlags & PLAYSOUND_CLIENT) &&
+				(pInstance->m_dwPlaySoundFlags & (PLAYSOUND_ATTACHED | PLAYSOUND_TIME | PLAYSOUND_TIMESYNC)) &&
+				!(pInstance->m_dwPlaySoundFlags & PLAYSOUND_LOOP))
+			{
+				// The server must know that the sound is done.
+				m_SoundUpdatePacket.WriteType((D_WORD)pInstance->m_hSound);
+			}
+		}
+	}
+
+	Lock();
+	UpdateStreams();
+	Unlock();
+
+	m_bCommitChanges = FALSE;
+	m_dwCurTime = dwCurTime;
+
+	return DE_OK;
+}
+
+
 // Client 0x45f340.
 DBYTE CSoundMgr::GetVolume()
 {
@@ -1065,7 +1523,15 @@ DRESULT CSoundMgr::PlaySound(PlaySoundInfo *pPlaySoundInfo, ClientFileIdent *pFi
 }
 
 
-// Client 0x45f920.
+// Client 0x45f920. pForward goes to m_vListenerForward (the face
+// vector of AIL_set_3D_orientation) and pRight to m_vListenerRight:
+// CSoundMgr::Update fills these two fields with the columns 2 and 0 of
+// the rotation matrix. ci_SetListener (clientde_impl.cpp) gives column
+// 2 (forward) and column 1 (up) (Client 0x4086df).
+// RETAIL BUG: ci_SetListener gives the up vector as pRight. Thus
+// m_vListenerRight gets the up vector, and m_vListenerUp (up x forward)
+// gets the right vector: Miles gets an up vector that is turned 90
+// degrees around the face vector when the game sets the listener.
 // NEAR: the compiler loads the operands of the first product of each up vector part in the opposite order.
 DRESULT CSoundMgr::SetListener(BOOL bListenerInClient, DVector *pPos, DVector *pForward, DVector *pRight, BOOL bTeleport)
 {
@@ -1200,8 +1666,103 @@ DRESULT CSoundMgr::ResumeSounds()
 }
 
 
-// NOT WRITTEN (P10): these functions of this file are not written yet.
-//   Client 0x45d3b0 CSoundMgr::InitSound
-//   Client 0x45e9e0 CSoundMgr::Update (functions.csv has the wrong name CPacket::WriteType)
-//   Client 0x45fbd0 CSoundMgr::SetReverbProperties
-//   Client 0x45fde0 CSoundMgr::GetReverbProperties
+
+// Sets the reverb. The values go into their ranges. A 3D provider
+// with EAX gets the changes. Client 0x45fbd0.
+DRESULT CSoundMgr::SetReverbProperties(ReverbProperties *pReverbProperties)
+{
+	BOOL bUpdate;
+
+	if (!m_bValid || (!m_bSWReverb && !m_b3DReverb))
+		return 1;
+
+	bUpdate = FALSE;
+
+	if (pReverbProperties->m_dwParams & REVERBPARAM_ACOUSTICS)
+	{
+		if (pReverbProperties->m_dwAcoustics >= REVERB_ACOUSTICS_COUNT)
+			pReverbProperties->m_dwAcoustics = REVERB_ACOUSTICS_GENERIC;
+
+		if (m_dwReverbAcoustics != pReverbProperties->m_dwAcoustics)
+		{
+			bUpdate = TRUE;
+			m_dwReverbAcoustics = pReverbProperties->m_dwAcoustics;
+		}
+	}
+
+	if (pReverbProperties->m_dwParams & REVERBPARAM_VOLUME)
+	{
+		pReverbProperties->m_fVolume = DCLAMP(pReverbProperties->m_fVolume, 0.0f, 1.0f);
+		if (pReverbProperties->m_fVolume != m_fReverbVolume)
+		{
+			m_fReverbVolume = pReverbProperties->m_fVolume;
+			bUpdate = TRUE;
+		}
+	}
+
+	if (pReverbProperties->m_dwParams & REVERBPARAM_REFLECTTIME)
+	{
+		m_fReverbReflectTime = DCLAMP(pReverbProperties->m_fReflectTime, 0.0f, 5.0f);
+	}
+
+	if (pReverbProperties->m_dwParams & REVERBPARAM_DECAYTIME)
+	{
+		pReverbProperties->m_fDecayTime = DCLAMP(pReverbProperties->m_fDecayTime, 0.001f, 20.0f);
+		if (pReverbProperties->m_fDecayTime != m_fReverbDecayTime)
+		{
+			m_fReverbDecayTime = pReverbProperties->m_fDecayTime;
+			bUpdate = TRUE;
+		}
+	}
+
+	if (pReverbProperties->m_dwParams & REVERBPARAM_DAMPING)
+	{
+		pReverbProperties->m_fDamping = DCLAMP(pReverbProperties->m_fDamping, 0.0f, 2.0f);
+		if (pReverbProperties->m_fDamping != m_fReverbDamping)
+		{
+			m_fReverbDamping = pReverbProperties->m_fDamping;
+			bUpdate = TRUE;
+		}
+	}
+
+	if (m_b3DReverb && bUpdate)
+	{
+		AIL_lock();
+		AIL_set_3D_provider_preference(m_3DProvider.m_hProvider, "EAX environment selection", &m_dwReverbAcoustics);
+		AIL_set_3D_provider_preference(m_3DProvider.m_hProvider, "EAX effect volume", &m_fReverbVolume);
+		AIL_set_3D_provider_preference(m_3DProvider.m_hProvider, "EAX decay time", &m_fReverbDecayTime);
+		AIL_unlock();
+	}
+
+	return DE_OK;
+}
+
+
+// Gets the reverb values that the flags of m_dwParams ask for.
+// Client 0x45fde0.
+DRESULT CSoundMgr::GetReverbProperties(ReverbProperties *pReverbProperties)
+{
+	if (!m_bValid || (!m_bSWReverb && !m_b3DReverb))
+		return 1;
+
+	if (pReverbProperties->m_dwParams & REVERBPARAM_ACOUSTICS)
+		pReverbProperties->m_dwAcoustics = m_dwReverbAcoustics;
+
+	if (pReverbProperties->m_dwParams & REVERBPARAM_VOLUME)
+		pReverbProperties->m_fVolume = m_fReverbVolume;
+
+	if (pReverbProperties->m_dwParams & REVERBPARAM_REFLECTTIME)
+		pReverbProperties->m_fReflectTime = m_fReverbReflectTime;
+
+	if (pReverbProperties->m_dwParams & REVERBPARAM_DECAYTIME)
+		pReverbProperties->m_fDecayTime = m_fReverbDecayTime;
+
+	// RETAIL BUG: the damping test uses the REVERBPARAM_DECAYTIME flag
+	// (the retail code tests the masked flag again). The caller gets
+	// the damping only with REVERBPARAM_DECAYTIME, and gets it then
+	// also without REVERBPARAM_DAMPING.
+	if (pReverbProperties->m_dwParams & REVERBPARAM_DECAYTIME)
+		pReverbProperties->m_fDamping = m_fReverbDamping;
+
+	return DE_OK;
+}

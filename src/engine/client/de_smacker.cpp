@@ -17,7 +17,7 @@
 #include "bdefs.h"
 #include <ddraw.h>
 #include "soundmgr.h"
-#include "../d3d/renderstruct.h"
+#include "render.h"
 #include "de_smacker.h"
 
 
