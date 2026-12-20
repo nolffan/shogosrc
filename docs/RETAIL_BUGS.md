@@ -483,6 +483,41 @@ The error messages name another function, for example "ClientDE::OpenFile" in Ge
 
 Fixed in the modern build: not yet (package 9).
 
+### Direct3D: lightmap clamp off by one
+
+`d3d.ren` 0x1002a3d0 (`lm_AddDynamicLights`, `src/engine/d3d/lightmap.cpp`).
+It reads `g_ClampTable[out + 255]`, so each clamped value is 1 too low.
+
+Fixed in the modern build: not yet (package 9).
+
+### Direct3D: a new lightmap page is never used
+
+`d3d.ren` 0x1002b280 (`d3d_PageInPolyLM`, `src/engine/d3d/lmpaging.cpp`).
+The function compares the lightmap size with the page's used count, not with its free space.
+
+Fixed in the modern build: not yet (package 9).
+
+### Direct3D: lightmap polygon overflows
+
+`d3d.ren` (`d3d_QueueLMPoly` 0x10030640, `d3d_DrawLMPoly` 0x1002d460, `src/engine/d3d/lmworld.cpp`).
+`d3d_QueueLMPoly` does not test the two `sb_Allocate` results for NULL. `d3d_DrawLMPoly` copies into a 64-entry local vertex array without a limit test, so a large polygon overruns the stack.
+
+Fixed in the modern build: not yet (package 9).
+
+### Direct3D: world model light loop and texture state
+
+`d3d.ren` 0x100282f0 (`src/engine/d3d/drawworldmodel.cpp`).
+The dynamic-light loop uses `m_nVertices`, not the count from `d3d_GetPolyVertices` (they differ when FixTJunc is on). The inline texture bind clears stage 0 for a NULL texture, but marks `g_pCurTexture[g_CurTextureStage]` as NULL.
+
+Fixed in the modern build: not yet (package 9).
+
+### Direct3D: the world tree list test
+
+`d3d.ren` 0x10032fb0 (`wt_AddNodeObjects`, `src/engine/d3d/worldtree.cpp`).
+The end-of-list test uses only `*pppList`, not the next free entry.
+
+Fixed in the modern build: not yet (package 9).
+
 ## Known from the 2.2 release notes
 
 Monolith's notes (`READTHIS.txt` in the patch) name known problems of
