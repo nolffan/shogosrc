@@ -68,6 +68,7 @@ rm -rf "$TREE/build" "$TREE/ext/tools"
 tar -C "$REPO" -cf - --exclude='__pycache__' --exclude=.git build ext/tools | tar -C "$TREE" -xf -
 [ -L "$TREE/ext/toolchains" ] || ln -s ../../../ext/toolchains "$TREE/ext/toolchains"
 [ -L "$TREE/progress" ] || ln -s ../../progress "$TREE/progress"
+mkdir -p "$TREE/out"; [ -L "$TREE/out/reference" ] || ln -s ../../reference "$TREE/out/reference"
 
 export SHOGOSRC_CFLAGS="$CFLAGS"
 export SHOGOSRC_LDFLAGS="$LDFLAGS"

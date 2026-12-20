@@ -133,7 +133,9 @@ TARGETS = [
     # ---- the launcher and the dedicated server --------------------------
     dict(label="Shogo.exe", what="the launcher", kind="image",
          shipped=REFERENCE + "/Shogo.exe", stem="Shogo",
-         built="src/built/Release/Shogo/Shogo.exe", optional=True,
+         built="src/Shogo/Launcher/Release/Shogo.exe", optional=True,
+         # our project src/Shogo/Launcher/Launcher.dsp (VC5 SP3, its MFC);
+         # its sources are stand-ins until written (docs/PLAN.md, package 6)
          # MFC 4.2, static. provisional: nafxcw.lib (VC6's, standing in for
          # VC5's) from arccore.obj (0x4089b1) to 0x408e42, libcmt.lib from
          # trnsctrl.obj (0x409040) to 0x41835e, nafxcw.lib again from

@@ -12,3 +12,5 @@ __pycache__/
 # files put them (build/build.mk)
 /src/Shogo/*/Release/
 /src/Shogo/Shogo/
+# the launcher's art: read out of the retail Shogo.exe (build/build.mk)
+/src/Shogo/Launcher/res/

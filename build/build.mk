@@ -15,7 +15,7 @@
 #   make -f build/build.mk -j<N> [target...]
 #
 # Targets: all (the default); a project by its workspace name
-# (RiotClientShell, Object, ClientRes, ServerRes, CoolServ); any single
+# (RiotClientShell, Object, ClientRes, ServerRes, CoolServ, Launcher); any single
 # output.
 #
 # The compilers see the tree's src/ as drive S: and ext/toolchains/ as T:,
@@ -115,6 +115,20 @@ ENV_GAME := $(call vc_env,$(HYBRID))
 CL_CoolServ   := $(VC5)/BIN/cl.exe
 ENV_CoolServ  := $(call vc_env,$(VC5),;$(call ws,$(ROOT)/src/Shogo/AppHeaders);$(call ws,$(ROOT)/src/Shogo/Misc),;$(call ws,$(ROOT)/src/Shogo/Misc))
 
+# The launcher (Shogo.exe; our project, src/Shogo/Launcher/Launcher.dsp):
+# VC5 SP3 and its MFC, as the dedicated server (its RezFind.cpp functions
+# are the same bytes as the server's). Miles' import libraries go in
+# out/build/launcher/: mss32.lib (LIB /DEF: the import descriptor) and
+# mss32dec.lib (ext/tools/mkimplib.py: the decorated names Shogo.exe
+# imports, _AIL_startup@0 and so on). The art (res/) is read out of the
+# retail Shogo.exe with ext/tools/rsrc2rc.py; it is not in git.
+LAUNCHER_DIR  := $(ROOT)/src/Shogo/Launcher
+LAUNCHER_LIB  := $(ROOT)/out/build/launcher
+CL_Launcher   := $(VC5)/BIN/cl.exe
+ENV_Launcher  := $(call vc_env,$(VC5),,;$(call ws,$(LAUNCHER_LIB)))
+SHOGO_EXE_RETAIL := $(ROOT)/out/reference/Shogo.exe
+XLIBS_Launcher := out/build/launcher/mss32dec.lib
+
 # The prefix: made the first time, then only checked; every tool run waits
 # for it (an order-only prerequisite, so it causes no rebuild).
 $(PFX)/.ready:
@@ -194,7 +208,7 @@ endef
 DEPDIR := $(ROOT)/out/build
 $(shell mkdir -p $(DEPDIR))
 PROJECTS :=
-WANTED := RiotClientShell Object ClientRes ServerRes CoolServ
+WANTED := RiotClientShell Object ClientRes ServerRes CoolServ Launcher
 DSP_OK := $(shell python3 ext/tools/dsp2mk.py --drive s=src build/Shogo.dsw Release $(DEPDIR)/Shogo.mk $(WANTED) 2>$(DEPDIR)/dsp2mk.log && echo ok)
 ifneq ($(DSP_OK),ok)
 $(error ext/tools/dsp2mk.py failed: $(file <$(DEPDIR)/dsp2mk.log))
@@ -204,6 +218,19 @@ include $(DEPDIR)/Shogo.mk
 .PHONY: all game
 all: game
 game: $(WANTED)
+
+# The launcher's inputs that are not in git (above)
+MSS32_DECORATED := $(shell sed -n "s/^ *\(AIL_[A-Za-z0-9_]*@[0-9]*\) *$$/_\1/p" $(LAUNCHER_DIR)/libs/mss32.def)
+$(eval $(call tool,out/build/launcher/mss32.lib,$(LAUNCHER_DIR)/libs/mss32.def | wine-drives,\
+    cd $(LAUNCHER_DIR) && $(ENV_Launcher) $(WINE) $(LIBEXE) /nologo /machine:i386 '/def:libs\mss32.def' \
+    '/out:$(call ws,$(LAUNCHER_LIB))\mss32.lib' >/dev/null))
+$(eval $(call tool,out/build/launcher/mss32dec.lib,$(LAUNCHER_DIR)/libs/mss32.def,\
+    python3 ext/tools/mkimplib.py --keep-decoration out/build/launcher/mss32dec.lib mss32.dll $(MSS32_DECORATED) >/dev/null))
+$(eval $(call tool,out/build/launcher/res.ready,$(SHOGO_EXE_RETAIL),\
+    python3 ext/tools/rsrc2rc.py $(SHOGO_EXE_RETAIL) out/build/launcher/rc/Shogo.rc >/dev/null && \
+    mkdir -p $(LAUNCHER_DIR)/res && cp out/build/launcher/rc/res/* $(LAUNCHER_DIR)/res/ && touch out/build/launcher/res.ready))
+src/Shogo/Launcher/Release/Shogo.res: out/build/launcher/res.ready
+src/Shogo/Launcher/Release/Shogo.exe: out/build/launcher/mss32.lib
 
 # ---------------------------------------------------------------------------
 # The rules all compiles and tools share

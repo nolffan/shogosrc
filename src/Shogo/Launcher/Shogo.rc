@@ -1,0 +1,305 @@
+// Microsoft Visual C++ generated resource script.
+//
+
+#define APSTUDIO_READONLY_SYMBOLS
+#include "afxres.h"
+#undef APSTUDIO_READONLY_SYMBOLS
+
+#if !defined(AFX_RESOURCE_DLL) || defined(AFX_TARG_ENU)
+#ifdef _WIN32
+LANGUAGE LANG_ENGLISH, SUBLANG_ENGLISH_US
+#pragma code_page(1252)
+#endif //_WIN32
+
+ICON                    ICON DISCARDABLE     "res\\Shogo.ico"
+
+WEBCLICK                CURSOR DISCARDABLE     "res\\Shogo.cur"
+
+WEBHAND                 CURSOR DISCARDABLE     "res\\Shogo2.cur"
+
+SHOGO                   BITMAP  DISCARDABLE     "res\\Shogo_SHOGO.bmp"
+
+3DSOUND DIALOG 0, 0, 220, 170
+STYLE WS_POPUP | WS_CAPTION | WS_SYSMENU | DS_SETFONT | DS_CENTER
+CAPTION "Shogo 3D Sound Settings"
+FONT 8, "MS Sans Serif"
+BEGIN
+    LISTBOX         1075, 15, 21, 188, 48, WS_VSCROLL | WS_GROUP | WS_TABSTOP | LBS_NOINTEGRALHEIGHT
+    EDITTEXT        1076, 55, 99, 25, 12, ES_AUTOHSCROLL | ES_NUMBER
+    EDITTEXT        1077, 55, 118, 25, 12, WS_GROUP | ES_AUTOHSCROLL | ES_NUMBER
+    AUTORADIOBUTTON "None", 1078, 105, 100, 50, 10, WS_GROUP | WS_TABSTOP
+    AUTORADIOBUTTON "Very Low", 1079, 105, 110, 50, 10
+    AUTORADIOBUTTON "Low", 1080, 105, 120, 50, 10
+    AUTORADIOBUTTON "Normal", 1081, 160, 100, 50, 10
+    AUTORADIOBUTTON "High", 1082, 160, 110, 50, 10
+    AUTORADIOBUTTON "Very High", 1083, 160, 120, 50, 10
+    DEFPUSHBUTTON   "OK", IDOK, 52, 149, 50, 14, WS_GROUP
+    PUSHBUTTON      "&Cancel", IDCANCEL, 118, 149, 50, 14
+    GROUPBOX        "Providers", IDC_STATIC, 7, 7, 205, 70
+    GROUPBOX        "Samples", IDC_STATIC, 7, 85, 80, 50
+    GROUPBOX        "Reverb", IDC_STATIC, 93, 85, 120, 50
+    RTEXT           "Hardware:", IDC_STATIC, 8, 100, 44, 8
+    RTEXT           "Software:", IDC_STATIC, 8, 120, 44, 8
+END
+
+ADVANCED DIALOG 0, 0, 300, 240
+STYLE WS_POPUP | WS_CAPTION | WS_SYSMENU | DS_SETFONT | DS_MODALFRAME | DS_CENTER
+CAPTION "Shogo Advanced Options"
+FONT 8, "MS Sans Serif"
+BEGIN
+    AUTOCHECKBOX    "Disable sound", 1050, 16, 47, 120, 10
+    AUTOCHECKBOX    "Disable music", 1051, 16, 57, 120, 10
+    AUTOCHECKBOX    "Disable movies", 1055, 16, 67, 120, 10
+    AUTOCHECKBOX    "Disable light mapping", 1056, 16, 77, 120, 10
+    AUTOCHECKBOX    "Disable fog", 1057, 16, 87, 120, 10
+    AUTOCHECKBOX    "Disable line systems", 1061, 16, 97, 120, 10
+    AUTOCHECKBOX    "Disable model full brights", 1063, 16, 107, 120, 10
+    AUTOCHECKBOX    "Disable DirectX 6 commands", 1059, 16, 117, 120, 10
+    AUTOCHECKBOX    "Disable joysticks", 1065, 16, 127, 120, 10
+    AUTOCHECKBOX    "Enable optimized surfaces", 1052, 164, 47, 120, 10
+    AUTOCHECKBOX    "Enable poly gap fixing (slower)", 1060, 164, 57, 120, 10
+    AUTOCHECKBOX    "Enable triple buffering", 1058, 164, 67, 120, 10
+    AUTOCHECKBOX    "Enable mipmap sharpening", 1062, 164, 77, 120, 10
+    AUTOCHECKBOX    "Enable software pixel doubling", 1064, 164, 87, 120, 10
+    AUTOCHECKBOX    "Enable single-pass multi-texturing", 1068, 164, 97, 120, 10
+    AUTOCHECKBOX    "Restore factory default settings", 1054, 164, 137, 120, 10
+    EDITTEXT        1042, 15, 175, 270, 14, ES_AUTOHSCROLL
+    AUTOCHECKBOX    "Always specify these command-line parameters", 1043, 15, 191, 270, 10
+    PUSHBUTTON      "3D &Sound...", 1067, 9, 219, 50, 14
+    PUSHBUTTON      "&3D Cards...", 1066, 68, 219, 50, 14
+    DEFPUSHBUTTON   "OK", IDOK, 127, 219, 45, 14
+    PUSHBUTTON      "Cancel", IDCANCEL, 181, 219, 50, 14
+    PUSHBUTTON      "&Help", 1069, 240, 219, 50, 14
+    GROUPBOX        "Disable", IDC_STATIC, 7, 32, 138, 120
+    GROUPBOX        "Command-Line", IDC_STATIC, 7, 160, 286, 45
+    GROUPBOX        "Enable", IDC_STATIC, 155, 32, 138, 80
+    GROUPBOX        "Restore", IDC_STATIC, 155, 122, 138, 30
+    LTEXT           "WARNING!  Some of the advanced options may cause the game to run worse (or not at all) on your particular system configuration.  Click the Help button for more info.", IDC_STATIC, 7, 7, 286, 20
+END
+
+ADV_3D DIALOG 0, 0, 340, 190
+STYLE WS_POPUP | WS_CAPTION | WS_SYSMENU | DS_SETFONT | DS_MODALFRAME | DS_CENTER
+CAPTION "Advanced Options - 3D Cards"
+FONT 8, "MS Sans Serif"
+BEGIN
+    DEFPUSHBUTTON   "&Close", IDOK, 145, 169, 50, 14
+    EDITTEXT        1070, 108, 37, 225, 120, WS_VSCROLL | ES_MULTILINE | ES_READONLY
+    LISTBOX         1072, 7, 37, 90, 120, WS_VSCROLL | WS_TABSTOP | LBS_SORT | LBS_NOINTEGRALHEIGHT
+    LTEXT           "3D Cards && Chipsets:", IDC_STATIC, 7, 25, 90, 8
+    LTEXT           "Information:", IDC_STATIC, 108, 25, 225, 8
+    LTEXT           "Click on a 3D card or chipset for more information.  For more info, please visit http://drivers.lith.com", IDC_STATIC, 7, 7, 326, 8
+END
+
+ADV_HELP DIALOG 0, 0, 340, 200
+STYLE WS_POPUP | WS_CAPTION | WS_SYSMENU | DS_SETFONT | DS_MODALFRAME | DS_CENTER
+CAPTION "Advanced Options - Help"
+FONT 8, "MS Sans Serif"
+BEGIN
+    DEFPUSHBUTTON   "&Close", IDOK, 145, 179, 50, 14
+    EDITTEXT        1070, 133, 37, 200, 100, WS_VSCROLL | ES_MULTILINE | ES_READONLY
+    LISTBOX         1072, 7, 37, 115, 100, WS_VSCROLL | WS_TABSTOP | LBS_NOINTEGRALHEIGHT
+    LTEXT           "Advanced Option:", IDC_STATIC, 7, 25, 90, 8
+    LTEXT           "Information:", IDC_STATIC, 133, 25, 200, 8
+    LTEXT           "Click on an advanced option more information.  For more info, please visit http://www.shogo-mad.com", IDC_STATIC, 7, 7, 326, 8
+    LTEXT           "The Advanced Options are designed for advanced users and trouble-shooting only.  Some of the advanced options may cause the game to run worse (or not at all) on your particular system configuration.", IDC_STATIC, 7, 142, 326, 30
+END
+
+COMMANDS DIALOG 0, 0, 187, 80
+STYLE WS_POPUP | WS_CAPTION | WS_SYSMENU | DS_SETFONT | DS_MODALFRAME | DS_CENTER
+CAPTION "Shogo Command-Line Parameters"
+FONT 8, "MS Sans Serif"
+BEGIN
+    EDITTEXT        1042, 7, 20, 173, 14, ES_AUTOHSCROLL
+    AUTOCHECKBOX    "Always specify these parameters", 1043, 7, 38, 173, 10
+    DEFPUSHBUTTON   "OK", IDOK, 35, 59, 50, 14
+    PUSHBUTTON      "Cancel", IDCANCEL, 101, 59, 50, 14
+    LTEXT           "Specify additional command-line parameters:", IDC_STATIC, 7, 7, 173, 8
+END
+
+CUSTOMIZE DIALOG 0, 0, 260, 140
+STYLE WS_POPUP | WS_CAPTION | WS_SYSMENU | DS_SETFONT | DS_MODALFRAME | DS_CENTER
+CAPTION "Customize Shogo"
+FONT 8, "MS Sans Serif"
+BEGIN
+    LISTBOX         1039, 10, 25, 90, 70, WS_VSCROLL | WS_TABSTOP | LBS_NOINTEGRALHEIGHT
+    PUSHBUTTON      "Add >", 1037, 110, 32, 40, 12
+    PUSHBUTTON      "< Remove", 1038, 110, 48, 40, 12
+    LISTBOX         1040, 160, 25, 90, 70, WS_VSCROLL | WS_TABSTOP | LBS_NOINTEGRALHEIGHT
+    AUTOCHECKBOX    "Always load these rez files", 1043, 85, 102, 100, 10
+    DEFPUSHBUTTON   "OK", IDOK, 72, 119, 50, 14
+    PUSHBUTTON      "&Cancel", IDCANCEL, 138, 119, 50, 14
+    LTEXT           "Rez files to load:", IDC_STATIC, 159, 15, 90, 8
+    LTEXT           "Available rez files:", IDC_STATIC, 10, 15, 90, 8
+END
+
+DEMOS DIALOG 0, 0, 120, 130
+STYLE WS_POPUP | WS_CAPTION | WS_SYSMENU | DS_SETFONT | DS_MODALFRAME | DS_CENTER
+CAPTION "More Monolith Games"
+FONT 8, "MS Sans Serif"
+BEGIN
+    LISTBOX         1008, 10, 25, 100, 50, WS_VSCROLL | WS_TABSTOP | LBS_SORT | LBS_NOINTEGRALHEIGHT
+    PUSHBUTTON      "Launch &Demo", 1004, 25, 83, 70, 12
+    PUSHBUTTON      "&Close", IDCANCEL, 25, 107, 70, 16
+    GROUPBOX        "Demos", IDC_STATIC, 5, 10, 110, 70
+END
+
+DETAIL DIALOG 0, 0, 280, 229
+STYLE WS_POPUP | WS_CAPTION | DS_SETFONT | DS_MODALFRAME | DS_CENTER
+CAPTION "Shogo - Detail Settings"
+FONT 8, "MS Sans Serif"
+BEGIN
+    DEFPUSHBUTTON   "Select &Medium Detail", 1047, 90, 136, 100, 16, WS_GROUP
+    PUSHBUTTON      "Select &High Detail", 1048, 90, 198, 100, 16
+    PUSHBUTTON      "Select &Low Detail", 1045, 90, 74, 100, 16
+    LTEXT           "In order to get the best gameplay experience from Shogo, please select the initial detail setting you would like the game to use.  You can change this setting later by choosing ""Options | Display"" from Shogo's in-game menus.", IDC_STATIC, 7, 7, 266, 32
+    GROUPBOX        "Low Detail", IDC_STATIC, 7, 40, 266, 55
+    LTEXT           "Low detail will provide the best game performance at the sacrifice of visual quality.  This setting is recommended for low end systems.", IDC_STATIC, 15, 52, 250, 18, NOT WS_GROUP
+    GROUPBOX        "Medium Detail", IDC_STATIC, 7, 102, 266, 55
+    LTEXT           "Medium detail will provide a good trade-off between game performance and visual quality.  This is the recommended setting for most systems.", IDC_STATIC, 15, 114, 250, 18, NOT WS_GROUP
+    GROUPBOX        "High Detail", IDC_STATIC, 7, 164, 266, 55
+    LTEXT           "High detail will provide the best visual quality, but game performance may suffer on slower systems.  Recommended for high-end Pentium II/AGP systems.", IDC_STATIC, 15, 176, 250, 18, NOT WS_GROUP
+END
+
+DISPLAY DIALOG 0, 0, 240, 170
+STYLE WS_POPUP | WS_CAPTION | WS_SYSMENU | DS_SETFONT | DS_CENTER
+CAPTION "Shogo Display Settings"
+FONT 8, "MS Sans Serif"
+BEGIN
+    LISTBOX         1034, 7, 18, 226, 50, WS_VSCROLL | WS_TABSTOP | LBS_NOINTEGRALHEIGHT
+    LISTBOX         1032, 7, 85, 150, 50, WS_VSCROLL | WS_TABSTOP | LBS_NOINTEGRALHEIGHT
+    LISTBOX         1033, 163, 85, 70, 50, WS_VSCROLL | WS_TABSTOP | LBS_NOINTEGRALHEIGHT
+    DEFPUSHBUTTON   "OK", IDOK, 62, 149, 50, 14
+    PUSHBUTTON      "&Cancel", IDCANCEL, 128, 149, 50, 14
+    LTEXT           "Displays:", IDC_STATIC, 7, 74, 140, 8
+    LTEXT           "Resolutions:", IDC_STATIC, 163, 74, 70, 8
+    LTEXT           "Renderers:", IDC_STATIC, 7, 7, 140, 8
+END
+
+MOVIES DIALOG 0, 0, 120, 130
+STYLE WS_POPUP | WS_CAPTION | WS_SYSMENU | DS_SETFONT | DS_MODALFRAME | DS_CENTER
+CAPTION "More Monolith Games"
+FONT 8, "MS Sans Serif"
+BEGIN
+    LISTBOX         1006, 10, 25, 100, 50, WS_VSCROLL | WS_TABSTOP | LBS_SORT | LBS_NOINTEGRALHEIGHT
+    PUSHBUTTON      "Launch &Movie", 1002, 25, 83, 70, 12
+    PUSHBUTTON      "&Close", IDCANCEL, 25, 107, 70, 16
+    GROUPBOX        "Movies", IDC_STATIC, 5, 10, 110, 70
+END
+
+PREVIEWS DIALOG 0, 0, 240, 130
+STYLE WS_POPUP | WS_CAPTION | WS_SYSMENU | DS_SETFONT | DS_MODALFRAME | DS_CENTER
+CAPTION "More Monolith Games"
+FONT 8, "MS Sans Serif"
+BEGIN
+    LISTBOX         1006, 10, 25, 100, 50, WS_VSCROLL | WS_TABSTOP | LBS_SORT | LBS_NOINTEGRALHEIGHT
+    PUSHBUTTON      "Launch &Movie", 1002, 25, 83, 70, 12
+    LISTBOX         1008, 130, 25, 100, 50, WS_VSCROLL | WS_TABSTOP | LBS_SORT | LBS_NOINTEGRALHEIGHT
+    PUSHBUTTON      "Launch &Demo", 1004, 145, 83, 70, 12
+    PUSHBUTTON      "&Close", IDCANCEL, 85, 108, 70, 16
+    GROUPBOX        "Movies", IDC_STATIC, 5, 10, 110, 70
+    GROUPBOX        "Demos", IDC_STATIC, 125, 10, 110, 70
+END
+
+SHOGO DIALOGEX 0, 0, 288, 220
+STYLE WS_POPUP | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX | DS_SETFONT | DS_CENTER
+CAPTION "Shogo: Mobile Armor Division"
+FONT 8, "MS Sans Serif", 0, 0, 0x1
+BEGIN
+    DEFPUSHBUTTON   "&Launch Shogo", IDOK, 211, 7, 70, 16
+    PUSHBUTTON      "&Multiplayer", 8, 211, 26, 70, 16
+    PUSHBUTTON      "&Display...", 9, 211, 45, 70, 16
+    PUSHBUTTON      "&Customize...", IDRETRY, 211, 64, 70, 16
+    PUSHBUTTON      "&Advanced...", 1007, 211, 83, 70, 16
+    PUSHBUTTON      "More &Games...", IDIGNORE, 211, 102, 70, 16
+    PUSHBUTTON      "&Help", 10, 211, 121, 70, 16
+    PUSHBUTTON      "&Quit", IDCANCEL, 211, 140, 70, 16
+    CTEXT           "Copyright © 1998, Monolith Productions Inc.", IDC_STATIC, 31, 204, 226, 8
+    CONTROL         "", 1003, "Static", SS_ETCHEDFRAME, 7, 7, 198, 149, WS_EX_DLGMODALFRAME
+    CTEXT           "http://www.lith.com", 1011, 104, 177, 80, 8
+    CONTROL         "", IDC_STATIC, "Static", SS_BLACKRECT, 64, 201, 160, 1
+    CTEXT           "http://www.shogo-mad.com", 1013, 95, 189, 100, 8
+END
+
+STRINGTABLE DISCARDABLE
+BEGIN
+    1                               "ERROR - Unable to run the installer.  Please make sure that your Shogo CD is in the CD-ROM drive and try again."
+    2                               "ERROR - Unable to launch the game.  Please make sure that Shogo is installed properly."
+    3                               "ERROR - Could not find resource name in CRes.dll.  Please make sure that Shogo is installed properly."
+    4                               "ERROR - Unable to launch the setup program.  Please make sure that your Shogo CD is in the CD-ROM drive and try again."
+    5                               "ERROR - Could not load CRes.dll.  Please make sure that Shogo is installed properly."
+    6                               "ERROR - Could not launch CLIENT.EXE.  Please make sure that Shogo is installed properly."
+    7                               "ERROR - Unable to launch the uninstaller.  Please make sure that Shogo is installed properly."
+    8                               "Please insert the Shogo CD-ROM into your CD-ROM drive."
+    9                               "Shogo"
+    10                              "ERROR - Can't access the game previews.  Please make sure that your Shogo CD is in the CD-ROM drive and try again."
+    11                              "There are no games to preview on this CD."
+    12                              "ERROR - Unable to launch the Shogo help file.  Please make sure that Shogo is installed properly."
+    13                              "ERROR - Unable to launch the home page.  Please make sure that your web browser and internet connection are configured properly."
+    14                              "ERROR - Unable to launch the Monolith home page.  Please make sure that your web browser and internet connection are configured properly."
+    15                              "ERROR - Unable to launch the Shogo home page.  Please make sure that your web browser and internet connection are configured properly."
+END
+
+STRINGTABLE DISCARDABLE
+BEGIN
+    16                              "No additional Shogo .REZ files were found in the ""Custom"" folder.  Shogo add-on .REZ files must be placed in a folder called ""Custom""."
+    17                              "ERROR - Unable to find the shogo.rez file.  Please make sure that Shogo is installed properly and that your Shogo CD is in the CD-ROM drive."
+    18                              "The available display options on your system will now be enumerated.  This may take some time depending on what hardware is installed.\n\nIf nothing shows up in the display dialog, please verify that DirectX 6 is installed properly on your system."
+    19                              "http://www.lith.com"
+    20                              "http://www.shogo-mad.com"
+    21                              "3DFX VooDoo Graphics (Voodoo1)\n\n3DFX Interactive - http://www.3dfx.com\n\nIn order to get the best performance from any 3DFX-based card, we STRONGLY recommend that you upgrade to the latest 3DFX reference drivers.\n\nYou can get the most recent reference drivers from the 3DFX website, or you card manufacturer's site. There are also 3DFX Voodoo-1 Reference Drivers contained in a ""3DFX"" directory on the Shogo CD.\n\nRecommended Display Settings:\nMedium\n\nRecommended Advanced Settings:\nNONE\n"
+    22                              "3DFX VooDoo2\n\n3DFX Interactive - http://www.3dfx.com\n\nIn order to get the best performance from any 3DFX-based card, we STRONGLY recommend that you upgrade to the latest 3DFX reference drivers.\n\nWe have found that the latest 3DFX Voodoo2 reference drivers work fairly well under DX6. As of this version of Shogo, the latest 3DFX Voodoo2 DX6 Reference Drivers should be available from 3DFX or your card manufacturer.  There are also older 3DFX reference drivers contained in a ""3DFX"" directory on the Shogo CD.\n\nRecommended Display Settings:\n-HIGH\n\nRecommended Advanced Settings:\n-Check ""Enable poly gap fixing"" in Advanced Launcher for increased visual quality with minimal decrease in performance\n-DO NOT CHECK OPTIMIZED SURFACES OR TRIPLE BUFFERING ON THIS CARD.\n"
+    23                              "3DFX Banshee\n\n3DFX Interactive - http://www.3dfx.com\n\nIn order to get the best performance from any 3DFX-based card, we STRONGLY recommend that you upgrade to the latest 3DFX reference drivers.\n\nRecommended Display Settings:\nHIGH\n\nRecommended Advanced Settings:\nCheck ""Enable poly gap fixing"" in Advanced Launcher for increased visual quality with minimal decrease in performance\n"
+    24                              "Intel i740\n\nhttp://drivers.lith.com\n   \nENABLE OPTIMIZED SURFACES!  We have experienced instability on this card when Enable Optimized Surfaces is unchecked.  We have also experienced some problems with drivers from various board manufacturers who use the i740 chipset. The Intel Reference Drivers appear to be the most stable of the bunch.  However, Intel does not recommend end-users install these drivers.  Check with your card manufacturer for the most recent certified drivers.\n\nRecommended Display Settings:\nLOW or MEDIUM, 8-bit textures\n\nRecommended Advanced Settings:\nYou must check ""Enable Optimized Surfaces"" on this card to avoid potential lockups\n\nCheck ""Enable Triple Buffer"" for a decent performance increase\n\nLightMapping slows down this card big time.  Disable it for a nice performance boost.\n"
+    25                              "G200 Millenium and Mystique\n\nMatrox - http://www.matrox.com/mgaweb/drivers\n\nPlease check the Matrox website for drivers.lith.com for the most recently released drivers for all Matrox products.  D3D driver support is generally good.\n\nRecommended Display Settings:\n-MEDIUM\n\nRecommended Advanced Settings:\nCheck ""Enable Triple Buffer"" for a decent performance increase\n\nCheck ""Enable Optimized Surfaces"" for a slight performance increase\n"
+    26                              "Riva TNT\n\nnVidia - http://www.nVidia.com\n\nBe sure to upgrade to the most recent drivers for all TNT cards.  Check your card manufacturer's site or the nVidia site for details.\n\nRecommended Display Settings:\nHIGH, 16-bit textures\n\nRecommended Advanced Settings:\nCheck ""Enable poly gap fixing"" in Advanced Launcher for increased visual quality with minimal decrease in performance\n\nCheck ""Enable Triple Buffer"" to make the intro movies run smoother, and for a slight performance increase.\n\nCheck ""Enable optimized surfaces"" for a slight performance increase.\n"
+    27                              "Riva 128/128ZX\n \nnVidia - http://www.nVidia.com\n\nBe sure to upgrade to the most recent drivers from nVidia for these cards.\n\nRecommended Display Settings:\nWith drivers released after 9-15-98, MEDIUM\n\nWith drivers released before 9-15-98, LOW\n\nRunning in HIGH or MEDIUM or enabling LightMapping with the currently drivers released before 9-15-98 will result in gray-shaded world polygons. Disabling lightmapping fixes this problem.\n\nRecommended Advanced Settings:\nCheck ""Enable poly gap fixing"" in Advanced Launcher options for all versions of drivers.  THIS IS A MUST FOR THIS CARD to remove all polygon seaming issues.\n\nCheck ""Enable optimized surfaces"" for a slight performance increase\n"
+    28                              "Rage Pro\n\nATI - http://support.atitech.ca/drivers\n      \nPlease check the ATI website for the most up to date drivers avaiable.  This chipset was used and is used on many, many ATI cards.\n\nDoesn't bilinear filter the alpha channel so stuff with alpha looks all pixelated even though the RGB is all pixelated.\n\nRecommended Display Settings:\nLOW\n\nRecommended Advanced Settings:\nCheck ""Enable Mipmap Sharpening"""
+    29                              "Permedia2\n\n3DLabs - http://www.3dlabs.com/drivers\n\nWorks well, although no lightmapping.\n\nRecommended Display Settings:\nLOW or MEDIUM (lightmapping will automatically be turned off on this card)\n\nTurning on Shadows or Model FullBrights may cause texture corruption/flickering.\n\nRecommended Advanced Settings:\nNONE"
+    31                              "Rendition V2100/V2200\n\nRendition - http://www.rendition.com\n\nWorks well, supports all features in Shogo.\n\nRecommended Display Settings:\nLOW, or MEDIUM with Light Mapping set to off for best performance\n\nRecommended Advanced Settings:\nNONE\n"
+END
+
+STRINGTABLE DISCARDABLE
+BEGIN
+    32                              "S3 Savage\n\nS3 - http://www.s3.com\n\nDISABLE FOG!  There may be problems with this card and the fog settings in Shogo.  Disabling fog will not provide a performance increase or decrease.\n\nRecommended Display Settings:\nHIGH\n\nRecommended Advanced Settings:\nCheck ""Disable Fog"" in the advanced options.\n"
+    34                              "S3 Virge (Diamond Stealth 3D Pro 2000, IMagic 3D)\n\nS3 - http://www.s3.com\n\nGet the most recent drivers from the S3 site.  This board was an OEM video card in many, many PC's.  The 3D hardware performance is questionable, but D3D will recognize this card as a 3D hardware accelerator.\n\nRuns decent in 320x240.\n\nLightmapping and screen flash not supported.\n\nRecommended Display Settings:\nLOW, 320x240\n\nRecommended Advanced Settings:\nNONE\n"
+    35                              "Matrox M3D\n\nMatrox - http://www.matrox.com/mgaweb/drivers\n\nPlease check the Matrox website for drivers.lith.com for the most recently released drivers for all Matrox products.  D3D driver support is generally good.\n\nThis card is based on a version of the NEC PowerVR chipset.\n\nYou may need to update your drivers through device manager instead of the setup program that comes with the driver set\n\nShogo detects that this card can't do LightMapping or ""light add poly"" and disables both\n\nMay experience texture mipmapping glitches\n\nChromed models are REALLY slow, so enabling Environment Mapping through the menus is not recommended \n\nSome textures with alpha (4444) draw with alpha blending even if the alphablendenable state is off\n\nRecommended Display Settings:\nLOW, 8-bit textures\n\nRecommended Advanced Settings:\nNONE (Shogo detects this card automatically)\n"
+    36                              "Matrox MGA-1064 (Millenium II and Mystique)\n\nMatrox - http://www.matrox.com/mgaweb/drivers\n\nPlease check the Matrox website for drivers.lith.com for the most recently released drivers for all Matrox products.  D3D driver support is generally good.\n\nRecommended Display Settings:\nLOW, 8-bit textures\n\nRecommended Advanced Settings:\nNONE\n"
+    37                              "Rendition V1000\n\nRendition - http://www.rendition.com\n\nAn older card, but should work properly with Shogo.\n\nRecommended Display Settings:\nLOW.  512x384\n\nRecommended Advanced Settings:\nNONE\n"
+    38                              "This will disable all sound fx in Shogo."
+    39                              "This will disable Shogo's Interactive Music Architecture, or IMA.  Some sound cards may have incompatibilities with IMA.  Used for troubleshooting only."
+    40                              "Disables the logo and intro movies from playing every time."
+    41                              "Turns off light mapping (a shadow-lighting effect) in all display detail settings.  This option is also available through the in-game menus."
+    42                              "Disables all atmospheric (not clipping plane) fog.  No performance increase or decrease.  Strictly subjective, although may be useful on cards that ""almost"" support table fog."
+    43                              "Disables all line systems in Shogo.  Line systems are used for tracer fire on many enemy weapons.  Unlikely to provide any performance increase, but useful as a troubleshooting item."
+    44                              "Some textures/models in Shogo use a palette technique that makes certain colors always bright, regardless of the surrounding light conditions (e.g., making them ""fully bright"").  This option is also available through the in-game menus, and is disabled in medium detail mode."
+    45                              "Use only for troubleshooting.  Probably doesn't do what you think it does."
+    46                              "Disables all joysticks in Shogo.  Use this if your particular joystick is causing problems with Shogo at startup."
+    47                              "Optimizes the way 2D surfaces (e.g., ammo, health, armor, crosshair) are drawn.  Checking this on AGP cards may provide a performance increase, especially on Intel i740-based cards.  This option may cause problems on some 3DFX cards, depending on which drivers are installed."
+END
+
+STRINGTABLE DISCARDABLE
+BEGIN
+    48                              "Fixes noticable gapping between polygons on some 3D video cards.  A MUST for Riva 128 video cards.  May slow performance on low-end/older 3D video cards.  Not a significant performance decrease on fast 3D cards.  Makes everything look ""nicer""."
+    49                              "Enables a feature on some video cards that can improve performance, but uses more of the card's video memory as a result.  Most AGP video cards benefit from this feature being enabled.  However, this may cause lock-ups on some PCI video cards (especially 4mb PCI video cards)."
+    50                              "Sharpens the mipmaps (texures) for some ATI cards.  Not really useful for anything other than making the textures look strange on most cards."
+    51                              "Check this option only when using the LithTech Software Renderer.  Useful for simulating low resolutions (320x200, 320x240) on 2D video cards that don't support low resolutions in 16-bit color.  If you check this option and have 640x480 16bit selected as your resolution, Shogo will simulate 320x240.  Can provide noticable performance increases at the expense of visual quality."
+    52                              "This restores all configuration settings to the original factory defaults.  Resets key configuration, detail level and sound.  Useful if you're mucking around with detail settings and you just want things back the way they were."
+    53                              "Advanced users only.  The command line is used for setting console variables at startup.  For more information on this feature, visit the Shogo website at http://www.shogo-mad.com."
+    54                              "WARNING!  Tinkering with the advanced options can cause the game to run worse (or not at all) depending on your system configuration.  Please click on the ""Help"" button for information on each advanced option before using them."
+    55                              "No renderers were found.  This problem is usually due to DirectX 6 not being properly installed.  Please verify that DirectX 6 is installed and re-run the installer if necessary."
+    56                              "Rage 128\n\nATI - http://support.atitech.ca/drivers\n\nPlease check the ATI website for the most up to date drivers avaiable.\n\nRecommended Display Settings:\nHIGH\n\nRecommended Advanced Settings:\nEnable Optimized Surfaces\nEnable Triple Buffering\nEnable poly gap fixing\n"
+END
+
+STRINGTABLE DISCARDABLE
+BEGIN
+    65                              "There are no 3D sound providers available on this system."
+    66                              "No 3D sound"
+    67                              "The 3D sound hardware on your system will now be queried.  This may take up to a minute and you may hear a few pops and clicks."
+    71                              "May provide a performance increase on some 3D cards when rendering light-mapped or multi-textured areas. Single-pass multi-texturing is currently supported by 3DFX Voodoo2 and nVidia Riva TNT cards. Future video cards may also support this feature, but checking this option may cause unpredictable results on some 3D cards."
+END
+
+SHOGO                   PALETTE DISCARDABLE "res\\Shogo_PALETTE_SHOGO.bin"
+
+SHOGO                   WAVE DISCARDABLE "res\\Shogo_WAVE_SHOGO.bin"
+
+#endif

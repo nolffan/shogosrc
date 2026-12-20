@@ -1,0 +1,8 @@
+## progress/data-known.txt: text differences from the retail images that are known
+## (ext/tools/datacheck.py). <image><TAB><retail|ours><TAB><string>
+
+# The launcher is being written (docs/PLAN.md, package 6): its sources are
+# stand-ins, and most of its text is not there yet. Remove these two lines
+# when the last stand-in is gone.
+Shogo.exe	retail	*
+Shogo.exe	ours	*

@@ -17,7 +17,7 @@
 #
 # The engine is started as the launcher (Shogo.exe, 0x406180) starts it:
 # Client.exe -windowtitle Shogo, then -rez for SHOGO.REZ, SOUND.REZ, the
-# Custom directory, ShogoP.rez to ShogoP9.rez and ShogoL.rez, each that is
+# Custom directory, ShogoP.rez to ShogoP9.rez, ShogoT.rez and ShogoL.rez, each that is
 # there, in that order; then the renderer (d3d.ren) and a 640x480x16 screen
 # mode. It runs under Xvfb in its own directory out/play/<name>/ (<name>:
 # $PLAYTEST_NAME, or the game directory's name). The binaries and small
@@ -94,7 +94,7 @@ have() { [ -e "$RUN/$1" ]; }
 for r in SHOGO.REZ SOUND.REZ; do have $r && ARGV+=(-rez $r); done
 ARGV+=(-rez Custom)
 for r in ShogoP.rez ShogoP2.rez ShogoP3.rez ShogoP4.rez ShogoP5.rez ShogoP6.rez \
-         ShogoP7.rez ShogoP8.rez ShogoP9.rez ShogoL.rez; do
+         ShogoP7.rez ShogoP8.rez ShogoP9.rez ShogoT.rez ShogoL.rez; do
     # the archives are on a case-sensitive file system here: find each by name
     f="$(cd "$RUN" && ls -d -- * 2>/dev/null | grep -ix -- "$r" | head -1)"
     [ -n "$f" ] && ARGV+=(-rez "$f")
