@@ -581,8 +581,11 @@ inline BOOL DoObjectsIntersect(LTObject *pObj1, LTObject *pObj2,
 	if (pWorldModel)
 	{
 		*bWorldModel = TRUE;
-		return DoesSegmentIntersectBSP(((WorldModelInstance*)pWorldModel)->m_pWorldData->m_pOriginalBsp->m_RootNode,
-			pOtherMinBox, pOtherMaxBox) != 0;
+		if (DoesSegmentIntersectBSP(((WorldModelInstance*)pWorldModel)->m_pWorldData->m_pOriginalBsp->m_RootNode,
+			pOtherMinBox, pOtherMaxBox))
+			return TRUE;
+		else
+			return FALSE;
 	}
 
 	*bWorldModel = FALSE;
