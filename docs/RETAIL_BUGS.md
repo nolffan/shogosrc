@@ -241,6 +241,76 @@ The function does not use `bLoop`, and nothing sets `m_bLoop`.
 
 Fixed in the modern build: not yet (package 9).
 
+### SoftSnd: the WAVE parser does not skip other chunks
+
+`SoftSnd.dll` 0x10001350.. (`sd_ParseWave`, `src/engine/softsnd/softsnd.cpp`).
+The parser knows only the "fmt " and "data" chunks. It does not skip other chunks, so a WAVE file with a LIST or fact chunk does not load correctly.
+
+Fixed in the modern build: not yet (package 9).
+
+### SoftSnd: sd_LoadSound does not check for NULL
+
+`SoftSnd.dll` (`sd_LoadSound`, `src/engine/softsnd/softsnd.cpp`).
+The function does not check the stream and the memory allocations for NULL.
+
+Fixed in the modern build: not yet (package 9).
+
+### SoftSnd: the typed-channel search sets the wrong pointer
+
+`SoftSnd.dll` 0x10003790 (`CSoundMgr::Update`, `src/engine/softsnd/softsnd.cpp`).
+When it searches a channel of a type, the loop sets `pLowest`, not `pFound`.
+
+Fixed in the modern build: not yet (package 9).
+
+### DSndMgr: every error code becomes 1
+
+`SoftSnd.dll` (`src/engine/softsnd/dsndmgr.cpp`, all error checks).
+The checks are written `if(hr = X() != DS_OK)`. This puts 0 or 1 in `hr`, so `DSMgrError` gets 1, not the error code. In `Play` and `Lock`, `hr` is thus never `DSERR_BUFFERLOST`, and a lost buffer is never restored.
+
+Fixed in the modern build: not yet (package 9).
+
+### DSndMgr: CreateDuplicate leaks on failure
+
+`SoftSnd.dll` (`CDirectSoundSourceBuffer::CreateDuplicate`, `src/engine/softsnd/dsndmgr.cpp`).
+When `DuplicateSoundBuffer` fails, the duplicate object is not deleted.
+
+Fixed in the modern build: not yet (package 9).
+
+### DSndMgr: 16-to-8-bit fill uses a byte count as a sample count
+
+`SoftSnd.dll` (`CDirectSoundSourceBuffer::Fill`, `src/engine/softsnd/dsndmgr.cpp`).
+In 16-to-8-bit mode, the second part starts n1 bytes into the source, not n1 samples.
+
+Fixed in the modern build: not yet (package 9).
+
+### DSndMgr: Term keeps the released primary buffer
+
+`SoftSnd.dll` (`CDirectSoundMgr::Term`, `src/engine/softsnd/dsndmgr.cpp`).
+The function does not set `m_pPrimary` to NULL. A later `Init` uses the released pointer.
+
+Fixed in the modern build: not yet (package 9).
+
+### DSndMgr: RemoveNotifies can loop without end
+
+`SoftSnd.dll` (`CDSNotifyList::RemoveNotifies`, `src/engine/softsnd/dsndmgr.cpp`).
+A `continue` does not go to the next node.
+
+Fixed in the modern build: not yet (package 9).
+
+### DSndMgr: stream threading errors
+
+`SoftSnd.dll` (`CDirectSoundMgrStreamThread`, `src/engine/softsnd/dsndmgr.cpp`).
+`InitThreading` keeps `m_bThreading` TRUE when `CreateThread` fails. When `InitStream` fails, `Init` calls `LeaveCriticalSection` without `EnterCriticalSection`. The destructor does not remove the stream from `m_Streams`.
+
+Fixed in the modern build: not yet (package 9).
+
+### dprintf: the filter uses 15 of its 16 ranges, and LPT2 selects LPT1
+
+`SoftSnd.dll` (`CDPrintfFilter::AddRange`, `CDPrintfInit`, `src/engine/softsnd/dslist.cpp`).
+The test `m_nRanges + 1 < 16` keeps one range unused. "LPT2" selects the LPT1 mode, and at the end the mode is always set to MONO, which overwrites the DPRINTF setting.
+
+Fixed in the modern build: not yet (package 9).
+
 ## Known from the 2.2 release notes
 
 Monolith's notes (`READTHIS.txt` in the patch) name known problems of

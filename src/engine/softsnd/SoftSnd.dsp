@@ -56,7 +56,7 @@ BSC32=bscmake.exe
 # ADD BSC32 /nologo
 LINK32=link.exe
 # ADD BASE LINK32 /nologo /subsystem:windows /machine:I386
-# ADD LINK32 winmm.lib dsound.lib /nologo /subsystem:windows /dll /machine:I386 /out:"Release/SoftSnd.dll"
+# ADD LINK32 kernel32.lib winmm.lib user32.lib dsound.lib /nologo /subsystem:windows /dll /machine:I386 /out:"Release/SoftSnd.dll"
 
 !ELSEIF  "$(CFG)" == "SoftSnd - Win32 Debug"
 
@@ -96,6 +96,18 @@ LINK32=link.exe
 # Begin Source File
 
 SOURCE=.\softsnd.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=.\struct_bank.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=.\dsndmgr.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=.\dslist.cpp
 # End Source File
 # End Group
 # Begin Group "Header Files"
