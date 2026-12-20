@@ -424,7 +424,6 @@ BOOL d3d_IsForceMode(char *pParam, char *pValue)
 
 // ----------------------------------------------------------------------- //
 //	ROUTINE:	d3d_DetectCard   [0x100142f0]
-//	NEAR: same size; retail keeps the flags in al/edx, ours in eax.
 //
 //	PURPOSE:	Turns off what the card cannot do. The ForceMode console
 //				variable can name the card.
@@ -452,21 +451,21 @@ void d3d_DetectCard()
 	}
 	else
 	{
+		bPowerVR = FALSE;
 		if(d3d_IsForceMode("ForceMode", "Permedia2"))
 			bPermedia = TRUE;
+	}
 
-		bPowerVR = FALSE;
-		if(!bPermedia)
+	if(!bPowerVR && !bPermedia)
+	{
+		if(id.dwVendorId == 0x104C)
 		{
-			if(id.dwVendorId == 0x104C)
-			{
-				bPermedia = TRUE;
-			}
-			else if(id.dwVendorId == 0x1033)
-			{
-				if(id.dwDeviceId == 0x46 || id.dwDeviceId == 0x2A)
-					bPowerVR = TRUE;
-			}
+			bPermedia = TRUE;
+		}
+		else if(id.dwVendorId == 0x1033)
+		{
+			if(id.dwDeviceId == 0x46 || id.dwDeviceId == 0x2A)
+				bPowerVR = TRUE;
 		}
 	}
 
