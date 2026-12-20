@@ -20,7 +20,7 @@
 // /Qip the static functions get a stack entry and the inline helpers are
 // not expanded.
 //
-// NEAR: 0x1001de80 (ours 5728 bytes) and 0x1001f540 (ours 9232 bytes)
+// NEAR: 0x1001de80 (ours 5616 bytes) and 0x1001f540 (ours 9136 bytes)
 // have the retail structure, but the register allocation and the x87
 // schedule are different. The other 7 functions are identical
 // (0x1001dc90 is one alignment byte shorter: identical code).
@@ -333,7 +333,8 @@ DLink		g_ChromakeySprites;		// 0x1005c1d0 (FLAG_SPRITECHROMAKEY)
 // Inline functions...
 
 // A clipper: clips the polygon *ppVerts (*pnVerts vertices) against one
-// plane into *ppOut. Returns FALSE when nothing is left.
+// plane into *ppOut. When nothing is left, it goes to the label
+// ClipFailed of the function that uses it.
 #define CLIP_PLANE(INSIDE, EDGE) \
 { \
 	unsigned long inside[50]; \
@@ -358,7 +359,7 @@ DLink		g_ChromakeySprites;		// 0x1005c1d0 (FLAG_SPRITECHROMAKEY)
 	} \
  \
 	if (nInside == 0) \
-		return; \
+		goto ClipFailed; \
  \
 	if (nInside != *pnV) \
 	{ \
@@ -449,20 +450,23 @@ DLink		g_ChromakeySprites;		// 0x1005c1d0 (FLAG_SPRITECHROMAKEY)
 
 // Clips the polygon pVerts (nVerts vertices) against the planes in
 // nClipFlags, into the clip scratch buffer. When nothing is left, it
-// returns from the function that uses it. (An inline ClipPoly as in
-// d3d.ren, with its clippers inline.)
+// goes to the label ClipFailed (at the end) of the function that uses
+// it. (An inline ClipPoly as in d3d.ren, with its clippers inline.)
+// The locals have names that are not pVerts and nVerts: with these
+// names the locals hide the variables of the caller, and the result of
+// the clipper is lost.
 #define CLIP_POLY(nClipFlags, ppVerts, pnVerts) \
 	{ \
 		ClipVert *pOut; \
-		ClipVert *pVerts; \
-		int nVerts; \
-		ClipVert **ppV = &pVerts; \
-		int *pnV = &nVerts; \
+		ClipVert *pClipVerts; \
+		int nClipVerts; \
+		ClipVert **ppV = &pClipVerts; \
+		int *pnV = &nClipVerts; \
 		ClipVert **ppO = &pOut; \
  \
 		pOut = g_pClipScratch; \
-		nVerts = *(pnVerts); \
-		pVerts = *(ppVerts); \
+		nClipVerts = *(pnVerts); \
+		pClipVerts = *(ppVerts); \
  \
 		if((nClipFlags) & CPLANE_NEAR) \
 			CLIP_PLANE((pV->m_vPos.z >= g_ViewParams.m_NearZ), EDGE_NEAR) \
@@ -477,8 +481,8 @@ DLink		g_ChromakeySprites;		// 0x1005c1d0 (FLAG_SPRITECHROMAKEY)
 		if((nClipFlags) & CPLANE_FAR) \
 			CLIP_PLANE((pV->m_vPos.z <= g_ViewParams.m_FarZ), EDGE_FAR) \
  \
-		*(pnVerts) = nVerts; \
-		*(ppVerts) = pVerts; \
+		*(pnVerts) = nClipVerts; \
+		*(ppVerts) = pClipVerts; \
 	}
 
 __inline float soft_Floor(float val)
@@ -786,7 +790,15 @@ static void soft_GetSpriteColor(LTObject *pObject, SpriteColor *pColor)
 //				ClipperPoly is not drawn.
 // ----------------------------------------------------------------------- //
 
-// NEAR: register allocation and x87 schedule differ (5728 vs 5824 bytes).
+// NEAR: 5616 vs 5824 bytes. The register allocation and the x87 schedule
+// are different. Retail keeps nVerts and pVerts in memory: it reads them
+// again on the path without clipping. Ours knows that nVerts is 4 on that
+// path. Retail goes to one exit when the clipper removes all the
+// vertices: thus CLIP_PLANE uses "goto ClipFailed", not "return" (a
+// return gives one epilogue for each plane). Tried: the clipper as an
+// inline function, and one inline function for each plane (icl does not
+// expand them); the clipper on the pointers of the caller (5696 bytes,
+// worse in soft_DrawSprite).
 // RETAIL BUG: scaleX and scaleY are not used, thus the sprite size is
 // always the texture size. A sprite with a ClipperPoly is not drawn (the
 // d3d driver clips it to the poly).
@@ -910,6 +922,8 @@ static void soft_DrawRotatableSprite(LTObject *pObject, DVector *pPos,
 	}
 
 	DRAW_SPRITE_POLY(pObject, pVerts, nVerts);
+ClipFailed:
+	;
 }
 
 
@@ -920,7 +934,9 @@ static void soft_DrawRotatableSprite(LTObject *pObject, DVector *pPos,
 //				FLAG_ROTATEABLESPRITE) soft_DrawRotatableSprite.
 // ----------------------------------------------------------------------- //
 
-// NEAR: register allocation and x87 schedule differ (9232 vs 8976 bytes).
+// NEAR: 9136 vs 8976 bytes. The register allocation and the x87 schedule
+// are different (see soft_DrawRotatableSprite for the clipper). Tried:
+// the two projection paths in the other order (the same code).
 static void soft_DrawSprite(LTObject *pObject)
 {
 	ClipVert verts[4], *pVerts, *pVert;
@@ -1042,6 +1058,8 @@ static void soft_DrawSprite(LTObject *pObject)
 	}
 
 	DRAW_SPRITE_POLY(pObject, pVerts, nVerts);
+ClipFailed:
+	;
 }
 
 

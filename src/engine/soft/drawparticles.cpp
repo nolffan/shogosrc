@@ -19,9 +19,14 @@
 // with fistp and no fldcw).
 //
 // Function order: our icl puts the static soft_DrawParticleBatch after its
-// caller (last), and it keeps an out-of-line copy of the inline
-// quat_ConvertToMatrix (0x100 bytes, first; also when it is static) that
-// retail does not have. Retail has the order of the list below.
+// caller (last); retail has the order of the list below. Thus the pool
+// entries of soft_DrawParticleBatch are last in our pool (the size, 0x30,
+// is the same). Tried: a prototype, the definition at the end, inline
+// (icl then puts the function inline in its caller).
+//
+// The quaternion conversion is written inside soft_SetupTransform: as a
+// separate inline function (also static), icl keeps an out-of-line copy
+// that retail does not have, with its own pool entries.
 //
 // Functions (retail address, size, name):
 //   0x10019a80  2448  soft_DrawParticleBatch (static)
@@ -235,11 +240,14 @@ unsigned char	g_PSColorB;					// 0x1005bee0
 //				pixels of the particle, not the screen X. The dither
 //				pattern of each line moves.
 //
-//	NEAR:		2528 bytes, retail 2448. The blocks are the same. Retail
-//				loads the width (fild) before it multiplies the size by
-//				the FOV scale, keeps top in eax after the ceil, and keeps
-//				one height value in a register where our icl uses two
-//				stack slots. The draw loops have a different layout.
+//	NEAR:		The same size (2448 bytes), 687 vs 681 instructions. The
+//				blocks and their order are the same. The registers and the
+//				stack slots are different: retail keeps pParticle in ebp
+//				and nParticles in a stack slot, ours does the opposite.
+//				Retail has 16 bytes more locals under the vector temp of
+//				MatVMul_InPlace_H (0x34, ours 0x24). Tried: the size
+//				formula in the d3d.ren order, the next particle in the
+//				for statement.
 // ----------------------------------------------------------------------- //
 
 static PSParticle* soft_DrawParticleBatch(LTParticleSystem *pSystem, PSParticle *pParticle,
@@ -329,59 +337,7 @@ static PSParticle* soft_DrawParticleBatch(LTParticleSystem *pSystem, PSParticle 
 				x0 = halfW - 1;
 				x1 = halfW;
 
-				if(!bTranslucent)
-				{
-					// The top half: the lines get wider.
-					row = halfH;
-					while(row--)
-					{
-						n = x1 - x0;
-						pZPixel = &pZ[x0];
-						pPixel = &pScreen[x0];
-						while(n-- > 0)
-						{
-							if(zVal < *pZPixel)
-							{
-								*pZPixel = zVal;
-								*pPixel = color;
-							}
-
-							pPixel++;
-							pZPixel++;
-						}
-
-						pZ += g_ZPitch;
-						pScreen += g_ScreenPitch;
-						x1++;
-						x0--;
-					}
-
-					// The bottom half: the lines get narrower.
-					row = lowerRows;
-					while(row--)
-					{
-						x1--;
-						x0++;
-						n = x1 - x0;
-						pZPixel = &pZ[x0];
-						pPixel = &pScreen[x0];
-						while(n-- > 0)
-						{
-							if(zVal < *pZPixel)
-							{
-								*pZPixel = zVal;
-								*pPixel = color;
-							}
-
-							pPixel++;
-							pZPixel++;
-						}
-
-						pZ += g_ZPitch;
-						pScreen += g_ScreenPitch;
-					}
-				}
-				else
+				if(bTranslucent)
 				{
 					ditherX = left;
 					ditherY = top;
@@ -436,6 +392,58 @@ static PSParticle* soft_DrawParticleBatch(LTParticleSystem *pSystem, PSParticle 
 						}
 
 						ditherY++;
+						pZ += g_ZPitch;
+						pScreen += g_ScreenPitch;
+					}
+				}
+				else
+				{
+					// The top half: the lines get wider.
+					row = halfH;
+					while(row--)
+					{
+						n = x1 - x0;
+						pZPixel = &pZ[x0];
+						pPixel = &pScreen[x0];
+						while(n-- > 0)
+						{
+							if(zVal < *pZPixel)
+							{
+								*pZPixel = zVal;
+								*pPixel = color;
+							}
+
+							pPixel++;
+							pZPixel++;
+						}
+
+						pZ += g_ZPitch;
+						pScreen += g_ScreenPitch;
+						x1++;
+						x0--;
+					}
+
+					// The bottom half: the lines get narrower.
+					row = lowerRows;
+					while(row--)
+					{
+						x1--;
+						x0++;
+						n = x1 - x0;
+						pZPixel = &pZ[x0];
+						pPixel = &pScreen[x0];
+						while(n-- > 0)
+						{
+							if(zVal < *pZPixel)
+							{
+								*pZPixel = zVal;
+								*pPixel = color;
+							}
+
+							pPixel++;
+							pZPixel++;
+						}
+
 						pZ += g_ZPitch;
 						pScreen += g_ScreenPitch;
 					}
@@ -496,9 +504,6 @@ inline BOOL soft_ClipSphere(DVector *pPos, float radius, DPlane *pPlanes, DWORD 
 //	ROUTINE:	soft_ProcessParticles   [0x1001a420]
 //
 //	PURPOSE:	Puts a visible particle system in the queue.
-//
-//	NEAR:		The same instructions; ebx and ebp have changed places
-//				(retail keeps pSystem in ebx and the loop counter in ebp).
 // ----------------------------------------------------------------------- //
 
 void soft_ProcessParticles(LTObject *pObject)
@@ -508,10 +513,11 @@ void soft_ProcessParticles(LTObject *pObject)
 	ObjectLink *pLink;
 	DWORD clipFlags;
 
-	pSystem = (LTParticleSystem*)pObject;
+	if(!g_CV_DrawParticles)
+		return;
 
-	if(g_CV_DrawParticles &&
-		soft_ClipSphere(&pSystem->m_SystemCenter,
+	pSystem = (LTParticleSystem*)pObject;
+	if(soft_ClipSphere(&pSystem->m_SystemCenter,
 			DMAX(pSystem->m_Scale.x, DMAX(pSystem->m_Scale.y, pSystem->m_Scale.z)) * pSystem->m_SystemRadius,
 			g_ViewParams.m_ClipPlanes, &clipFlags))
 	{
@@ -526,53 +532,6 @@ void soft_ProcessParticles(LTObject *pObject)
 }
 
 
-// ----------------------------------------------------------------------- //
-//	ROUTINE:	quat_ConvertToMatrix (inline)
-//
-//	static: icl keeps an out-of-line copy that nothing calls. As a static
-//	function it does not clash with soft_transform.cpp, and the linker
-//	removes it (/OPT:REF).
-// ----------------------------------------------------------------------- //
-
-static inline void quat_ConvertToMatrix(float *pQuat, float mat[4][4])
-{
-	float s, xs, ys, zs, wx, wy, wz, xx, xy, xz, yy, yz, zz;
-
-	s = 2.0f / ((pQuat[0] * pQuat[0]) + (pQuat[1] * pQuat[1]) +
-		(pQuat[2] * pQuat[2]) + (pQuat[3] * pQuat[3]));
-
-	xs = pQuat[0] * s;
-	ys = pQuat[1] * s;
-	zs = pQuat[2] * s;
-
-	wx = pQuat[3] * xs;
-	wy = pQuat[3] * ys;
-	wz = pQuat[3] * zs;
-
-	xx = pQuat[0] * xs;
-	xy = pQuat[0] * ys;
-	xz = pQuat[0] * zs;
-
-	yy = pQuat[1] * ys;
-	yz = pQuat[1] * zs;
-
-	zz = pQuat[2] * zs;
-
-	mat[0][0] = 1.0f - (yy + zz);
-	mat[0][1] = xy - wz;
-	mat[0][2] = xz + wy;
-
-	mat[1][0] = xy + wz;
-	mat[1][1] = 1.0f - (xx + zz);
-	mat[1][2] = yz - wx;
-
-	mat[2][0] = xz - wy;
-	mat[2][1] = yz + wx;
-	mat[2][2] = 1.0f - (xx + yy);
-
-	mat[0][3] = mat[1][3] = mat[2][3] = mat[3][0] = mat[3][1] = mat[3][2] = 0.0f;
-	mat[3][3] = 1.0f;
-}
 
 
 // ----------------------------------------------------------------------- //
@@ -584,6 +543,8 @@ static inline void quat_ConvertToMatrix(float *pQuat, float mat[4][4])
 
 inline void soft_SetupTransform(DVector *pPos, float *pRot, DVector *pScale, DMatrix *pMat)
 {
+	float s, xs, ys, zs, wx, wy, wz, xx, xy, xz, yy, yz, zz;
+
 	if(pRot[0] > 100000.0f || pRot[0] < -100000.0f)
 		pRot[0] = 0.0f;
 
@@ -596,7 +557,46 @@ inline void soft_SetupTransform(DVector *pPos, float *pRot, DVector *pScale, DMa
 	if(pRot[3] > 100000.0f || pRot[3] < -100000.0f)
 		pRot[3] = 1.0f;
 
-	quat_ConvertToMatrix(pRot, pMat->m);
+	// The quaternion to the matrix (quat_ConvertToMatrix).
+	{
+		float *pQuat = pRot;
+		float (*mat)[4] = pMat->m;
+
+		s = 2.0f / ((pQuat[0] * pQuat[0]) + (pQuat[1] * pQuat[1]) +
+			(pQuat[2] * pQuat[2]) + (pQuat[3] * pQuat[3]));
+
+		xs = pQuat[0] * s;
+		ys = pQuat[1] * s;
+		zs = pQuat[2] * s;
+
+		wx = pQuat[3] * xs;
+		wy = pQuat[3] * ys;
+		wz = pQuat[3] * zs;
+
+		xx = pQuat[0] * xs;
+		xy = pQuat[0] * ys;
+		xz = pQuat[0] * zs;
+
+		yy = pQuat[1] * ys;
+		yz = pQuat[1] * zs;
+
+		zz = pQuat[2] * zs;
+
+		mat[0][0] = 1.0f - (yy + zz);
+		mat[0][1] = xy - wz;
+		mat[0][2] = xz + wy;
+
+		mat[1][0] = xy + wz;
+		mat[1][1] = 1.0f - (xx + zz);
+		mat[1][2] = yz - wx;
+
+		mat[2][0] = xz - wy;
+		mat[2][1] = yz + wx;
+		mat[2][2] = 1.0f - (xx + yy);
+
+		mat[0][3] = mat[1][3] = mat[2][3] = mat[3][0] = mat[3][1] = mat[3][2] = 0.0f;
+		mat[3][3] = 1.0f;
+	}
 
 	pMat->m[0][0] *= pScale->x;
 	pMat->m[1][0] *= pScale->x;
@@ -643,10 +643,12 @@ void soft_DrawParticleSystems()
 // ----------------------------------------------------------------------- //
 //	ROUTINE:	soft_DrawParticleSystem   [0x1001a5a0]
 //
-//	NEAR:		The same instructions; the stack slots of mObj are 0x0c
-//				lower than in retail (the frame size is the same). An
-//				external (not static) copy of this function had the retail
-//				slots.
+//	NEAR:		The same instructions; retail puts vFrom (0x58) under
+//				mFull (0x64), ours puts mFull at 0x58 and vFrom at 0x98
+//				(the frame size is the same). An external (not static)
+//				copy of this function had the retail slots. Tried: other
+//				declaration orders, the d3d.ren locals (mShadow, mTemp,
+//				vTo, vIPos), vFrom before MatMul (worse).
 // ----------------------------------------------------------------------- //
 
 static void soft_DrawParticleSystem(LTParticleSystem *pSystem)

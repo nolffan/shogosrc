@@ -410,19 +410,22 @@ BOOL soft_SetTexture(void *pTexture, int iStage, int iMip)
 
 
 // 0x10025790: gives the texture to a surface of the span rasterizer
-// (tagnodes.cpp).
+// (tagnodes.cpp). The mip local is necessary: with iMip = DMIN(iMip, ...)
+// our icl reads iMip at the start (retail reads it at the compare).
 // RETAIL BUG: The function reads m_nMips of the RTexture before it tests
 // the RTexture for NULL.
 BOOL soft_SetSurfTexture(SSurf *pSurf, void *pTexture, DWORD flags, int iMip)
 {
+	int mip;
+
 	if(pSurf && pTexture)
 	{
 		pSurf->m_pRTexture = ((SharedTexture*)pTexture)->m_pRTexture;
-		iMip = DMIN(iMip, pSurf->m_pRTexture->m_nMips - 1);
+		mip = DMIN(iMip, pSurf->m_pRTexture->m_nMips - 1);
 		if(pSurf->m_pRTexture)
 		{
-			g_CurTexture.m_ScaleV = g_CurTexture.m_ScaleU = g_MipScales[iMip];
-			pSurf->m_iMip = iMip;
+			g_CurTexture.m_ScaleV = g_CurTexture.m_ScaleU = g_MipScales[mip];
+			pSurf->m_iMip = mip;
 			return(TRUE);
 		}
 	}

@@ -231,10 +231,10 @@ void	soft_DrawModel(ModelInstance *pInstance);	// 0x10010c60 (soft_model.cpp: th
 // inline.
 // ----------------------------------------------------------------------- //
 
-// The constructor of the fixed array (fixedarray.h). This file has no
-// /Qip: icl does not put it inline, and the linker folds it into
-// 0x10005e50 (drawsky.cpp).
-FIXEDARRAY_DEFINE_CTOR()
+// The constructor of the fixed array (fixedarray.h) is not defined in
+// this file: when icl sees its definition, it puts it inline, but retail
+// calls it (0x10005e50). drawmodel.cpp defines the instance
+// CFixedArray<RastVert, 3>, and the linker folds it into 0x10005e50.
 
 
 // Rounds f to the nearest integer (n) in the mode of the FPU.
@@ -306,8 +306,8 @@ FIXEDARRAY_DEFINE_CTOR()
 	t = -((a)->x - (a)->z) / (((b)->x - (a)->x) - (b)->z + (a)->z); \
 	(dst)->y = ((b)->y - (a)->y) * t + (a)->y; \
 	fZ = ((b)->z - (a)->z) * t + (a)->z; \
-	(dst)->x = fZ; \
 	(dst)->z = fZ; \
+	(dst)->x = fZ; \
 }
 
 #define CLIP_EDGE_BOTTOM(a, b, dstIn, t) \
@@ -456,46 +456,47 @@ inline int ClipPoly(DWORD nClipFlags, RastVert **ppVerts, int *pnVerts)
 	return(FALSE);
 }
 
-// The facing of a view space triangle after the divide by z.
-#define PROJ_FACING(pV0, pV1, pV2, RESULT) \
-{ \
-	float fRHW[3]; \
-	float v0x, v0y, v1x, v1y, v2x, v2y; \
- \
+// The facing of a view space triangle after the divide by z. It uses
+// the locals fRHW[3], v0, v1 and v2 of the caller (as d3d.ren).
+#define TRI_FACING(pV0, pV1, pV2) \
 	fRHW[0] = 1.0f / (pV0)->z; \
 	fRHW[1] = 1.0f / (pV1)->z; \
 	fRHW[2] = 1.0f / (pV2)->z; \
- \
-	v0x = (pV0)->x * fRHW[0]; \
-	v0y = (pV0)->y * fRHW[0]; \
-	v1x = (pV1)->x * fRHW[1] - v0x; \
-	v1y = (pV1)->y * fRHW[1] - v0y; \
-	v2x = (pV2)->x * fRHW[2] - v0x; \
-	v2y = (pV2)->y * fRHW[2] - v0y; \
- \
-	RESULT = v2x * v1y - v2y * v1x; \
-}
+	v0.x = (pV0)->x * fRHW[0]; \
+	v0.y = (pV0)->y * fRHW[0]; \
+	v1.x = (pV1)->x * fRHW[1] - v0.x; \
+	v1.y = (pV1)->y * fRHW[1] - v0.y; \
+	v2.x = (pV2)->x * fRHW[2] - v0.x; \
+	v2.y = (pV2)->y * fRHW[2] - v0.y; \
+	facing = v2.x * v1.y - v2.y * v1.x;
 
 
 
-// Projects a view space position to the screen. The z of the depth gets
-// an offset of 7: the model is drawn in front of the world.
-#define PROJECT_ZBIAS(pDest, pPos) \
+// Projects a view space position to the screen (as d3d.ren). The z of
+// the depth gets an offset of fPushZ: the model is drawn in front of the
+// world.
+#define PROJECT_VERT_PUSHED(pOutIn, pInIn, fPushZ) \
 { \
-	float rhw, z; \
-	float vOutX, vOutY, vOutZ; \
+	RastVert *pOut = (pOutIn); \
+	DVector *pIn = (pInIn); \
+	float (*m)[4] = g_ViewParams.m_DeviceTimesProjection; \
+	DVector vProj; \
+	float rhw, fZ; \
  \
-	rhw = 1.0f / (g_ViewParams.m_DeviceTimesProjection[3][0]*(pPos)->x + (pPos)->y*g_ViewParams.m_DeviceTimesProjection[3][1] + (pPos)->z*g_ViewParams.m_DeviceTimesProjection[3][2] + g_ViewParams.m_DeviceTimesProjection[3][3]); \
-	vOutX = (g_ViewParams.m_DeviceTimesProjection[0][0]*(pPos)->x + g_ViewParams.m_DeviceTimesProjection[0][1]*(pPos)->y + g_ViewParams.m_DeviceTimesProjection[0][2]*(pPos)->z + g_ViewParams.m_DeviceTimesProjection[0][3]) * rhw; \
-	vOutY = (g_ViewParams.m_DeviceTimesProjection[1][0]*(pPos)->x + g_ViewParams.m_DeviceTimesProjection[1][1]*(pPos)->y + g_ViewParams.m_DeviceTimesProjection[1][2]*(pPos)->z + g_ViewParams.m_DeviceTimesProjection[1][3]) * rhw; \
-	z = (pPos)->z + 7.0f; \
-	rhw = 1.0f / (g_ViewParams.m_DeviceTimesProjection[3][0]*(pPos)->x + g_ViewParams.m_DeviceTimesProjection[3][1]*(pPos)->y + z*g_ViewParams.m_DeviceTimesProjection[3][2] + g_ViewParams.m_DeviceTimesProjection[3][3]); \
-	(pDest)->rhw = rhw; \
-	vOutZ = (g_ViewParams.m_DeviceTimesProjection[2][0]*(pPos)->x + g_ViewParams.m_DeviceTimesProjection[2][1]*(pPos)->y + z*g_ViewParams.m_DeviceTimesProjection[2][2] + g_ViewParams.m_DeviceTimesProjection[2][3]) * rhw; \
-	(pDest)->x = vOutX; \
-	(pDest)->y = vOutY; \
-	(pDest)->z = vOutZ; \
+	rhw = 1.0f / (m[3][0]*pIn->x + pIn->y*m[3][1] + pIn->z*m[3][2] + m[3][3]); \
+	vProj.x = (m[0][0]*pIn->x + m[0][1]*pIn->y + m[0][2]*pIn->z + m[0][3]) * rhw; \
+	vProj.y = (m[1][0]*pIn->x + m[1][1]*pIn->y + m[1][2]*pIn->z + m[1][3]) * rhw; \
+	fZ = pIn->z + (fPushZ); \
+	rhw = 1.0f / (m[3][0]*pIn->x + m[3][1]*pIn->y + fZ*m[3][2] + m[3][3]); \
+	vProj.z = (m[2][0]*pIn->x + m[2][1]*pIn->y + fZ*m[2][2] + m[2][3]) * rhw; \
+	pOut->rhw = rhw; \
+	pOut->x = vProj.x; \
+	pOut->y = vProj.y; \
+	pOut->z = vProj.z; \
 }
+
+// The z push of the models that are really close to the view.
+#define REALLYCLOSE_ZPUSH	7.0f
 
 
 
@@ -508,6 +509,11 @@ float			g_fTexHeight;				// 0x1005bed8
 BYTE			*g_pTexData;				// 0x1005bed4
 int				g_TexWidth;					// 0x1005bed0
 int				g_TexHeight;				// 0x1005becc
+
+// .bss 0x1005bec0 .. 0x1005becb: 12 bytes with no use in the code. The
+// .bss of soft_frame.cpp ends at 0x1005beb4, thus they are in this object
+// (the start of its .bss). The name and type are not known.
+DWORD			g_Unused1005bec0[3];		// 0x1005bec0
 
 
 
@@ -527,12 +533,15 @@ int		soft_ClipTriangle(DWORD flags, DWORD *pOutFlags, RastVert *pV0, RastVert *p
 //				Clips the triangles that cross a view plane. The z of the
 //				depth gets an offset of 7 before the divide.
 //
-//	NEAR: 7248 of 7739 bytes. The structure is the same as retail
-//	(the clipper, the projection with the full matrix, the fan). The
-//	clipper of each plane is approximately 100 bytes too large: icl keeps
-//	the counters of the inline clipper in memory and does not use
-//	"inc mem" for g_nClipTests. The projection order of the matrix rows
-//	is not exact.
+//	NEAR: 7744 bytes, ours is smaller. The frame, the prologue, the
+//	triangle loop, the clippers and the fan are the same as retail. The
+//	x87 schedule of PROJECT_VERT_PUSHED is different: for the second
+//	and third vertex of an unclipped triangle (retail keeps partial
+//	sums in QWORD temporaries) and in the loop of the clipped vertices
+//	(retail does the depth row first). Tried: the operand order of the
+//	rhw sums (icl gives the same code), the depth row first in the
+//	loop, the projection as an inline function (icl then does not put
+//	it inline).
 // ----------------------------------------------------------------------- //
 
 void soft_DrawModelZBias(DWORD texInfo, DWORD flags)
@@ -540,10 +549,12 @@ void soft_DrawModelZBias(DWORD texInfo, DWORD flags)
 	CFixedArray<RastVert, 3> poly(3);
 	RastVert *tvPtrs[3];
 	RastVert *fanPtrs[3];
-	RastUV fanUVs;
+	UVPair fanUVs[3];
 	RastVert *pVerts;
 	int nVerts, i;
-	RastVert *v0, *v1, *v2;
+	RastVert *pTriVerts[3];
+	float fRHW[3];
+	DVector v0, v1, v2;
 	DWORD clipFlags;
 	ModelTri *pTri;
 	UVPair *pUV;
@@ -573,8 +584,8 @@ void soft_DrawModelZBias(DWORD texInfo, DWORD flags)
 	tvPtrs[1] = &poly.m_Array[1];
 	tvPtrs[2] = &poly.m_Array[2];
 
-	pTri = &g_pModel->m_Tris[g_iModelLOD * 2];
 	pUV = &g_pModel->m_UVs[g_iModelLOD * 6];
+	pTri = &g_pModel->m_Tris[g_iModelLOD * 2];
 	pVertPtrs = g_ppModelVerts;
 
 	nTris = g_pModel->m_nTris - g_iModelLOD * 2;
@@ -582,44 +593,44 @@ void soft_DrawModelZBias(DWORD texInfo, DWORD flags)
 	{
 		if(((char*)g_pModelTriBuf)[pTri->m_iNode])
 		{
-			v0 = pVertPtrs[pTri->m_Indices[0]];
-			v1 = pVertPtrs[pTri->m_Indices[1]];
-			v2 = pVertPtrs[pTri->m_Indices[2]];
+			pTriVerts[0] = pVertPtrs[pTri->m_Indices[0]];
+			pTriVerts[1] = pVertPtrs[pTri->m_Indices[1]];
+			pTriVerts[2] = pVertPtrs[pTri->m_Indices[2]];
 
-			result = soft_ClipTriangle(g_ClipFlags, &clipFlags, v0, v1, v2);
+			result = soft_ClipTriangle(g_ClipFlags, &clipFlags, pTriVerts[0], pTriVerts[1], pTriVerts[2]);
 			if(result == 0)
 			{
-				PROJ_FACING(v0, v1, v2, facing)
+				TRI_FACING(pTriVerts[0], pTriVerts[1], pTriVerts[2])
 				if(facing > 0.0f)
 				{
-					PROJECT_ZBIAS(&poly.m_Array[0], v0)
-					poly.m_Array[0].color = v0->color;
-					PROJECT_ZBIAS(&poly.m_Array[1], v1)
-					poly.m_Array[1].color = v1->color;
-					PROJECT_ZBIAS(&poly.m_Array[2], v2)
-					poly.m_Array[2].color = v2->color;
+					PROJECT_VERT_PUSHED(&poly.m_Array[0], (DVector*)pTriVerts[0], REALLYCLOSE_ZPUSH)
+					poly.m_Array[0].color = pTriVerts[0]->color;
+					PROJECT_VERT_PUSHED(&poly.m_Array[1], (DVector*)pTriVerts[1], REALLYCLOSE_ZPUSH)
+					poly.m_Array[1].color = pTriVerts[1]->color;
+					PROJECT_VERT_PUSHED(&poly.m_Array[2], (DVector*)pTriVerts[2], REALLYCLOSE_ZPUSH)
+					poly.m_Array[2].color = pTriVerts[2]->color;
 
 					g_Rasterizer.DrawTriangle(tvPtrs, (RastUV*)pUV);
 				}
 			}
 			else if(result == 2)
 			{
-				poly.m_Array[0].x = v0->x;
-				poly.m_Array[0].y = v0->y;
-				poly.m_Array[0].z = v0->z;
-				poly.m_Array[0].color = v0->color;
+				poly.m_Array[0].x = pTriVerts[0]->x;
+				poly.m_Array[0].y = pTriVerts[0]->y;
+				poly.m_Array[0].z = pTriVerts[0]->z;
+				poly.m_Array[0].color = pTriVerts[0]->color;
 				poly.m_Array[0].u = pUV[0].u;
 				poly.m_Array[0].v = pUV[0].v;
-				poly.m_Array[1].x = v1->x;
-				poly.m_Array[1].y = v1->y;
-				poly.m_Array[1].z = v1->z;
-				poly.m_Array[1].color = v1->color;
+				poly.m_Array[1].x = pTriVerts[1]->x;
+				poly.m_Array[1].y = pTriVerts[1]->y;
+				poly.m_Array[1].z = pTriVerts[1]->z;
+				poly.m_Array[1].color = pTriVerts[1]->color;
 				poly.m_Array[1].u = pUV[1].u;
 				poly.m_Array[1].v = pUV[1].v;
-				poly.m_Array[2].x = v2->x;
-				poly.m_Array[2].y = v2->y;
-				poly.m_Array[2].z = v2->z;
-				poly.m_Array[2].color = v2->color;
+				poly.m_Array[2].x = pTriVerts[2]->x;
+				poly.m_Array[2].y = pTriVerts[2]->y;
+				poly.m_Array[2].z = pTriVerts[2]->z;
+				poly.m_Array[2].color = pTriVerts[2]->color;
 				poly.m_Array[2].u = pUV[2].u;
 				poly.m_Array[2].v = pUV[2].v;
 
@@ -627,32 +638,31 @@ void soft_DrawModelZBias(DWORD texInfo, DWORD flags)
 				nVerts = 3;
 				if(ClipPoly(clipFlags, &pVerts, &nVerts))
 				{
-					PROJ_FACING(&pVerts[0], &pVerts[1], &pVerts[2], facing)
+					TRI_FACING(&pVerts[0], &pVerts[1], &pVerts[2])
 					if(facing > 0.0f)
 					{
 						pEnd = &pVerts[nVerts];
 						for(pVert=pVerts; pVert < pEnd; pVert++)
 						{
-							vPos.x = pVert->x;
-							vPos.y = pVert->y;
-							vPos.z = pVert->z;
-							PROJECT_ZBIAS(pVert, &vPos)
+							vPos = *(DVector*)pVert;
+							PROJECT_VERT_PUSHED(pVert, &vPos, REALLYCLOSE_ZPUSH)
 						}
 
 						nVerts--;
-						for(i=1; i < nVerts; i++)
+						for(i=1; i < nVerts; )
 						{
 							fanPtrs[0] = &pVerts[0];
-							fanUVs.m_Verts[0].u = pVerts[0].u;
-							fanUVs.m_Verts[0].v = pVerts[0].v;
+							fanUVs[0].u = pVerts[0].u;
+							fanUVs[0].v = pVerts[0].v;
 							fanPtrs[1] = &pVerts[i];
-							fanUVs.m_Verts[1].u = pVerts[i].u;
-							fanUVs.m_Verts[1].v = pVerts[i].v;
-							fanPtrs[2] = &pVerts[i+1];
-							fanUVs.m_Verts[2].u = pVerts[i+1].u;
-							fanUVs.m_Verts[2].v = pVerts[i+1].v;
+							fanUVs[1].u = pVerts[i].u;
+							fanUVs[1].v = pVerts[i].v;
+							i++;
+							fanPtrs[2] = &pVerts[i];
+							fanUVs[2].u = pVerts[i].u;
+							fanUVs[2].v = pVerts[i].v;
 
-							g_Rasterizer.DrawTriangle(fanPtrs, &fanUVs);
+							g_Rasterizer.DrawTriangle(fanPtrs, (RastUV*)fanUVs);
 						}
 					}
 				}
@@ -761,12 +771,10 @@ int soft_ClipTriangle(DWORD flags, DWORD *pOutFlags, RastVert *pV0, RastVert *pV
 //	PURPOSE:	Draws the model triangles. Clips the triangles that cross
 //				a view plane.
 //
-//	NEAR: 6479 of 5873 bytes. The code of each part is the same as
-//	retail (the texture prologue, the triangle loop, the ClipPoly write
-//	back through pVerts/nVerts, the projection loop and the fan). The
-//	clipper of each plane is approximately 100 bytes too large: icl keeps
-//	nInside, pFlag and the loop counters in memory, and it uses
-//	"mov/inc/mov" for g_nClipTests (retail: "inc mem").
+//	NEAR: same size (5888 bytes). Only the registers of the unclipped
+//	triangle part are different: retail keeps pTriVerts[0..2] in esi
+//	through the calls of soft_MatVMul_H, ours loads them again from the
+//	stack.
 // ----------------------------------------------------------------------- //
 
 void soft_DrawModelClipped(DWORD texInfo, DWORD flags)
@@ -774,10 +782,12 @@ void soft_DrawModelClipped(DWORD texInfo, DWORD flags)
 	CFixedArray<RastVert, 3> poly(3);
 	RastVert *tvPtrs[3];
 	RastVert *fanPtrs[3];
-	RastUV fanUVs;
+	UVPair fanUVs[3];
 	RastVert *pVerts;
 	int nVerts, i;
-	RastVert *v0, *v1, *v2;
+	RastVert *pTriVerts[3];
+	float fRHW[3];
+	DVector v0, v1, v2;
 	DWORD clipFlags;
 	ModelTri *pTri;
 	UVPair *pUV;
@@ -807,8 +817,8 @@ void soft_DrawModelClipped(DWORD texInfo, DWORD flags)
 	tvPtrs[1] = &poly.m_Array[1];
 	tvPtrs[2] = &poly.m_Array[2];
 
-	pTri = &g_pModel->m_Tris[g_iModelLOD * 2];
 	pUV = &g_pModel->m_UVs[g_iModelLOD * 6];
+	pTri = &g_pModel->m_Tris[g_iModelLOD * 2];
 	pVertPtrs = g_ppModelVerts;
 
 	nTris = g_pModel->m_nTris - g_iModelLOD * 2;
@@ -816,44 +826,44 @@ void soft_DrawModelClipped(DWORD texInfo, DWORD flags)
 	{
 		if(((char*)g_pModelTriBuf)[pTri->m_iNode])
 		{
-			v0 = pVertPtrs[pTri->m_Indices[0]];
-			v1 = pVertPtrs[pTri->m_Indices[1]];
-			v2 = pVertPtrs[pTri->m_Indices[2]];
+			pTriVerts[0] = pVertPtrs[pTri->m_Indices[0]];
+			pTriVerts[1] = pVertPtrs[pTri->m_Indices[1]];
+			pTriVerts[2] = pVertPtrs[pTri->m_Indices[2]];
 
-			result = soft_ClipTriangle(g_ClipFlags, &clipFlags, v0, v1, v2);
+			result = soft_ClipTriangle(g_ClipFlags, &clipFlags, pTriVerts[0], pTriVerts[1], pTriVerts[2]);
 			if(result == 0)
 			{
-				PROJ_FACING(v0, v1, v2, facing)
+				TRI_FACING(pTriVerts[0], pTriVerts[1], pTriVerts[2])
 				if(facing > 0.0f)
 				{
-					poly.m_Array[0].rhw = soft_MatVMul_H((_CVector<float>*)&poly.m_Array[0], (DMatrix*)g_ViewParams.m_DeviceTimesProjection, (_CVector<float>*)v0);
-					poly.m_Array[0].color = v0->color;
-					poly.m_Array[1].rhw = soft_MatVMul_H((_CVector<float>*)&poly.m_Array[1], (DMatrix*)g_ViewParams.m_DeviceTimesProjection, (_CVector<float>*)v1);
-					poly.m_Array[1].color = v1->color;
-					poly.m_Array[2].rhw = soft_MatVMul_H((_CVector<float>*)&poly.m_Array[2], (DMatrix*)g_ViewParams.m_DeviceTimesProjection, (_CVector<float>*)v2);
-					poly.m_Array[2].color = v2->color;
+					poly.m_Array[0].rhw = soft_MatVMul_H((_CVector<float>*)&poly.m_Array[0], (DMatrix*)g_ViewParams.m_DeviceTimesProjection, (_CVector<float>*)pTriVerts[0]);
+					poly.m_Array[0].color = pTriVerts[0]->color;
+					poly.m_Array[1].rhw = soft_MatVMul_H((_CVector<float>*)&poly.m_Array[1], (DMatrix*)g_ViewParams.m_DeviceTimesProjection, (_CVector<float>*)pTriVerts[1]);
+					poly.m_Array[1].color = pTriVerts[1]->color;
+					poly.m_Array[2].rhw = soft_MatVMul_H((_CVector<float>*)&poly.m_Array[2], (DMatrix*)g_ViewParams.m_DeviceTimesProjection, (_CVector<float>*)pTriVerts[2]);
+					poly.m_Array[2].color = pTriVerts[2]->color;
 
 					g_Rasterizer.DrawTriangle(tvPtrs, (RastUV*)pUV);
 				}
 			}
 			else if(result == 2)
 			{
-				poly.m_Array[0].x = v0->x;
-				poly.m_Array[0].y = v0->y;
-				poly.m_Array[0].z = v0->z;
-				poly.m_Array[0].color = v0->color;
+				poly.m_Array[0].x = pTriVerts[0]->x;
+				poly.m_Array[0].y = pTriVerts[0]->y;
+				poly.m_Array[0].z = pTriVerts[0]->z;
+				poly.m_Array[0].color = pTriVerts[0]->color;
 				poly.m_Array[0].u = pUV[0].u;
 				poly.m_Array[0].v = pUV[0].v;
-				poly.m_Array[1].x = v1->x;
-				poly.m_Array[1].y = v1->y;
-				poly.m_Array[1].z = v1->z;
-				poly.m_Array[1].color = v1->color;
+				poly.m_Array[1].x = pTriVerts[1]->x;
+				poly.m_Array[1].y = pTriVerts[1]->y;
+				poly.m_Array[1].z = pTriVerts[1]->z;
+				poly.m_Array[1].color = pTriVerts[1]->color;
 				poly.m_Array[1].u = pUV[1].u;
 				poly.m_Array[1].v = pUV[1].v;
-				poly.m_Array[2].x = v2->x;
-				poly.m_Array[2].y = v2->y;
-				poly.m_Array[2].z = v2->z;
-				poly.m_Array[2].color = v2->color;
+				poly.m_Array[2].x = pTriVerts[2]->x;
+				poly.m_Array[2].y = pTriVerts[2]->y;
+				poly.m_Array[2].z = pTriVerts[2]->z;
+				poly.m_Array[2].color = pTriVerts[2]->color;
 				poly.m_Array[2].u = pUV[2].u;
 				poly.m_Array[2].v = pUV[2].v;
 
@@ -861,12 +871,14 @@ void soft_DrawModelClipped(DWORD texInfo, DWORD flags)
 				nVerts = 3;
 				if(ClipPoly(clipFlags, &pVerts, &nVerts))
 				{
-					PROJ_FACING(&pVerts[0], &pVerts[1], &pVerts[2], facing)
+					TRI_FACING(&pVerts[0], &pVerts[1], &pVerts[2])
 					if(facing > 0.0f)
 					{
 						pVert = pVerts;
-						for(i=nVerts; i; i--)
+						i = nVerts;
+						while(i)
 						{
+							i--;
 							rhw = 1.0f / pVert->z;
 							pVert->rhw = rhw;
 							pVert->x = (pVert->x * g_ViewParams.m_fProjX + pVert->z * g_ViewParams.m_fProjXZ) * rhw;
@@ -876,19 +888,20 @@ void soft_DrawModelClipped(DWORD texInfo, DWORD flags)
 						}
 
 						nVerts--;
-						for(i=1; i < nVerts; i++)
+						for(i=1; i < nVerts; )
 						{
 							fanPtrs[0] = &pVerts[0];
-							fanUVs.m_Verts[0].u = pVerts[0].u;
-							fanUVs.m_Verts[0].v = pVerts[0].v;
+							fanUVs[0].u = pVerts[0].u;
+							fanUVs[0].v = pVerts[0].v;
 							fanPtrs[1] = &pVerts[i];
-							fanUVs.m_Verts[1].u = pVerts[i].u;
-							fanUVs.m_Verts[1].v = pVerts[i].v;
-							fanPtrs[2] = &pVerts[i+1];
-							fanUVs.m_Verts[2].u = pVerts[i+1].u;
-							fanUVs.m_Verts[2].v = pVerts[i+1].v;
+							fanUVs[1].u = pVerts[i].u;
+							fanUVs[1].v = pVerts[i].v;
+							i++;
+							fanPtrs[2] = &pVerts[i];
+							fanUVs[2].u = pVerts[i].u;
+							fanUVs[2].v = pVerts[i].v;
 
-							g_Rasterizer.DrawTriangle(fanPtrs, &fanUVs);
+							g_Rasterizer.DrawTriangle(fanPtrs, (RastUV*)fanUVs);
 						}
 					}
 				}
@@ -958,3 +971,4 @@ void soft_DrawModelSimple(DWORD texInfo, DWORD flags)
 		nTris--;
 	}
 }
+

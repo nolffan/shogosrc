@@ -329,7 +329,9 @@ void soft_SetupModelTransforms(Model *pModel, ModelAnim *pFromAnim, ModelAnim *p
 //		(it also loads them at the start). Ours writes pos[] in each
 //		vertex. Tried: int pos[], unsigned pos[], pos[] in the loops,
 //		static pos[], pos[] through a pointer, int percent, the stores
-//		through pModel->m_Verts[*pIndex], a scale local, pos / 16384.0f.
+//		through pModel->m_Verts[*pIndex], a scale local, pos / 16384.0f,
+//		a struct for pos (icl then keeps no memory copy), a for loop with
+//		an index for the vertices.
 // ----------------------------------------------------------------------- //
 
 void soft_SetupNodeTransforms(Model *pModel, ModelAnim *pFromAnim, ModelAnim *pToAnim,

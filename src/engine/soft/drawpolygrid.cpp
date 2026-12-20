@@ -219,19 +219,23 @@ void	soft_DrawTexturedSpans(SpanEdge *pSpans, int yMin, int yMax, WORD id, BYTE 
 
 // Globals...
 //
-// icl puts .bss in the reverse order of definition.
+// static: retail puts these before the function static s_Reversed (and
+// its guard). As external globals, our icl puts s_Reversed first. As
+// statics they come first, in the order of definition, but icl puts the
+// floats in the order VScale, UScale, AlphaScale, VOffset, UOffset (not
+// the order of definition) and the guard after s_Reversed.
 
-WORD			*g_pPolyGridIndices;			// 0x1005bf48
-DWORD			g_nPolyGridIndices;				// 0x1005bf44
-ClipVert		*g_pPolyGridVerts;				// 0x1005bf40
-DWORD			g_nPolyGridVerts;				// 0x1005bf3c
-float			g_fPolyGridAlphaScale;			// 0x1005bf38
-float			g_fPolyGridVScale;				// 0x1005bf34
-float			g_fPolyGridUScale;				// 0x1005bf30
-float			g_fPolyGridVOffset;				// 0x1005bf2c
-float			g_fPolyGridUOffset;				// 0x1005bf28
-DLink			g_TranslucentPolyGrids;			// 0x1005bf1c
-DLink			g_SolidPolyGrids;				// 0x1005bf10
+static DLink			g_SolidPolyGrids;				// 0x1005bf10
+static DLink			g_TranslucentPolyGrids;			// 0x1005bf1c
+static float			g_fPolyGridUOffset;				// 0x1005bf28
+static float			g_fPolyGridVOffset;				// 0x1005bf2c
+static float			g_fPolyGridUScale;				// 0x1005bf30
+static float			g_fPolyGridVScale;				// 0x1005bf34
+static float			g_fPolyGridAlphaScale;			// 0x1005bf38
+static DWORD			g_nPolyGridVerts;				// 0x1005bf3c
+static ClipVert		*g_pPolyGridVerts;				// 0x1005bf40
+static DWORD			g_nPolyGridIndices;				// 0x1005bf44
+static WORD			*g_pPolyGridIndices;			// 0x1005bf48
 
 
 // Inline functions (a shared header: to headers at integration)...
@@ -328,7 +332,10 @@ inline void soft_TransformVerts(ClipVert *pVerts, DWORD nVerts, DMatrix *pMat)
 
 // The clipper (as AVP2 ph/d3d_clip.h). Each color byte is rounded with
 // fistp.
-inline int RoundF(float f)
+//
+// static and not inline: icl then expands all six clip planes into
+// soft_DrawPolyGrid, and each copy has its own stack slots, as in retail.
+static int RoundF(float f)
 {
 	int n;
 	__asm fld f
@@ -454,8 +461,7 @@ inline BOOL NAME(ClipVert **ppVerts, int *pnVerts, ClipVert **ppOut) \
  \
 			if(bInside[iPrev]) \
 			{ \
-				**ppOut = *pPrev; \
-				++(*ppOut); \
+				*(*ppOut)++ = *pPrev; \
 			} \
  \
 			if(bInside[iPrev] != bInside[i]) \
@@ -637,8 +643,8 @@ void soft_DrawPolyGrids()
 }
 
 
-static void MakeVertUnsigned(LTPolyGrid *pGrid, ClipVert *pVert, DWORD height, float fU, float fV);
-static void MakeVertSigned(LTPolyGrid *pGrid, ClipVert *pVert, int height, float fU, float fV);
+static void MakeVertUnsigned(LTPolyGrid *pGrid, ClipVert *pVert, float fU, float fV, DWORD height);
+static void MakeVertSigned(LTPolyGrid *pGrid, ClipVert *pVert, float fU, float fV, int height);
 
 
 // ----------------------------------------------------------------------- //
@@ -646,11 +652,15 @@ static void MakeVertSigned(LTPolyGrid *pGrid, ClipVert *pVert, int height, float
 //
 //	PURPOSE:	Draws one poly grid. bForceClip is 0 from the queues.
 //
-// NEAR: retail expands all six clip planes into this function. Our
-// compiler does not expand the last one (ClipFar): it calls a COMDAT copy.
-// Thus ours is 8208 bytes, not 8896, and the register allocation of the
-// clip loop is different. The layout of the paths and the other calls are
-// the same.
+// NEAR: 8900 vs 8884 bytes (from the register entry), 2278 vs 2270
+// instructions. The six clip planes are inline as in retail (RoundF is
+// static, not inline: as an inline function icl did not expand ClipFar).
+// The clip blocks have the retail instructions, but some stack slots of
+// the clipper (nVerts, pVerts, pOut, bInside) and of the locals (tri,
+// pParams) are different. The FPU schedule of the bounding sphere and of
+// the texture scales is different. Tried: the orders of the setup
+// statements (this order is the best), the scale expressions in other
+// forms.
 // ----------------------------------------------------------------------- //
 
 void soft_DrawPolyGrid(LTObject *pObject, ViewParams *pParams, DWORD bForceClip)
@@ -679,28 +689,32 @@ void soft_DrawPolyGrid(LTObject *pObject, ViewParams *pParams, DWORD bForceClip)
 
 	// The bounding sphere.
 	vDims.x = (float)pGrid->m_Width * 0.5f * pGrid->m_Scale.x;
-	vDims.y = 128.0f * pGrid->m_Scale.y;
 	vDims.z = (float)pGrid->m_Height * 0.5f * pGrid->m_Scale.z;
+	vDims.y = 128.0f * pGrid->m_Scale.y;
 	if(!soft_ClipSphere(&pGrid->m_Pos, VEC_MAG(vDims) + 1.0f, pParams->m_ClipPlanes, &clipFlags))
 		return;
 
 	// The texture.
-	if(!(pGrid->m_pSprite && pGrid->m_SpriteTracker.m_pCurFrame &&
+	if(pGrid->m_pSprite && pGrid->m_SpriteTracker.m_pCurFrame &&
 		pGrid->m_SpriteTracker.m_pCurFrame->m_pTex &&
-		soft_SetTexture(pGrid->m_SpriteTracker.m_pCurFrame->m_pTex, 0, 0)))
+		soft_SetTexture(pGrid->m_SpriteTracker.m_pCurFrame->m_pTex, 0, 0))
+	{
+		// The texture is set.
+	}
+	else
 	{
 		soft_UnsetTexture();
 	}
 
 	g_fPolyGridAlphaScale = (float)pGrid->m_ColorA * (1.0f / 255.0f);
-	vScale.x = ((float)(pGrid->m_Width + 1) * pGrid->m_Scale.x) / (float)pGrid->m_Width;
 	pGrid->m_Flags |= 0x20000000;
 	g_fPolyGridVOffset = pGrid->m_yPan;
 	g_fPolyGridUOffset = pGrid->m_xPan;
 	bClip = (clipFlags & CLIP_ALL) != 0;
 	g_fPolyGridVScale = (g_CurTexture.m_ScaleV / pGrid->m_yScale) * pGrid->m_Scale.z;
-	g_fPolyGridUScale = (g_CurTexture.m_ScaleU / pGrid->m_xScale) * pGrid->m_Scale.x;
+	vScale.x = ((float)(pGrid->m_Width + 1) * pGrid->m_Scale.x) / (float)pGrid->m_Width;
 	vScale.y = pGrid->m_Scale.y;
+	g_fPolyGridUScale = (g_CurTexture.m_ScaleU / pGrid->m_xScale) * pGrid->m_Scale.x;
 	vScale.z = ((float)(pGrid->m_Height + 1) * pGrid->m_Scale.z) / (float)pGrid->m_Height;
 
 	// The transformation. The grid is centred on the object.
@@ -744,7 +758,7 @@ void soft_DrawPolyGrid(LTObject *pObject, ViewParams *pParams, DWORD bForceClip)
 			pUData = pURow;
 			for(x=pGrid->m_Width; x; x--)
 			{
-				MakeVertUnsigned(pGrid, pVert, *pUData, fU, fV);
+				MakeVertUnsigned(pGrid, pVert, fU, fV, *pUData);
 				fU += 1.0f;
 				pVert++;
 				pUData++;
@@ -764,7 +778,7 @@ void soft_DrawPolyGrid(LTObject *pObject, ViewParams *pParams, DWORD bForceClip)
 			pData = pRow;
 			for(x=pGrid->m_Width; x; x--)
 			{
-				MakeVertSigned(pGrid, pVert, *pData, fU, fV);
+				MakeVertSigned(pGrid, pVert, fU, fV, *pData);
 				fU += 1.0f;
 				pVert++;
 				pData++;
@@ -839,11 +853,7 @@ void soft_DrawPolyGrid(LTObject *pObject, ViewParams *pParams, DWORD bForceClip)
 						for(x=0; (int)x < nPolyVerts - 2; x++)
 							area += soft_GetTriArea(&pPolyVerts[0], &pPolyVerts[x+1], &pPolyVerts[x+2]);
 
-						if(area >= 0.0f)
-						{
-							soft_DrawPoly(pPolyVerts, nPolyVerts, 0, 0xff, 1, soft_DrawTexturedSpans);
-						}
-						else
+						if(area < 0.0f)
 						{
 							static ClipVert s_Reversed[20];
 
@@ -851,6 +861,10 @@ void soft_DrawPolyGrid(LTObject *pObject, ViewParams *pParams, DWORD bForceClip)
 								s_Reversed[nPolyVerts - 1 - x] = pPolyVerts[x];
 
 							soft_DrawPoly(s_Reversed, nPolyVerts, 0, 0xff, 1, soft_DrawTexturedSpans);
+						}
+						else
+						{
+							soft_DrawPoly(pPolyVerts, nPolyVerts, 0, 0xff, 1, soft_DrawTexturedSpans);
 						}
 					}
 				}
@@ -898,13 +912,12 @@ void soft_DrawPolyGrid(LTObject *pObject, ViewParams *pParams, DWORD bForceClip)
 //
 //	PURPOSE:	Makes the vertex of an unsigned height.
 //
-// NEAR: the same size and instructions (176 bytes, 46 instructions). The
-// order of the stores is different, and retail reads fV from [esp+0x34]
-// where ours reads [esp+0x38] (the stack slot of the float that /Qip
-// passes in st0).
+// The parameters: retail reads fV from the stack slot of the fourth
+// parameter. Thus fU and fV come before the height (fU goes in st0).
+// The FPU schedule agrees only when the globals of this file are static.
 // ----------------------------------------------------------------------- //
 
-static void MakeVertUnsigned(LTPolyGrid *pGrid, ClipVert *pVert, DWORD height, float fU, float fV)
+static void MakeVertUnsigned(LTPolyGrid *pGrid, ClipVert *pVert, float fU, float fV, DWORD height)
 {
 	PGColor *pColor;
 	float u, v;
@@ -913,14 +926,14 @@ static void MakeVertUnsigned(LTPolyGrid *pGrid, ClipVert *pVert, DWORD height, f
 	pVert->m_vPos.y = (float)height;
 	pVert->m_vPos.x = fU;
 	pVert->m_vPos.z = fV;
-	v = (fV + g_fPolyGridVOffset) * g_fPolyGridVScale;
 	u = (fU + g_fPolyGridUOffset) * g_fPolyGridUScale;
+	v = (fV + g_fPolyGridVOffset) * g_fPolyGridVScale;
 	pVert->m_Diffuse[2] = (BYTE)pColor->x;
 	pVert->m_Diffuse[1] = (BYTE)pColor->y;
 	pVert->m_Diffuse[0] = (BYTE)pColor->z;
+	pVert->m_Diffuse[3] = (BYTE)(pColor->a * g_fPolyGridAlphaScale);
 	pVert->m_fU = u;
 	pVert->m_fV = v;
-	pVert->m_Diffuse[3] = (BYTE)(pColor->a * g_fPolyGridAlphaScale);
 }
 
 
@@ -929,13 +942,12 @@ static void MakeVertUnsigned(LTPolyGrid *pGrid, ClipVert *pVert, DWORD height, f
 //
 //	PURPOSE:	Makes the vertex of a signed height.
 //
-// NEAR: the same size and instructions (176 bytes, 46 instructions). The
-// order of the stores is different, and retail reads fV from [esp+0x34]
-// where ours reads [esp+0x38] (the stack slot of the float that /Qip
-// passes in st0).
+// The parameters: retail reads fV from the stack slot of the fourth
+// parameter. Thus fU and fV come before the height (fU goes in st0).
+// The FPU schedule agrees only when the globals of this file are static.
 // ----------------------------------------------------------------------- //
 
-static void MakeVertSigned(LTPolyGrid *pGrid, ClipVert *pVert, int height, float fU, float fV)
+static void MakeVertSigned(LTPolyGrid *pGrid, ClipVert *pVert, float fU, float fV, int height)
 {
 	PGColor *pColor;
 	float u, v;
@@ -944,14 +956,14 @@ static void MakeVertSigned(LTPolyGrid *pGrid, ClipVert *pVert, int height, float
 	pVert->m_vPos.y = (float)height;
 	pVert->m_vPos.x = fU;
 	pVert->m_vPos.z = fV;
-	v = (fV + g_fPolyGridVOffset) * g_fPolyGridVScale;
 	u = (fU + g_fPolyGridUOffset) * g_fPolyGridUScale;
+	v = (fV + g_fPolyGridVOffset) * g_fPolyGridVScale;
 	pVert->m_Diffuse[2] = (BYTE)pColor->x;
 	pVert->m_Diffuse[1] = (BYTE)pColor->y;
 	pVert->m_Diffuse[0] = (BYTE)pColor->z;
+	pVert->m_Diffuse[3] = (BYTE)(pColor->a * g_fPolyGridAlphaScale);
 	pVert->m_fU = u;
 	pVert->m_fV = v;
-	pVert->m_Diffuse[3] = (BYTE)(pColor->a * g_fPolyGridAlphaScale);
 }
 
 

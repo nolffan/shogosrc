@@ -197,8 +197,10 @@ int g_OtherAxes[3][2] =
 //
 // NEAR: the same size (800 bytes). At the start of the face, retail puts
 // the sky box pointer in edx and the bReverse address in eax (ours: the
-// other registers), and it stores the texture coordinates of face 3 in a
-// different order.
+// other registers). For face 3, retail stores U of vertex 3 before U of
+// vertex 0; ours stores them in the opposite order for all the statement
+// orders that we tried. The statement order here gives the retail order
+// of the zero stores.
 // ----------------------------------------------------------------------- //
 
 void soft_DrawSkyBox()
@@ -264,14 +266,14 @@ void soft_DrawSkyBox()
 
 		if(i == 3)
 		{
-			pPoly->m_Vertices[0].m_U = fWidth;
-			pPoly->m_Vertices[0].m_V = fHeight;
-			pPoly->m_Vertices[1].m_U = 0.0f;
-			pPoly->m_Vertices[1].m_V = fHeight;
-			pPoly->m_Vertices[2].m_U = 0.0f;
-			pPoly->m_Vertices[2].m_V = 0.0f;
 			pPoly->m_Vertices[3].m_U = fWidth;
+			pPoly->m_Vertices[0].m_U = fWidth;
 			pPoly->m_Vertices[3].m_V = 0.0f;
+			pPoly->m_Vertices[1].m_U = 0.0f;
+			pPoly->m_Vertices[2].m_V = 0.0f;
+			pPoly->m_Vertices[2].m_U = 0.0f;
+			pPoly->m_Vertices[0].m_V = fHeight;
+			pPoly->m_Vertices[1].m_V = fHeight;
 		}
 
 		g_pEdgeTable->AddPoly(pBox->m_Polies[i], &g_SkyViewParams, 0);
@@ -288,9 +290,13 @@ void soft_DrawSkyBox()
 //	RETAIL BUG: the walk draws nothing (the software renderer does not draw
 //	the sky world models).
 //
-// NEAR: the same size and instructions (352 bytes). Only the encoding of
-// one branch is different: before the object loop, retail has a short
-// jge over a long jmp; ours has a long jl and a short jmp.
+// NEAR: the same size and instructions (352 bytes). One jump is
+// different: when there are no sky objects, retail jumps to the epilogue
+// after the loop; ours jumps to the epilogue after the soft_DrawSkyBox
+// call (the same code). The for loop gives a long jl and a short jmp
+// (7 different instructions); this do-while form gives the retail
+// branches. Tried: int iObj, while(--iObj >= 0), if-do, goto to a label
+// at the end, the sky box call at the end through a goto, else-goto.
 // ----------------------------------------------------------------------- //
 
 void soft_DrawSkyObjects()
@@ -323,7 +329,11 @@ void soft_DrawSkyObjects()
 	}
 
 DrawObjects:;
-	for(iObj=g_pSceneDesc->m_nSkyObjects-1; iObj >= 0; iObj--)
+	iObj = g_pSceneDesc->m_nSkyObjects - 1;
+	if(iObj < 0)
+		return;
+
+	do
 	{
 		pObj = g_pSceneDesc->m_SkyObjects[iObj];
 		if(!(pObj->m_Flags & FLAG_VISIBLE))
@@ -354,4 +364,5 @@ DrawObjects:;
 			}
 		}
 	}
+	while(--iObj >= 0);
 }

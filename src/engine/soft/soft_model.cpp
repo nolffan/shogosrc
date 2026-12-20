@@ -243,18 +243,20 @@ struct Model
 	float			m_D8;					// 0xd8
 };
 
-struct AnimFrame
+// A model animation (only the radius).
+struct ModelAnim
 {
 	char			m_Pad00[0x30];
 	float			m_Radius;				// 0x30
 };
 
 // The anim tracker (the instance +0x12c).
-struct ModelAnim;
 
 struct ModelAnimTracker
 {
-	char			m_Pad00[0x20];
+	char			m_Pad00[0x14];
+	Model			*m_pModel;				// 0x14 (the instance +0x140)
+	char			m_Pad18[0x20-0x18];
 	ModelAnim		*m_pFromAnim;			// 0x20
 	char			m_Pad24[0x2c-0x24];
 	DWORD			m_iFromKey;				// 0x2c
@@ -278,13 +280,8 @@ struct ModelInstance
 	float			m_Rot[4];				// 0x44
 	DVector			m_Scale;				// 0x54
 	char			m_Pad60[0x12c-0x60];
-	ModelAnimTracker m_Tracker;				// 0x12c
-	Model			*m_pModel;				// 0x140 (in the tracker)
-	char			m_Pad144[0x14c-0x144];
-	AnimFrame		*m_pFrame1;				// 0x14c
-	char			m_Pad150[0x15c-0x150];
-	AnimFrame		*m_pFrame2;				// 0x15c
-	char			m_Pad160[0x17c-0x160];
+	ModelAnimTracker m_Tracker;				// 0x12c .. 0x16f
+	char			m_Pad170[0x17c-0x170];
 	unsigned char	*m_pHiddenPieces;		// 0x17c (the list ends with 0xff)
 };
 
@@ -330,7 +327,7 @@ struct ViewParams
 
 typedef void (__fastcall *TransformFn)(ModelVert *pSrc, RastVert *pDest, ModelNodeXForm *pNode);
 typedef void (__fastcall *PostFn)(ModelVert *pSrc, RastVert *pDest);
-typedef void (*PreFn)();
+typedef void (__fastcall *PreFn)();
 
 
 
@@ -395,7 +392,9 @@ void MatVMul_InPlace_3x3(DMatrix *pMat, DVector *pSrc);
 extern DVector	g_ModelLightAdd;
 ModelHookData g_ModelHookData = {NULL, 0, 0, &g_ModelLightAdd};	// 0x10037970
 
-// .bss (icl puts them in the reverse order of definition)
+// .bss: icl puts the static variables first, then the global variables in
+// the reverse order of definition. The three static variables and the
+// unused global variable give the retail offsets.
 float			g_EnvOffsetU;					// 0x1003d118
 float			g_EnvOffsetV;					// 0x1003d114
 float			g_EnvScaleU;					// 0x1003d110
@@ -418,21 +417,22 @@ DLink			g_OpaqueModels;					// 0x1003cfd0 (drawmodel.cpp fills it)
 DLink			g_TranslucentModels;			// 0x1003cfc4
 DVector			g_ModelLightDirs[5];			// 0x1003cf88 .. 0x1003cfc3
 void			*g_pModelTriBuf;				// 0x1003cf84
-static DWORD	g_nModelTriBuf;					// 0x1003cf80
+DWORD			g_nModelTriBuf;					// 0x1003cf80
 void			*g_pModelBuf2;					// 0x1003cf7c
 void			*g_pModelBuf3;					// 0x1003cf78
 RastVert		*g_pModelVerts;					// 0x1003cf74
-static DWORD	g_nModelVerts;					// 0x1003cf70
+DWORD			g_nModelVerts;					// 0x1003cf70
 unsigned char	g_ModelColor[4];				// 0x1003cf6c
-static ModelNodeXForm	*g_pNodeXForms2;		// 0x1003cf68
+ModelNodeXForm	*g_pNodeXForms2;				// 0x1003cf68
 ModelNodeXForm	*g_pNodeXForms;					// 0x1003cf64
 long			*g_NodeNormals[3];				// 0x1003cf58
 RastVert		**g_ppModelVerts;				// 0x1003cf54
-static DWORD	g_nModelVertPtrs;				// 0x1003cf50
+DWORD			g_nModelVertPtrs;				// 0x1003cf50
 unsigned char	g_ModelAlpha;					// 0x1003cf4c
 DVector			g_ModelLightAdd(0.0f, 0.0f, 0.0f);	// 0x1003cf40
 DVector			g_ModelAmbient;					// 0x1003cf34
-static DWORD	g_nNodeXForms;					// 0x1003cf2c
+DWORD			g_Unused1003cf30;				// 0x1003cf30 (no reference in the code)
+DWORD			g_nNodeXForms;					// 0x1003cf2c
 static DWORD	g_nNodeMats;					// 0x1003cf28
 static DMatrix	*g_pNodeMats;					// 0x1003cf24
 static DMatrix	*g_pNodeXFormsCur;				// 0x1003cf20 (the node transforms for the normals)
@@ -615,7 +615,7 @@ void soft_LightModel()
 //				functions.
 // ----------------------------------------------------------------------- //
 
-static void soft_NullPre()
+static void __fastcall soft_NullPre()
 {
 }
 
@@ -630,17 +630,14 @@ static void __fastcall soft_NullPost(ModelVert *pSrc, RastVert *pDest)
 //	PURPOSE:	The default transform callback: transforms and projects.
 // ----------------------------------------------------------------------- //
 
-// NEAR: the operand order of the first product of sy and sz (2 lines), and
-// one byte of pad.
 void __fastcall soft_TransformVert(ModelVert *pSrc, RastVert *pDest, ModelNodeXForm *pNode)
 {
-	float *m = pNode->m;
 	float w;
 
-	w = 1.0f / (m[12]*pSrc->m_Vec.x + m[13]*pSrc->m_Vec.y + m[14]*pSrc->m_Vec.z + m[15]);
-	pDest->sx = (m[0]*pSrc->m_Vec.x + m[1]*pSrc->m_Vec.y + m[2]*pSrc->m_Vec.z + m[3]) * w;
-	pDest->sy = (pSrc->m_Vec.x*m[4] + m[5]*pSrc->m_Vec.y + m[6]*pSrc->m_Vec.z + m[7]) * w;
-	pDest->sz = (pSrc->m_Vec.x*m[8] + m[9]*pSrc->m_Vec.y + m[10]*pSrc->m_Vec.z + m[11]) * w;
+	w = 1.0f / (pNode->m[12]*pSrc->m_Vec.x + pNode->m[13]*pSrc->m_Vec.y + pNode->m[14]*pSrc->m_Vec.z + pNode->m[15]);
+	pDest->sx = (pNode->m[0]*pSrc->m_Vec.x + pNode->m[1]*pSrc->m_Vec.y + pNode->m[2]*pSrc->m_Vec.z + pNode->m[3]) * w;
+	pDest->sy = (pNode->m[4]*pSrc->m_Vec.x + pNode->m[5]*pSrc->m_Vec.y + pNode->m[6]*pSrc->m_Vec.z + pNode->m[7]) * w;
+	pDest->sz = (pNode->m[8]*pSrc->m_Vec.x + pNode->m[9]*pSrc->m_Vec.y + pNode->m[10]*pSrc->m_Vec.z + pNode->m[11]) * w;
 	pDest->rhw = w;
 }
 
@@ -649,7 +646,7 @@ void __fastcall soft_TransformVert(ModelVert *pSrc, RastVert *pDest, ModelNodeXF
 //	ROUTINE:	soft_WarbleStart   [0x1000f210]
 // ----------------------------------------------------------------------- //
 
-void soft_WarbleStart()
+void __fastcall soft_WarbleStart()
 {
 	g_iWarble = (long)g_fWarbleSpeed;
 }
@@ -686,19 +683,22 @@ void __fastcall soft_WarbleTransformVert(ModelVert *pSrc, RastVert *pDest, Model
 //	ROUTINE:	soft_EnvMapVert   [0x1000f300]
 // ----------------------------------------------------------------------- //
 
-// NEAR: one fxch of the tv sum (the size is the same).
+// NEAR: only the position of "add esp, 0x20" (retail puts it 4 bytes
+// earlier, before the fmul of m[5]). The size is the same.
 void __fastcall soft_EnvMapVert(ModelVert *pSrc, RastVert *pDest)
 {
 	ModelNodeXForm *pNode;
-	float nx, ny, nz;
+	float nx, ny, nz, tu, tv;
 
 	pNode = &g_pNodeXForms[pSrc->m_iNode];
 	nx = (float)pSrc->m_Normal[0];
 	ny = (float)pSrc->m_Normal[1];
 	nz = (float)pSrc->m_Normal[2];
 
-	pDest->tu = (pNode->m[0]*nx + pNode->m[1]*ny + pNode->m[2]*nz) * g_EnvScaleU + g_EnvOffsetU;
-	pDest->tv = (pNode->m[4]*nx + pNode->m[5]*ny + pNode->m[6]*nz) * g_EnvScaleV + g_EnvOffsetV;
+	tu = (pNode->m[0]*nx + pNode->m[1]*ny + pNode->m[2]*nz) * g_EnvScaleU + g_EnvOffsetU;
+	tv = g_EnvOffsetV + (pNode->m[4]*nx + pNode->m[5]*ny + pNode->m[6]*nz) * g_EnvScaleV;
+	pDest->tu = tu;
+	pDest->tv = tv;
 }
 
 
@@ -710,47 +710,53 @@ void __fastcall soft_EnvMapVert(ModelVert *pSrc, RastVert *pDest)
 //				vertex.
 // ----------------------------------------------------------------------- //
 
-// NEAR: retail also has the stack entry with a frame at 0x1000f390; the
-// register entry 0x1000f39c is the same shape. Loop code differs (976 against
-// 992 bytes).
+// The light of a node (three longs, x 1024).
+struct NodeNormal
+{
+	long	n[3];
+};
+
+// NEAR: two stack slots: retail puts the rounded r at ebp-0x34 and b at
+// ebp-0x3c, ours puts them the other way. The code is otherwise identical
+// (the register entry 0x1000f39c; the stack entry 0x1000f390 is the same).
+// The node transform address is an integer sum and the texture coordinates
+// are copied as DWORDs: these forms give the retail instruction order.
 void soft_TransformModelVerts(PreFn fnPre, TransformFn fnTransform, PostFn fnPost)
 {
-	DWORD colors[16];
+	DWORD colors[32];
 	unsigned char *pColor;
 	ModelVert *pVert, *pStart, *pEnd;
 	RastVert *pTL, *pDest;
 	RastVert **ppVert, **ppLODEnd, **ppList, **ppStop;
 	long *pNormal;
-	float r, g, b, stepR, stepG, stepB;
-	DWORD i, iStart;
+	DVector vStep, vColor;
+	DWORD i, iStart, u, v;
 
 	soft_SetupNodeTransforms(g_pModel, g_pTracker->m_pFromAnim, g_pTracker->m_pToAnim,
 		g_pTracker->m_iFromKey, g_pTracker->m_iToKey, g_pTracker->m_fPercent);
 
 	iStart = g_pModel->m_LODStarts[g_iModelLOD];
-	pStart = &g_pModel->m_Verts[iStart];
 	pEnd = &g_pModel->m_Verts[g_pModel->m_nLODVerts];
-
-	stepR = g_ModelAmbient.x * 0.0625f;
-	stepG = g_ModelAmbient.y * 0.0625f;
-	stepB = g_ModelAmbient.z * 0.0625f;
+	pStart = &g_pModel->m_Verts[iStart];
 	ppList = g_ppModelVerts;
 	ppLODEnd = &g_ppModelVerts[g_pModel->m_nLODVerts];
-	r = g_ModelLightAdd.x;
-	g = g_ModelLightAdd.y;
-	b = g_ModelLightAdd.z;
+
+	vColor = g_ModelLightAdd;
+	vStep.x = g_ModelAmbient.x * 0.0625f;
+	vStep.y = g_ModelAmbient.y * 0.0625f;
+	vStep.z = g_ModelAmbient.z * 0.0625f;
 
 	// Make the color ramp.
 	pColor = (unsigned char*)colors;
-	for (i=0; i < 16; i++)
+	for (i=16; i; i--)
 	{
-		pColor[2] = (unsigned char)RoundFloatToLong(r);
-		pColor[1] = (unsigned char)RoundFloatToLong(g);
-		pColor[0] = (unsigned char)RoundFloatToLong(b);
+		pColor[2] = (unsigned char)RoundFloatToLong(vColor.x);
+		pColor[1] = (unsigned char)RoundFloatToLong(vColor.y);
+		pColor[0] = (unsigned char)RoundFloatToLong(vColor.z);
 		pColor[3] = g_ModelAlpha;
-		r += stepR;
-		g += stepG;
-		b += stepB;
+		vColor.x += vStep.x;
+		vColor.y += vStep.y;
+		vColor.z += vStep.z;
 		pColor += 4;
 	}
 
@@ -762,12 +768,14 @@ void soft_TransformModelVerts(PreFn fnPre, TransformFn fnTransform, PostFn fnPos
 	for (pVert=pStart; pVert < pEnd; pVert++)
 	{
 		*ppVert++ = pTL;
-		fnTransform(pVert, pTL, &g_pModel->m_Nodes[pVert->m_iNode]);
-		pNormal = &g_NodeNormals[0][pVert->m_iNode*3];
+		fnTransform(pVert, pTL, (ModelNodeXForm*)((pVert->m_iNode << 6) + (DWORD)g_pModel->m_Nodes));
+		pNormal = ((NodeNormal*)g_NodeNormals[0])[pVert->m_iNode].n;
 		pTL->color = colors[(pVert->m_Normal[0]*pNormal[0] + pVert->m_Normal[1]*pNormal[1] +
 			pVert->m_Normal[2]*pNormal[2] + 0x20000) >> 14];
-		pTL->tu = pVert->m_tu;
-		pTL->tv = pVert->m_tv;
+		u = *(DWORD*)&pVert->m_tu;
+		v = *(DWORD*)&pVert->m_tv;
+		*(DWORD*)&pTL->tu = u;
+		*(DWORD*)&pTL->tv = v;
 		fnPost(pVert, pTL);
 		pTL++;
 	}
@@ -783,19 +791,21 @@ void soft_TransformModelVerts(PreFn fnPre, TransformFn fnTransform, PostFn fnPos
 
 	// Go back over them: transform the ones that are used, and give
 	// each one to its two parents.
-	pTL = &g_pModelVerts[g_pModel->m_nLODVerts + g_iModelLOD - 1 - iStart];
-	pDest = pTL;
-	ppVert = &ppLODEnd[g_iModelLOD - 1];
-	for (pVert=&pEnd[g_iModelLOD - 1]; pVert >= pEnd; pVert--)
+	pDest = &g_pModelVerts[g_pModel->m_nLODVerts + g_iModelLOD - 1 - iStart];
+	pTL = pDest;
+	ppVert = ppLODEnd + g_iModelLOD - 1;
+	for (pVert=pEnd + g_iModelLOD - 1; pVert >= pEnd; pVert--)
 	{
 		if (*ppVert == pTL)
 		{
-			fnTransform(pVert, pDest, &g_pModel->m_Nodes[pVert->m_iNode]);
-			pNormal = &g_NodeNormals[0][pVert->m_iNode*3];
+			fnTransform(pVert, pDest, (ModelNodeXForm*)((pVert->m_iNode << 6) + (DWORD)g_pModel->m_Nodes));
+			pNormal = ((NodeNormal*)g_NodeNormals[0])[pVert->m_iNode].n;
 			pTL->color = colors[(pVert->m_Normal[0]*pNormal[0] + pVert->m_Normal[1]*pNormal[1] +
 				pVert->m_Normal[2]*pNormal[2] + 0x20000) >> 14];
-			pTL->tu = pVert->m_tu;
-			pTL->tv = pVert->m_tv;
+			u = *(DWORD*)&pVert->m_tu;
+		v = *(DWORD*)&pVert->m_tv;
+		*(DWORD*)&pTL->tu = u;
+		*(DWORD*)&pTL->tv = v;
 			fnPost(pVert, pTL);
 		}
 
@@ -839,6 +849,18 @@ __inline void MatVMul_3x3_Inline(DVector *pDest, DMatrix *pMat, DVector *pSrc)
 	pDest->x = pMat->m[0][0]*pSrc->x + pMat->m[0][1]*pSrc->y + pMat->m[0][2]*pSrc->z;
 	pDest->y = pMat->m[1][0]*pSrc->x + pMat->m[1][1]*pSrc->y + pMat->m[1][2]*pSrc->z;
 	pDest->z = pMat->m[2][0]*pSrc->x + pMat->m[2][1]*pSrc->y + pMat->m[2][2]*pSrc->z;
+}
+
+// Fills nCount DWORDs at pDest with val (the same as d3d_FillDWords).
+__inline void soft_FillDWords(void *pDest, DWORD val, DWORD nCount)
+{
+	__asm
+	{
+		mov		ecx, nCount
+		mov		edi, pDest
+		mov		eax, val
+		repnz stosd
+	}
 }
 
 __inline void MatVMul_InPlace_3x3_Inline(DMatrix *pMat, DVector *pSrc)
@@ -1026,8 +1048,10 @@ static int soft_AllocModelBuffers()
 //				normals, transforms the vertices and draws the triangles.
 // ----------------------------------------------------------------------- //
 
-// NEAR: the branch structure and the calls are the same; the x87 register
-// order and the frame layout differ (5056 against 5120 bytes).
+// NEAR: the frame size, the branches and the calls are the same. icl gives
+// different stack slots to the matrices, vLight, vNormal and the RoundFloatToLong
+// temporaries (5008 against 5120 bytes, because more of our offsets fit in
+// one byte). The x87 order of the vLight transform is also different.
 static void soft_DrawModelInstance(ModelInstance *pInstance)
 {
 	DMatrix mTransform, mView, mNodes;
@@ -1042,15 +1066,15 @@ static void soft_DrawModelInstance(ModelInstance *pInstance)
 	DWORD i;
 
 	g_pTracker = &pInstance->m_Tracker;
-	g_pModel = pInstance->m_pModel;
+	g_pModel = pInstance->m_Tracker.m_pModel;
 	g_pInstance = pInstance;
 	g_bModelEnvMap = 0;
 
 	if (!g_CV_DrawGuns && (pInstance->m_Flags & 0x40))
 		return;
 
-	pToAnim = g_pTracker->m_pToAnim;
 	pFromAnim = g_pTracker->m_pFromAnim;
+	pToAnim = g_pTracker->m_pToAnim;
 
 	// Select the LOD from the distance to the eye.
 	vDist.x = g_pInstance->m_Pos.x - g_ViewParams.m_Pos.x;
@@ -1107,10 +1131,10 @@ static void soft_DrawModelInstance(ModelInstance *pInstance)
 	// The model transform. The z column is negated.
 	pMat = &mTransform;
 	soft_SetupTransform_Inline(&g_pInstance->m_Pos, g_pInstance->m_Rot, &g_pInstance->m_Scale, pMat);
-	pMat->m[0][2] = -pMat->m[0][2];
-	pMat->m[1][2] = -pMat->m[1][2];
-	pMat->m[2][2] = -pMat->m[2][2];
-	pMat->m[3][2] = -pMat->m[3][2];
+	mTransform.m[0][2] = -mTransform.m[0][2];
+	mTransform.m[1][2] = -mTransform.m[1][2];
+	mTransform.m[2][2] = -mTransform.m[2][2];
+	mTransform.m[3][2] = -mTransform.m[3][2];
 
 	if (g_bModelEnvMap)
 	{
@@ -1131,16 +1155,16 @@ static void soft_DrawModelInstance(ModelInstance *pInstance)
 
 	if (g_ClipFlags & 0x3f)
 	{
-		MatMul_Inline(&mNodes, &g_ViewParams.m_mWorldToCamera, pMat);
 		g_pNodeXFormsCur = (DMatrix*)g_pModel->m_Nodes;
+		MatMul_Inline(&mNodes, &g_ViewParams.m_mWorldToCamera, pMat);
 	}
 	else
 	{
 		MatMul(&mView, &g_ViewParams.m_mView, pMat);
 		soft_SetupModelTransforms(g_pModel, pFromAnim, pToAnim, g_pTracker->m_iFromKey,
 			g_pTracker->m_iToKey, g_pTracker->m_fPercent, &mView, g_pNodeMats);
-		MatMul_Inline(&mNodes, &g_ViewParams.m_mFullTransform, pMat);
 		g_pNodeXFormsCur = g_pNodeMats;
+		MatMul_Inline(&mNodes, &g_ViewParams.m_mFullTransform, pMat);
 	}
 
 	soft_SetupModelTransforms(g_pModel, pFromAnim, pToAnim, g_pTracker->m_iFromKey,
@@ -1154,7 +1178,7 @@ static void soft_DrawModelInstance(ModelInstance *pInstance)
 
 	pXForm = g_pNodeXFormsCur;
 	pNormal = g_NodeNormals[0];
-	for (i=0; i < g_pModel->m_nNodes; i++)
+	for (i=g_pModel->m_nNodes; i; i--)
 	{
 		MatVMul_Transposed3x3(&vNormal, pXForm, &vLight);
 
@@ -1182,10 +1206,10 @@ static void soft_DrawModelInstance(ModelInstance *pInstance)
 	}
 
 	// Show all the pieces, then hide the pieces of the instance.
-	memset(g_pModelTriBuf, 1, g_pModel->m_nTris * sizeof(DWORD));
-	pPiece = g_pInstance->m_pHiddenPieces;
-	if (pPiece)
+	soft_FillDWords(g_pModelTriBuf, 0x01010101, g_pModel->m_nTris);
+	if (g_pInstance->m_pHiddenPieces)
 	{
+		pPiece = g_pInstance->m_pHiddenPieces;
 		while (*pPiece != 0xff)
 		{
 			((unsigned char*)g_pModelTriBuf)[*pPiece] = 0;
@@ -1193,19 +1217,19 @@ static void soft_DrawModelInstance(ModelInstance *pInstance)
 		}
 	}
 
-	if (!g_CV_ModelWarble)
+	if (g_CV_ModelWarble)
 	{
-		if (!g_bModelEnvMap)
-			soft_TransformModelVerts(soft_NullPre, soft_TransformVert, soft_NullPost);
+		if (g_bModelEnvMap)
+			soft_TransformModelVerts(soft_WarbleStart, soft_WarbleTransformVert, soft_EnvMapVert);
 		else
-			soft_TransformModelVerts(soft_NullPre, soft_TransformVert, soft_EnvMapVert);
+			soft_TransformModelVerts(soft_WarbleStart, soft_WarbleTransformVert, soft_NullPost);
 	}
 	else
 	{
-		if (!g_bModelEnvMap)
-			soft_TransformModelVerts(soft_WarbleStart, soft_WarbleTransformVert, soft_NullPost);
+		if (g_bModelEnvMap)
+			soft_TransformModelVerts(soft_NullPre, soft_TransformVert, soft_EnvMapVert);
 		else
-			soft_TransformModelVerts(soft_WarbleStart, soft_WarbleTransformVert, soft_EnvMapVert);
+			soft_TransformModelVerts(soft_NullPre, soft_TransformVert, soft_NullPost);
 	}
 
 	soft_DrawModelTris(pMat);
@@ -1228,7 +1252,7 @@ static int soft_ClipModel(ModelInstance *pInstance, DWORD *pClipFlags)
 	DPlane *pPlane;
 	int i;
 
-	radius = MAX(pInstance->m_pFrame1->m_Radius, pInstance->m_pFrame2->m_Radius);
+	radius = MAX(pInstance->m_Tracker.m_pFromAnim->m_Radius, pInstance->m_Tracker.m_pToAnim->m_Radius);
 	scale = MAX(pInstance->m_Scale.x, MAX(pInstance->m_Scale.y, pInstance->m_Scale.z));
 	g_fModelRadius = radius * scale;
 
