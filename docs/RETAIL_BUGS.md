@@ -599,6 +599,41 @@ The function returns DE_ERROR on success too. The caller ignores the result. `bm
 
 Fixed in the modern build: not yet (package 9).
 
+### World loading: light table and memory accounting errors
+
+`Client.exe` and `server.dll` (`src/engine/shared/de_mainworld.cpp`).
+`w_InitLightTable` does not set the alpha byte, and adds a sample count to `g_WorldMemory` where `DeleteWorldBsp` subtracts bytes. `w_LoadStaticLights` continues with stale data after a property that is too long. The client loads the light maps into +4 but frees the ones at +0. The memory total leaves out the portal array.
+
+Fixed in the modern build: not yet (package 9).
+
+### Smacker video: double free and no clipping of large videos
+
+`Client.exe` and `server.dll` (`smk_StartVideo`, `src/engine/client/de_smacker.cpp`).
+It frees an invalid smackw32.dll but keeps the handle, so `StopVideo` frees it again. For a video larger than the screen, an unsigned subtraction gives a very large offset, so the clipping never runs.
+
+Fixed in the modern build: not yet (package 9).
+
+### Demo playback: a failed read leaves a released stream
+
+`Client.exe` and `server.dll` (`CDemoMgr::StartPlayback`, `src/engine/client/demomgr.cpp`).
+After a failed read it releases the stream but keeps the pointer, so `Term` releases it again.
+
+Fixed in the modern build: not yet (package 9).
+
+### DirectPlay driver errors
+
+`Client.exe` and `server.dll` (`src/engine/shared/dplaydriver.cpp`).
+`HostGetPacket` and `ClientGetPacket` set the receive size only once, so a later large message can fail, and after that error the size can be more than the 1024-byte buffer. `ClientGetPacket` prints "DPSYS_DESTROYPLAYERORGROUP" for every system message. `HostLobbyLaunchSession` returns LT_OK when `QueryInterface` fails. `ConnectTCP` tests a DRESULT as a BOOL, so a successful join gives LT_CANTBINDTOPORT and a failed join gives LT_OK.
+
+Fixed in the modern build: not yet (package 9).
+
+### File and message errors
+
+`Client.exe` and `server.dll` (`src/engine/shared/csbase.cpp`, `de_file.cpp`).
+`CSBase::ReadFromMessageString`'s error message names "CSBase::ReadFromMessageWord". `RezFileStream::Read` prints "%u" with no argument.
+
+Fixed in the modern build: not yet (package 9).
+
 ## Known from the 2.2 release notes
 
 Monolith's notes (`READTHIS.txt` in the patch) name known problems of
