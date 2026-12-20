@@ -11,8 +11,8 @@
 ;
 ****************************************************************************/
 
-// Shogo.exe 0x4040d0 .. 0x404799. CPreview::GetName is inline: its copy
-// is at 0x403ab0, before this file. The out-of-line copy of
+// Shogo.exe 0x4040d0 .. 0x404799. The copy of CPreview::GetName is at
+// 0x403ab0, before this file (see the end of dlgdisplay.cpp). The out-of-line copy of
 // CPreview::~CPreview (for CPreviewList::Term) is the last function
 // (0x404720). NOLF's preview.cpp is a descendant of this file.
 
@@ -274,6 +274,27 @@ BOOL CPreviewList::RunSelected(HWND hList)
 	if (!pPreview) return(FALSE);
 
 	return(pPreview->Run() != 0);
+}
+
+
+// ----------------------------------------------------------------------- //
+//
+//	ROUTINE:	CPreview::~CPreview   [0x404720]
+//
+//	PURPOSE:	The inline destructor of CPreview
+//
+//	COMMENT:	The definition must be the last item of this file. The
+//				compiler writes the out-of-line copy (for
+//				CPreviewList::Term) where the definition is. In the
+//				retail object it is the last function.
+//
+// ----------------------------------------------------------------------- //
+
+inline CPreview::~CPreview()
+{
+	m_csName.Empty();
+	m_csFile.Empty();
+	m_csDir.Empty();
 }
 
 

@@ -23,6 +23,7 @@
 #include "Io.h"
 #include "Stdio.h"
 #include "dlgdisplay.h"
+#include "preview.h"
 
 
 // Functions...
@@ -701,6 +702,50 @@ BOOL CDisplayModes::SelectCurRenderer(HWND hList)
 
 // ----------------------------------------------------------------------- //
 //
+//	ROUTINE:	CCard::GetListSelData (folded with 0x402df0)
+//
+// ----------------------------------------------------------------------- //
+
+LRESULT CCard::GetListSelData(HWND hList)
+{
+	LRESULT nIndex;
+	LRESULT nData;
+
+	if (hList &&
+		(nIndex = SendMessage(hList, LB_GETCURSEL, 0, 0)) != LB_ERR &&
+		(nData = SendMessage(hList, LB_GETITEMDATA, nIndex, 0)) != LB_ERR)
+	{
+		return(nData);
+	}
+
+	return(0);
+}
+
+
+// ----------------------------------------------------------------------- //
+//
+//	ROUTINE:	CRenderer::GetListSelData (folded with 0x402df0)
+//
+// ----------------------------------------------------------------------- //
+
+LRESULT CRenderer::GetListSelData(HWND hList)
+{
+	LRESULT nIndex;
+	LRESULT nData;
+
+	if (hList &&
+		(nIndex = SendMessage(hList, LB_GETCURSEL, 0, 0)) != LB_ERR &&
+		(nData = SendMessage(hList, LB_GETITEMDATA, nIndex, 0)) != LB_ERR)
+	{
+		return(nData);
+	}
+
+	return(0);
+}
+
+
+// ----------------------------------------------------------------------- //
+//
 //	ROUTINE:	CDisplayModes::GetListSelData (0x402df0)
 //
 //	PURPOSE:	Gets the item data of the selection of a list box, or 0
@@ -1130,45 +1175,73 @@ void CDisplayModes::SetDefaultModes()
 
 // ----------------------------------------------------------------------- //
 //
-//	ROUTINE:	CCard::GetListSelData (folded with 0x402df0)
+//	The inline functions of CDisplayMode, CCard and CRenderer
+//	(0x403970 .. 0x403acd)
+//
+//	The order of the definitions gives the retail order of the copies.
+//	The linker folds identical functions into one copy (CCard::GetName,
+//	CRenderer::GetName and CPreview::GetName, below; CCard::GetDesc and
+//	CRenderer::GetDesc). It keeps one function of the group, at the
+//	position of that function. Thus the two GetDesc functions are
+//	between ~CCard and ~CRenderer (0x403a20), and the two GetName
+//	functions are after ~CRenderer (0x403ab0).
 //
 // ----------------------------------------------------------------------- //
 
-LRESULT CCard::GetListSelData(HWND hList)
+inline CDisplayMode::~CDisplayMode()						// 0x403970
 {
-	LRESULT nIndex;
-	LRESULT nData;
-
-	if (hList &&
-		(nIndex = SendMessage(hList, LB_GETCURSEL, 0, 0)) != LB_ERR &&
-		(nData = SendMessage(hList, LB_GETITEMDATA, nIndex, 0)) != LB_ERR)
-	{
-		return(nData);
-	}
-
-	return(0);
+	m_nWidth  = 0;
+	m_nHeight = 0;
 }
 
-
-// ----------------------------------------------------------------------- //
-//
-//	ROUTINE:	CRenderer::GetListSelData (folded with 0x402df0)
-//
-// ----------------------------------------------------------------------- //
-
-LRESULT CRenderer::GetListSelData(HWND hList)
+inline CString CDisplayMode::GetName()						// 0x403990
 {
-	LRESULT nIndex;
-	LRESULT nData;
+	return(m_csName);
+}
 
-	if (hList &&
-		(nIndex = SendMessage(hList, LB_GETCURSEL, 0, 0)) != LB_ERR &&
-		(nData = SendMessage(hList, LB_GETITEMDATA, nIndex, 0)) != LB_ERR)
-	{
-		return(nData);
-	}
+inline CCard::~CCard()										// 0x4039b0
+{
+	Term();
+}
 
-	return(0);
+inline CString CCard::GetDesc()								// folded with 0x403a20
+{
+	return(m_csDesc);
+}
+
+inline CString CRenderer::GetDesc()							// 0x403a20
+{
+	return(m_csDesc);
+}
+
+inline CRenderer::~CRenderer()								// 0x403a40
+{
+	Term();
+}
+
+// The three GetName functions are not inline. In retail they were
+// probably inline (CPreview::GetName in preview.h), and the linker kept
+// the copy of dlgdisplay.obj. Our linker (link 5.10.7303, not 7287) keeps
+// one copy of a group of identical inline functions by an order that
+// changes when other symbols of the link change: sometimes it kept the
+// copy of preview.obj, and dlghelp.obj and preview.obj moved by 0x20
+// bytes. It folds identical functions only when all are inline or all
+// are not inline. Here all three are not inline and in this object, after
+// ~CRenderer, thus the copy is at 0x403ab0 always. The code is the same.
+
+CString CCard::GetName()									// folded with 0x403ab0
+{
+	return(m_csName);
+}
+
+CString CRenderer::GetName()								// 0x403ab0
+{
+	return(m_csDll);
+}
+
+CString CPreview::GetName()									// folded with 0x403ab0
+{
+	return(m_csName);
 }
 
 

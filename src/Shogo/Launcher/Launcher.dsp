@@ -56,7 +56,7 @@ BSC32=bscmake.exe
 # ADD BSC32 /nologo
 LINK32=link.exe
 # ADD BASE LINK32 /nologo /subsystem:windows /machine:I386
-# ADD LINK32 winmm.lib mss32.lib /nologo /subsystem:windows /machine:I386 /out:"Release/Shogo.exe"
+# ADD LINK32 kernel32.lib user32.lib gdi32.lib winspool.lib comdlg32.lib advapi32.lib shell32.lib nafxcw.lib libcmt.lib comctl32.lib winmm.lib mss32dec.lib mss32.lib /nologo /subsystem:windows /machine:I386 /out:"Release/Shogo.exe"
 
 !ELSEIF  "$(CFG)" == "Launcher - Win32 Debug"
 

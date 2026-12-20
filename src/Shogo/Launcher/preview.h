@@ -21,13 +21,13 @@ class CPreview
 
 public:
 	CPreview() { m_csName.Empty(); m_csFile.Empty(); m_csDir.Empty(); }
-	~CPreview() { m_csName.Empty(); m_csFile.Empty(); m_csDir.Empty(); }
+	~CPreview();						// inline, at the end of preview.cpp
 
 	BOOL		Init(const char* sName, const char* sFile, const char* sDir);
 	CString		GetPath();
 	BOOL		Run();
 
-	CString		GetName() { return(m_csName); }
+	CString		GetName();					// in dlgdisplay.cpp (see there)
 
 
 	// Member variables...

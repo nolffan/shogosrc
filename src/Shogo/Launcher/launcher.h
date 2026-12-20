@@ -11,7 +11,8 @@
 // This header has the globals and the functions that more than one file
 // uses. The classes of a file are in the header of that file
 // (dlgdisplay.h, dlgsound.h, preview.h). The library classes are in
-// libstubs.h. The retail address of each item is in its comment.
+// src/lithshared/ (RegMgr and RegMgr32 through StdAfx.h; DibMgr and
+// MusicMgr in launcher.cpp). The retail address of each item is in its comment.
 //
 // The control ids and the string ids are numbers in the code (as in the
 // retail source). No two files use the same id for a different purpose.

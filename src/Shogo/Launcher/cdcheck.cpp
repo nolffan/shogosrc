@@ -23,7 +23,6 @@
 
 #include "StdAfx.h"
 #include "launcher.h"
-#include "libstubs.h"
 
 
 // Globals...

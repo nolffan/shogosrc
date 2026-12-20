@@ -20,7 +20,6 @@
 
 #include "StdAfx.h"
 #include "launcher.h"
-#include "libstubs.h"
 
 
 // Defines...
@@ -30,6 +29,16 @@
 
 
 // Globals...
+
+// The retail .bss has 20000 bytes at 0x431c28, between "" of
+// dlgdisplay.obj (0x431c20) and g_nHelpSel. No code in the image uses
+// them. Possibly they are a buffer of a function that the linker
+// removed. They are in dlgdisplay.obj or in dlghelp.obj: the evidence
+// does not tell which. This array keeps the retail layout (the compiler
+// aligns it on 8 bytes, thus 0x431c28). VC5 puts the variables without
+// an initialiser before the variables with one, thus it comes first.
+
+char	g_aUnknownBss[20000];							// 0x431c28 - not used
 
 int		g_nHelpSel = 0;									// 0x436a48
 

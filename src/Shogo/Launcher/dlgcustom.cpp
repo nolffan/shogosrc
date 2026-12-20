@@ -24,7 +24,6 @@
 #include "direct.h"
 #include "io.h"
 #include "launcher.h"
-#include "libstubs.h"
 
 
 // Globals...
@@ -150,7 +149,12 @@ int FillAvailableRezList(HWND hList)
 
 	SendMessage(hList, LB_RESETCONTENT, 0, 0);
 
-	if (_chdir("Custom") != 0) return(0);
+	// chdir, not _chdir: OLDNAMES.LIB gives _chdir. The linker finds
+	// _chdir in LIBCMT.LIB in its second pass, thus after the libraries
+	// of Monolith, as in the retail image (0x4180a0). strupr
+	// (launcher.cpp) and stricmp (Utils.cpp) are the same.
+
+	if (chdir("Custom") != 0) return(0);
 
 	long hFind;
 	struct _finddata_t fileinfo;
@@ -158,7 +162,7 @@ int FillAvailableRezList(HWND hList)
 	hFind = _findfirst("*.rez", &fileinfo);
 	if (hFind == -1)
 	{
-		_chdir("..");
+		chdir("..");
 		return(0);
 	}
 
@@ -179,7 +183,7 @@ int FillAvailableRezList(HWND hList)
 		}
 	}
 
-	_chdir("..");
+	chdir("..");
 
 	return(nCount);
 }

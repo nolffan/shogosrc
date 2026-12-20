@@ -38,12 +38,14 @@
 //	0x4073e0	DetailDlgProc
 //	0x4074c0	AdvancedDlgProc
 //	0x407900	GetAdvancedCommands
-//	0x407ae0	CRegistry::~CRegistry (the compiler writes it, see below)
+//	0x407ae0	CRegMgr32::~CRegMgr32 (the compiler writes it, see below)
 //
 // The retail object is one file. This is the evidence:
-//  - The compiler writes the out-of-line destructor of CRegistry
+//  - The compiler writes the out-of-line destructor of CRegMgr32
 //    (0x407ae0) at the end of the object. Only RunUninstall (0x405b10)
-//    uses it, but it is after GetAdvancedCommands.
+//    uses it, but it is after GetAdvancedCommands. (regmgr32.h is in
+//    the precompiled header: the compiler writes the copies of its
+//    inline functions at the end of the object. See StdAfx.h.)
 //  - The uninitialised globals of this file make one contiguous .bss
 //    block (0x436b50 .. 0x436e08).
 //  - NOLF's launcher has these functions together in launcher.cpp too.
@@ -64,12 +66,19 @@
 #include "mmsystem.h"
 #include "shellapi.h"
 #include "launcher.h"
-#include "libstubs.h"
 #include "RezFind.h"
 #include "Utils.h"
 #include "preview.h"
 #include "dlgdisplay.h"
 #include "dlgsound.h"
+
+// The library headers name their libraries (#pragma comment). The linker
+// searches the libraries in that order: DibMgr before MusicMgr, as in
+// the retail image (0x4168b0, 0x417f40). dib.h defines DWORD, WORD and
+// BYTE as macros, thus dibmgr.h comes after the other headers.
+
+#include "..\..\lithshared\DibMgr\dibmgr.h"
+#include "..\..\lithshared\MusicMgr\musicmgr.h"
 
 
 // Globals...
@@ -257,7 +266,7 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine
 
 	char sCmdLine[256];
 	strcpy(sCmdLine, lpCmdLine);
-	_strupr(sCmdLine);
+	strupr(sCmdLine);							// OLDNAMES: see dlgcustom.cpp
 
 	BOOL bGoMulti = FALSE;
 	BOOL bGoGame  = FALSE;
@@ -743,9 +752,12 @@ BOOL RunUninstall()
 	char sCmd[255];
 	memset(sCmd, 0, 255);
 
-	DWORD dwSize = 250;
+	// dib.h defines DWORD as "unsigned int". GetField takes the
+	// DWORD of windef.h ("unsigned long") by reference.
 
-	CRegistry reg;
+	unsigned long dwSize = 250;
+
+	CRegMgr32 reg;
 
 	if (!reg.Init())
 	{
@@ -757,7 +769,7 @@ BOOL RunUninstall()
 		return(FALSE);
 	}
 
-	if (!reg.GetString("UninstallString", sCmd, &dwSize))
+	if (!reg.GetField("UninstallString", sCmd, dwSize))
 	{
 		return(FALSE);
 	}
@@ -1887,27 +1899,6 @@ CString GetAdvancedCommands()
 	return csCommands;
 }
 
-
-
-// ----------------------------------------------------------------------- //
-//
-//	ROUTINE:	CRegistry::~CRegistry   [0x407ae0]
-//
-//	PURPOSE:	The inline destructor of the library class CRegistry
-//
-//	COMMENT:	The definition must be the last item of this file. The
-//				compiler inlines it in RunUninstall (0x405b10), but it
-//				writes the out-of-line copy where the definition is. Only
-//				the unwind code of RunUninstall calls this copy. In the
-//				retail object it is the last function. If the definition
-//				is before RunUninstall, the copy is after RunUninstall.
-//
-// ----------------------------------------------------------------------- //
-
-inline CRegistry::~CRegistry()
-{
-	Term();
-}
 
 
 // EOF...

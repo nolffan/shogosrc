@@ -103,7 +103,7 @@ BOOL ExistProcess(const char* sExe, int thresh, HANDLE* phProcess)
 			{
 				if (bFullPath)
 				{
-					if (_stricmp(me32.szExePath, sExe) == 0)
+					if (stricmp(me32.szExePath, sExe) == 0)
 					{
 						count++;
 
@@ -120,7 +120,7 @@ BOOL ExistProcess(const char* sExe, int thresh, HANDLE* phProcess)
 				}
 				else
 				{
-					if (_stricmp(me32.szModule, sExe) == 0)
+					if (stricmp(me32.szModule, sExe) == 0)
 					{
 						count++;
 

@@ -42,14 +42,21 @@ typedef struct RMode_t
 
 // Classes...
 
+// The destructors and the Get functions of CDisplayMode, CCard and
+// CRenderer are inline (CCard::GetName and CRenderer::GetName are not:
+// see dlgdisplay.cpp). Their definitions are at the end of
+// dlgdisplay.cpp, because the compiler writes the out-of-line copy of an
+// inline function where its definition is (or after its first user).
+// In the retail object, these copies are the last functions.
+
 class CDisplayMode
 {
 public:
 	CDisplayMode() { m_nWidth = 0; m_nHeight = 0; }
-	~CDisplayMode() { m_nWidth = 0; m_nHeight = 0; }
+	~CDisplayMode();
 
 	BOOL		Init(int nWidth, int nHeight, int nDepth);
-	CString		GetName() { return(m_csName); }
+	CString		GetName();
 	CString		GetDisplayName();
 
 	int			m_nWidth;			// +0x00
@@ -62,12 +69,12 @@ class CCard
 {
 public:
 	CCard() { m_csName.Empty(); m_bHardware = 0; m_pCurMode = NULL; }
-	~CCard() { Term(); }
+	~CCard();
 
 	BOOL			Init(const char* sName, const char* sDesc, int bHardware);
 	void			Term();
-	CString			GetName() { return(m_csName); }
-	CString			GetDesc() { return(m_csDesc); }
+	CString			GetName();
+	CString			GetDesc();
 	CString			GetDisplayName();
 	LRESULT			GetListSelData(HWND hList);
 	CDisplayMode*	AddMode(int nWidth, int nHeight, int nDepth);
@@ -88,12 +95,12 @@ class CRenderer
 {
 public:
 	CRenderer() { m_csDll.Empty(); m_csDesc.Empty(); m_pCurCard = NULL; }
-	~CRenderer() { Term(); }
+	~CRenderer();
 
 	BOOL		Init(const char* sDll);
 	void		Term();
-	CString		GetName() { return(m_csDll); }
-	CString		GetDesc() { return(m_csDesc); }
+	CString		GetName();
+	CString		GetDesc();
 	CString		GetDisplayName();
 	LRESULT		GetListSelData(HWND hList);
 	CCard*		AddCard(const char* sName, const char* sDesc, int bHardware);

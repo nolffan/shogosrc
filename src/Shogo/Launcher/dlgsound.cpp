@@ -21,7 +21,6 @@
 #include "mbstring.h"
 #include "dlgsound.h"
 #include "launcher.h"
-#include "libstubs.h"
 
 
 // The Miles Sound System entry points we use (mss32.dll). We have no
@@ -282,7 +281,10 @@ void Init3DSoundDlg(HWND hWnd)
 				SendMessage(hList, LB_SETITEMDATA, nIndex, pProvider->nType);
 			}
 
-			if (stricmp(pProvider->sName, g_sSoundProviderName) == 0)
+			// _mbsicmp: the retail image has it (0x409bd0), after strstr
+			// and before _mbscpy.
+
+			if (_mbsicmp((unsigned char*)pProvider->sName, (unsigned char*)g_sSoundProviderName) == 0)
 			{
 				nSel = nIndex;
 			}
