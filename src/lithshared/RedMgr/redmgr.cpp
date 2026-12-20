@@ -1,4 +1,3 @@
-// library code: moves to src/lithshared/ later.
 // ----------------------------------------------------------------------- //
 //
 // MODULE  : REDMGR.CPP

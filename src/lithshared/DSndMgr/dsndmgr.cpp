@@ -1,5 +1,5 @@
 /****************************************************************************
-;	library code: moves to src/lithshared/ later.
+;
 ;	 MODULE:		DSNDMGR (.CPP)
 ;
 ;	PURPOSE:		The DSndMgr library: the DirectSound object, the
@@ -10,8 +10,6 @@
 ;
 ****************************************************************************/
 
-// dsndmgr.cpp -- library code: moves to src/lithshared/ later.
-//
 // SoftSnd.dll 0x1000ebf0 .. 0x10010cf0 (VC5 /O2). The library reports a
 // DirectSound error with the file name and the line (__LINE__). The line
 // numbers are immediates in the code, thus a #line directive before each
@@ -49,6 +47,12 @@ static void	DSMgrError(char *pFile, int nLine, HRESULT hr);	// 0x100109a0
 
 // Globals...
 
+// Monolith compiled this file with its full path, thus retail __FILE__
+// is "D:\proj\DSndMgr\DSNDMGR.CPP" (DSMgrError shows it). The #line
+// directive gives __FILE__ the same name here and keeps the line numbers.
+// VC5 reads escape sequences in the name of #line: thus the backslashes
+// are double.
+#line 56 "D:\\proj\\DSndMgr\\DSNDMGR.CPP"
 static char	THIS_FILE[] = __FILE__;
 
 LONG		g_PercentToDB[DSMGR_DBTABLESIZE];		// 0x10019568
@@ -1778,6 +1782,25 @@ void CDirectSoundMgrStreamThread::TermStream(BOOL bDestroyBuffer)
 BOOL CDirectSoundMgrStreamThread::OnInit()
 {
 	return(TRUE);
+}
+
+
+// ----------------------------------------------------------------------- //
+//
+//	ROUTINE:	CDirectSoundMgrStreamThread::OnTerm   [folded]
+//
+//	PURPOSE:	Does nothing. In retail the two vtables point to libcmt's
+//				_fpclear (0x10003f20): the linker folded OnTerm into it.
+//				Thus OnTerm is not inline. The linker folds an inline
+//				body (a "pick any" COMDAT) only into the other inline
+//				empty functions, the destructors at 0x10010270.
+//				Our link puts OnTerm in the correct group, but it keeps
+//				Lith's DPrintfOutput, not _fpclear, as the one copy.
+//
+// ----------------------------------------------------------------------- //
+
+void CDirectSoundMgrStreamThread::OnTerm()
+{
 }
 
 

@@ -4,8 +4,7 @@
 //
 // PURPOSE : Red Book (CD audio) playback through MCI
 //
-// NOTES   : library code: moves to src/lithshared/ later.
-//           The class of the lithshared RedMgr library, in the form
+// NOTES   : The class of the lithshared RedMgr library, in the form
 //           cdaudio.dll (1998-10-08) has it. This form is older than
 //           the one of NOLF and AVP2 (LT2/lithshared/incs/redmgr.h):
 //           it has no PlayToEnd, GetTrackLenSeconds or Resume. The

@@ -155,6 +155,10 @@ SHOGO_EXE_RETAIL := $(ROOT)/out/reference/Shogo.exe
 # beside its own; -Qvc5 from the configuration file it reads, ICLCFG).
 ICL24 := $(TC)/icl-2.4
 $(foreach p,Launch SoftSnd cdaudio ima,$(eval CL_$(p) := $(VC5)/BIN/cl.exe)$(eval ENV_$(p) := $(call vc_env,$(VC5))))
+# ima.cpp is compiled with /YX: where VC5 places the inline CIMAMgr
+# constructor and destructor depends on whether Release/ima.pch exists.
+# Delete it first, so that every build gives the same layout.
+ENV_ima__ima = rm -f Release/ima.pch && $(ENV_ima)
 # The static libraries that SoftSnd.dll, cdaudio.dll and ima.dll link (the
 # workspace's dependencies): VC5 SP3, as the DLLs. StdLithVC5, LithVC5,
 # DSndMgr and RedMgr are Monolith's libraries (src/lithshared/); IMAMgr is

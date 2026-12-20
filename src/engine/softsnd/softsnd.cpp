@@ -24,6 +24,8 @@
 #include <math.h>
 #include <stdlib.h>
 #include <string.h>
+#include <stdio.h>
+#include <stdarg.h>
 #include "..\..\Shogo\AppHeaders\basedefs_de.h"
 #include "struct_bank.h"
 #include "dsndmgr.h"
@@ -370,6 +372,56 @@ void			si_Update3D(CSoundInstance *pInstance, SoundListener *pListener, DWORD dw
 DWORD			CalcStreamBufferSize(DWORD dwBytesPerSec, DWORD dwDataLen);
 
 
+// The two functions below are not in the retail image. Nothing calls
+// them, and the linker removes them (/OPT:REF). But the linker searches
+// libcmt.lib for their externals before it removes them, so they set the
+// first libcmt members of retail: _alldiv, _allmul, vsprintf, then
+// _chkstk (0x10003b40 .. 0x10003cd0), before onexit (the first static
+// object). The compiler lists the externals of a function in the reverse
+// order of their use, and _chkstk (the prologue) last; thus a multiply
+// before a divide, then a function with more than 4K of locals that
+// calls vsprintf. Retail also has OutputDebugStringA in third place in the
+// KERNEL32 imports, after the two imports of softsnd.obj. The source of
+// the functions is lost: these two only give the same externals in the
+// same order. The names are ours. The file also includes stdio.h for them:
+// with it, VC5 gives sd_Init the retail code (without it, the last
+// multiply of sd_Init has the other register order).
+
+// ----------------------------------------------------------------------- //
+//
+//	ROUTINE:	sd_ScaleTime   [not in retail]
+//
+//	PURPOSE:	Scales a 64 bit time: nTime * nScale / nFreq
+//
+// ----------------------------------------------------------------------- //
+
+__int64 sd_ScaleTime(__int64 nTime, __int64 nFreq, __int64 nScale)
+{
+	return nTime * nScale / nFreq;
+}
+
+
+// ----------------------------------------------------------------------- //
+//
+//	ROUTINE:	sd_DebugPrintf   [not in retail]
+//
+//	PURPOSE:	Writes a formatted message to the debugger
+//
+// ----------------------------------------------------------------------- //
+
+void sd_DebugPrintf(char *pFormat, ...)
+{
+	char szBuf[5000];
+	va_list args;
+
+	va_start(args, pFormat);
+	vsprintf(szBuf, pFormat, args);
+	va_end(args);
+
+	OutputDebugString(szBuf);
+}
+
+
 // Globals...
 
 CDirectSoundMgr		g_DSndMgr;									// 0x10018f18
@@ -427,11 +479,28 @@ SoundTypeFns g_SoundTypeFns[3] =
 //	ROUTINE:	dfree   [0x10001150]
 //
 //	PURPOSE:	StdLith's free (struct_bank.cpp calls it). The linker
-//				folds the library's operator delete into it.
+//				folds operator delete (below) into it.
 //
 // ----------------------------------------------------------------------- //
 
 void dfree(void *ptr)
+{
+	free(ptr);
+}
+
+
+// ----------------------------------------------------------------------- //
+//
+//	ROUTINE:	operator delete   [folded into dfree]
+//
+//	PURPOSE:	The global delete. It has the same code as dfree, and the
+//				linker folds it into dfree: every delete in the image calls
+//				0x10001150. Retail has no libcmt delete.obj, so the
+//				definition is in this file.
+//
+// ----------------------------------------------------------------------- //
+
+void operator delete(void *ptr)
 {
 	free(ptr);
 }
@@ -491,9 +560,6 @@ void sd_Term()
 
 
 // 0x10001210
-// NEAR: the last multiply uses the other register order (imul edx,eax in
-// retail, imul eax,edx here); the store order of nAvgBytesPerSec and
-// wFormatTag around the push differs. Same size.
 SBOOL sd_Init(SoundInitInfo *pInfo)
 {
 	WAVEFORMATEX waveFormat;
@@ -1172,9 +1238,6 @@ DWORD si_GetTimeLeft(CSoundInstance *pInstance)
 //
 // ----------------------------------------------------------------------- //
 
-// NEAR: 2 bytes short. In the looping branches retail puts the new time
-// in edi (dwTimeLeft) and then stores it; ours stores it directly. When
-// the stores go through the variable, pInstance moves to edi.
 BOOL si_UpdateTime(CSoundInstance *pInstance, DWORD dwFrameTime)
 {
 	CDirectSoundBuffer *pBuffer;
@@ -1220,26 +1283,29 @@ BOOL si_UpdateTime(CSoundInstance *pInstance, DWORD dwFrameTime)
 		if(pInstance->m_pData->m_bLoop)
 		{
 			if(dwDuration + dwTimeLeft <= dwFrameTime)
-			{
 				dwTimeLeft = dwDuration - (dwFrameTime - dwTimeLeft) % dwDuration;
-				pInstance->m_dwTimeLeft = dwTimeLeft;
-			}
 			else
 			{
-				dwTimeLeft += dwDuration - dwFrameTime;
-				pInstance->m_dwTimeLeft = dwTimeLeft;
+				dwDuration -= dwFrameTime;
+				dwTimeLeft += dwDuration;
 			}
-
-			return TRUE;
 		}
-
-		pInstance->m_dwTimeLeft = 0;
-		return FALSE;
+		else
+		{
+			pInstance->m_dwTimeLeft = 0;
+			return FALSE;
+		}
+	}
+	else if(pInstance->m_nWaits != 1)
+	{
+		dwTimeLeft -= dwFrameTime;
+	}
+	else
+	{
+		return TRUE;
 	}
 
-	if(pInstance->m_nWaits != 1)
-		pInstance->m_dwTimeLeft = dwTimeLeft - dwFrameTime;
-
+	pInstance->m_dwTimeLeft = dwTimeLeft;
 	return TRUE;
 }
 
@@ -2062,7 +2128,7 @@ CSoundInstance* CSoundMgr::FindInstance(SoundData *pData)
 //
 // ----------------------------------------------------------------------- //
 
-// NEAR: 4 bytes short. Retail keeps 'this' in edi and 0 in ebx through
+// NEAR: 18 bytes short. Retail keeps 'this' in edi and 0 in ebx through
 // all four loops; ours keeps 'this' in ebp. The logic and the branch
 // shapes are the same.
 void CSoundMgr::Update(SoundListener *pListener, DWORD dwFrameTime)

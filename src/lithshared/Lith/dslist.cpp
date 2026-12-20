@@ -1,5 +1,5 @@
 /****************************************************************************
-;	library code: moves to src/lithshared/ later.
+;
 ;	 MODULE:		DSLIST (.CPP)
 ;
 ;	PURPOSE:		The linked list of the DSndMgr library and the debug
@@ -9,8 +9,6 @@
 ;
 ****************************************************************************/
 
-// dslist.cpp -- library code: moves to src/lithshared/ later.
-//
 // SoftSnd.dll 0x10012380 .. 0x10012840 (VC5 /O2), between two parts of
 // LIBCMT. The list is at 0x10012380 .. 0x10012410, the debug output at
 // 0x10012410 .. 0x10012840. The static initializer of g_DPrintfInit

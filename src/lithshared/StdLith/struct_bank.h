@@ -1,5 +1,3 @@
-// struct_bank.h -- library code: moves to src/lithshared/ later.
-//
 // StdLith's StructBank, in the form that SoftSnd.dll links (1998). It is
 // the form of nolfsrc's lithshared/stdlith/struct_bank.h without
 // sb_FreeAll and sb_IsObjectAllocated. The pages come from dalloc and go

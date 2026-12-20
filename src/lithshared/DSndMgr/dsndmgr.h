@@ -1,5 +1,3 @@
-// dsndmgr.h -- library code: moves to src/lithshared/ later.
-//
 // The DSndMgr library (D:\proj\DSndMgr\DSNDMGR.CPP): a thin layer over
 // DirectSound 3. SoftSnd.dll links it at 0x1000ebf0 .. 0x10010cf0. There
 // is no source of it in the NOLF or AVP2 releases: the names here are
@@ -235,7 +233,7 @@
 		virtual BOOL		FillBuffer(void *p1, DWORD n1, DWORD *pWritten1,
 								void *p2, DWORD n2, DWORD *pWritten2)=0;
 		virtual BOOL		OnInit();								// 0x100106a0
-		virtual void		OnTerm() {}
+		virtual void		OnTerm();								// (not inline: see dsndmgr.cpp)
 
 	public:
 		CDirectSoundMgr		*m_pMgr;		// +0x04

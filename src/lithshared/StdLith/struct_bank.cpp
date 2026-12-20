@@ -1,5 +1,3 @@
-// struct_bank.cpp -- library code: moves to src/lithshared/ later.
-//
 // StdLith's StructBank, as SoftSnd.dll links it: 0x1000eac0 .. 0x1000ebf0
 // (five functions, VC5 /O2). It is nolfsrc's
 // lithshared/stdlith/struct_bank.cpp without sb_FreeAll and
