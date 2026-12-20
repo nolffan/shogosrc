@@ -23,7 +23,7 @@
 //   0x10025620    32  soft_UnbindTexture (0x60)
 //   0x10025640   224  soft_ReleaseTexture (0x64)
 //   0x10025720   112  soft_SetTexture
-//   0x10025790    96  soft_SetModelTexture
+//   0x10025790    96  soft_SetSurfTexture
 //   0x100257f0    16  soft_UnsetTexture
 //   0x10025800   128  soft_FreeTextures
 //   0x10025880   128  soft_UpdatePaletteLookups
@@ -37,6 +37,8 @@
 #include <string.h>
 #include "common_stuff.h"
 #include "counter.h"
+#include "soft_texture.h"
+#include "soft_context.h"
 
 
 // Defines...
@@ -125,8 +127,9 @@ struct SoftTexture
 	float			m_ScaleU;			// 0x0c
 };
 
-// The texture of a model draw (the fields that soft_SetModelTexture uses).
-struct ModelTexture
+// A surface of the span rasterizer (tagnodes.cpp), as soft_SetSurfTexture
+// uses it.
+struct SSurf
 {
 	BYTE			m_Pad00[0x40];
 	RTexture		*m_pRTexture;		// 0x40
@@ -136,7 +139,7 @@ struct ModelTexture
 
 // Defined in other files (to headers at integration)
 
-extern DWORD	g_TexWidthShift[];		// 0x10057dd8 (the low byte is the shift for a texture width)
+#include "soft_context.h"
 
 
 // Globals...
@@ -146,12 +149,13 @@ float			g_MipScales[4] = {1.0f, 0.5f, 0.25f, 0.125f};	// 0x10037af0
 DECLARE_DLIST(g_PaletteLookups);								// 0x10037b00
 DECLARE_DLINK(g_RTextures);										// 0x10037b10
 float			g_LastBrightScale = 1.0f;						// 0x10037b1c
-SoftTexture		g_CurTexture;									// 0x1005c640
 SoftTexture		*g_pCurTexture = &g_CurTexture;					// 0x10037b20
 
-// The offsets of a texel in a texture of 4x4 tiles.
-DWORD			g_TileY[15][256];								// 0x1005c654 ([width shift][y])
-DWORD			g_TileX[256];									// 0x10060254
+// .bss (from the high address to the low address). The offsets of a
+// texel in a texture of 4x4 tiles.
+DWORD			g_TexColOffsets[256];									// 0x10060254
+DWORD			g_TexRowOffsets[15][256];								// 0x1005c654 ([width shift][y])
+SoftTexture		g_CurTexture;									// 0x1005c640
 
 
 static void soft_MakePaletteLookup(PaletteLookup *pLookup, PalColor *pColors);
@@ -405,19 +409,20 @@ BOOL soft_SetTexture(void *pTexture, int iStage, int iMip)
 }
 
 
-// 0x10025790: gives the texture of a model draw.
+// 0x10025790: gives the texture to a surface of the span rasterizer
+// (tagnodes.cpp).
 // RETAIL BUG: The function reads m_nMips of the RTexture before it tests
 // the RTexture for NULL.
-BOOL soft_SetModelTexture(ModelTexture *pModelTex, void *pTexture, DWORD flags, int iMip)
+BOOL soft_SetSurfTexture(SSurf *pSurf, void *pTexture, DWORD flags, int iMip)
 {
-	if(pModelTex && pTexture)
+	if(pSurf && pTexture)
 	{
-		pModelTex->m_pRTexture = ((SharedTexture*)pTexture)->m_pRTexture;
-		iMip = DMIN(iMip, pModelTex->m_pRTexture->m_nMips - 1);
-		if(pModelTex->m_pRTexture)
+		pSurf->m_pRTexture = ((SharedTexture*)pTexture)->m_pRTexture;
+		iMip = DMIN(iMip, pSurf->m_pRTexture->m_nMips - 1);
+		if(pSurf->m_pRTexture)
 		{
 			g_CurTexture.m_ScaleV = g_CurTexture.m_ScaleU = g_MipScales[iMip];
-			pModelTex->m_iMip = iMip;
+			pSurf->m_iMip = iMip;
 			return(TRUE);
 		}
 	}
@@ -580,12 +585,12 @@ BOOL soft_InitTextures()
 	int i, shift;
 
 	for(i=0; i < 256; i++)
-		g_TileX[i] = ((i >> 2) << 4) + (i & 3);
+		g_TexColOffsets[i] = ((i >> 2) << 4) + (i & 3);
 
 	for(shift=0; shift <= 14; shift++)
 	{
 		for(i=0; i < 256; i++)
-			g_TileY[shift][i] = ((i >> 2) << shift) + ((i & 3) << 2);
+			g_TexRowOffsets[shift][i] = ((i >> 2) << shift) + ((i & 3) << 2);
 	}
 
 	dl_InitList(&g_PaletteLookups);

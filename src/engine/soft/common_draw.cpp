@@ -95,7 +95,7 @@ typedef struct StructBank_t
 
 int		sb_Init2(StructBank *pBank, unsigned long structSize, unsigned long cacheSize,
 			unsigned long nPreallocations);										// 0x10033930 (StdLith)
-void	sb_Term(StructBank *pBank);												// 0x100339a0 (StdLith)
+void	sb_Term(StructBank *pBank);												// 0x100285c0 (StdLith)
 
 inline void sb_Free(StructBank *pBank, void *pObj)
 {
@@ -562,6 +562,11 @@ int soft_InitFrustum(ViewParams *pParams, DVector vUnused,
 #include "common_draw.h"
 
 struct LitPolyLink;
+
+// .data 0x100370c0 .. 0x100370df: 32 bytes with initial values (0, 1,
+// 800.0f, 0, 1, 0, 0, 0). No code uses them. d3d.ren has the same block
+// before its device list (0x100410d0). The names and types are not known.
+DWORD			g_Unused100370c0[8] = {0, 1, 0x44480000, 0, 1, 0, 0, 0};	// 0x100370c0
 
 LitPolyLink		*g_LitPolys;			// 0x1003b96c (drawlight.cpp)
 long			g_nLitPolies;			// 0x1003b968

@@ -181,9 +181,7 @@ struct ObjectLink
 
 extern long			g_CV_DrawPolyGrids;			// 0x10037150 (common_stuff.cpp)
 extern StructBank	g_ObjectLinkBank;			// 0x1003b978 (common_init.cpp)
-extern ClipVert		*g_pClipScratch;			// 0x1003b3f8 (common_draw.cpp)
-extern ViewParams	g_ViewParams;				// 0x1003b3fc (common_draw.cpp)
-extern DWORD		g_nClipPasses;				// 0x1003b898 (common_draw.cpp (?))
+#include "common_draw.h"
 // The selected texture of soft_texture.cpp (only the fields used here).
 struct SoftTexture
 {
@@ -193,18 +191,15 @@ struct SoftTexture
 	float			m_ScaleU;			// 0x0c
 };
 
-extern SoftTexture	g_CurTexture;				// 0x1005c640 (soft_texture.cpp)
+#include "soft_texture.h"
 
 void	quat_ConvertToMatrix(float *pQuat, float mat[4][4]);				// 0x100095a0 (modelanim.cpp)
-int		soft_SetTexture(void *pTexture, int iStage, int iMipmap);		// 0x10025720 (soft_texture.cpp)
-void	soft_UnsetTexture();												// 0x100257f0 (soft_texture.cpp)
+struct RastVert;	// drawmodel_tri.cpp: the vertex of the model triangles (the same layout as ClipVert)
 int		soft_ClipTriangle(DWORD clipFlags, DWORD *pOutMask,
-			ClipVert *pV0, ClipVert *pV1, ClipVert *pV2);					// 0x10017db0 (drawmodel.cpp)
+			RastVert *pV0, RastVert *pV1, RastVert *pV2);					// 0x10017db0 (drawmodel_tri.cpp)
 struct SpanEdge;
 struct SpanGradients;
-typedef void (*PolyFillFn)(SpanEdge *pSpans, int yMin, int yMax, WORD id, BYTE alpha, int bAlpha, SpanGradients *pGrad);
-void	soft_DrawPoly(ClipVert *pVerts, int nVerts, WORD id, BYTE alpha,
-			int bAlpha, PolyFillFn fn);									// 0x10014780 (soft_context.cpp)
+#include "soft_context.h"
 void	soft_DrawTexturedSpans(SpanEdge *pSpans, int yMin, int yMax, WORD id, BYTE alpha,
 			int bAlpha, SpanGradients *pGrad);								// 0x10015050 (soft_frame.cpp)
 
@@ -430,7 +425,7 @@ inline BOOL NAME(ClipVert **ppVerts, int *pnVerts, ClipVert **ppOut) \
 	int nInside, i, iPrev; \
 	float t; \
  \
-	++g_nClipPasses; \
+	++g_nClipTests; \
  \
 	nInside = 0; \
 	pV = *ppVerts; \
@@ -810,7 +805,7 @@ void soft_DrawPolyGrid(LTObject *pObject, ViewParams *pParams, DWORD bForceClip)
 			for(i=nTris; i; i--)
 			{
 				status = soft_ClipTriangle(clipFlags, &outMask,
-					&pVerts[pIndices[0]], &pVerts[pIndices[1]], &pVerts[pIndices[2]]);
+					(RastVert*)&pVerts[pIndices[0]], (RastVert*)&pVerts[pIndices[1]], (RastVert*)&pVerts[pIndices[2]]);
 				if(status == 0)
 				{
 					pOut[0] = pIndices[0];

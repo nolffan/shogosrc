@@ -101,8 +101,7 @@ public:
 
 void		soft_FreeOptimizedSurface(SoftSurface *pSurface);	// 0x10027c00 (worldtree.cpp; ICF, empty)
 void		soft_BlitOptimized(BlitRequest *pRequest);			// 0x10023ea0 (soft_display.cpp) (?)
-extern BOOL	g_bInOptimized2D;									// 0x10040038 (soft_context.cpp, a common symbol)
-extern BOOL	g_bIn3D;											// 0x1004003c (soft_context.cpp, a common symbol)
+#include "soft_context.h"
 
 
 // Globals...
@@ -113,8 +112,9 @@ extern BOOL	g_bIn3D;											// 0x1004003c (soft_context.cpp, a common symbol)
 SurfaceFormat	g_SurfaceFormat1(1);					// 0x1003bbc4
 SurfaceFormat	g_SurfaceFormat2(2);					// 0x1003bb90
 SurfaceFormat	*g_SurfaceFormats[2] = {&g_SurfaceFormat1, &g_SurfaceFormat2};	// 0x100378f0 (.data)
-long			g_bScreenLocked = 0;					// 0x1003bb70
+DWORD			g_Unused3bb84[3];						// 0x1003bb84 .. 0x1003bb8f (no code uses it; the type is not known)
 RECT			g_ScreenLockRect;						// 0x1003bb74
+long			g_bScreenLocked = 0;					// 0x1003bb70
 
 
 // Functions...

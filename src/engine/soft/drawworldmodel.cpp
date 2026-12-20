@@ -32,6 +32,7 @@
 
 #include <math.h>
 #include "common_stuff.h"
+#include "fixedarray.h"
 
 
 // Defined in other files (to headers at integration)
@@ -89,16 +90,6 @@ struct ClipVert
 	float			u, v;				// +0x18
 };
 
-// A fixed array. Its constructor is not inline: the calls go to
-// 0x10005e50 (an empty function that ICF shares with drawsky.cpp).
-template<class T, int N>
-class CFixedArray
-{
-public:
-				CFixedArray(int nElements);
-
-	T			m_Array[N];
-};
 
 
 // The engine's world (de_world.h), as this file reads it.
@@ -200,27 +191,20 @@ struct ViewParams
 
 struct SpanEdge;
 struct SpanGradients;
-typedef void (*PolyFillFn)(SpanEdge *pSpans, int yMin, int yMax, WORD id, BYTE alpha, int bAlpha, SpanGradients *pGrad);
+#include "soft_context.h"
 
-extern StructBank	g_WorldBank12;			// 0x1003b914 (common_draw.cpp)
-extern DWORD		g_nLightTests;			// 0x1003b89c (common_draw.cpp)
-extern DWORD		g_nClipTests;			// 0x1003b898 (common_draw.cpp)
-extern ViewParams	g_ViewParams;			// 0x1003b3fc (common_draw.cpp)
-extern ClipVert		*g_pClipScratch;		// 0x1003b3f8 (common_draw.cpp)
-extern DWORD		g_ClipFlags;			// 0x1003b3f4 (common_draw.cpp)
+#include "common_draw.h"
 
 extern float		g_CV_MipmapDist;		// 0x10037108 (common_stuff.cpp)
 extern long			g_CV_ShowSplits;		// 0x1003ba2c (common_stuff.cpp)
 extern long			g_CV_DrawFlat;			// 0x1003ba00 (common_stuff.cpp)
 
-extern struct SoftTexture	*g_pCurTexture;			// 0x10037b20 (soft_texture.cpp)
+#include "soft_texture.h"
 
 void	soft_ProjectVert(ClipVert *pVert, ViewParams *pParams);	// 0x10012a30 (tagnodes.cpp)
 void	soft_TransformVert(ClipVert *pVert, ViewParams *pParams);		// 0x10012aa0 (tagnodes.cpp)
-void	soft_DrawPoly(ClipVert *pVerts, int nVerts, WORD id, BYTE alpha, int bAlpha, PolyFillFn fn);	// 0x10014780 (soft_context.cpp)
 void	soft_DrawSolidSpans(SpanEdge *pSpans, int yMin, int yMax, WORD id, BYTE alpha, int bAlpha, SpanGradients *pGrad);	// 0x10014f50 (soft_frame.cpp)
 void	soft_DrawTexturedSpans(SpanEdge *pSpans, int yMin, int yMax, WORD id, BYTE alpha, int bAlpha, SpanGradients *pGrad);	// 0x10015050 (soft_frame.cpp)
-int		soft_SetTexture(void *pTexture, int iStage, int iMipmap);	// 0x10025720 (soft_texture.cpp)
 
 
 // Defines...

@@ -126,7 +126,7 @@ typedef struct StructBank_t
 	StructLink		*m_FreeListHead;
 } StructBank;
 
-int sb_AllocateNewStructPage(StructBank *pBank, unsigned long nAllocations);	// 0x100339b0 (StdLith)
+int sb_AllocateNewStructPage(StructBank *pBank, unsigned long nAllocations);	// 0x100285d0 (StdLith)
 
 inline void* sb_Allocate(StructBank *pBank)
 {

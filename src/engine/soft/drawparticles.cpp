@@ -176,29 +176,26 @@ struct ViewParams
 
 // The texture data that soft_texture.cpp keeps for the current texture
 // (only +0x44 is used here).
-struct SoftTexData
+struct RTexture
 {
 	BYTE		m_Pad00[0x44];
 	DWORD		m_AlphaLevel;		// +0x44 (0-15)
 };
 
-extern ViewParams	g_ViewParams;				// 0x1003b3fc (common_draw.cpp)
-extern DWORD		g_nParticlesDrawn;			// 0x1003b8a0 (common_draw.cpp)
-extern DVector		g_LightScale;				// 0x1003b8bc (common_draw.cpp)
-extern StructBank	g_ObjectLinkBank;			// 0x1003b974 (common_init.cpp (?))
+// The current texture (soft_texture.cpp).
+struct SoftTexture
+{
+	RTexture	*m_pRTexture;		// +0x00
+};
+
+#include "common_draw.h"
+extern StructBank	g_ObjectLinkBank;			// 0x1003b978 (common_init.cpp)
 extern long			g_CV_DrawParticles;			// 0x1003716c (common_stuff.cpp)
-extern BOOL			g_b555;						// 0x1003bb58 (soft_surface.cpp (?)): the screen is 5-5-5
-extern SoftTexData	**g_ppCurTexData;			// 0x10037b20 (soft_texture.cpp)
+#include "soft_texture.h"
 
 // The frame buffers (soft_context.cpp).
-extern unsigned char	*g_pDitherMask;			// 0x1005bdf4: the 8x8 mask of the alpha
-extern unsigned char	g_DitherRow;			// 0x1005bdf8: the mask row of the line
-extern DWORD			*g_pZBuffer;			// 0x1005bdfc
-extern int				g_ZPitch;				// 0x1005be00 (in DWORDs)
-extern WORD				*g_pScreen;				// 0x1005be14
-extern int				g_ScreenPitch;			// 0x1005be18 (in WORDs)
+#include "soft_context.h"
 
-void	soft_SetTexture(void *pTexture, int stage, int flags);	// 0x10025720 (soft_texture.cpp)
 
 
 
@@ -266,8 +263,8 @@ static PSParticle* soft_DrawParticleBatch(LTParticleSystem *pSystem, PSParticle 
 	fSizeScale = (float)(g_ViewParams.m_Right - g_ViewParams.m_Left) * (fParticleSize * g_ViewParams.m_fFovXScale);
 
 	alpha = pSystem->m_ColorA;
-	if(g_ppCurTexData)
-		alpha = (BYTE)(alpha * ((*g_ppCurTexData)->m_AlphaLevel * (1.0f / 15.0f)));
+	if(g_pCurTexture)
+		alpha = (BYTE)(alpha * (g_pCurTexture->m_pRTexture->m_AlphaLevel * (1.0f / 15.0f)));
 
 	bTranslucent = FALSE;
 	if(alpha < 255)
@@ -531,9 +528,13 @@ void soft_ProcessParticles(LTObject *pObject)
 
 // ----------------------------------------------------------------------- //
 //	ROUTINE:	quat_ConvertToMatrix (inline)
+//
+//	static: icl keeps an out-of-line copy that nothing calls. As a static
+//	function it does not clash with soft_transform.cpp, and the linker
+//	removes it (/OPT:REF).
 // ----------------------------------------------------------------------- //
 
-inline void quat_ConvertToMatrix(float *pQuat, float mat[4][4])
+static inline void quat_ConvertToMatrix(float *pQuat, float mat[4][4])
 {
 	float s, xs, ys, zs, wx, wy, wz, xx, xy, xz, yy, yz, zz;
 

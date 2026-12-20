@@ -46,6 +46,7 @@
 
 
 #include "../../Shogo/AppHeaders/basetypes_de.h"
+#include "fixedarray.h"
 
 
 // Inline functions of the SDK...
@@ -144,17 +145,6 @@ struct ClipVert
 	float			m_fV;				// +0x1c (in texels)
 };
 
-// A fixed array of clip vertices. The constructor is not defined in this
-// file: the calls go to 0x10005e50, the empty constructor of drawsky.cpp
-// (ICF folds the instances). With /Qip, a definition here is inline.
-template<class T, int N>
-class CFixedArray
-{
-public:
-				CFixedArray(int nElements);
-
-	T			m_Array[N];
-};
 
 // A color as the vertices use it.
 struct SpriteColor
@@ -305,29 +295,20 @@ inline void sb_Free(StructBank *pBank, void *pObj)
 // The polygon fill callbacks of soft_DrawPoly.
 struct SpanEdge;
 struct SpanGradients;
-typedef void (*PolyFillFn)(SpanEdge *pSpans, int yMin, int yMax, WORD id, BYTE alpha, int bAlpha, SpanGradients *pGrad);
+#include "soft_context.h"
 
 extern long				g_CV_DrawSprites;			// 0x1003714c (common_stuff.cpp)
 extern float			g_CV_MipMapDist[3];			// 0x10037130 (common_stuff.cpp)
-extern SoftTexture	*g_pCurTexture;				// 0x10037b20 (soft_texture.cpp)
-extern DWORD			g_ClipFlags;				// 0x1003b3f4 (common_draw.cpp)
-extern ClipVert			*g_pClipScratch;			// 0x1003b3f8 (common_draw.cpp)
-extern ViewParams		g_ViewParams;				// 0x1003b3fc (common_draw.cpp)
-extern DWORD			g_nClipTests;				// 0x1003b898 (common_draw.cpp)
-extern DVector			g_vLightScale;				// 0x1003b8d4 (common_draw.cpp)
-extern RenderWorld		*g_pRenderWorld;			// 0x1003b900 (common_draw.cpp)
-extern SceneDesc		*g_pSceneDesc;				// 0x1003b908 (common_draw.cpp)
+#include "soft_texture.h"
+#include "common_draw.h"
 extern StructBank		g_ObjectLinkBank;			// 0x1003b978 (common_init.cpp)
 extern long				g_CV_DrawFlat;				// 0x1003ba00 (common_stuff.cpp ?)
 
-void	soft_GetDynamicLightColor(LTObject *pObject, DVector *pColor);		// 0x10001000 (common_draw.cpp)
-void	soft_GetLightGridColor(LightGridInfo *pGrid, DVector *pPos, BYTE *pColor);	// 0x1000e300 (soft_model.cpp)
+void	soft_GetLightGridColor(LightGridInfo *pGrid, DVector *pPos, DVector *pColor);	// 0x1000e300 (soft_model.cpp; pColor gets b, g, r)
 void	MatVMul_InPlace_3x3(DMatrix *pMat, DVector *pSrc);					// 0x1000eb50 (soft_model.cpp)
 void	soft_ProjectVert(ClipVert *pVert, ViewParams *pParams);			// 0x10012a30 (tagnodes.cpp)
 void	soft_TransformVert(ClipVert *pVert, ViewParams *pParams);				// 0x10012aa0 (tagnodes.cpp)
-void	soft_DrawPoly(ClipVert *pVerts, int nVerts, WORD id, BYTE alpha, int bAlpha, PolyFillFn fn);	// 0x10014780 (soft_context.cpp)
 void	soft_DrawSolidSpans(SpanEdge *pSpans, int yMin, int yMax, WORD id, BYTE alpha, int bAlpha, SpanGradients *pGrad);	// 0x10014f50 (soft_frame.cpp)
-int		soft_SetTexture(void *pTexture, int iStage, int iMipmap);		// 0x10025720 (soft_texture.cpp)
 void	soft_DrawDitheredSpans(SpanEdge *pSpans, int yMin, int yMax, WORD id, BYTE alpha, int bAlpha, SpanGradients *pGrad);	// 0x10025f20 (soft_dither.cpp)
 
 // drawpolygrid.cpp: the COMDAT copies of the header functions.
@@ -770,7 +751,7 @@ static void soft_GetSpriteColor(LTObject *pObject, SpriteColor *pColor)
 	pColor->a = pObject->m_ColorA;
 	if(!(pObject->m_Flags & FLAG_NOLIGHT))
 	{
-		soft_GetLightGridColor(&g_pRenderWorld->m_LightGrid, &pObject->m_Pos, (BYTE*)&lightColor);
+		soft_GetLightGridColor(&g_pRenderWorld->m_LightGrid, &pObject->m_Pos, (DVector*)&lightColor);
 		soft_GetDynamicLightColor(pObject, &vAdd);
 
 		r = (float)pObject->m_ColorR * g_vLightScale.x + (float)lightColor.r + vAdd.x;

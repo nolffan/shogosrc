@@ -29,12 +29,12 @@
 #include "rast_spans.h"
 
 
-// Globals...
+// Globals... (.bss is in the reverse order of definition)
 
-float			g_AffY02;		// 0x1003cc70
-float			g_AffY12;		// 0x1003cc74
-float			g_AffX02;		// 0x1003cc78
 float			g_AffX12;		// 0x1003cc7c
+float			g_AffX02;		// 0x1003cc78
+float			g_AffY12;		// 0x1003cc74
+float			g_AffY02;		// 0x1003cc70
 
 
 // Functions...

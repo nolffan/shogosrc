@@ -111,10 +111,10 @@ __inline long RoundFloatToInt(float val)
 }
 
 // The bank of the surfaces (SSurf).
-extern StructBank	g_SurfBank;				// 0x1005be7c (soft_display.cpp (?))
+extern StructBank	g_SurfBank;				// 0x1005be7c (soft_frame.cpp)
 
-// The width of the rasterizer view in pixels.
-extern int			g_RastWidth;			// 0x1005be0c (soft_frame.cpp (?))
+// The width of the frame buffer in pixels.
+#include "soft_context.h"
 
 // The view parameters (common_draw.cpp, .bss 0x1003b3fc), as this file
 // reads them.
@@ -128,7 +128,10 @@ struct ViewParams
 	float		m_fXScaleInv;				// +0x7c
 	float		m_fYScaleInv;				// +0x80
 	float		m_Unknown84;				// +0x84
-	BYTE		m_Pad88[0x9c - 0x88];
+	float		m_NearZ;					// +0x88
+	float		m_FarZ;						// +0x8c
+	float		m_FarZ2;					// +0x90 (the far clip plane)
+	BYTE		m_Pad94[0x9c - 0x94];
 	float		m_mView[4][4];				// +0x9c (no perspective)
 	BYTE		m_PadDC[0x11c - 0xdc];
 	float		m_mWorldToView[4][4];		// +0x11c
@@ -175,15 +178,11 @@ struct WorldPoly
 struct ClipVert;
 struct SSurf;
 
-void	soft_LightPolyVerts(WorldPoly *pPoly, ClipVert *pVerts, int nVerts);			// 0x10022820 (?)
-BYTE	soft_GetPolyMipmap(ClipVert *pVerts, int nVerts);								// 0x100227b0 (?)
-int		soft_SetSurfTexture(SSurf *pSurf, void *pTexture, int unused, int iMipmap);	// 0x10025790 (?)
+void	soft_LightWMPoly(WorldPoly *pPoly, ClipVert *pVerts, DWORD nVerts);			// 0x10022820 (drawworldmodel.cpp)
+DWORD	soft_GetPolyMipmap(ClipVert *pVerts, DWORD nVerts);								// 0x100227b0 (drawworldmodel.cpp)
+#include "soft_texture.h"
 
-extern DWORD		g_ClipFlags;			// 0x1003b3f4 (common_draw.cpp (?))
-extern void			*g_pClipVerts;			// 0x1003b3f8 (common_draw.cpp (?))
-extern float		g_NearZ;				// 0x1003b484 (common_draw.cpp (?))
-extern float		g_FarZ;					// 0x1003b48c (common_draw.cpp (?))
-extern DWORD		g_nClipTests;			// 0x1003b898 (common_draw.cpp (?))
+#include "common_draw.h"
 
 
 
@@ -431,7 +430,7 @@ BOOL CActiveEdgeList::NextScanline(CEdgeTable *pTable, int y, int unused)
 	}
 
 	// Step the edges and keep them sorted.
-	maxX = (g_RastWidth - 1) << 16;
+	maxX = (g_BufWidth - 1) << 16;
 	while(nEdges--)
 	{
 		pEdge = g_ActiveEdges[nEdges];
@@ -657,10 +656,10 @@ void CEdgeTable::Reset()
 }
 
 #define CLIP_NEAR_EDGE \
-	t = (g_NearZ - pPrev->z) / (pCur->z - pPrev->z); \
+	t = (g_ViewParams.m_NearZ - pPrev->z) / (pCur->z - pPrev->z); \
 	pDest->x = (pCur->x - pPrev->x) * t + pPrev->x; \
 	pDest->y = (pCur->y - pPrev->y) * t + pPrev->y; \
-	pDest->z = g_NearZ;
+	pDest->z = g_ViewParams.m_NearZ;
 
 #define CLIP_LEFT_EDGE \
 	t = -(pPrev->z + pPrev->x) / ((pCur->x - pPrev->x) + pCur->z - pPrev->z); \
@@ -685,10 +684,10 @@ void CEdgeTable::Reset()
 	pDest->y = -pDest->z;
 
 #define CLIP_FAR_EDGE \
-	t = (g_FarZ - pPrev->z) / (pCur->z - pPrev->z); \
+	t = (g_ViewParams.m_FarZ2 - pPrev->z) / (pCur->z - pPrev->z); \
 	pDest->x = (pCur->x - pPrev->x) * t + pPrev->x; \
 	pDest->y = (pCur->y - pPrev->y) * t + pPrev->y; \
-	pDest->z = g_FarZ;
+	pDest->z = g_ViewParams.m_FarZ2;
 
 
 // ----------------------------------------------------------------------- //
@@ -738,7 +737,7 @@ BOOL CEdgeTable::AddPoly(WorldPoly *pPoly, ViewParams *pParams, DWORD bGradients
 		pPolyVert++;
 	}
 
-	soft_LightPolyVerts(pPoly, pVerts, nVerts);
+	soft_LightWMPoly(pPoly, pVerts, nVerts);
 
 	if(!g_ClipFlags)
 	{
@@ -772,10 +771,10 @@ BOOL CEdgeTable::AddPoly(WorldPoly *pPoly, ViewParams *pParams, DWORD bGradients
 		}
 
 		flags = g_ClipFlags;
-		pOut = (ClipVert*)g_pClipVerts;
+		pOut = g_pClipScratch;
 
 		if(flags & CLIP_NEAR)
-			CLIP_PLANE((pV->z >= g_NearZ), CLIP_NEAR_EDGE)
+			CLIP_PLANE((pV->z >= g_ViewParams.m_NearZ), CLIP_NEAR_EDGE)
 
 		if(flags & CLIP_LEFT)
 			CLIP_PLANE((-pV->z < pV->x), CLIP_LEFT_EDGE)
@@ -790,7 +789,7 @@ BOOL CEdgeTable::AddPoly(WorldPoly *pPoly, ViewParams *pParams, DWORD bGradients
 			CLIP_PLANE((-pV->z < pV->y), CLIP_BOTTOM_EDGE)
 
 		if(flags & CLIP_FAR)
-			CLIP_PLANE((pV->z <= g_FarZ), CLIP_FAR_EDGE)
+			CLIP_PLANE((pV->z <= g_ViewParams.m_FarZ2), CLIP_FAR_EDGE)
 
 		pVert = pVerts;
 		for(i=nVerts; i; i--)

@@ -16,12 +16,16 @@
 // entry of 0x10015d38 is at 0x10015d30). The pool .data1 0x10064030 ..
 // 0x10064063, then the FuncInfo of 0x10015ac0 at 0x10064070.
 //
+// FLAGS: /Qip. Without /Qip the .data gets a record of the dynamic
+// initializer (___link, 16 bytes) that retail does not have. The code is
+// the same with and without /Qip.
+//
 // Related source: d3d.ren d3d_draw.cpp
 //
 // Functions (retail address, size, name):
 //   0x10014f50   256  soft_DrawSolidSpans (callback)
 //   0x10015050  2608  soft_DrawTexturedSpans (callback)
-//   0x10015a80    64  soft_DrawBspSpans
+//   0x10015a80    64  soft_DrawWorldPoly
 //   0x10015ac0   512  soft_DrawFrame (EH, funclet 0x10015cad)
 //   0x10015cc0    16  EH handler of 0x10015ac0
 //   0x10015cd0    64  dynamic initializer
@@ -105,17 +109,17 @@ struct LTObject
 	char			m_ObjectType;		// +0x6e
 };
 
-// The world model of a BSP draw (only +0x10 is used here).
-struct WorldBsp
+// The world (de_world.h), as this file reads it.
+struct Surface
 {
 	BYTE			m_Pad00[0x50];
 	DWORD			m_Flags;			// +0x50
 };
 
-struct WorldModelInstance
+struct WorldPoly
 {
 	BYTE			m_Pad00[0x10];
-	WorldBsp		*m_pBsp;			// +0x10
+	Surface			*m_pSurface;		// +0x10
 };
 
 // common_draw.cpp.
@@ -151,6 +155,23 @@ struct ObjectHandler
 
 #define NUM_OBJECTTYPES		10
 
+// StdLith struct_bank.h.
+typedef struct StructLink_t
+{
+	struct StructLink_t *m_pSLNext;
+} StructLink;
+
+typedef struct StructBank_t
+{
+	unsigned long	m_StructSize;
+	unsigned long	m_AlignedStructSize;
+	unsigned long	m_CacheSize;
+	unsigned long	m_nPages;
+	unsigned long	m_nTotalObjects;
+	void			*m_PageHead;
+	StructLink		*m_FreeListHead;
+} StructBank;
+
 // tagnodes.cpp: the edges of the polygons of a frame, by scanline.
 class CEdgeTable
 {
@@ -160,7 +181,7 @@ public:
 	virtual			~CEdgeTable();
 
 	void			Reset();										// 0x10011450
-	BOOL			AddPoly(void *pPoly, ViewParams *pParams, DWORD flags);	// 0x100114a0
+	BOOL			AddPoly(WorldPoly *pPoly, ViewParams *pParams, DWORD flags);	// 0x100114a0
 	BOOL			Init(int nScanlines);							// 0x10013590
 
 	BYTE			m_Data[0x320dc - 4];
@@ -182,35 +203,23 @@ public:
 	DWORD			*m_pZBuffer;		// +0x0c
 };
 
-extern ViewParams		g_ViewParams;				// 0x1003b3fc (common_draw.cpp)
-extern SceneDesc		*g_pSceneDesc;				// 0x1003b908 (common_draw.cpp)
+#include "common_draw.h"
 extern ObjectHandler	g_ObjectHandlers[NUM_OBJECTTYPES];	// 0x100379e0 (drawobjects.cpp)
-extern SoftTexture		*g_pCurTexture;				// 0x10037b20 (soft_texture.cpp)
-extern DWORD			g_TexWidthShift[];			// 0x10057dd8 (soft_texture.cpp): the low byte is used
-extern DWORD			g_TexRowOffsets[][256];		// 0x1005c654 (soft_texture.cpp)
-extern DWORD			g_TexColOffsets[];			// 0x10060254 (soft_texture.cpp)
+#include "soft_texture.h"
+#include "soft_context.h"
 extern unsigned char	*g_DitherMasks[];			// 0x10060660 (soft_dither.cpp)
 
 // The frame buffers (common).
-extern unsigned char	*g_pDitherMask;				// 0x1005bdf4: the 8x8 mask of the alpha
-extern unsigned char	g_DitherRow;				// 0x1005bdf8: the mask row of the line
-extern DWORD			*g_pZBuffer;				// 0x1005bdfc
-extern int				g_ZPitch;					// 0x1005be00 (in DWORDs)
-extern int				g_FrameWidth;				// 0x1005be0c
-extern int				g_FrameHeight;				// 0x1005be10
-extern WORD				*g_pScreen;					// 0x1005be14
-extern int				g_ScreenPitch;				// 0x1005be18 (in WORDs)
 
-void	soft_TextureFrameStart();					// 0x10025880 (soft_texture.cpp)
+void	soft_UpdatePaletteLookups();					// 0x10025880 (soft_texture.cpp)
 void	soft_ObjectsPreFrame();						// 0x10019a20 (drawobjects.cpp)
-void	soft_DrawSky();								// 0x10007490 (drawsky.cpp)
-void	soft_FrameStart();							// 0x10001a30 (common_draw.cpp)
-void	soft_WorldModelsPreFrame();					// 0x100227a0 (drawworldmodel.cpp)
+void	soft_InitSkyPortals();								// 0x10007490 (drawsky.cpp)
+void	soft_InitWorldModelList();					// 0x100227a0 (drawworldmodel.cpp)
 void	soft_DrawWorld();							// 0x10024c00 (soft_clip.cpp)
-void	soft_DrawSkyObjects();						// 0x10021a80 (drawworldmodel.cpp (?))
-void	soft_DrawTranslucentWorldModels();			// 0x10022740 (drawworldmodel.cpp)
+void	soft_DrawWorldModels();						// 0x10021a80 (drawworldmodel.cpp (?))
+void	soft_FreeWorldModelList();			// 0x10022740 (drawworldmodel.cpp)
 void	soft_DrawObjects();							// 0x100199f0 (drawobjects.cpp)
-void	soft_FrameEnd();							// 0x10001920 (common_draw.cpp)
+void	soft_FreeWorldBankList();							// 0x10001920 (common_draw.cpp)
 
 
 
@@ -232,6 +241,17 @@ inline void FillDWords(DWORD *pDest, DWORD val, int count)
 
 // Globals...
 
+// .data 0x100379b0 .. 0x100379db: 11 values with no use in the code.
+// They are between the vtable of soft_context.cpp and the module table of
+// drawobjects.cpp. The object, the name and the type are not known.
+DWORD			g_Unused100379b0[11] = {2, 0, 1, 1, 2, 0, 2, 0, 1, 0, 0};	// 0x100379b0
+
+// The banks of the edge table (soft_display.cpp makes them, tagnodes.cpp
+// uses them, soft_context.cpp frees them). No code of this file uses them:
+// their addresses put them here. 0x1005beb4 .. 0x1005bebf: no code uses
+// these bytes.
+StructBank		g_EdgeBank;					// 0x1005be98 (the SEdge structures, 0x44 bytes)
+StructBank		g_SurfBank;					// 0x1005be7c (the SSurf structures, 0x48 bytes)
 CEdgeTable		*g_pEdgeTable;				// 0x1005be78 (made in soft_DrawFrame)
 CSpanDrawer		g_SpanDrawer;				// 0x1005be68
 CRasterizer		g_Rasterizer;				// 0x1005be20
@@ -517,16 +537,16 @@ void soft_DrawTexturedSpans(SpanEdge *pSpans, int y, int yEnd, WORD color, BYTE 
 
 
 // ----------------------------------------------------------------------- //
-//	ROUTINE:	soft_DrawBspSpans   [0x10015a80]
+//	ROUTINE:	soft_DrawWorldPoly   [0x10015a80]
 //
-//	PURPOSE:	Puts the polygons of a world BSP in the edge table (not
-//				the BSPs with the flags 0x14).
+//	PURPOSE:	Puts a world polygon in the edge table (not the polygons
+//				of a surface with the flags 0x14). soft_clip.cpp calls it.
 // ----------------------------------------------------------------------- //
 
-void soft_DrawBspSpans(WorldModelInstance *pInstance)
+void soft_DrawWorldPoly(WorldPoly *pPoly)
 {
-	if(!(pInstance->m_pBsp->m_Flags & 0x14))
-		g_pEdgeTable->AddPoly(pInstance, &g_ViewParams, 1);
+	if(!(pPoly->m_pSurface->m_Flags & 0x14))
+		g_pEdgeTable->AddPoly(pPoly, &g_ViewParams, 1);
 }
 
 
@@ -551,17 +571,17 @@ void soft_DrawFrame()
 	if(!g_pEdgeTable)
 	{
 		g_pEdgeTable = new CEdgeTable;
-		g_pEdgeTable->Init(g_FrameHeight);
+		g_pEdgeTable->Init(g_BufHeight);
 	}
 
 	g_pEdgeTable->Reset();
-	g_Rasterizer.SetBuffer(g_pScreen, g_FrameWidth, g_FrameHeight, g_ScreenPitch);
+	g_Rasterizer.SetBuffer(g_pScreen, g_BufWidth, g_BufHeight, g_ScreenPitch);
 
-	soft_TextureFrameStart();
+	soft_UpdatePaletteLookups();
 	soft_ObjectsPreFrame();
-	soft_DrawSky();
-	soft_FrameStart();
-	soft_WorldModelsPreFrame();
+	soft_InitSkyPortals();
+	soft_ClearWorldBankList();
+	soft_InitWorldModelList();
 
 	if(g_pSceneDesc->m_DrawMode == DRAWMODE_OBJECTLIST)
 	{
@@ -569,7 +589,7 @@ void soft_DrawFrame()
 		width = g_ViewParams.m_Right - left;
 		for(y=g_ViewParams.m_Top; y < g_ViewParams.m_Bottom; y++)
 		{
-			FillDWords(g_pZBuffer + y*g_FrameWidth + left, 0xFFFFFFFF, width);
+			FillDWords(g_pZBuffer + y*g_BufWidth + left, 0xFFFFFFFF, width);
 		}
 
 		pList = g_pSceneDesc->m_pObjectList;
@@ -593,10 +613,10 @@ void soft_DrawFrame()
 	g_SpanDrawer.Begin();
 	g_SpanDrawer.DrawSpans(g_pEdgeTable);
 
-	soft_DrawSkyObjects();
-	soft_DrawTranslucentWorldModels();
+	soft_DrawWorldModels();
+	soft_FreeWorldModelList();
 	soft_DrawObjects();
-	soft_FrameEnd();
+	soft_FreeWorldBankList();
 }
 
 

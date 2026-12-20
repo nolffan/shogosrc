@@ -30,15 +30,15 @@
 #include "rast_spans.h"
 
 
-// Globals...
+// Globals... (.bss is in the reverse order of definition)
 
-float			g_PerspZ[3];		// 0x1003cc80
-float			g_PerspX02;			// 0x1003cc8c
-float			g_PerspY12;			// 0x1003cc90
-float			g_PerspX12;			// 0x1003cc94
-float			g_PerspdZdX;		// 0x1003cc98
-float			g_PerspdZdY;		// 0x1003cc9c
 float			g_PerspY02;			// 0x1003cca0
+float			g_PerspdZdY;		// 0x1003cc9c
+float			g_PerspdZdX;		// 0x1003cc98
+float			g_PerspX12;			// 0x1003cc94
+float			g_PerspY12;			// 0x1003cc90
+float			g_PerspX02;			// 0x1003cc8c
+float			g_PerspZ[3];		// 0x1003cc80
 
 
 // Functions...

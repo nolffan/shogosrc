@@ -50,7 +50,7 @@
 //   0x10014320    16  soft_StartOptimized2D (0x84)
 //   0x10014330    16  soft_EndOptimized2D (0x88)
 //   0x10014340    16  soft_IsInOptimized2D (0x8c)
-//   0x10014350    64  Unknown58 (0x58)
+//   0x10014350    64  soft_SetSkyTextures (0x58)
 //   0x10014390   880  soft_CreateContext (0x6c) (NEAR)
 //   0x10014700   128  soft_MatVMul_H
 //   0x10014780  1904  soft_DrawPoly (NEAR)
@@ -66,6 +66,7 @@
 #include <string.h>
 #include "common_stuff.h"
 #include "soft_dither.h"
+#include "soft_context.h"
 #include "../../Shogo/AppHeaders/matrix_ops.h"
 
 
@@ -75,11 +76,12 @@
 #define W_SCALE				268435456.0f	// 2^28: the scale of the fixed point 1/z values.
 #define FIX_ONE				65535.0f		// Retail uses 65535, not 65536.
 
-// The block that Unknown58 copies (6 DWORDs, .bss 0x10040020). Its use is
-// not known yet.
-struct SoftUnknown58
+// The six textures of the sky box (.bss 0x10040020). soft_SetSkyTextures
+// copies them; drawskyobjects.cpp draws the sky box with them. The names
+// of the function and of the structure are ours.
+struct SkyTextures
 {
-	DWORD	m_Data[6];
+	void	*m_pTextures[6];
 };
 
 
@@ -150,7 +152,7 @@ struct RTexture
 	RMip			m_Mips[3];			// 0x14
 };
 
-struct CurTexture
+struct SoftTexture
 {
 	RTexture		*m_pRTexture;		// 0x00
 	DWORD			m_iMip;				// 0x04
@@ -158,11 +160,8 @@ struct CurTexture
 	float			m_Scale2;			// 0x0c
 };
 
-extern DWORD	g_TexWidthShift[];		// 0x10057dd8 (soft_texture.cpp; the low byte is the shift for a texture width)
-extern DWORD	g_TileY[15][256];		// 0x1005c654 (soft_texture.cpp; [width shift][y])
-extern DWORD	g_TileX[256];			// 0x10060254 (soft_texture.cpp)
+#include "soft_texture.h"
 
-extern CurTexture	g_CurTexture;		// 0x1005c640 (soft_texture.cpp)
 
 // The vertex of the software rasterizer (32 bytes, the layout of a
 // D3DTLVERTEX).
@@ -230,7 +229,7 @@ struct SSurf
 	float			m_TStepU8;			// +0x34
 	DWORD			m_bInside;			// +0x38 (DrawLine: the line is inside the surface at x)
 	DWORD			m_bGradients;		// +0x3c
-	CurTexture		m_Texture;			// +0x40
+	SoftTexture		m_Texture;			// +0x40
 };
 
 struct SEdge
@@ -359,13 +358,12 @@ struct SoftRenderContext
 	float			m_SkyVerts[6][4][4];// 0x2b0
 };
 
-extern StructBank		g_WorldBank12;		// 0x1003b914 (common_draw.cpp; the links of DrawLine)
-extern StructBank		g_Bank1005be98;		// 0x1005be98 (0x44-byte structures, soft_display.cpp makes it)
-extern StructBank		g_SurfBank;			// 0x1005be7c
+#include "common_draw.h"
+extern StructBank		g_EdgeBank;		// 0x1005be98 (soft_frame.cpp; the SEdge structures, soft_display.cpp makes it)
+extern StructBank		g_SurfBank;			// 0x1005be7c (soft_frame.cpp)
 extern CEdgeTable		*g_pEdgeTable;		// 0x1005be78 (soft_frame.cpp makes it)
 
 void	soft_TermObjectModules();			// 0x100199b0 (drawobjects.cpp)
-void	soft_TermWorldBanks();				// 0x10001990 (common_draw.cpp)
 void	soft_DoNothing();					// 0x10027c00 (worldtree.cpp)
 void	soft_FreeTextures();				// 0x10025800 (soft_texture.cpp)
 
@@ -387,7 +385,7 @@ WORD			*g_pScreen;					// 0x1005be14
 int				g_BufHeight;				// 0x1005be10
 int				g_BufWidth;					// 0x1005be0c
 long			g_BufWidthFixed;			// 0x1005be08 (16.16)
-void			*g_pZBuffer2;				// 0x1005be04 (soft_display.cpp puts the z pitch in bytes here)
+DWORD			g_ZBytePitch;				// 0x1005be04: the pitch of the z buffer in bytes (soft_display.cpp)
 int				g_ZPitch;					// 0x1005be00 (in DWORDs)
 DWORD			*g_pZBuffer;				// 0x1005bdfc
 unsigned char	g_DitherRow;				// 0x1005bdf8: the mask row of the line
@@ -395,19 +393,30 @@ unsigned char	*g_pDitherMask;				// 0x1005bdf4: the 8x8 mask of the alpha
 CDitherTables	g_DitherTablesObj;			// 0x1005bdf0
 CDitherRuns		g_DitherRunsObj;			// 0x1005bde0
 
+// The lookup tables of the rasterizer (soft_display.cpp fills them in
+// soft_InitDevice). Each table has one more entry than the code uses: the
+// tables are 4 bytes apart in retail.
+BOOL			g_bOddFrame;				// 0x1005bddc: changes at each model (drawmodel.cpp)
+DWORD			g_TexWidthShift[0x1001];	// 0x10057dd8: byte (1 << i) is i (the low byte of entry w is the shift of width w)
+float			g_InvTable[0x2001];			// 0x1004fdd4: 1 / i
+float			g_InvZTable[0x2001];		// 0x10047dd0: 65535 / i
+// 0x3ec0 bytes that no code uses (1004 entries of 16 bytes, the size of
+// a SpanEdge (?)).
+BYTE			g_Unused10043f10[0x3ec0];	// 0x10043f10
+
 SpanGradients	g_Grad;						// 0x10043ed0: the gradients of the polygon of soft_DrawPoly
 SpanEdge		g_Spans[1000];				// 0x10040050: the edges of the lines of the polygon of soft_DrawPoly
 DWORD			g_ZBufferBytePitch;			// 0x10040044
 void			*g_pZBufferMem;				// 0x10040040: the z-buffer (soft_display.cpp allocates it)
 BOOL			g_bIn3D;					// 0x1004003c
 BOOL			g_bInOptimized2D;			// 0x10040038
-SoftUnknown58	g_Unknown58;				// 0x10040020
+SkyTextures	g_SkyTextures;				// 0x10040020
 
 
 // The state of the span that DrawSpan draws.
 static RMip		*s_pSpanMip;				// 0x10040014
 static DWORD	s_iSpanMip;					// 0x10040010
-static CurTexture	*s_pSpanTexture;		// 0x1004000c
+static SoftTexture	*s_pSpanTexture;		// 0x1004000c
 
 // The state of the line that DrawLine draws.
 //
@@ -700,7 +709,7 @@ void CSpanDrawer::DrawSpan(long xStart, long xEnd, int y, SSurf *pSurf)
 	s_iSpanMip = pSurf->m_Texture.m_iMip;
 	pMip = &pSurf->m_Texture.m_pRTexture->m_Mips[s_iSpanMip];
 	s_pSpanMip = pMip;
-	pTileY = g_TileY[(BYTE)g_TexWidthShift[pMip->m_Width]];
+	pTileY = g_TexRowOffsets[(BYTE)g_TexWidthShift[pMip->m_Width]];
 	uMask = pMip->m_Width - 1;
 	vMask = pMip->m_Height - 1;
 	pTexels = pMip->m_pData;
@@ -799,8 +808,8 @@ void CSpanDrawer::DrawSpan(long xStart, long xEnd, int y, SSurf *pSurf)
 		{
 			v2 = v + dv;
 			u2 = u + du;
-			t1 = pTexels[pTileY[(v >> 16) & vMask] + g_TileX[(u >> 16) & uMask]];
-			t2 = pTexels[pTileY[(v2 >> 16) & vMask] + g_TileX[(u2 >> 16) & uMask]];
+			t1 = pTexels[pTileY[(v >> 16) & vMask] + g_TexColOffsets[(u >> 16) & uMask]];
+			t2 = pTexels[pTileY[(v2 >> 16) & vMask] + g_TexColOffsets[(u2 >> 16) & uMask]];
 			v = v2 + dv;
 			u = u2 + du;
 
@@ -826,7 +835,7 @@ void CSpanDrawer::DrawSpan(long xStart, long xEnd, int y, SSurf *pSurf)
 		pEnd = pTail + nLeft;
 		do
 		{
-			t1 = pTexels[pTileY[(v >> 16) & vMask] + g_TileX[(u >> 16) & uMask]];
+			t1 = pTexels[pTileY[(v >> 16) & vMask] + g_TexColOffsets[(u >> 16) & uMask]];
 			*pDest = pLookup->m_Colors[light >> 16][t1];
 			light += lightStep;
 			u += du;
@@ -889,7 +898,7 @@ void soft_TermSubsystems()
 	}
 
 	sb_Term(&g_WorldBank12);
-	sb_Term(&g_Bank1005be98);
+	sb_Term(&g_EdgeBank);
 	sb_Term(&g_SurfBank);
 }
 
@@ -990,17 +999,17 @@ int soft_IsInOptimized2D()
 
 
 // ----------------------------------------------------------------------- //
-//	ROUTINE:	Unknown58   [0x10014350] (RenderStruct 0x58)
+//	ROUTINE:	soft_SetSkyTextures   [0x10014350] (RenderStruct 0x58)
 //
-//	PURPOSE:	Keeps a copy of a block of 6 DWORDs from the engine.
+//	PURPOSE:	Keeps a copy of the six textures of the sky box.
 //
 // memcpy gives the retail code (icl puts it inline, with a stack slot
 // for the call that it removed). A structure copy does not.
 // ----------------------------------------------------------------------- //
 
-void Unknown58(SoftUnknown58 *pData)
+void soft_SetSkyTextures(SkyTextures *pData)
 {
-	memcpy(&g_Unknown58, pData, sizeof(g_Unknown58));
+	memcpy(&g_SkyTextures, pData, sizeof(g_SkyTextures));
 }
 
 

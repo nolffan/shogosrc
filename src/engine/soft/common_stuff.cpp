@@ -39,7 +39,7 @@ void	soft_SetGamma();									// 0x10027c00 (empty; ICF with soft_DoNothing)
 //
 // The layout is the same as in d3d.ren (common_stuff.cpp): .data
 // 0x100370f0 .. 0x10037183 (the values), .data 0x10037184 (the table) and
-// .bss 0x1003b9f4 .. 0x1003bb67. Some globals have d3d.ren names and are
+// .bss 0x1003b9b0 .. 0x1003bb67. Some globals have d3d.ren names and are
 // not used by soft.ren.
 
 RenderStruct	*g_pStruct = NULL;						// 0x1003bb64
@@ -174,6 +174,30 @@ long	g_CV_DrawFlat;                     // 0x1003ba00
 DWORD	g_Unused3b9fc;                     // 0x1003b9fc (d3d.ren: no code uses it)
 long	g_CV_LightmapsOnly;                // 0x1003b9f8
 long	g_CV_Bilinear;                     // 0x1003b9f4
+
+// The render state flags (.bss 0x1003b9b0 .. 0x1003b9f3: the lowest
+// addresses of this object). soft_Init (common_init.cpp) sets the "Set"
+// flags to 0. soft.ren does not use the globals that have "(d3d.ren)".
+// Evidence: the .bss of common_stuff.cpp starts on a 16-byte boundary,
+// and g_CV_Bilinear (0x1003b9f4) comes right after g_bWarbleScaleSet.
+
+DWORD					g_bWarbleScaleSet;				// 0x1003b9f0
+float					g_LastWarbleScale;				// 0x1003b9ec (d3d.ren)
+DWORD					g_bGammaSet;					// 0x1003b9e8
+float					g_LastGamma;					// 0x1003b9e4 (d3d.ren)
+DWORD					g_bFogSet;						// 0x1003b9e0
+long					g_LastFogEnable;				// 0x1003b9dc (d3d.ren)
+long					g_LastFogB;						// 0x1003b9d8 (d3d.ren)
+long					g_LastFogG;						// 0x1003b9d4 (d3d.ren)
+long					g_LastFogR;						// 0x1003b9d0 (d3d.ren)
+float					g_LastFogNearZ;					// 0x1003b9cc (d3d.ren)
+float					g_LastFogFarZ;					// 0x1003b9c8 (d3d.ren)
+DWORD					g_bMipmapBiasSet;				// 0x1003b9c4
+float					g_LastMipmapBias;				// 0x1003b9c0 (d3d.ren)
+DWORD					g_bDitherSet;					// 0x1003b9bc
+long					g_LastDither;					// 0x1003b9b8 (d3d.ren)
+DWORD					g_bBilinearSet;					// 0x1003b9b4
+long					g_LastBilinear;					// 0x1003b9b0 (d3d.ren)
 
 // The table (.data 0x10037184, 95 entries).
 

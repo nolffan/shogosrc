@@ -246,6 +246,19 @@ void soft_FreeOptimizedSurface(struct SoftSurface *pSurface)
 
 
 // ----------------------------------------------------------------------- //
+//	ROUTINE:	soft_SetGamma   [0x10027c00 (ICF)]
+//
+//	PURPOSE:	ReadConsoleVariables (common_stuff.cpp) calls it. It does
+//				nothing (d3d.ren sets the gamma of the screen here). Its
+//				file is not known: it is here for the link.
+// ----------------------------------------------------------------------- //
+
+void soft_SetGamma()
+{
+}
+
+
+// ----------------------------------------------------------------------- //
 //	ROUTINE:	wt_ReturnTrue   [0x10027c10]
 // ----------------------------------------------------------------------- //
 

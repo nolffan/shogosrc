@@ -56,7 +56,7 @@
 
 // Defined in other files (to headers at integration)
 
-extern DWORD	*g_pZBuffer;					// 0x1005bdfc (soft_context.cpp)
+#include "soft_context.h"
 // The part of ViewParams (common_draw.cpp) that this file uses.
 struct ViewParams
 {
@@ -67,16 +67,15 @@ struct ViewParams
 	int			m_Bottom;						// +0x28 (0x1003b424)
 };
 
-extern ViewParams	g_ViewParams;				// 0x1003b3fc (common_draw.cpp)
-extern DWORD	g_TexWidthShift[];				// 0x10057dd8: the row table of a texture width
-extern DWORD	g_TexRowOffsets[][256];			// 0x1005c654: the texel offsets of the rows
-extern DWORD	g_TexColOffsets[];					// 0x10060254: the texel offsets of the columns
+#include "common_draw.h"
+#include "soft_texture.h"
 
 
 // Globals...
 
-long			g_TexVMask;						// 0x1003cf14
+// (.bss is in the reverse order of definition)
 long			g_TexUMask;						// 0x1003cf18
+long			g_TexVMask;						// 0x1003cf14
 
 
 // Functions...

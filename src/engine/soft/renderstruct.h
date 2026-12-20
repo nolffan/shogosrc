@@ -39,8 +39,9 @@
 	{
 		// Engine functions (Client.exe fills them at 0x44218c).
 
-		// Client.exe 0x441970: gets the texture data of a shared texture (?).
-		void*		(*GetSharedTexture)(void *pTexture);						// 0x00
+		// Client.exe 0x441970: gives the object of an attachment (the
+		// draw of the objects of soft_display.cpp calls it).
+		void*		(*ProcessAttachment)(void *pObject, void *pAttachment);	// 0x00
 		// Client.exe 0x442210: makes the texture data of a texture ready (?).
 		void*		(*GetTexture)(void *pTexture, DBOOL bFlag);				// 0x04
 		// Client.exe 0x442440: frees the texture data (?).
@@ -78,7 +79,7 @@
 		// Render DLL functions (RenderDLLSetup fills them).
 		int			(*Init)(RenderStructInit *pInit);							// 0x50 0x10004580
 		void		(*Term)();												// 0x54 0x10004110
-		void		(*Unknown58)();											// 0x58 0x10014350
+		void		(*SetSkyTextures)();										// 0x58 0x10014350 (the six sky box textures; the name is ours)
 		void		(*BindTexture)(void *pTexture);							// 0x5c 0x10024fd0
 		void		(*UnbindTexture)(void *pTexture);							// 0x60 0x10025620
 		int			(*ReleaseTexture)(void *pTexture);						// 0x64 0x10025640 (?)

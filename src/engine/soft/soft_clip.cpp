@@ -116,13 +116,7 @@ struct ViewParams
 	BYTE		m_Pad3C0[0x3cc - 0x3c0];
 };
 
-extern WorldBsp		*g_pWorldBsp;			// 0x1003b904 (common_draw.cpp)
-extern RenderWorld	*g_pRenderWorld;		// 0x1003b900 (common_draw.cpp)
-extern WORD			g_CurFrameCode;			// 0x1003b8fc (common_draw.cpp)
-extern WORD			g_CurObjectFrameCode;	// 0x1003b8f8 (common_draw.cpp)
-extern DWORD		g_nLeavesVisible;		// 0x1003b894 (common_draw.cpp)
-extern Leaf			*g_pViewLeaf;			// 0x1003b7c8 (common_draw.cpp)
-extern ViewParams	g_ViewParams;			// 0x1003b3fc (common_draw.cpp)
+#include "common_draw.h"
 
 extern long			g_CV_DrawAll;			// 0x1003ba30 (common_stuff.cpp)
 extern long			g_CV_DrawFlat;			// 0x1003ba00 (common_stuff.cpp)

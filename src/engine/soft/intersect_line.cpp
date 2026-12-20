@@ -7,14 +7,14 @@
 //
 // Evidence: The code is that of d3d.ren intersect_line.cpp. The .data1
 // pool is 0x10063b50 .. 0x10063b73; the pools of modelanim.cpp
-// (0x10063b80) and of rast_perspgrad.cpp are on each side. With /Qip the
-// COMDAT constructor of _CVector (0x10008080) is first.
+// (0x10063b80) and of rast_perspgrad.cpp are on each side. The DPlane
+// constructor (0x10008080) is first: soft_model.cpp calls it.
 //
 // Related source: d3d.ren intersect_line.cpp; PH intersect_line.cpp (a
 // later, recursive version)
 //
 // Functions (retail address, size, name):
-//   0x10008080    16  _CVector<float>::_CVector (COMDAT; the calls are inline)
+//   0x10008080    16  DPlane::DPlane
 //   0x10008090   848  i_IntersectLine
 
 
@@ -37,6 +37,8 @@ public:
 
 typedef struct DPlane_t
 {
+				DPlane_t();
+
 	DVector		m_Normal;
 	float		m_Dist;
 } DPlane;
@@ -74,6 +76,18 @@ struct IntersectStackEntry
 
 
 // Functions...
+
+// ----------------------------------------------------------------------- //
+//	ROUTINE:	DPlane::DPlane   [0x10008080]
+//
+//	PURPOSE:	Does nothing. It is not inline: soft_model.cpp
+//				(soft_ApplyCloudShadow) calls it.
+// ----------------------------------------------------------------------- //
+
+DPlane_t::DPlane_t()
+{
+}
+
 
 // ----------------------------------------------------------------------- //
 //	ROUTINE:	i_IntersectLine   [0x10008090]

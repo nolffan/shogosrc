@@ -105,7 +105,8 @@ not certain when the comment of the file says so.
 | 0x10010ff0 .. 0x10013620 | tagnodes.cpp | 17 | the visibility pass and the world draw (name not certain) | vtables 0x10037980, 0x10037990; register entries |
 | 0x10013620 .. 0x10014f50 | soft_context.cpp | 25 | the 3D state, the contexts and the dynamic lights (name not known) | vtable 0x100379a0 first; register entries; slots; atexit thunks at the end |
 | 0x10014f50 .. 0x10015d30 | soft_frame.cpp | 8 | the frame draw (name not known) | initializer and atexit thunks at the end |
-| 0x10015d30 .. 0x100199b0 | drawmodel.cpp | 8 | the model triangles | register entry 0x10015d38; one pool |
+| 0x10015d30 .. 0x10015f70 | drawmodel.cpp | 4 | the model setup and queue (/Qip) | register entry 0x10015d38 |
+| 0x10015f70 .. 0x100199b0 | drawmodel_tri.cpp | 4 | the model triangles and the clipper (no /Qip) | the second half of the old drawmodel.cpp; .bss 0x1005becc .. 0x1005bedf |
 | 0x100199b0 .. 0x10019a80 | drawobjects.cpp | 4 | the object module table | module table; d3d.ren sizes |
 | 0x10019a80 .. 0x1001ac30 | drawparticles.cpp | 5 | particle systems | module table (OT_PARTICLESYSTEM) |
 | 0x1001ac30 .. 0x1001d770 | drawpolygrid.cpp | 15 | poly grids | module table; register entries; one pool |
@@ -221,3 +222,19 @@ NEAR (see the comments): MyStrUpr (one lea encoding),
 CBaseCounter::CountTicks (no stack entry), wt_FindObjectsInVisibleArea
 (1248 vs 1280 bytes), wt_RecurseTree (896 vs 912 bytes). Not written
 yet: AddConsoleVariables, ReadConsoleVariables (link stubs).
+
+## 7. Data layout notes (integration)
+
+- The `.bss` of each object is 16-byte aligned and its size is padded to
+  16 bytes. The render state flags (0x1003b9b0 .. 0x1003b9f3) are thus in
+  common_stuff.cpp, not in common_init.cpp.
+- Objects with a dynamic initializer and without `/Qip` get a `___link`
+  record (16 bytes) in `.data`. Retail has none, so drawsky.cpp and
+  soft_frame.cpp have `/Qip`.
+- Unused initialized blocks: common_draw.cpp 0x100370c0 (32 bytes),
+  modelanim.cpp 0x10037930 (8 bytes), soft_frame.cpp 0x100379b0
+  (44 bytes); unused .bss: soft_surface.cpp 0x1003bb84 (12 bytes).
+- Open: the common symbols (worldtree.cpp 0x10061564 .. 0x1006156f,
+  tagnodes.cpp 0x10061570). icl 3.0 C++ gives .bss, not COMMON, for
+  every form that we tried. The .bss of modelanim.cpp (a static array at
+  0x1003cd50 and 0x20 bytes before 0x1003ccd0) is not the same.

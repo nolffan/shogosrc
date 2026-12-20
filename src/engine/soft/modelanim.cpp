@@ -122,6 +122,11 @@ struct Model
 
 // Globals... (.bss is in the reverse order of definition)
 
+// .data 0x10037930: two values (1, 2) with no use in the code. SPLIT.md
+// puts them in this object (between the vtables of rast_perspgrad.cpp and
+// rast_edge.cpp). The name and type are not known.
+DWORD				g_Unused10037930[2] = {1, 2};	// 0x10037930
+
 static NodeKeyFrame	*g_pFromKey;			// 0x1003cce0
 static DWORD		g_iToKey;				// 0x1003ccd4
 static DWORD		g_iFromKey;				// 0x1003ccd0

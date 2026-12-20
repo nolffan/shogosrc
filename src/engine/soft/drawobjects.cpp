@@ -46,7 +46,7 @@ void	soft_PolyGridModuleTerm();					// 0x1001d710 (drawpolygrid.cpp)
 void	soft_PolyGridPreFrame();					// 0x1001b120 (drawpolygrid.cpp)
 void	soft_ProcessPolyGrid(LTObject *pObject);	// 0x1001b150 (drawpolygrid.cpp)
 
-void	soft_DrawWorldModels();						// 0x10021900 (drawworldmodel.cpp)
+void	soft_DrawChromakeySprites();				// 0x10021900 (drawsprite.cpp)
 void	soft_DrawModels();							// 0x10015f10 (drawmodel.cpp)
 void	soft_DrawPolyGrids();						// 0x1001b1d0 (drawpolygrid.cpp)
 void	soft_DrawSprites();							// 0x10021990 (drawsprite.cpp)
@@ -139,7 +139,7 @@ void soft_TermObjectModules()
 
 void soft_DrawObjects()
 {
-	soft_DrawWorldModels();
+	soft_DrawChromakeySprites();
 	soft_DrawModels();
 	soft_DrawPolyGrids();
 	soft_DrawSprites();

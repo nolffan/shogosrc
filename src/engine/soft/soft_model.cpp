@@ -26,8 +26,8 @@
 // transform. The linker keeps it for all the empty functions (ICF): four
 // .CRT$XCU entries point to it.
 //
-// The DPlane constructor of this file is a COMDAT copy too: the linker
-// keeps the copy of modelanim.cpp (0x10008080), and 0x1000ebe0 calls it.
+// 0x1000ebe0 calls the DPlane constructor of intersect_line.cpp
+// (0x10008080): this file does not define it.
 //
 // Related source: d3d.ren drawmodel.cpp, d3d_matrix.cpp; PH drawmodel.cpp
 //
@@ -118,8 +118,6 @@ typedef struct DPlane_t
 	float	m_Dist;
 } DPlane;
 
-// The empty constructor. It is defined after its first user, thus it is
-// not inlined there.
 struct LTObject;
 
 // A list link (the SDK's dlink.h DLink).
@@ -200,7 +198,7 @@ struct WorldBsp
 };
 
 // The transformed vertex (0x20 bytes).
-struct TLVertex
+struct RastVert
 {
 	float	sx, sy, sz, rhw;		// 0x00
 	DWORD	color;					// 0x10
@@ -330,21 +328,15 @@ struct ViewParams
 	DVector			m_Pos;					// 0x3b4 (0x1003b7b0)
 };
 
-typedef void (__fastcall *TransformFn)(ModelVert *pSrc, TLVertex *pDest, ModelNodeXForm *pNode);
-typedef void (__fastcall *PostFn)(ModelVert *pSrc, TLVertex *pDest);
+typedef void (__fastcall *TransformFn)(ModelVert *pSrc, RastVert *pDest, ModelNodeXForm *pNode);
+typedef void (__fastcall *PostFn)(ModelVert *pSrc, RastVert *pDest);
 typedef void (*PreFn)();
 
 
 
 // Defined in other files (to headers at integration)
 
-extern ViewParams	g_ViewParams;			// 0x1003b3fc (common_draw)
-extern DWORD		g_ClipFlags;			// 0x1003b3f4 (common_draw)
-extern DVector		g_vLightScale;			// 0x1003b8d4 (common_draw)
-extern RenderWorld	*g_pRenderWorld;		// 0x1003b900 (common_draw)
-extern WorldBsp		*g_pWorldBsp;			// 0x1003b904 (common_draw)
-extern SceneDesc	*g_pSceneDesc;			// 0x1003b908 (common_draw)
-extern PanInfo		*g_pGlobalPan;			// 0x1003b910 (common_draw)
+#include "common_draw.h"
 
 extern DWORD		g_ModelLightTableMaxX;	// 0x1003bb44 (common_stuff) cloud map mask x
 extern DWORD		g_ModelLightTableMaxY;	// 0x1003bb48 (common_stuff) cloud map mask y
@@ -366,16 +358,14 @@ extern long			g_CV_DrawGuns;			// 0x1003bb5c (common_stuff)
 void*	dalloc(unsigned long size);										// 0x10004b40 (common_stuff)
 void	dfree(void *ptr);												// 0x10004bc0 (common_stuff)
 void	soft_DoNothing();												// 0x10027c00 (worldtree)
-void	soft_GetDynamicLightColor(LTObject *pObject, DVector *pColor);	// 0x10001000 (common_draw)
 void	soft_SetupNodeTransforms(Model *pModel, ModelAnim *pFromAnim, ModelAnim *pToAnim,
 	DWORD iFromFrame, DWORD iToFrame, float fPercent);			// 0x10009410 (modelanim)
 void	soft_SetupModelTransforms(Model *pModel, ModelAnim *pFromAnim, ModelAnim *pToAnim,
 	DWORD iFromKey, DWORD iToKey, float fPercent, DMatrix *pMat, DMatrix *pNodes);	// 0x10008920 (modelanim)
 void	MatMul(DMatrix *pDest, DMatrix *pM1, DMatrix *pM2);		// 0x100013d0 (common_draw)
-void	soft_GetFogColor(DVector *pPos, unsigned char *pColor);	// 0x10001120 (common_draw)
 Node*	i_IntersectLine(Node *pRoot, DVector *pPoint1, DVector *pPoint2,
 	DVector *pIPos, DPlane *pIPlane, void (*fn)(Node *pNode));		// 0x10008090 (modelanim)
-void	soft_DrawModelPart(DMatrix *pMat);								// 0x10015de0 (drawmodel)
+void	soft_DrawModelTris(DMatrix *pMat);								// 0x10015de0 (drawmodel.cpp)
 
 // common_stuff.cpp's inline: rounds with the FPU (no _ftol).
 inline long RoundFloatToLong(float val)
@@ -401,8 +391,9 @@ void MatVMul_InPlace_3x3(DMatrix *pMat, DVector *pSrc);
 
 // Globals...
 
-// .data
-ModelHookData g_ModelHookData = {NULL, 0, 0, NULL};				// 0x10037970
+// .data (m_LightAdd points to g_ModelLightAdd below)
+extern DVector	g_ModelLightAdd;
+ModelHookData g_ModelHookData = {NULL, 0, 0, &g_ModelLightAdd};	// 0x10037970
 
 // .bss (icl puts them in the reverse order of definition)
 float			g_EnvOffsetU;					// 0x1003d118
@@ -430,13 +421,13 @@ void			*g_pModelTriBuf;				// 0x1003cf84
 static DWORD	g_nModelTriBuf;					// 0x1003cf80
 void			*g_pModelBuf2;					// 0x1003cf7c
 void			*g_pModelBuf3;					// 0x1003cf78
-TLVertex		*g_pModelVerts;					// 0x1003cf74
+RastVert		*g_pModelVerts;					// 0x1003cf74
 static DWORD	g_nModelVerts;					// 0x1003cf70
 unsigned char	g_ModelColor[4];				// 0x1003cf6c
 static ModelNodeXForm	*g_pNodeXForms2;		// 0x1003cf68
 ModelNodeXForm	*g_pNodeXForms;					// 0x1003cf64
 long			*g_NodeNormals[3];				// 0x1003cf58
-TLVertex		**g_ppModelVerts;				// 0x1003cf54
+RastVert		**g_ppModelVerts;				// 0x1003cf54
 static DWORD	g_nModelVertPtrs;				// 0x1003cf50
 unsigned char	g_ModelAlpha;					// 0x1003cf4c
 DVector			g_ModelLightAdd(0.0f, 0.0f, 0.0f);	// 0x1003cf40
@@ -628,7 +619,7 @@ static void soft_NullPre()
 {
 }
 
-static void __fastcall soft_NullPost(ModelVert *pSrc, TLVertex *pDest)
+static void __fastcall soft_NullPost(ModelVert *pSrc, RastVert *pDest)
 {
 }
 
@@ -641,7 +632,7 @@ static void __fastcall soft_NullPost(ModelVert *pSrc, TLVertex *pDest)
 
 // NEAR: the operand order of the first product of sy and sz (2 lines), and
 // one byte of pad.
-void __fastcall soft_TransformVert(ModelVert *pSrc, TLVertex *pDest, ModelNodeXForm *pNode)
+void __fastcall soft_TransformVert(ModelVert *pSrc, RastVert *pDest, ModelNodeXForm *pNode)
 {
 	float *m = pNode->m;
 	float w;
@@ -668,7 +659,7 @@ void soft_WarbleStart()
 //	ROUTINE:	soft_WarbleTransformVert   [0x1000f230]
 // ----------------------------------------------------------------------- //
 
-void __fastcall soft_WarbleTransformVert(ModelVert *pSrc, TLVertex *pDest, ModelNodeXForm *pNode)
+void __fastcall soft_WarbleTransformVert(ModelVert *pSrc, RastVert *pDest, ModelNodeXForm *pNode)
 {
 	float *m = pNode->m;
 	float w, scale;
@@ -696,7 +687,7 @@ void __fastcall soft_WarbleTransformVert(ModelVert *pSrc, TLVertex *pDest, Model
 // ----------------------------------------------------------------------- //
 
 // NEAR: one fxch of the tv sum (the size is the same).
-void __fastcall soft_EnvMapVert(ModelVert *pSrc, TLVertex *pDest)
+void __fastcall soft_EnvMapVert(ModelVert *pSrc, RastVert *pDest)
 {
 	ModelNodeXForm *pNode;
 	float nx, ny, nz;
@@ -727,8 +718,8 @@ void soft_TransformModelVerts(PreFn fnPre, TransformFn fnTransform, PostFn fnPos
 	DWORD colors[16];
 	unsigned char *pColor;
 	ModelVert *pVert, *pStart, *pEnd;
-	TLVertex *pTL, *pDest;
-	TLVertex **ppVert, **ppLODEnd, **ppList, **ppStop;
+	RastVert *pTL, *pDest;
+	RastVert **ppVert, **ppLODEnd, **ppList, **ppStop;
 	long *pNormal;
 	float r, g, b, stepR, stepG, stepB;
 	DWORD i, iStart;
@@ -966,7 +957,7 @@ static int soft_AllocModelBuffers()
 	if (g_pModel->m_nVerts > g_nModelVerts)
 	{
 		dfree(g_pModelVerts);
-		g_pModelVerts = (TLVertex*)dalloc(g_pModel->m_nVerts * sizeof(TLVertex));
+		g_pModelVerts = (RastVert*)dalloc(g_pModel->m_nVerts * sizeof(RastVert));
 		if (!g_pModelVerts)
 		{
 			g_nModelVerts = 0;
@@ -978,7 +969,7 @@ static int soft_AllocModelBuffers()
 	if (g_pModel->m_nVerts > g_nModelVertPtrs)
 	{
 		dfree(g_ppModelVerts);
-		g_ppModelVerts = (TLVertex**)dalloc(g_pModel->m_nVerts * sizeof(TLVertex*));
+		g_ppModelVerts = (RastVert**)dalloc(g_pModel->m_nVerts * sizeof(RastVert*));
 		if (!g_ppModelVerts)
 		{
 			g_nModelVertPtrs = 0;
@@ -1217,7 +1208,7 @@ static void soft_DrawModelInstance(ModelInstance *pInstance)
 			soft_TransformModelVerts(soft_WarbleStart, soft_WarbleTransformVert, soft_EnvMapVert);
 	}
 
-	soft_DrawModelPart(pMat);
+	soft_DrawModelTris(pMat);
 }
 
 
@@ -1399,15 +1390,6 @@ void soft_InitModels()
 	g_fWarbleScale = 0.0f;
 	g_fWarbleSpeed = 0.0f;
 	g_TranslucentModels.m_pPrev = g_TranslucentModels.m_pNext = &g_TranslucentModels;
-}
-
-
-// ----------------------------------------------------------------------- //
-//	ROUTINE:	DPlane::DPlane   (COMDAT; the linker keeps 0x10008080)
-// ----------------------------------------------------------------------- //
-
-inline DPlane_t::DPlane_t()
-{
 }
 
 

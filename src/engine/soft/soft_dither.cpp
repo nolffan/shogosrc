@@ -95,18 +95,9 @@ struct SoftTexture
 	DWORD			m_iMip;				// 0x04
 };
 
-extern SoftTexture		*g_pCurTexture;			// 0x10037b20 (soft_texture.cpp)
-extern DWORD			g_TileY[15][256];		// 0x1005c654 (soft_texture.cpp)
-extern DWORD			g_TileX[256];			// 0x10060254 (soft_texture.cpp)
-extern DWORD			g_TexWidthShift[];		// 0x10057dd8 (the low byte is the shift)
+#include "soft_texture.h"
+#include "soft_context.h"
 
-extern BOOL				g_bOddFrame;			// 0x1005bddc (soft_context.cpp)
-extern unsigned char	*g_pDitherMask;			// 0x1005bdf4 (soft_context.cpp)
-extern unsigned char	g_DitherRow;			// 0x1005bdf8 (soft_context.cpp)
-extern DWORD			*g_pZBuffer;			// 0x1005bdfc (soft_context.cpp)
-extern int				g_ZPitch;				// 0x1005be00 (soft_context.cpp, in DWORDs)
-extern WORD				*g_pScreen;				// 0x1005be14 (soft_context.cpp)
-extern int				g_ScreenPitch;			// 0x1005be18 (soft_context.cpp, in WORDs)
 
 
 // Globals...
@@ -175,7 +166,7 @@ unsigned char g_MaskPatterns[11][8] =		// 0x10037b30
 #define DRAW_SPAN_PIXEL() \
 	if(z < *pZ) \
 	{ \
-		texel = pTexels[pTileY[(v >> 16) & vMask] + g_TileX[(u >> 16) & uMask]]; \
+		texel = pTexels[pTileY[(v >> 16) & vMask] + g_TexColOffsets[(u >> 16) & uMask]]; \
 		if(texel) \
 		{ \
 			*pScreen = pColors[((light >> 14) << 8) + texel]; \
@@ -187,7 +178,7 @@ unsigned char g_MaskPatterns[11][8] =		// 0x10037b30
 	bit = (1 << (x & 7)) & g_DitherRow; \
 	if(z < *pZ && bit) \
 	{ \
-		texel = pTexels[pTileY[(v >> 16) & vMask] + g_TileX[(u >> 16) & uMask]]; \
+		texel = pTexels[pTileY[(v >> 16) & vMask] + g_TexColOffsets[(u >> 16) & uMask]]; \
 		if(texel) \
 		{ \
 			*pScreen = pColors[((light >> 14) << 8) + texel]; \
@@ -228,7 +219,7 @@ void soft_DrawDitheredSpans(SpanEdge *pEdges, int yStart, int yEnd, WORD color,
 	pRTex = g_pCurTexture->m_pRTexture;
 	dz = pGrad->m_dZdXFixed;
 	pColors = pRTex->m_pLookup->m_Colors[0];
-	pTileY = g_TileY[(BYTE)g_TexWidthShift[pRTex->m_Mips[g_pCurTexture->m_iMip].m_Width]];
+	pTileY = g_TexRowOffsets[(BYTE)g_TexWidthShift[pRTex->m_Mips[g_pCurTexture->m_iMip].m_Width]];
 	uMask = pRTex->m_Mips[g_pCurTexture->m_iMip].m_Width - 1;
 	vMask = pRTex->m_Mips[g_pCurTexture->m_iMip].m_Height - 1;
 	pTexels = pRTex->m_Mips[g_pCurTexture->m_iMip].m_pData;

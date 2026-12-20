@@ -9,6 +9,12 @@
 # The link: ddraw.lib, then StdLith.lib (VC5, src/lithshared/StdLith:
 # struct_bank.obj comes after the ddraw thunks in retail), then the C run
 # time and Intel's libm.lib (floor, ceil, sin, cos, modf).
+# NOT YET: retail has sb_FreeAll (0x10028540, tagnodes.cpp calls it) in
+# its struct_bank. src/lithshared/StdLith does not have it yet: until
+# then the link uses the engine's StdLith (src/engine/lib/StdLith, as
+# d3d.ren). With sb_FreeAll in src/lithshared/StdLith (VC5 gives the
+# retail bytes), use "StdLith.lib" with
+# /libpath:"..\..\lithshared\StdLith\Release" again.
 
 # TARGTYPE "Win32 (x86) Dynamic-Link Library" 0x0102
 
@@ -60,7 +66,7 @@ BSC32=bscmake.exe
 # ADD BSC32 /nologo
 LINK32=link.exe
 # ADD BASE LINK32 /nologo /subsystem:windows /machine:I386
-# ADD LINK32 ddraw.lib dxguid.lib kernel32.lib user32.lib StdLith.lib /nologo /subsystem:windows /dll /machine:I386 /out:"Release/soft.ren" /libpath:"..\..\lithshared\StdLith\Release"
+# ADD LINK32 ddraw.lib dxguid.lib kernel32.lib user32.lib ..\lib\StdLith\Release\StdLith.lib /nologo /subsystem:windows /dll /machine:I386 /out:"Release/soft.ren"
 
 !ELSEIF  "$(CFG)" == "soft - Win32 Debug"
 
@@ -131,6 +137,7 @@ SOURCE=.\drawlight.cpp
 # Begin Source File
 
 SOURCE=.\drawsky.cpp
+# ADD CPP /Qip
 # End Source File
 # Begin Source File
 
@@ -189,22 +196,31 @@ SOURCE=.\rast_draw.cpp
 # Begin Source File
 
 SOURCE=.\soft_model.cpp
+# ADD CPP /Qip
 # End Source File
 # Begin Source File
 
 SOURCE=.\tagnodes.cpp
+# ADD CPP /Qip
 # End Source File
 # Begin Source File
 
 SOURCE=.\soft_context.cpp
+# ADD CPP /Qip
 # End Source File
 # Begin Source File
 
 SOURCE=.\soft_frame.cpp
+# ADD CPP /Qip
 # End Source File
 # Begin Source File
 
 SOURCE=.\drawmodel.cpp
+# ADD CPP /Qip
+# End Source File
+# Begin Source File
+
+SOURCE=.\drawmodel_tri.cpp
 # End Source File
 # Begin Source File
 
@@ -213,10 +229,12 @@ SOURCE=.\drawobjects.cpp
 # Begin Source File
 
 SOURCE=.\drawparticles.cpp
+# ADD CPP /Qip
 # End Source File
 # Begin Source File
 
 SOURCE=.\drawpolygrid.cpp
+# ADD CPP /Qip
 # End Source File
 # Begin Source File
 
@@ -225,10 +243,12 @@ SOURCE=.\drawskyobjects.cpp
 # Begin Source File
 
 SOURCE=.\drawsprite.cpp
+# ADD CPP /Qip
 # End Source File
 # Begin Source File
 
 SOURCE=.\drawworldmodel.cpp
+# ADD CPP /Qip
 # End Source File
 # Begin Source File
 
@@ -237,14 +257,17 @@ SOURCE=.\soft_display.cpp
 # Begin Source File
 
 SOURCE=.\soft_clip.cpp
+# ADD CPP /Qip
 # End Source File
 # Begin Source File
 
 SOURCE=.\soft_texture.cpp
+# ADD CPP /Qip
 # End Source File
 # Begin Source File
 
 SOURCE=.\soft_dither.cpp
+# ADD CPP /Qip
 # End Source File
 # Begin Source File
 

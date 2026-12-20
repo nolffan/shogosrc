@@ -96,8 +96,9 @@ struct SceneDesc
 	long			m_nSkyObjects;		// +0xa4
 };
 
-// The sky box of the engine: six polygons, their surfaces and planes.
-struct SkyBox
+// The world object of the scene (common_draw.cpp WorldObj): its sky box
+// (six polygons, their surfaces and planes).
+struct WorldObj
 {
 	BYTE			m_Pad00[0x10];
 	WorldPoly		*m_Polies[6];		// +0x10
@@ -133,22 +134,26 @@ struct SoftTexture
 	DWORD			m_iMipmap;			// +0x04
 };
 
-// The world draw of tagnodes.cpp (one object, .bss 0x1005be78 has the
+// The edge table of tagnodes.cpp (one object, soft_frame.cpp has the
 // pointer).
-class CWorldDrawer
+class CEdgeTable
 {
 public:
-	void			DrawPoly(WorldPoly *pPoly, ViewParams *pParams, int flags);	// 0x100114a0 (tagnodes.cpp)
+	BOOL			AddPoly(WorldPoly *pPoly, ViewParams *pParams, DWORD bGradients);	// 0x100114a0 (tagnodes.cpp)
 };
 
-extern SceneDesc	*g_pSceneDesc;				// 0x1003b908 (common_draw.cpp)
-extern SkyBox		*g_pSkyBox;					// 0x1003b90c (common_draw.cpp)
-extern ViewParams	g_SkyViewParams;			// 0x1003bc10 (common_draw.cpp (?))
-extern void			*g_SkyTextures[6];			// 0x10040020 (common_draw.cpp (?))
-extern SoftTexture	*g_pCurTexture;				// 0x10037b20 (soft_texture.cpp)
-extern CWorldDrawer	*g_pWorldDrawer;			// 0x1005be78 (soft_frame.cpp (?))
+// The six textures of the sky box (soft_context.cpp).
+struct SkyTextures
+{
+	void			*m_pTextures[6];
+};
 
-int		soft_SetTexture(void *pTexture, int iStage, int iMipmap);		// 0x10025720 (soft_texture.cpp)
+#include "common_draw.h"
+extern ViewParams	g_SkyViewParams;			// 0x1003bc10 (drawsky.cpp)
+#include "soft_context.h"
+#include "soft_texture.h"
+extern CEdgeTable	*g_pEdgeTable;				// 0x1005be78 (soft_frame.cpp)
+
 
 
 // Defines...
@@ -199,14 +204,14 @@ int g_OtherAxes[3][2] =
 void soft_DrawSkyBox()
 {
 	int bReverse[6] = {1, 0, 0, 1, 0, 1};
-	SkyBox *pBox;
+	WorldObj *pBox;
 	WorldPoly *pPoly;
 	DVector vPos;
 	float *pVert;
 	float fSign, fOffset, fWidth, fHeight;
 	int i, iAxis;
 
-	pBox = g_pSkyBox;
+	pBox = g_pMainWorld;
 	vPos = g_SkyViewParams.m_Pos;
 
 	for(i=0; i < 6; i++)
@@ -214,13 +219,13 @@ void soft_DrawSkyBox()
 		fSign = (i & 1) ? -1.0f : 1.0f;
 		iAxis = i >> 1;
 
-		if(!g_SkyTextures[i])
+		if(!g_SkyTextures.m_pTextures[i])
 			continue;
 
-		if(!soft_SetTexture(g_SkyTextures[i], 0, 0))
+		if(!soft_SetTexture(g_SkyTextures.m_pTextures[i], 0, 0))
 			continue;
 
-		pBox->m_Surfaces[i].m_pTexture = g_SkyTextures[i];
+		pBox->m_Surfaces[i].m_pTexture = g_SkyTextures.m_pTextures[i];
 
 		// RETAIL BUG: the plane distance always uses x of the position,
 		// not the axis of the face.
@@ -269,7 +274,7 @@ void soft_DrawSkyBox()
 			pPoly->m_Vertices[3].m_V = 0.0f;
 		}
 
-		g_pWorldDrawer->DrawPoly(pBox->m_Polies[i], &g_SkyViewParams, 0);
+		g_pEdgeTable->AddPoly(pBox->m_Polies[i], &g_SkyViewParams, 0);
 	}
 }
 
@@ -298,15 +303,15 @@ void soft_DrawSkyObjects()
 	long iObj;
 	BOOL bFront;
 
-	if(g_pSkyBox)
+	if(g_pMainWorld)
 	{
 		nNoTexture = 0;
 		for(i=0; i < 6; i++)
 		{
-			if(!g_pSkyBox->m_Polies[i])
+			if(!g_pMainWorld->m_Polies[i])
 				goto DrawObjects;
 
-			if(!g_SkyTextures[i])
+			if(!g_SkyTextures.m_pTextures[i])
 				nNoTexture++;
 		}
 

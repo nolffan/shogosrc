@@ -46,13 +46,13 @@
 void		soft_TermD3D();											// 0x100141d0 (soft_context.cpp) (?)
 void		soft_TermSubsystems();									// 0x10014210 (soft_context.cpp) (?)
 BOOL		soft_InitDevice(D3DDeviceInfo *pDevice, RenderStructInit *pInit);	// 0x100240d0 (soft_display.cpp) (?)
-void		soft_InitSubsystems();									// 0x100240b0 (soft_display.cpp) (?)
-void		Unknown58(struct SoftUnknown58 *pData);				// 0x10014350 (soft_context.cpp)
+int		soft_InitSubsystems();									// 0x100240b0 (soft_display.cpp)
+void		soft_SetSkyTextures(struct SkyTextures *pTextures);	// 0x10014350 (soft_context.cpp)
 void		soft_BindTexture(void *pTexture);						// 0x10024fd0 (soft_texture.cpp)
 void		soft_UnbindTexture(void *pTexture);						// 0x10025620 (soft_texture.cpp)
 int			soft_ReleaseTexture(void *pTexture);					// 0x10025640 (soft_texture.cpp)
 BOOL		wt_ReturnTrue(struct WorldPortal *pPortal);				// 0x10027c10 (worldtree.cpp; ICF: also SetMasterTexture)
-void*		soft_CreateContext(void *pParams);						// 0x10014390 (soft_context.cpp)
+void*		soft_CreateContext(struct SoftContextInit *pParams);	// 0x10014390 (soft_context.cpp)
 void		soft_DeleteContext(void *pContext);						// 0x10014280 (soft_context.cpp)
 void		soft_Clear(RECT *pRect, DWORD flags);					// 0x10024000 (soft_display.cpp)
 int			soft_Start3D();											// 0x100142b0 (soft_context.cpp)
@@ -93,36 +93,28 @@ int			soft_Init(RenderStructInit *pInit);						// 0x10004580
 //
 // .data: the device list head (0x100370e0).
 //
-// .bss 0x1003b970 .. 0x1003b9f3: the same layout as d3d.ren. icl puts
+// .bss 0x1003b970 .. 0x1003b9af: the same layout as d3d.ren. icl puts
 // .bss in the reverse order of definition, so the globals are here from
 // the high address to the low address. soft_Init sets the "Set" flags to
 // 0. soft.ren does not use the d3d.ren globals that have "(d3d.ren)".
 
 DECLARE_DLINK(g_Devices);								// 0x100370e0 (.data)
 
-DWORD					g_bWarbleScaleSet;				// 0x1003b9f0
-float					g_LastWarbleScale;				// 0x1003b9ec (d3d.ren)
-DWORD					g_bGammaSet;					// 0x1003b9e8
-float					g_LastGamma;					// 0x1003b9e4 (d3d.ren)
-DWORD					g_bFogSet;						// 0x1003b9e0
-long					g_LastFogEnable;				// 0x1003b9dc (d3d.ren)
-long					g_LastFogB;						// 0x1003b9d8 (d3d.ren)
-long					g_LastFogG;						// 0x1003b9d4 (d3d.ren)
-long					g_LastFogR;						// 0x1003b9d0 (d3d.ren)
-float					g_LastFogNearZ;					// 0x1003b9cc (d3d.ren)
-float					g_LastFogFarZ;					// 0x1003b9c8 (d3d.ren)
-DWORD					g_bMipmapBiasSet;				// 0x1003b9c4
-float					g_LastMipmapBias;				// 0x1003b9c0 (d3d.ren)
-DWORD					g_bDitherSet;					// 0x1003b9bc
-long					g_LastDither;					// 0x1003b9b8 (d3d.ren)
-DWORD					g_bBilinearSet;					// 0x1003b9b4
-long					g_LastBilinear;					// 0x1003b9b0 (d3d.ren)
+// The render state flags (0x1003b9b0 .. 0x1003b9f3) are in
+// common_stuff.cpp: the .bss of that object starts at 0x1003b9b0.
+extern DWORD			g_bWarbleScaleSet;				// 0x1003b9f0 (common_stuff.cpp)
+extern DWORD			g_bGammaSet;					// 0x1003b9e8 (common_stuff.cpp)
+extern DWORD			g_bFogSet;						// 0x1003b9e0 (common_stuff.cpp)
+extern DWORD			g_bMipmapBiasSet;				// 0x1003b9c4 (common_stuff.cpp)
+extern DWORD			g_bDitherSet;					// 0x1003b9bc (common_stuff.cpp)
+extern DWORD			g_bBilinearSet;					// 0x1003b9b4 (common_stuff.cpp)
+
 DWORD					g_Unused3b9ac;					// 0x1003b9ac (no code uses it)
 LPDIRECTDRAW4			g_pDirectDraw;					// 0x1003b9a8
 LPDIRECTDRAWSURFACE4	g_pWindowPrimary;				// 0x1003b9a4 (the primary surface in a window)
 LPDIRECTDRAWSURFACE4	g_pFrontBuffer;					// 0x1003b9a0
 LPDIRECTDRAWSURFACE4	g_pBackBuffer;					// 0x1003b99c
-LPDIRECTDRAWSURFACE4	g_pZBuffer;						// 0x1003b998 (d3d.ren)
+LPDIRECTDRAWSURFACE4	g_pZBufferSurface;				// 0x1003b998 (d3d.ren g_pZBuffer; no code of soft.ren uses it)
 LPDIRECTDRAWCOLORCONTROL	g_pColorControl;			// 0x1003b994 (d3d.ren)
 StructBank				g_ObjectLinkBank;				// 0x1003b978
 RMode					*g_pModeList;					// 0x1003b974
@@ -389,7 +381,7 @@ extern "C" void RenderDLLSetup(RenderStruct *pStruct)
 	pStruct->BindTexture = soft_BindTexture;
 	pStruct->UnbindTexture = soft_UnbindTexture;
 	pStruct->SetMasterTexture = (int (*)(void*))wt_ReturnTrue;
-	pStruct->CreateContext = soft_CreateContext;
+	pStruct->CreateContext = (void* (*)(void*))soft_CreateContext;
 	pStruct->DeleteContext = soft_DeleteContext;
 	pStruct->Clear = soft_Clear;
 	pStruct->Start3D = soft_Start3D;
@@ -415,7 +407,7 @@ extern "C" void RenderDLLSetup(RenderStruct *pStruct)
 	pStruct->UnlockScreen = soft_UnlockScreen;
 	pStruct->MakeScreenShot = soft_MakeScreenShot;
 	pStruct->ReleaseTexture = soft_ReleaseTexture;
-	pStruct->Unknown58 = (void (*)())Unknown58;
+	pStruct->SetSkyTextures = (void (*)())soft_SetSkyTextures;
 	pStruct->ReadConsoleVariables = ReadConsoleVariables;
 	pStruct->BlitToScreen = soft_BlitToScreen;
 }

@@ -12,17 +12,17 @@
 // COMDAT member 0x10005e50 is first: icl puts the COMDAT members first
 // with /Qip (SPLIT.md, rule 8). soft.ren has no FreeSkyPortals.
 //
-// FLAGS: none (the global /GX /O2 /Qrcd). Without /Qip the constructor
-// (not inline, out of the class) is at the end of our object, not
-// first, so the image order is not that of retail. With /Qip the
-// constructor is first, but icl puts the clippers out of line. Thus the
-// flag is not known.
+// FLAGS: /Qip. With /Qip the constructor is first (as in retail), and
+// the .data has no record of the dynamic initializer (___link) that the
+// objects without /Qip get: retail has no such record at 0x10037900.
+// With /Qip icl also makes out-of-line copies of the clippers, but the
+// linker keeps only ClipFar (the one that is called).
 //
 // Related source: d3d.ren drawsky.cpp; d3d.ren drawmodel_tri.cpp (the
 // clippers); PH d3d_drawsky.cpp
 //
 // Functions (retail address, size, name):
-//   0x10005e50    16  ClipVertArray::ClipVertArray (COMDAT)
+//   0x10005e50    16  CFixedArray<ClipVert, N>::CFixedArray (COMDAT; ICF)
 //   0x10005e60   112  soft_AddSkyPortal
 //   0x10005ed0  5104  soft_GetSkyPortalBox (the six clippers are inline)
 //   0x100072c0   464  soft_DrawSky
@@ -33,6 +33,7 @@
 
 #include <windows.h>
 #include "../../Shogo/AppHeaders/basetypes_de.h"
+#include "fixedarray.h"
 
 
 // Defined in other files (to headers at integration)
@@ -153,15 +154,7 @@ inline void sb_Free(StructBank *pBank, void *pObj)
 }
 
 // common_draw.cpp
-extern ClipVert		*g_pClipScratch;		// 0x1003b3f8
-extern ViewParams	g_ViewParams;			// 0x1003b3fc
-extern DWORD		g_nSkyPortals;			// 0x1003b890
-extern DWORD		g_nClipTests;			// 0x1003b898
-extern SceneDesc	*g_pSceneDesc;			// 0x1003b908
-extern StructBank	g_WorldBank12;			// 0x1003b914 (12-byte structures: the sky portals)
-int		soft_InitViewParams(ViewParams *pParams, ViewBox *pBox,
-			float xFov, float yFov, float nearZ, float farZ,
-			DVector *pPos, DRotation *pRot, DVector *pScale);	// 0x10002340
+#include "common_draw.h"
 
 // common_stuff.cpp
 extern float	g_CV_SkyScale;				// 0x10037100
@@ -403,15 +396,6 @@ inline BOOL ClipPoly(DWORD nClipFlags, ClipVert **ppVerts, int *pnVerts)
 }
 
 
-// A fixed buffer of clip vertices.
-class ClipVertArray
-{
-public:
-
-			ClipVertArray(int nVerts);
-
-	ClipVert	m_Verts[MAX_SKYPORTAL_VERTS];
-};
 
 
 // Globals...
@@ -431,15 +415,21 @@ float			g_SkyPortalMaxY;				// 0x1003bc00
 // Functions...
 
 // ----------------------------------------------------------------------- //
-//	ROUTINE:	ClipVertArray::ClipVertArray   [0x10005e50]
+//	ROUTINE:	CFixedArray<ClipVert, N>::CFixedArray   [0x10005e50] (COMDAT)
 //
-//	The callers are in drawsky.cpp, soft_frame.cpp, drawmodel.cpp,
-//	drawpolygrid.cpp, drawsprite.cpp and drawworldmodel.cpp.
+//	PURPOSE:	Does nothing (fixedarray.h). The instances of the other
+//				files with ClipVert are here (they have /Qip): the linker
+//				folds all of them into this one. The order of the
+//				instances is the order of their use.
 // ----------------------------------------------------------------------- //
 
-ClipVertArray::ClipVertArray(int nVerts)
-{
-}
+FIXEDARRAY_DEFINE_CTOR()
+
+template class CFixedArray<ClipVert, MAX_SKYPORTAL_VERTS>;	// this file
+template class CFixedArray<ClipVert, 3>;					// drawpolygrid.cpp
+template class CFixedArray<ClipVert, 4>;					// drawsprite.cpp
+template class CFixedArray<ClipVert, 300>;					// drawsprite.cpp
+template class CFixedArray<ClipVert, 30>;					// drawworldmodel.cpp
 
 
 // ----------------------------------------------------------------------- //
@@ -477,7 +467,7 @@ void soft_AddSkyPortal(WorldPoly *pPoly)
 
 BOOL soft_GetSkyPortalBox()
 {
-	ClipVertArray verts(MAX_SKYPORTAL_VERTS);
+	CFixedArray<ClipVert, MAX_SKYPORTAL_VERTS> verts(MAX_SKYPORTAL_VERTS);
 	ClipVert *pVerts, *pVert, *pEnd;
 	int nVerts, i;
 	DLink *pCur;
@@ -493,11 +483,11 @@ BOOL soft_GetSkyPortalBox()
 
 		for(i=0; i < pPoly->m_nVertices; i++)
 		{
-			MatVMul_H(&verts.m_Verts[i].m_vPos, &g_ViewParams.m_mWorldToCamera, pPoly->m_Vertices[i].m_pVert);
+			MatVMul_H(&verts.m_Array[i].m_vPos, &g_ViewParams.m_mWorldToCamera, pPoly->m_Vertices[i].m_pVert);
 		}
 
 		nVerts = pPoly->m_nVertices;
-		pVerts = verts.m_Verts;
+		pVerts = verts.m_Array;
 		if(ClipPoly(CPLANE_ALL, &pVerts, &nVerts))
 		{
 			pEnd = &pVerts[nVerts];

@@ -95,43 +95,25 @@ struct ObjectHandler
 	void		(*m_ProcessObjectFn)(LTObject *pObject);
 };
 
-// The first function of the RenderStruct gives the object of an attachment.
-typedef LTObject* (*ProcessAttachmentFn)(LTObject *pObject, Attachment *pAttachment);
 
 struct SceneDesc;
 
 extern ObjectHandler	g_ObjectHandlers[];			// 0x100379e0 (drawobjects.cpp)
-extern WORD				g_CurObjectFrameCode;		// 0x1003b8f8 (common_draw.cpp)
+#include "common_draw.h"
 extern FindObjInfo		*g_pFindInfo;				// 0x10060f94 (worldtree.cpp)
 
-extern StructBank		g_WorldBank12;				// 0x1003b914 (common_draw.cpp)
-extern StructBank		g_Bank1005be98;				// 0x1005be98 (tagnodes.cpp)
-extern StructBank		g_Bank1005be7c;				// 0x1005be7c (tagnodes.cpp)
+extern StructBank		g_EdgeBank;				// 0x1005be98 (soft_frame.cpp)
+extern StructBank		g_SurfBank;				// 0x1005be7c (soft_frame.cpp)
 
 // The frame buffers.
-extern void				*g_pZBufferMem;				// 0x10040040 (soft_context.cpp)
-extern DWORD			g_ZBufferBytePitch;			// 0x10040044 (soft_context.cpp)
-extern DWORD			*g_pZBuffer;				// 0x1005bdfc (soft_context.cpp)
-extern int				g_ZPitch;					// 0x1005be00 (soft_context.cpp, in DWORDs)
-extern DWORD			g_ZBytePitch;				// 0x1005be04 (soft_context.cpp)
-extern long				g_BufWidthFixed;			// 0x1005be08 (soft_context.cpp, 16.16)
-extern int				g_BufWidth;					// 0x1005be0c (soft_context.cpp)
-extern int				g_BufHeight;				// 0x1005be10 (soft_context.cpp)
-extern WORD				*g_pScreen;					// 0x1005be14 (soft_context.cpp)
-extern int				g_ScreenPitch;				// 0x1005be18 (soft_context.cpp, in WORDs)
-extern int				g_ScreenBytePitch;			// 0x1005be1c (soft_context.cpp)
+#include "soft_context.h"
 
 // The lookup tables of the rasterizer.
-extern float			g_InvZTable[0x2000];		// 0x10047dd0: 65535 / i
-extern float			g_InvTable[0x2000];			// 0x1004fdd4: 1 / i
-extern DWORD			g_TexWidthShift[];			// 0x10057dd8: byte (1 << i) is i
 
 struct BlitRequest;
 
 void	soft_BlitNormal(BlitRequest *pRequest);		// 0x10005210 (soft_surface.cpp)
 void	soft_TermDirectDraw();						// 0x10004000 (common_init.cpp)
-int		soft_InitFrame(SceneDesc *pDesc, void *pClipScratch);	// 0x10001a40 (common_draw.cpp)
-void	soft_InitWorldBanks();						// 0x100019c0 (common_draw.cpp)
 void	soft_InitObjectModules();					// 0x10019a40 (drawobjects.cpp)
 void	soft_DoNothing();							// 0x10027c00 (worldtree.cpp)
 void	soft_DrawFrame();							// 0x10015ac0 (soft_frame.cpp)
@@ -240,8 +222,8 @@ BOOL soft_InitDevice(D3DDeviceInfo *pDevice, RenderStructInit *pInit)
 		g_InvZTable[i] = 65535.0f / i;
 
 	sb_Init(&g_WorldBank12, 12, 500);
-	sb_Init(&g_Bank1005be98, 0x44, 500);
-	sb_Init(&g_Bank1005be7c, 0x48, 300);
+	sb_Init(&g_EdgeBank, 0x44, 500);
+	sb_Init(&g_SurfBank, 0x48, 300);
 
 	g_pDirectDraw = NULL;
 	if(DirectDrawCreate(pDevice->m_pDriverGUID, &pDD, NULL) != DD_OK)
@@ -376,7 +358,7 @@ void soft_ProcessObjectCB(LTObject *pObject, void *pUser)
 
 			for(pAttachment=pObject->m_Attachments; pAttachment; pAttachment=pAttachment->m_pNext)
 			{
-				pAttached = ((ProcessAttachmentFn)g_pStruct->GetSharedTexture)(pObject, pAttachment);
+				pAttached = (LTObject*)g_pStruct->ProcessAttachment(pObject, pAttachment);
 				if(pAttached && (pAttached->m_Flags & FLAG_VISIBLE) &&
 					pAttached->m_FrameCode != g_CurObjectFrameCode)
 				{
