@@ -21,12 +21,63 @@ fi
 export WINEDEBUG=-all
 export WINEDLLOVERRIDES="mscoree,mshtml="
 
+# The variant macros ext/tools/releasesrc.py resolves, the directories the
+# project files put their outputs in (each a build output, never a source),
+# and the outputs they put elsewhere: the game DLLs in src/Shogo/Shogo/
+# with the files the link writes beside them.
+export RELEASESRC_VARIANTS="SHOGOSRC_MODERN SHOGOSRC_DEBUG"
+export RELEASESRC_OUTPUT_DIRS="release debug"
+export RELEASESRC_GENERATED='^Shogo/Shogo/[^/]+$'
+
 # Extra flags for every compile, link and resource compile, for the debug
-# and modern builds. Empty otherwise -- and the legacy build's command
-# lines are then exactly what the project files say.
+# and modern builds (build/variant.sh sets them). Empty otherwise -- and
+# the legacy build's command lines are then exactly what the project files
+# say.
 export SHOGOSRC_CFLAGS="${SHOGOSRC_CFLAGS:-}"
 export SHOGOSRC_LDFLAGS="${SHOGOSRC_LDFLAGS:-}"
 export SHOGOSRC_RCFLAGS="${SHOGOSRC_RCFLAGS:-}"
+# They are allowed only in the trees build/variant.sh makes (out/build-*/):
+# anywhere else they would put SHOGOSRC_DEBUG or SHOGOSRC_MODERN code into
+# the binaries `make progress` scores, which must be the legacy build.
+if [ -n "$SHOGOSRC_CFLAGS$SHOGOSRC_LDFLAGS$SHOGOSRC_RCFLAGS" ]; then
+    case "$REPO" in
+        */out/build-*) ;;
+        *) echo "error: SHOGOSRC_CFLAGS / LDFLAGS / RCFLAGS are set, but this is not a" >&2
+           echo "       build/variant.sh tree ($REPO). Unset them; use make debug/modern." >&2
+           return 1 2>/dev/null || exit 1 ;;
+    esac
+fi
+
+# The legacy build compiles src/ WITHOUT its SHOGOSRC_MODERN /
+# SHOGOSRC_DEBUG blocks, not merely with them switched off: a block the
+# compiler skips still moves the lines below it, and the compiler lets the
+# layout of a file decide where some out-of-line inline functions go
+# (ext/tools/releasesrc.py; nolfsrc's lesson).
+# build/compile.sh calls this first, with its own arguments. In a checkout
+# it brings out/release-tree/ up to date -- src/ with those blocks resolved
+# as the legacy build sees them, the same build/ and ext/tools/, this
+# checkout's build outputs -- runs the script there, copies the build
+# outputs back into this checkout's src/ (where `make progress` reads them)
+# and exits with the script's status. In a build/variant.sh tree
+# (out/build-*/, which must see the blocks), or in the release tree, it
+# does nothing.
+shogosrc_release_tree() {
+    [ -n "${SHOGOSRC_IN_RELEASE_TREE:-}" ] && return 0
+    case "$REPO" in */out/build-*) return 0 ;; esac
+    local tree="$REPO/out/release-tree" script rc=0
+    script="$(basename "${BASH_SOURCE[1]}")"
+    mkdir -p "$tree"
+    python3 "$REPO/ext/tools/releasesrc.py" sync "$REPO/src" "$tree/src" || exit 1
+    python3 "$REPO/ext/tools/releasesrc.py" outputs "$REPO/src" "$tree/src" || exit 1
+    rm -rf "$tree/build" "$tree/ext/tools"
+    mkdir -p "$tree/ext"
+    tar -C "$REPO" -cf - --exclude='__pycache__' --exclude=.git build ext/tools | tar -C "$tree" -xf -
+    [ -L "$tree/progress" ] || ln -s ../../progress "$tree/progress"
+    [ -L "$tree/ext/toolchains" ] || ln -s ../../../ext/toolchains "$tree/ext/toolchains"
+    ( cd "$tree" && SHOGOSRC_IN_RELEASE_TREE=1 bash "build/$script" "$@" ) || rc=$?
+    python3 "$REPO/ext/tools/releasesrc.py" outputs "$tree/src" "$REPO/src" || exit 1
+    exit $rc
+}
 
 # Compile and link through build/build.mk, in this tree: every listed
 # target, SHOGOSRC_JOBS at a time (default: one per CPU), each job's output
