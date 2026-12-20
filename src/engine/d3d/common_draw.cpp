@@ -715,8 +715,6 @@ void d3d_SetupProjectionTerms(ViewParams *pParams)
 
 // ----------------------------------------------------------------------- //
 //	ROUTINE:	d3d_FreeWorldBankList   [0x1000d130]
-//
-//	NEAR:		Same size and instructions; the register use is different.
 // ----------------------------------------------------------------------- //
 
 struct BankUser
@@ -738,7 +736,7 @@ struct BankLink
 
 void d3d_FreeWorldBankList()
 {
-	BankUser *pUser;
+	BankUser *pUser, *pNextUser;
 	BankLink *pLink, *pNextLink;
 
 	g_nLitPolies = 0;
@@ -756,8 +754,9 @@ void d3d_FreeWorldBankList()
 		}
 
 		pUser->m_pObj->m_pLinks = NULL;
+		pNextUser = pUser->m_pNext;
 		sb_Free(&g_LitPolyBank, pUser);
-		pUser = pUser->m_pNext;
+		pUser = pNextUser;
 	}
 }
 
