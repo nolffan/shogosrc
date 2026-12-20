@@ -256,9 +256,19 @@ Compilers (Rich headers): `Client.exe` and `server.dll` have the game
 DLLs' mix (C objects of cl 8168, C++ objects with no `@comp.id`).
 `soft.ren`, `d3d.ren`, `SoftSnd.dll`, `cdaudio.dll`, `ima.dll` and
 `Launch.dll` have no `@comp.id` objects. The renderers have `.data1` and
-`CONST` sections (Intel C/C++ or MASM). Two surveys find the compilers
-and the source modules (`out/engine/survey-*/REPORT.md`) before the
-work is divided.
+`CONST` sections (Intel C/C++ or MASM). The surveys are in
+`docs/surveys/`; the compilers are in `progress/COMPILERS.md`.
+
+The layout of `src/engine/`:
+
+| Directory | Binary | Status |
+|---|---|---|
+| `launch/` | `Launch.dll` | all code bytes the same as retail |
+| `softsnd/`, `cdaudio/`, `ima/` | the sound DLLs | being written |
+| `d3d/` | `d3d.ren` (Intel C 2.4) | 36 files in link order; four ranges being written (`d3d/SPLIT.md`) |
+| `soft/` | `soft.ren` (Intel C 3.0) | not started; it shares code with `d3d.ren` |
+| `shared/`, `client/`, `server/`, `inc/` | `Client.exe`, `server.dll` | all files in link order, both link; 11 packages (`SPLIT.md`), three being written |
+| `lib/` | StdLith, RezMgr, Lith | every function the same as retail |
 
 ### 6. launcher
 
@@ -281,8 +291,18 @@ bytes as the server's. This proves the compiler.
 - A static initialiser (`_$E`) is where the file defines its globals,
   usually at the top: the groups at 0x4013b0 and 0x404a10 start
   `dlgcustom.cpp` and `launcher.cpp`.
-- Until the last stand-in is gone, `progress/data-known.txt` accepts
-  all text differences of `Shogo.exe`.
+- Monolith's libraries are projects of their own in `src/lithshared/`
+  (`RegMgr`, `RegMgr32`, `DibMgr`, `MusicMgr`). `RegMgr32` is VC 4.2
+  code (progress/COMPILERS.md).
+- Status: 125 of 137 application functions are the same at the retail
+  address; the other 12 are the same code at other addresses. The
+  library range is 48 of 49 functions (one `lea` in `CDib::InitBmp`).
+  The images are not yet the same. Open: the MFC copies that our linker
+  keeps (link 7303 for 7287), six funclets with other stack slots, the
+  import thunk order inside each DLL, the string order in
+  `cdcheck.obj`, and four resources from `rsrc2rc.py`.
+- Until the images are the same, `progress/data-known.txt` accepts all
+  text differences of `Shogo.exe`.
 
 ### 7. boot
 
