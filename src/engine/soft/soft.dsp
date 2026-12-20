@@ -50,7 +50,7 @@ RSC=rc.exe
 # PROP Ignore_Export_Lib 0
 # PROP Target_Dir ""
 # ADD BASE CPP /nologo /MD /W3 /GX /O2 /D "WIN32" /D "NDEBUG" /D "_WINDOWS" /D "_AFXDLL" /Yu"stdafx.h" /FD /c
-# ADD CPP /nologo /MT /W3 /O2 /D "WIN32" /D "NDEBUG" /D "_WINDOWS" /c
+# ADD CPP /nologo /MT /W3 /GX /O2 /Qrcd /D "WIN32" /D "NDEBUG" /D "_WINDOWS" /c
 # ADD BASE MTL /nologo /D "NDEBUG" /mktyplib203 /o NUL /win32
 # ADD MTL /nologo /D "NDEBUG" /mktyplib203 /o NUL /win32
 # ADD BASE RSC /l 0x409 /d "NDEBUG" /d "_AFXDLL"
@@ -60,7 +60,7 @@ BSC32=bscmake.exe
 # ADD BSC32 /nologo
 LINK32=link.exe
 # ADD BASE LINK32 /nologo /subsystem:windows /machine:I386
-# ADD LINK32 ddraw.lib StdLith.lib /nologo /subsystem:windows /dll /machine:I386 /out:"Release/soft.ren" /libpath:"..\..\lithshared\StdLith\Release"
+# ADD LINK32 ddraw.lib dxguid.lib kernel32.lib user32.lib StdLith.lib /nologo /subsystem:windows /dll /machine:I386 /out:"Release/soft.ren" /libpath:"..\..\lithshared\StdLith\Release"
 
 !ELSEIF  "$(CFG)" == "soft - Win32 Debug"
 
@@ -100,10 +100,12 @@ LINK32=link.exe
 # Begin Source File
 
 SOURCE=.\common_draw.cpp
+# ADD CPP /Qip
 # End Source File
 # Begin Source File
 
 SOURCE=.\common_init.cpp
+# ADD CPP /Qip
 # End Source File
 # Begin Source File
 
@@ -120,6 +122,7 @@ SOURCE=.\counter.cpp
 # Begin Source File
 
 SOURCE=.\soft_surface.cpp
+# ADD CPP /Qip
 # End Source File
 # Begin Source File
 
@@ -132,22 +135,56 @@ SOURCE=.\drawsky.cpp
 # Begin Source File
 
 SOURCE=.\gdenum.cpp
+# ADD CPP /Qip
 # End Source File
 # Begin Source File
 
-SOURCE=.\rast_spans1.cpp
+SOURCE=.\rast_gradients.cpp
+# ADD CPP /Qip
+# End Source File
+# Begin Source File
+
+SOURCE=.\rast_affgrad.cpp
+# ADD CPP /Qip
+# End Source File
+# Begin Source File
+
+SOURCE=.\rast_perspgrad.cpp
+# ADD CPP /Qip
+# End Source File
+# Begin Source File
+
+SOURCE=.\intersect_line.cpp
+# ADD CPP /Qip
 # End Source File
 # Begin Source File
 
 SOURCE=.\modelanim.cpp
+# ADD CPP /Qip
 # End Source File
 # Begin Source File
 
-SOURCE=.\rast_spans2.cpp
+SOURCE=.\soft_transform.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=.\rast_edge.cpp
+# ADD CPP /Qip
+# End Source File
+# Begin Source File
+
+SOURCE=.\rast_affedge.cpp
+# ADD CPP /Qip
+# End Source File
+# Begin Source File
+
+SOURCE=.\rast_perspedge.cpp
+# ADD CPP /Qip
 # End Source File
 # Begin Source File
 
 SOURCE=.\rast_draw.cpp
+# ADD CPP /Qip
 # End Source File
 # Begin Source File
 

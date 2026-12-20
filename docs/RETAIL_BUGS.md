@@ -343,6 +343,8 @@ Fixed in the modern build: not yet (package 9).
 `d3d.ren` 0x1000daf0 (`d3d_InitViewParams`, `src/engine/d3d/common_draw.cpp`).
 The projection uses `g_ViewParams.m_FarZ`, the value of the last frame, not the far Z of the `pParams` argument.
 
+The software renderer has the same bug (`soft_InitViewParams`, `src/engine/soft/common_draw.cpp`).
+
 Fixed in the modern build: not yet (package 9).
 
 ### Direct3D: the particle shadow pass draws nothing
@@ -384,6 +386,8 @@ Fixed in the modern build: not yet (package 9).
 
 `d3d.ren` 0x1000fd10 (`d3d_Init`, `src/engine/d3d/common_init.cpp`).
 `rect.top` is calculated from the width of the desktop, not from its height.
+
+The software renderer has the same bug (`soft_Init`, `soft.ren` 0x10004580).
 
 Fixed in the modern build: not yet (package 9).
 
@@ -812,6 +816,18 @@ always uses the view position's x as the plane distance, and the
 fallback path of `DrawSkyObjects` draws nothing. Rotatable sprites
 ignore scaleX and scaleY. `g_bChromakeySprites` is written but never
 read.
+
+Fixed in the modern build: not yet (package 9).
+
+### Software renderer: small errors in the rasterizer and the setup
+
+`soft.ren` (`src/engine/soft/`). The remainder loop of the perspective
+span compares and stores `(z >> 16) & 0xffff` in the z-buffer, where
+the main loop uses the full 16.16 z; nothing calls `DrawPerspTriangle`,
+so this has no effect. The out-of-memory message names
+"d3drender.dll". `soft_EnumDDrawCallback` copies 100 characters with
+`strncpy` into a 100-byte name, so there can be no terminating zero.
+`soft_InitFrame` resets the node frame codes twice (as `d3d.ren` does).
 
 Fixed in the modern build: not yet (package 9).
 

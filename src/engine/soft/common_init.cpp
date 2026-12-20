@@ -14,18 +14,18 @@
 //
 // Related source: d3d.ren common_init.cpp; PH common_init.cpp
 //
-// Functions (retail address, size, probable name; "*" = written):
-// * 0x10003ee0    80  FreeDeviceList
-// * 0x10003f30    64  IsNullRender
-// * 0x10003f70   144  GetHook (RenderStruct 0x98)
-//   0x10004000   272  TermDirectDraw (the csv row 0x100040c7 is inside it)
-//   0x10004110    80  Term (RenderStruct 0x54)
-//   0x10004160   224  GetSurfaceFormat (register entry 0x10004168)
-//   0x10004240   176  EnumModesCallback (callback)
+// Functions (retail address, size, name):
+//   0x10003ee0    80  soft_FreeDeviceList
+//   0x10003f30    64  soft_IsNullRender
+//   0x10003f70   144  soft_GetHook (RenderStruct 0x98)
+//   0x10004000   272  soft_TermDirectDraw (the csv row 0x100040c7 is inside it)
+//   0x10004110    80  soft_Term (RenderStruct 0x54)
+//   0x10004160   224  soft_GetSurfaceFormat (register entry 0x10004168)
+//   0x10004240   176  soft_EnumModesCallback (callback)
 //   0x100042f0   288  GetSupportedModes (export)
-// * 0x10004410    48  FreeModeList (export)
-// * 0x10004440   320  RenderDLLSetup (export)
-//   0x10004580  1472  Init (RenderStruct 0x50)
+//   0x10004410    48  FreeModeList (export)
+//   0x10004440   320  RenderDLLSetup (export)
+//   0x10004580  1472  soft_Init (RenderStruct 0x50)
 
 
 // Includes...
@@ -34,14 +34,19 @@
 #include <string.h>
 #include "common_stuff.h"
 
+#define ASSERT(x)		// struct_bank.h needs it.
+#include "../lib/StdLith/struct_bank.h"
+
 
 // Defined in other files (to headers at integration)
 //
 // The functions that RenderDLLSetup gives to the engine. The files that
 // own them have link stubs (not retail code) until they are written.
 
-void		soft_Term();											// 0x10004110 (this file, not written)
-int			soft_Init(RenderStructInit *pInit);						// 0x10004580 (this file, not written)
+void		soft_TermD3D();											// 0x100141d0 (soft_context.cpp) (?)
+void		soft_TermSubsystems();									// 0x10014210 (soft_context.cpp) (?)
+BOOL		soft_InitDevice(D3DDeviceInfo *pDevice, RenderStructInit *pInit);	// 0x100240d0 (soft_display.cpp) (?)
+void		soft_InitSubsystems();									// 0x100240b0 (soft_display.cpp) (?)
 void		Unknown58(struct SoftUnknown58 *pData);				// 0x10014350 (soft_context.cpp)
 void		soft_BindTexture(void *pTexture);						// 0x10024fd0 (soft_texture.cpp)
 void		soft_UnbindTexture(void *pTexture);						// 0x10025620 (soft_texture.cpp)
@@ -72,15 +77,56 @@ void		soft_BlitToScreen(void *pParams);						// 0x10005330 (soft_surface.cpp)
 void		soft_MakeScreenShot(char *pFilename);					// 0x10005380 (soft_surface.cpp)
 
 
+// Prototypes...
+
+int			soft_Init(RenderStructInit *pInit);						// 0x10004580
+
+
+// Defines...
+
+#define RENDER_OK			0
+#define RENDER_ERROR		1
+#define RENDER_NODEVICES	10		// soft_EnumDevices found no device.
+
+
 // Globals...
 //
-// The other globals of this file (.bss 0x1003b978 .. 0x1003bb5f, shared
-// with soft_display.cpp (?)) are not written yet.
+// .data: the device list head (0x100370e0).
+//
+// .bss 0x1003b970 .. 0x1003b9f3: the same layout as d3d.ren. icl puts
+// .bss in the reverse order of definition, so the globals are here from
+// the high address to the low address. soft_Init sets the "Set" flags to
+// 0. soft.ren does not use the d3d.ren globals that have "(d3d.ren)".
 
 DECLARE_DLINK(g_Devices);								// 0x100370e0 (.data)
 
-LPDIRECTDRAW4			g_pDirectDraw;					// 0x1003b99c (?)
-LPDIRECTDRAWSURFACE4	g_pBackBuffer;					// 0x1003b9a8 (?)
+DWORD					g_bWarbleScaleSet;				// 0x1003b9f0
+float					g_LastWarbleScale;				// 0x1003b9ec (d3d.ren)
+DWORD					g_bGammaSet;					// 0x1003b9e8
+float					g_LastGamma;					// 0x1003b9e4 (d3d.ren)
+DWORD					g_bFogSet;						// 0x1003b9e0
+long					g_LastFogEnable;				// 0x1003b9dc (d3d.ren)
+long					g_LastFogB;						// 0x1003b9d8 (d3d.ren)
+long					g_LastFogG;						// 0x1003b9d4 (d3d.ren)
+long					g_LastFogR;						// 0x1003b9d0 (d3d.ren)
+float					g_LastFogNearZ;					// 0x1003b9cc (d3d.ren)
+float					g_LastFogFarZ;					// 0x1003b9c8 (d3d.ren)
+DWORD					g_bMipmapBiasSet;				// 0x1003b9c4
+float					g_LastMipmapBias;				// 0x1003b9c0 (d3d.ren)
+DWORD					g_bDitherSet;					// 0x1003b9bc
+long					g_LastDither;					// 0x1003b9b8 (d3d.ren)
+DWORD					g_bBilinearSet;					// 0x1003b9b4
+long					g_LastBilinear;					// 0x1003b9b0 (d3d.ren)
+DWORD					g_Unused3b9ac;					// 0x1003b9ac (no code uses it)
+LPDIRECTDRAW4			g_pDirectDraw;					// 0x1003b9a8
+LPDIRECTDRAWSURFACE4	g_pWindowPrimary;				// 0x1003b9a4 (the primary surface in a window)
+LPDIRECTDRAWSURFACE4	g_pFrontBuffer;					// 0x1003b9a0
+LPDIRECTDRAWSURFACE4	g_pBackBuffer;					// 0x1003b99c
+LPDIRECTDRAWSURFACE4	g_pZBuffer;						// 0x1003b998 (d3d.ren)
+LPDIRECTDRAWCOLORCONTROL	g_pColorControl;			// 0x1003b994 (d3d.ren)
+StructBank				g_ObjectLinkBank;				// 0x1003b978
+RMode					*g_pModeList;					// 0x1003b974
+D3DDeviceInfo			*g_pEnumDevice;					// 0x1003b970
 
 
 // Functions...
@@ -137,14 +183,176 @@ void* soft_GetHook(char *pHook)
 
 
 // ----------------------------------------------------------------------- //
+//	ROUTINE:	soft_TermDirectDraw   [0x10004000]
+//
+//	PURPOSE:	Releases the surfaces and DirectDraw.
+// ----------------------------------------------------------------------- //
+
+void soft_TermDirectDraw()
+{
+	ShowCursor(TRUE);
+	soft_TermD3D();
+
+	if(g_pModelLightTable)
+	{
+		dfree(g_pModelLightTable);
+		g_pModelLightTable = NULL;
+	}
+
+	g_pModelLightTableTexture = NULL;
+
+	if(g_pWindowPrimary)
+	{
+		// In a window, the back buffer is the front buffer.
+		g_pWindowPrimary->Release();
+		g_pWindowPrimary = NULL;
+
+		if(g_pFrontBuffer)
+		{
+			g_pFrontBuffer->Release();
+			g_pFrontBuffer = NULL;
+		}
+
+		g_pBackBuffer = NULL;
+	}
+	else
+	{
+		if(g_pFrontBuffer)
+		{
+			g_pFrontBuffer->Release();
+			g_pFrontBuffer = NULL;
+		}
+
+		// The back buffer is attached to the front buffer.
+		if(g_pBackBuffer)
+			g_pBackBuffer = NULL;
+	}
+
+	if(g_pDirectDraw)
+	{
+		g_pDirectDraw->RestoreDisplayMode();
+		g_pDirectDraw->SetCooperativeLevel(NULL, DDSCL_NORMAL);
+		g_pDirectDraw->Release();
+		g_pDirectDraw = NULL;
+	}
+
+	sb_Term(&g_ObjectLinkBank);
+}
+
+
+// ----------------------------------------------------------------------- //
+//	ROUTINE:	soft_Term   [0x10004110] (RenderStruct 0x54)
+// ----------------------------------------------------------------------- //
+
+void soft_Term()
+{
+	soft_FreeDeviceList();
+	soft_TermSubsystems();
+	soft_TermDirectDraw();
+}
+
+
+// ----------------------------------------------------------------------- //
+//	ROUTINE:	soft_GetSurfaceFormat   [0x10004160]
+//
+//	PURPOSE:	Finds the 16-bit format of a surface: 1 for 5-5-5, 0 for
+//				5-6-5. Returns FALSE for other formats.
+// ----------------------------------------------------------------------- //
+
+BOOL soft_GetSurfaceFormat(LPDIRECTDRAWSURFACE4 pSurface, DWORD *pFormat)
+{
+	DDPIXELFORMAT pf;
+	unsigned short rBits, gBits, bBits;
+
+	memset(&pf, 0, sizeof(pf));
+	pf.dwSize = sizeof(pf);
+	pSurface->GetPixelFormat(&pf);
+
+	rBits = (unsigned short)CountBits(pf.dwRBitMask);
+	gBits = (unsigned short)CountBits(pf.dwGBitMask);
+	bBits = (unsigned short)CountBits(pf.dwBBitMask);
+
+	if(rBits == 5 && gBits == 5 && bBits == 5)
+	{
+		*pFormat = 1;
+		return(TRUE);
+	}
+	else if(rBits == 5 && gBits == 6 && bBits == 5)
+	{
+		*pFormat = 0;
+		return(TRUE);
+	}
+
+	return(FALSE);
+}
+
+
+// ----------------------------------------------------------------------- //
+//	ROUTINE:	soft_EnumModesCallback   [0x10004240]
+//
+//	PURPOSE:	Adds a 16-bit display mode of g_pEnumDevice to the mode
+//				list. The modes are not hardware modes.
+// ----------------------------------------------------------------------- //
+
+static HRESULT WINAPI soft_EnumModesCallback(LPDDSURFACEDESC2 pDesc, LPVOID pUser)
+{
+	RMode *pMode;
+
+	if(pDesc->ddpfPixelFormat.dwRGBBitCount == 16)
+	{
+		pMode = (RMode*)malloc(sizeof(RMode));
+		if(pMode)
+		{
+			pMode->m_bHardware = FALSE;
+			strncpy(pMode->m_InternalName, g_pEnumDevice->m_Name, sizeof(pMode->m_InternalName)-1);
+			strncpy(pMode->m_Description, g_pEnumDevice->m_Desc, sizeof(pMode->m_Description)-1);
+			pMode->m_Width = pDesc->dwWidth;
+			pMode->m_Height = pDesc->dwHeight;
+			pMode->m_BitDepth = pDesc->ddpfPixelFormat.dwRGBBitCount;
+			pMode->m_pNext = g_pModeList;
+			g_pModeList = pMode;
+		}
+	}
+
+	return(DDENUMRET_OK);
+}
+
+
+// ----------------------------------------------------------------------- //
 //	ROUTINE:	GetSupportedModes   [0x100042f0]
 //
-// LINK STUB (not retail code): the export must exist for the link.
+//	PURPOSE:	Makes the list of the 16-bit modes of all the devices.
 // ----------------------------------------------------------------------- //
 
 extern "C" RMode* GetSupportedModes()
 {
-	return(NULL);
+	DLink *pCur;
+	D3DDeviceInfo *pDevice;
+	LPDIRECTDRAW4 pDD4;
+	LPDIRECTDRAW pDD;
+
+	g_pModeList = NULL;
+	soft_EnumDevices();
+
+	for(pCur=g_Devices.m_pNext; pCur != &g_Devices; pCur=pCur->m_pNext)
+	{
+		pDevice = (D3DDeviceInfo*)pCur->m_pData;
+
+		if(DirectDrawCreate(pDevice->m_pDriverGUID, &pDD, NULL) == DD_OK)
+		{
+			if(pDD->QueryInterface(IID_IDirectDraw4, (LPVOID*)&pDD4) == DD_OK)
+			{
+				g_pEnumDevice = pDevice;
+				pDD4->EnumDisplayModes(0, NULL, NULL, soft_EnumModesCallback);
+				pDD4->Release();
+			}
+
+			pDD->Release();
+		}
+	}
+
+	soft_FreeDeviceList();
+	return(g_pModeList);
 }
 
 
@@ -214,11 +422,161 @@ extern "C" void RenderDLLSetup(RenderStruct *pStruct)
 
 
 // ----------------------------------------------------------------------- //
-//	ROUTINE:	soft_Term, soft_Init   [0x10004110, 0x10004580]
+//	ROUTINE:	soft_Init   [0x10004580] (RenderStruct 0x50)
 //
-// LINK STUBS (not retail code). Remove each stub when its function is
-// written.
+//	PURPOSE:	Starts the renderer: reads the console variables, finds
+//				the device that the mode names (or the first device
+//				that starts), and sets up the window.
+//
+// NEAR: 32 bytes more. Retail keeps soft_IsNullRender as a call; /Qip
+// puts it inline in ours. The selection of the device also differs a
+// little: retail sets pDevice (ebp) to NULL before the test of the name
+// and saves it around the search loop. Tried: the condition as
+// "!g_bWindowed && !soft_IsNullRender()", soft_FindDevice as a function
+// and inline, the place of "pDevice = NULL".
 // ----------------------------------------------------------------------- //
 
-void soft_Term() {}
-int soft_Init(RenderStructInit *pInit) {return(0);}
+int soft_Init(RenderStructInit *pInit)
+{
+	char *pModeDevice, *pStr;
+	DLink *pCur;
+	D3DDeviceInfo *pDevice, *pFound, *pTest;
+	RECT wndRect, rect;
+	char deviceName[100], testName[100];
+
+	AddConsoleVariables();
+	ReadConsoleVariables();
+
+	pStr = g_pStruct->GetParameterValueString(g_pStruct->GetParameter("windowed"));
+	g_bWindowed = pStr ? ((atoi(pStr) == 1) ? TRUE : FALSE) : FALSE;
+
+	g_bSysMem = (DWORD)g_pStruct->GetParameterValueFloat(g_pStruct->GetParameter("SysMem"));
+
+	g_hWnd = pInit->m_hWnd;
+	g_ScreenBitDepth = 16;
+	g_bNoLightmaps = 0;
+	g_SurfaceMemFlag = DDSCAPS_VIDEOMEMORY;
+	g_ScreenScaleX = g_ScreenScaleY = 1;
+
+	if(g_pStruct->GetParameterValueFloat(g_pStruct->GetParameter("pixeldouble")) != 0.0f)
+		g_ScreenScaleX = g_ScreenScaleY = 2;
+
+	g_ScreenWidth = pInit->m_Mode.m_Width / g_ScreenScaleX;
+	g_ScreenHeight = pInit->m_Mode.m_Height / g_ScreenScaleY;
+	g_ScreenBitDepth = 16;
+	g_bNoLightmaps = 1;
+	g_SurfaceMemFlag = DDSCAPS_SYSTEMMEMORY;
+
+	if(g_pStruct->GetParameterValueFloat(g_pStruct->GetParameter("d3dmmx")) == 1.0f)
+	{
+		g_bMMXRast = 1;
+	}
+	else if(g_pStruct->GetParameterValueFloat(g_pStruct->GetParameter("d3drgb")) == 1.0f)
+	{
+		g_bRGBRast = 1;
+		g_ScreenBitDepth = 16;
+	}
+
+	if(!soft_EnumDevices())
+		return(RENDER_NODEVICES);
+
+	// Use the device that the mode names.
+	pModeDevice = pInit->m_Mode.m_InternalName;
+	pDevice = NULL;
+	if(pModeDevice[0] != 0)
+	{
+		pFound = NULL;
+		strncpy(deviceName, pModeDevice, sizeof(deviceName));
+		MyStrUpr(deviceName);
+
+		for(pCur=g_Devices.m_pNext; pCur != &g_Devices; pCur=pCur->m_pNext)
+		{
+			pTest = (D3DDeviceInfo*)pCur->m_pData;
+
+			strncpy(testName, pTest->m_Name, sizeof(testName));
+			MyStrUpr(testName);
+			if(strcmp(deviceName, testName) == 0)
+			{
+				pFound = pTest;
+				break;
+			}
+		}
+
+		if(pFound)
+		{
+			if(soft_InitDevice(pFound, pInit))
+				pDevice = pFound;
+			else
+				AddDebugMessage(1, "Can't initialize hardware device: %s", pModeDevice);
+		}
+		else
+		{
+			AddDebugMessage(1, "Can't find hardware device: %s", pModeDevice);
+		}
+	}
+
+	// Else use the first device that starts.
+	if(!pDevice)
+	{
+		for(pCur=g_Devices.m_pNext; pCur != &g_Devices; pCur=pCur->m_pNext)
+		{
+			pTest = (D3DDeviceInfo*)pCur->m_pData;
+			if(soft_InitDevice(pTest, pInit))
+			{
+				pDevice = pTest;
+				break;
+			}
+		}
+	}
+
+	if(!pDevice)
+	{
+		soft_Term();
+		AddDebugMessage(0, "Can't find any d3d devices to use!");
+		return(RENDER_ERROR);
+	}
+
+	strncpy(pModeDevice, pDevice->m_Name, sizeof(pInit->m_Mode.m_InternalName)-1);
+	strncpy(pInit->m_Mode.m_Description, pDevice->m_Desc, sizeof(pInit->m_Mode.m_Description)-1);
+	AddDebugMessage(0, "Using Direct3D Device %s", pDevice->m_Name);
+
+	g_bBilinearSet = g_bDitherSet = g_bMipmapBiasSet = g_bFogSet = g_bGammaSet = g_bWarbleScaleSet = 0;
+	g_nFramesDrawn = 0;
+
+	if(g_bWindowed || soft_IsNullRender())
+	{
+		// Center the window on the desktop.
+		GetWindowRect(GetDesktopWindow(), &wndRect);
+
+		// RETAIL BUG: the top uses the width of the desktop and the width
+		// of the mode (not the heights). The window is not at the vertical
+		// center of the desktop.
+		rect.left = ((wndRect.right - wndRect.left) - pInit->m_Mode.m_Width) / 2;
+		rect.top = ((wndRect.right - wndRect.left) - pInit->m_Mode.m_Width) / 2;
+		rect.right = rect.left + pInit->m_Mode.m_Width;
+		rect.bottom = rect.top + pInit->m_Mode.m_Height;
+		AdjustWindowRect(&rect, WS_OVERLAPPEDWINDOW, FALSE);
+
+		SetWindowPos(g_hWnd, HWND_TOP, rect.left, rect.top,
+			rect.right - rect.left, rect.bottom - rect.top, SWP_NOREPOSITION);
+	}
+	else
+	{
+		SetWindowPos(g_hWnd, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE|SWP_NOSIZE);
+	}
+
+	if(!soft_GetSurfaceFormat(g_pFrontBuffer, &g_ScreenFormat))
+	{
+		soft_Term();
+		AddDebugMessage(0, "Unknown DirectDraw surface format.");
+		return(RENDER_ERROR);
+	}
+
+	sb_Init2(&g_ObjectLinkBank, 0x10, 0x20, 0x80);
+	soft_InitSubsystems();
+
+	g_pStruct->m_Data34 = g_pStruct->m_Data34 / g_ScreenScaleX;
+	g_pStruct->m_Data38 = g_pStruct->m_Data38 / g_ScreenScaleY;
+
+	return(RENDER_OK);
+}
