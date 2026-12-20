@@ -98,13 +98,20 @@ TARGETS = [
     dict(label="d3d.ren", what="the Direct3D renderer", kind="image",
          shipped=REFERENCE + "/d3d.ren", stem="d3d",
          built="src/built/Release/d3d/d3d.ren", optional=True,
-         # provisional: libcmt.lib from strcmp.obj (0x100340a0)
-         app=[(0x10001000, 0x100340a0)]),
+         # Intel C/C++ 2.4 /O1 (out/engine/survey-ren/REPORT.md). The app
+         # code ends at 0x100338c0; then the ddraw thunks, operator delete
+         # (0x100338d0), StdLith's struct_bank (0x100338e0, the one cl 8168
+         # object), icl-2.4's libm (0x10033a10), libcmt (0x10033cb0)
+         app=[(0x10001000, 0x100338c0)]),
     dict(label="soft.ren", what="the software renderer", kind="image",
          shipped=REFERENCE + "/soft.ren", stem="soft",
          built="src/built/Release/soft/soft.ren", optional=True,
-         # provisional: libcmt.lib from malloc.obj (__nh_malloc, 0x100288c0)
-         app=[(0x10001000, 0x100288c0)]),
+         # an Intel C/C++ we do not hold (between 2.4 and 4.0); the same
+         # code as Blood II's SOFT.REN (out/engine/survey-ren/REPORT.md).
+         # The app code ends at 0x100284b0; then the ddraw thunks,
+         # struct_bank (VC5, 0x100284c0), Intel's libm (0x10028630),
+         # libcmt (0x10028810)
+         app=[(0x10001000, 0x100284b0)]),
     dict(label="SoftSnd.dll", what="the sound driver", kind="image",
          shipped=REFERENCE + "/SoftSnd.dll", stem="SoftSnd",
          built="src/built/Release/SoftSnd/SoftSnd.dll", optional=True,
@@ -114,11 +121,11 @@ TARGETS = [
     dict(label="cdaudio.dll", what="the CD-audio music driver", kind="image",
          shipped=REFERENCE + "/cdaudio.dll", stem="cdaudio",
          built="src/built/Release/cdaudio/cdaudio.dll", optional=True,
-         # MFC 4.2, static. provisional: nafxcw.lib (VC6's, standing in for
-         # VC5's) from winctrl2.obj (0x10001e00); libcmt.lib from onexit.obj
-         # (0x10002250). The packed stretch from 0x10001cdc up is probably
-         # MFC's too.
-         app=[(0x10001000, 0x10001e00)]),
+         # VC5 SP3, MFC 4.2 static. The app code ends at 0x10001cdc (MFC's
+         # from there); libcmt.lib 0x10002250 .. 0x100095b3; lithshared's
+         # CRedMgr 0x100095c0 .. 0x10009b80; MFC again to the end
+         # (out/engine/survey-ren/REPORT.md)
+         app=[(0x10001000, 0x10001cdc)]),
     dict(label="ima.dll", what="the Interactive Music driver",
          kind="image",
          shipped=REFERENCE + "/ima.dll", stem="ima",
