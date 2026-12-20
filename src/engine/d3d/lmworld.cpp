@@ -324,6 +324,14 @@ inline void d3d_SetUV1(LMVert *pVert, float u, float v)
 	pVert->u1 = u;
 }
 
+// Sets the scaled texture coordinates of a vertex (the last loop of
+// d3d_DrawLMPoly).
+inline void d3d_ScaleUV1(LMVert *pVert, float v, float u)
+{
+	pVert->u1 = u;
+	pVert->v1 = v;
+}
+
 
 // The clippers of the 0x24-byte vertices (lmclip.cpp).
 int ClipLMNear(void *pUnused, LMVert **ppVerts, int *pnVerts, LMVert **ppOut);		// 0x1002e000
@@ -782,8 +790,11 @@ inline BOOL d3d_SetPolyLMTexture(LMWorldPoly *pPoly)
 //	NEAR:		2960 bytes, retail 2976. The x87 order of the u2 dot
 //				product is different. In d3d_BindTexture, retail sets
 //				pData to NULL in a register when the search fails; ours
-//				does not. The order of the two stores in the last
-//				(texture scale) loop is different.
+//				does not. In the last (texture scale) loop, retail loads
+//				v1 before the scale ("fld v1; fmul scale"), ours loads
+//				the scale first. d3d_ScaleUV1 gives the retail store order
+//				there. Tried for the v1 product: both operand orders,
+//				"*=", the order of the declarations of pVerts and nVerts.
 // ----------------------------------------------------------------------- //
 
 BOOL d3d_DrawLMPoly(LMWorldPoly *pPoly)
@@ -887,8 +898,7 @@ BOOL d3d_DrawLMPoly(LMWorldPoly *pPoly)
 	i = nVerts;
 	while (i--)
 	{
-		pOut->u1 = g_TextureScale[0][0] * pOut->u1;
-		pOut->v1 = pOut->v1 * g_TextureScale[0][1];
+		d3d_ScaleUV1(pOut, pOut->v1 * g_TextureScale[0][1], g_TextureScale[0][0] * pOut->u1);
 		pOut++;
 	}
 
