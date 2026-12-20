@@ -1,0 +1,172 @@
+"""What the scoreboard scores: the binaries of Shogo: Mobile Armor Division
+2.2 (Europe, with Monolith's 2.2 patch) -- its engine, launcher, dedicated
+server and game DLLs -- and where each one's own code, and ours, is.
+
+ext/tools/progress.py and ext/tools/ratchet.py read this file and nothing
+else about the project, so they know no binary by name: a binary is added
+here, not in the tools. Plain data, with the evidence for every address
+beside it.
+
+TARGETS, one dict per shipped binary, in the README's order:
+
+  label      the binary's name, as the README and functions.csv show it
+  what       what it is, for the README
+  kind       "image": scored function by function against the shipped
+             image's code; "resources": a resource-only image, scored
+             resource by resource and left out of the total
+  shipped    the retail binary, extracted by build/reference.sh
+  stem       the prefix of its files here and in out/reference/
+             (<stem>-functions.csv)
+  built      our build of it: a path or glob under the repository, or None
+             while it has no source. Its link is read from the response
+             file beside it (<built>.rsp): every object and library of ours
+             it names is scored, and its .map places our functions. A
+             target without a build scores as all unwritten. The paths are
+             placeholders until package 3 (the build) sets them
+  optional   True: a missing build is expected (no source yet)
+  app        [(lo, hi)]: the image's own code -- everything the scoreboard
+             counts. Above it is the runtime (the static C runtime
+             libcmt.lib, MFC's nafxcw.lib where it is linked, and the
+             import thunks): status `crt`, listed, not counted
+  middleware [(lo, hi)]: third-party code linked inside `app`: status
+             `middleware`, listed, not counted
+  third_party  link inputs of ours (file names) that build `middleware`
+
+The reconstruction tools (ext/tools/tgt.py) read the same entries: a tool
+is given a target by label or stem (`Client.exe`, `Client`).
+
+How the ranges were found: `ext/tools/libscan.py <image> <lib>...` puts
+each library's functions in the image. Every binary of Monolith's links
+the C runtime statically. The Rich headers (progress/COMPILERS.md) name no
+compiler for the runtime's objects (Visual C++ 5.0 writes no @comp.id),
+and VC5's libcmt.lib (msvc-5.00-7303) finds three to four times as many of
+the runtime's functions as VC6's (msvc-6.00-8168): in Client.exe 323 to
+92, in CShell.dll 295 to 77. So the runtime is VC5's. The launcher, the
+dedicated server and cdaudio.dll link MFC 4.2 statically too (their class
+names end in "42s": AfxWnd42s, ...). We do not hold VC5's MFC libraries
+(COMPILERS.md): VC6's nafxcw.lib (msvc-6.00-8168) stands in for them, and
+it finds MFC's code before the C runtime in all three. The image's own
+code ends where the first runtime member libscan.py finds starts. Until a
+binary has a link of ours, that boundary is "provisional", to be pinned
+from our .map (which names the library of every function) once there is
+one, as nolfsrc did. Library members are packed; a packed stretch just
+below the first hit may be runtime too (noted per target).
+
+No middleware is placed yet. The game DLLs and the dedicated server of 2.0
+and later report to GameSpy: the source release links Monolith's prebuilt
+Misc/GameSpyMgr.lib (package 4 places it, if it is GameSpy's code and not
+Monolith's).
+"""
+
+REFERENCE = "out/reference"     # build/reference.sh writes it
+OUT = "out/progress"            # each run's functions.csv and summary.json
+DATA = "progress"               # the recorded baseline and the evidence
+
+# Every hex address cited in these source trees marks the address
+# `attempted` in a target with `cites`.
+CITED_SRC = []
+
+# No prebuilt static library of the game's is scored yet: every library is
+# built from source and scored inside the binaries that link it.
+LIBS = []
+SHIPPED_LIB = None
+SHIPPED_AS = {}
+SHIPPED_ENV = None
+
+DRIVER_OBJS = set()
+
+TARGETS = [
+    # ---- the engine ----------------------------------------------------
+    dict(label="Client.exe", what="the engine", kind="image",
+         shipped=REFERENCE + "/Client.exe", stem="Client",
+         built="src/built/Release/Client/Client.exe", optional=True,
+         # provisional: libcmt.lib from malloc.obj (__nh_malloc, 0x465730)
+         # to 0x476210. A second run of libcmt.lib (strupr.obj to
+         # ehvecdtr.obj) is at 0x478d90..0x47a51a; the 11 KB between the two
+         # runs (0x476210..0x478d90) has C++ unwind funclets and is not in
+         # `app` until our .map says whose it is. (One 31-byte hit of
+         # strftime.obj at 0x40a6a0 is a coincidence: it is inside the
+         # engine's own code.)
+         app=[(0x00401000, 0x00465730)]),
+    dict(label="server.dll", what="the engine's server", kind="image",
+         shipped=REFERENCE + "/server.dll", stem="server",
+         built="src/built/Release/server/server.dll", optional=True,
+         # provisional: libcmt.lib from sqrt.obj (__CIsqrt, 0x1002bf80) to
+         # 0x1003d0c0, and again from strupr.obj (0x1003fc40); the stretch
+         # between them as in Client.exe
+         app=[(0x10001000, 0x1002bf80)]),
+    dict(label="d3d.ren", what="the Direct3D renderer", kind="image",
+         shipped=REFERENCE + "/d3d.ren", stem="d3d",
+         built="src/built/Release/d3d/d3d.ren", optional=True,
+         # provisional: libcmt.lib from strcmp.obj (0x100340a0)
+         app=[(0x10001000, 0x100340a0)]),
+    dict(label="soft.ren", what="the software renderer", kind="image",
+         shipped=REFERENCE + "/soft.ren", stem="soft",
+         built="src/built/Release/soft/soft.ren", optional=True,
+         # provisional: libcmt.lib from malloc.obj (__nh_malloc, 0x100288c0)
+         app=[(0x10001000, 0x100288c0)]),
+    dict(label="SoftSnd.dll", what="the sound driver", kind="image",
+         shipped=REFERENCE + "/SoftSnd.dll", stem="SoftSnd",
+         built="src/built/Release/SoftSnd/SoftSnd.dll", optional=True,
+         # provisional: libcmt.lib from lldiv.obj (__alldiv, 0x10003b40) to
+         # 0x1000eabc, and again from log.obj (0x10010cf0)
+         app=[(0x10001000, 0x10003b40)]),
+    dict(label="cdaudio.dll", what="the CD-audio music driver", kind="image",
+         shipped=REFERENCE + "/cdaudio.dll", stem="cdaudio",
+         built="src/built/Release/cdaudio/cdaudio.dll", optional=True,
+         # MFC 4.2, static. provisional: nafxcw.lib (VC6's, standing in for
+         # VC5's) from winctrl2.obj (0x10001e00); libcmt.lib from onexit.obj
+         # (0x10002250). The packed stretch from 0x10001cdc up is probably
+         # MFC's too.
+         app=[(0x10001000, 0x10001e00)]),
+    dict(label="ima.dll", what="the Interactive Music driver",
+         kind="image",
+         shipped=REFERENCE + "/ima.dll", stem="ima",
+         built="src/built/Release/ima/ima.dll", optional=True,
+         # provisional: libcmt.lib from onexit.obj (0x10002cb0)
+         app=[(0x10001000, 0x10002cb0)]),
+    dict(label="Launch.dll", what="the engine's command-line helper", kind="image",
+         shipped=REFERENCE + "/Launch.dll", stem="Launch",
+         built="src/built/Release/Launch/Launch.dll", optional=True,
+         # provisional: libcmt.lib from trnsctrl.obj (0x10001fc0)
+         app=[(0x10001000, 0x10001fc0)]),
+    # ---- the launcher and the dedicated server --------------------------
+    dict(label="Shogo.exe", what="the launcher", kind="image",
+         shipped=REFERENCE + "/Shogo.exe", stem="Shogo",
+         built="src/built/Release/Shogo/Shogo.exe", optional=True,
+         # MFC 4.2, static. provisional: nafxcw.lib (VC6's, standing in for
+         # VC5's) from arccore.obj (0x4089b1) to 0x408e42, libcmt.lib from
+         # trnsctrl.obj (0x409040) to 0x41835e, nafxcw.lib again from
+         # 0x41862e to the end of .text
+         app=[(0x00401000, 0x004089b1)]),
+    dict(label="ShogoSrv.exe", what="the dedicated server", kind="image",
+         shipped=REFERENCE + "/ShogoSrv.exe", stem="ShogoSrv",
+         built="src/built/Release/ShogoSrv/ShogoSrv.exe", optional=True,
+         # MFC 4.2, static. provisional: nafxcw.lib (VC6's) from occmgr.obj
+         # (0x4085db) to 0x40de37, libcmt.lib from onexit.obj (0x40de40) to
+         # 0x41b0ff, nafxcw.lib again from 0x41fed9
+         app=[(0x00401000, 0x004085db)]),
+    # ---- the game ------------------------------------------------------
+    dict(label="CShell.dll", what="the game: client", kind="image",
+         shipped=REFERENCE + "/CShell.dll", stem="CShell",
+         built="src/built/Release/CShell/CShell.dll", optional=True,
+         # provisional: libcmt.lib from ftol.obj (0x10059020). Four hits of
+         # VC5's libcpmt.lib (locale facets' destructors, 0x100305e0) are
+         # template code inside the game's own
+         app=[(0x10001000, 0x10059020)]),
+    dict(label="Object.lto", what="the game: server objects", kind="image",
+         shipped=REFERENCE + "/Object.lto", stem="Object",
+         built="src/built/Release/Object/Object.lto", optional=True,
+         # provisional: libcmt.lib from trnsctrl.obj (0x1006dca0)
+         app=[(0x10001000, 0x1006dca0)]),
+    # ---- resources -----------------------------------------------------
+    dict(label="DE_Msg.dll", what="the engine's messages", kind="resources",
+         shipped=REFERENCE + "/DE_Msg.dll", stem="DE_Msg",
+         built="src/built/Release/DE_Msg/DE_Msg.dll", optional=True),
+    dict(label="CRes.dll", what="the game's client resources", kind="resources",
+         shipped=REFERENCE + "/CRes.dll", stem="CRes",
+         built="src/built/Release/CRes/CRes.dll", optional=True),
+    dict(label="SRes.dll", what="the game's server resources", kind="resources",
+         shipped=REFERENCE + "/SRes.dll", stem="SRes",
+         built="src/built/Release/SRes/SRes.dll", optional=True),
+]

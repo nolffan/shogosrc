@@ -1,0 +1,6 @@
+[submodule "ext/tools"]
+	path = ext/tools
+	url = git@github.com:nolffan/tools.git
+[submodule "ext/toolchains"]
+	path = ext/toolchains
+	url = git@github.com:nolffan/toolchains.git

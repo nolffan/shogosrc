@@ -1,0 +1,96 @@
+# Building
+
+This file tells what the build needs and what `make retail` does.
+
+## What you need
+
+* **Linux with Docker.** Each step runs in a container (`docker/Dockerfile`).
+  The host needs nothing else.
+* **The submodules**: `git submodule update --init`.
+  * `ext/toolchains/`, the compilers (`progress/COMPILERS.md` tells which).
+  * `ext/tools/`, the reconstruction tools.
+* **Your own image of the disc, and the 2.2 patch.** This repository does
+  not supply them. Put them in `isos/` at the root of the checkout, or set
+  `SHOGOSRC_ISOS=<directory>` (make mounts that directory read-only in the
+  container). The directory must hold the files, not symbolic links to
+  files outside it: the container cannot follow those. A hard link is
+  good and uses no more disk: `ln <file> isos/`.
+
+  The disc image must be the redump dump of
+  `Shogo - Mobile Armor Division (Europe)`. It can be:
+
+  * the redump `.zip` (it is read in place; nothing is unpacked to the
+    disk);
+  * its `.bin` (2352-byte MODE1 sectors), with or without its `.cue`;
+  * a `.iso` made from the `.bin` (2048-byte sectors).
+
+  The patch is Monolith's `shogo_2214_full.zip` (9,588,227 bytes). Two
+  copies are on archive.org: in the mirror of Monolith's FTP site (item
+  `ftp.lith.com`, file `ftp.lith.com.zip`, `ftp.lith.com/pub/shogo/`) and
+  on the cover disc *CD Gaming 16* (item `cd-gaming-16`, `CD Gaming
+  16.iso`, `Patches/shogomad/`). `Shogo-MAD_v2.2-FULL.7z`, a 7-Zip repack
+  of the same files (soggi.org), is accepted too.
+
+  `isos/SHA256SUMS` gives the SHA-256 of each of these files. `make retail`
+  hashes each file that it uses and stops if the file is not in that list.
+  `SHOGOSRC_IMAGE_CHECK=0` accepts a different file; then the install is
+  correct only if each installed file is correct, which is always checked.
+  To check your files yourself:
+
+  ```sh
+  cd isos && sha256sum -c --ignore-missing SHA256SUMS
+  ```
+
+* **About 5 GB of disk**: 2.6 GB for the docker image, 1.2 GB for the
+  disc image in `isos/` (none if it is a hard link), 0.5 GB for the
+  installed game in `out/retail/`, and 0.6 GB for the Wine prefix
+  (`out/wineprefix`, made by the first step that runs in the container).
+
+## `make retail`
+
+`make retail` installs the retail game into `out/retail/shogo-eu-2.2/`.
+It does this one time; later runs only check the files. The directory is
+the game directory.
+
+`build/discs.py` does the install. It does not run the setup or anything
+else from the disc or the patch. It reads the bytes of each file from the
+disc image or the patch, as `build/retail-files.txt` gives them, and checks
+the size and SHA-256 of each file. `build/retail-files.txt` holds no game
+data. `make retail-list` (`build/discs.py scan`) writes it again from the
+disc and the patch: it reads the disc's Joliet file system and the patch's
+files.
+
+### What the install is
+
+| From | What | Files |
+|---|---|---|
+| The disc | the folders `Game\` and `Data\` (what the setup's "Normal Install" copies) and `Movies\` (`intro.smk`, `logo.smk`: the "Shogo Movies" component of a "Custom" install), subfolders and all, into the game directory | 311 |
+| The 2.2 patch | every file of `shogo_2214_full.zip`, over the disc's files | 55 |
+
+366 files in all. 14 files of the disc are replaced by the patch. A file
+that the disc installed keeps the disc's name when the patch replaces it
+(`ShogoP.rez`, not the zip's `SHOGOP.REZ`), as on Windows.
+
+The setup copies whole folders of the disc. It writes one registry value,
+`WorkingDirectory` under `HKEY_LOCAL_MACHINE\Software\Monolith
+Productions\Shogo\1.0`; `make retail` writes no registry value.
+
+The game plays the two movies from its working directory if `intro.smk`
+is there, or else from the `Movies\` folder of a CD-ROM drive
+(`CWinUtil::GetMoviesPath` in the source release).
+
+## `make reference`
+
+`build/reference.sh` copies the 15 scored binaries into `out/reference/`:
+the engine, the launcher and the dedicated server from the game directory,
+and the four game DLLs out of `SHOGOP3.REZ` (`ext/tools/retailextract.py`,
+with `build/retail.py`). It writes the function table of each image
+(`<stem>-functions.csv`) and the vtables of the C++ images
+(`<stem>-vtables.csv`).
+
+## The scoreboard
+
+`make progress` scores our build against the retail binaries
+(`progress/README.md`). It copies the binaries into `out/reference/` the
+first time (`build/reference.sh`), and checks them against
+`progress/reference.sha256` every time.

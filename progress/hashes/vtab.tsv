@@ -1,0 +1,11 @@
+## Our vtables and wiring as tools/vtabcheck.py last verified them against the
+## retail images, for the check without them (`vtabcheck.py --targets --ci`;
+## written by `--targets --hashes`). Only symbols of ours and lengths.
+## T <target> <table> <shipped slots> <SHA-256 of our symbols in the slots>
+## W <target> <function> <offsets> <SHA-256 of what they reach>
+##   T: a vtable that the full check compared. The hash is of the symbols our
+##   map gives the slots' functions (the first by name; `?` for none), one a
+##   line. W: the calls and the addresses in a function that the full check
+##   compared. <offsets> is a comma-separated list: `<offset>` for a call (a
+##   rel32), `<offset><+addend>` for an address of a datum. The hash is of
+##   the symbol each reaches (the first by name at that address), one a line.

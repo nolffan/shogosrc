@@ -1,0 +1,33 @@
+{
+ "build": {},
+ "config": {
+  "progress/COMPILERS.md": "f9b4de9f2de3389a171b0955b01f9a139e9dd062480e6fff8cefcebaba01f800",
+  "progress/reference.sha256": "9b067908a9770371efee18cc93830fbb350f30f42cb8f5ee7d8ed05b9aa63945",
+  "progress/targets.py": "5b6ff93ac90d1c47f2f3c77583dc2266c1a4be95cec73d09475336020ef9bf7b"
+ },
+ "reference": {
+  "out/reference/CRes.dll": "20218210d4af2528efb734470df44e5b2a3bd6c758aa8398cfd9491b5ebfd211",
+  "out/reference/CShell.dll": "f79f4b4b091ae2d8fdd4e2fa5051444092ab64f038adc9324b57c1e6bb645f94",
+  "out/reference/Client.exe": "91e04691dc604f23148ddc3c3ecd4b51d495cb0ee9a62e5ef1300a0ba11040e4",
+  "out/reference/DE_Msg.dll": "9e3635d7320d1e732d741658a3eb6e6d11facedc42c2a255623f69c602a684a5",
+  "out/reference/Launch.dll": "b2411dd96cf97758e4f322e471d07c1b8d46ad46d80d960daa77bafb6495c8b3",
+  "out/reference/Object.lto": "43ccc209c2a90758ed3163bc9a05e5efe6fa5171943cefe8eb6efcc0fb0558ce",
+  "out/reference/SRes.dll": "47c0a3b699c4ef42c444f94a04bf67894ddc42d47daf9cba60b639330d7c3d4e",
+  "out/reference/Shogo.exe": "61ec653345c2daa64fd5e80d54061d80819ecd64ebf90ddbd61d955448869dee",
+  "out/reference/ShogoSrv.exe": "85e0ec9f0361f9106f029db3bf2667936785dc6b3f926dbdbffdb4fb08c9b674",
+  "out/reference/SoftSnd.dll": "9240d161b3e257e8c9d73c96b69feccab414ae1aefe01503f469e5cdba8c0ed3",
+  "out/reference/cdaudio.dll": "05239b713ac4fe9228b507b2d41cabb0972edb3f1e866017a19f9a4387730d0c",
+  "out/reference/d3d.ren": "cee02679d9df5deb4dfa5d94681266d3624179cfb8cd9c644a30e5485170c060",
+  "out/reference/ima.dll": "7a1055f3225d64e5e88cfedb83250728677cb9de917253e325fea4fbddf4e339",
+  "out/reference/server.dll": "e329a70272be94afea8771789be41f56a3295a785452e8f4611954f65353179f",
+  "out/reference/soft.ren": "4a4d5c2bc070ea6cb38213c269c3a89d87a565bb1065229c3b09a81a49cf7e3e"
+ },
+ "result": {
+  "out/progress/functions.csv": "ad73fb91d66fa462df4e920bc5ac3878a73ba63a0e9dc14ac8f9a7c0e53e1fcc",
+  "out/progress/summary.json": "15630e8c38ae9c3ea33ea655eb92f2acb1c7c288b75e433079e6b6f8c5f3db21"
+ },
+ "source": {
+  "revision": null
+ },
+ "toolchains": {}
+}

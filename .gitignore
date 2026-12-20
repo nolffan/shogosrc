@@ -1,0 +1,10 @@
+# Your own disc images (hard links are good), which make retail installs the
+# retail game from (build/discs.py). Only their checksums are committed.
+/isos/*
+!/isos/SHA256SUMS
+# Everything the build writes
+out/
+__pycache__/
+*.log
+# agents' worktrees (ext/tools/agentwt.sh)
+/.worktrees/
