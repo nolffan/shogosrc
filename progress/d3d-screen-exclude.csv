@@ -1,0 +1,4 @@
+addr,reason
+0x10013127,"NOT A FUNCTION: interior block of 0x10012f00: decoded from that start, 0x10013126 is `fmul dword ptr [eax]` (d8 08), so 0x10013127 is inside it; nothing calls or jumps to 0x10013127 and no copy of the address is in the file"
+0x1001f3bd,"NOT A FUNCTION: interior block of 0x1001f134: decoded from that start, 0x1001f3bb is `mov eax,dword ptr [eax+0x58]` (8b 40 58), so 0x1001f3bd is inside it; nothing calls or jumps to 0x1001f3bd and no copy of the address is in the file"
+0x100310cb,"NOT A FUNCTION: interior block of 0x10030dd0: decoded from that start, 0x100310c6 is `fsubr qword ptr [esp+0x90]` (dc ac 24 90 00 00 00), so 0x100310cb is inside it; nothing calls or jumps to 0x100310cb and no copy of the address is in the file"
