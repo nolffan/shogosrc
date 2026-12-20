@@ -1085,9 +1085,6 @@ DWORD si_GetDuration(CSoundInstance *pInstance)
 //
 // ----------------------------------------------------------------------- //
 
-// NEAR: 4 bytes short. Retail keeps the duplicate in esi and copies it to
-// eax; the stream branch loads its CalcStreamBufferSize arguments into
-// other registers.
 CDirectSoundBuffer* si_GetBuffer(CSoundInstance *pInstance)
 {
 	SoundSample *pSample;
@@ -1139,25 +1136,23 @@ CDirectSoundBuffer* si_GetBuffer(CSoundInstance *pInstance)
 			return NULL;
 
 		pDup->m_bAvailable = FALSE;
-		pInstance->m_pData->m_pBuffer = pDup;
-		return pDup;
 	}
 	else
 	{
 		dwBufferSize = CalcStreamBufferSize(pInstance->m_Stream.m_WaveFormat.nAvgBytesPerSec,
 			pInstance->m_Stream.m_dwDataLen);
 
-		pSource = g_DSndMgr.CreateBuffer(&pInstance->m_Stream.m_WaveFormat, dwBufferSize,
+		pDup = g_DSndMgr.CreateBuffer(&pInstance->m_Stream.m_WaveFormat, dwBufferSize,
 			pInstance->m_Stream.m_dwBufferFlags);
-		if(!pSource)
+		if(!pDup)
 			return NULL;
 
 		pInstance->m_Stream.Init(&g_DSndMgr, &pInstance->m_Stream.m_WaveFormat, dwBufferSize,
-			dwBufferSize >> 3, pSource, (DWORD)-1);
-
-		pInstance->m_pData->m_pBuffer = pSource;
-		return pSource;
+			dwBufferSize >> 3, pDup, (DWORD)-1);
 	}
+
+	pInstance->m_pData->m_pBuffer = pDup;
+	return pDup;
 }
 
 
