@@ -226,7 +226,11 @@ void	soft_DrawTexturedSpans(SpanEdge *pSpans, int yMin, int yMax, WORD id, BYTE 
 
 // Globals...
 
-DLink	g_WorldModels;		// 0x1005c1f0
+// static: with a global, our icl puts it after the statics of
+// soft_DrawWMPoly. Retail: g_WorldModels 0x1005c1f0, verts 0x1005c200,
+// the guard byte of verts 0x1005c5c0. Ours: g_WorldModels +0x0, the
+// guard +0xc, verts +0x10 (the guard is not at the end).
+static DLink	g_WorldModels;		// 0x1005c1f0
 
 
 // Functions...
@@ -281,6 +285,14 @@ void soft_DrawWorldModelPoly(WorldPoly *pPoly, BOOL bTranslucent, BOOL bReverse)
 //				(/Qip /O2, /Ob1, /Ob2, /Os, /Ox, /O1 /Oi, /Op, /Qprec,
 //				/Qscope_alloc, #pragma auto_inline(off), two call sites, the
 //				callee after the caller).
+//				Retail calls 0x10023e70 through its stack entry, and
+//				0x10023e70 has no register entry: at this call the compiler
+//				did not know the callee (an external call). In tests our
+//				icl /Qip puts a small wrapper in line also with three call
+//				sites, extern "C", __cdecl, a default argument or its
+//				address in a global; #pragma auto_inline, inline_depth and
+//				optimize have no effect. (/Qipo, the optimization across
+//				files, is not tested.)
 // ----------------------------------------------------------------------- //
 
 void soft_DrawWorldModels()
@@ -382,6 +394,7 @@ void soft_InitWorldModelList()
 //
 //	NEAR:		Not compared. Our icl puts it in line in soft_DrawWMPoly
 //				and does not write the register entry (see soft_DrawWMPoly).
+//				tagnodes.cpp (0x1001283b) also calls it (the stack entry).
 // ----------------------------------------------------------------------- //
 
 DWORD soft_GetPolyMipmap(ClipVert *pVerts, DWORD nVerts)
@@ -411,6 +424,7 @@ DWORD soft_GetPolyMipmap(ClipVert *pVerts, DWORD nVerts)
 //
 //	NEAR:		Not compared. Our icl puts it in line in soft_DrawWMPoly
 //				and does not write the register entry (see soft_DrawWMPoly).
+//				tagnodes.cpp (0x1001153c) also calls it (the stack entry).
 // ----------------------------------------------------------------------- //
 
 void soft_LightWMPoly(WorldPoly *pPoly, ClipVert *pVerts, DWORD nVerts)
@@ -626,7 +640,12 @@ inline BOOL soft_ClipWMPoly(ClipVert **ppVerts, DWORD *pnVerts)
 //				in retail); retail calls their register entries. The tests
 //				that did not change this (/Qip /O2, /Ob1, /Ob2, /Os, /Ox, /O1 /Oi, /Op, /Qprec,
 //				/Qscope_alloc, #pragma auto_inline(off), two call sites, the
-//				callee after the caller).
+//				callee after the caller, the clip written in the body (not
+//				an inline function)). The pool shows the copies: retail has
+//				one set of the constants of soft_LightWMPoly, ours two.
+//				Retail also has 12 constants (1.0 and 0.0) with no
+//				reference between the constants of soft_DrawWorldModels and
+//				soft_GetPolyMipmap: functions that the linker removed.
 //				The remainder is not compared instruction by instruction.
 // ----------------------------------------------------------------------- //
 

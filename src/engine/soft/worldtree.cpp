@@ -101,8 +101,8 @@ struct WorldPortal
 {
 	char		*m_pName;			// +0x00
 	WORD		m_Unknown04;		// +0x04
-	BYTE		m_Flags;			// +0x06 (bit 1: open (?))
-	BYTE		m_Pad07[0x24 - 0x07];
+	WORD		m_Flags;			// +0x06 (bit 1: open (?))
+	BYTE		m_Pad08[0x24 - 0x08];
 };
 
 struct WorldBsp
@@ -402,10 +402,19 @@ static __inline void wt_RecurseNode(ObjectTreeNode *pNode, LTObject **pList, int
 // ----------------------------------------------------------------------- //
 //	ROUTINE:	wt_FindObjectsInVisibleArea   [0x10027c20]
 //
-//	NEAR: ours 1248 bytes, retail 1280 (d3d.ren: ours 1312). The
-//		portal test (retail: test ebx / je), the index*0x24
-//		computation and some spills differ. Tried: the two tests as
-//		one (i==0 ||), i > 0, pNewList as an if.
+//	NEAR: ours 1232 bytes, retail 1280 (d3d.ren: ours 1312). The loop
+//		without a PVS is the same. The inline copy of wt_RecurseTree
+//		differs: the pNewList select (retail: test ebx / je, ours:
+//		jne / jmp) and the registers and spills after it. Tried: the
+//		two tests as one (i==0 ||), i > 0, if (i), an empty i == 0
+//		branch, pNewList as an if (pList + nObjects, +=). A plain
+//		(not inline) wt_RecurseTree gets nearer for 0x10028120 (912
+//		bytes, 11 blocks), but then our icl does not put it in line
+//		here (retail does).
+//
+//	The loop without a PVS reads objectList[j], not pList[j]: retail
+//	uses the start of objectList after the callback. (The callbacks
+//	add to the list, thus the two are the same.)
 //
 //	PURPOSE:	Walks the object tree of the world. It uses the PVS of
 //				the viewer's leaf if there is one.
@@ -428,11 +437,11 @@ void wt_FindObjectsInVisibleArea(FindObjInfo *pInfo)
 	{
 		for (i=0; i < pInfo->m_pViewLeaf->m_nLeafLists; i++)
 		{
-			pLeafList = pInfo->m_pViewLeaf->m_LeafLists;
+			pLeafList = &pInfo->m_pViewLeaf->m_LeafLists[i];
 
 			if (i != 0)
 			{
-				pPortal = &pInfo->m_pWorld->m_Portals[pLeafList[i].m_iPortal];
+				pPortal = &pInfo->m_pWorld->m_Portals[pLeafList->m_iPortal];
 				if (!(pPortal->m_Flags & 1))
 					continue;
 
@@ -441,7 +450,7 @@ void wt_FindObjectsInVisibleArea(FindObjInfo *pInfo)
 			}
 
 			g_iVisBit = 0;
-			g_pVisBits = pLeafList[i].m_pData;
+			g_pVisBits = pLeafList->m_pData;
 			wt_RecurseNode(pInfo->m_pWorld->m_ObjRootNode, objectList, 0);
 		}
 	}
@@ -449,12 +458,12 @@ void wt_FindObjectsInVisibleArea(FindObjInfo *pInfo)
 	{
 		for (i=0; i < pInfo->m_pWorld->m_nObjNodes; i++)
 		{
-			nObjects = 0;
 			pList = objectList;
+			nObjects = 0;
 			pInfo->m_ObjListCB(&pInfo->m_pWorld->m_ObjNodes[i], &pList, &nObjects);
 
 			for (j=0; j < nObjects; j++)
-				pInfo->m_ObjectCB(pList[j], pInfo->m_pUser);
+				pInfo->m_ObjectCB(objectList[j], pInfo->m_pUser);
 		}
 	}
 }
@@ -463,7 +472,11 @@ void wt_FindObjectsInVisibleArea(FindObjInfo *pInfo)
 // ----------------------------------------------------------------------- //
 //	ROUTINE:	wt_RecurseTree   [0x10028120]
 //
-//	NEAR: 896 vs 912 (the same in d3d.ren) (the inline body in this wrapper). The pNewList
+//	NEAR: 896 vs 912 (the same in d3d.ren) (the inline body in this wrapper).
+//		Retail uses the addresses of its own arguments (lea esi,[esp+0x14]):
+//		the body is not a copy. With the body here (not inline): 912
+//		bytes, 11 blocks (the pNewList select, esi+4 against esp+0x34
+//		for pList), but wt_FindObjectsInVisibleArea then calls it. The pNewList
 //		compare and the loop counter (retail: mov ecx,eax / dec eax; ours:
 //		lea) differ. Tried: __inline (it inlines into itself), static, a
 //		definition after the caller, a plain loop (912 bytes, 13 blocks).
