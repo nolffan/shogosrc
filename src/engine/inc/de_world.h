@@ -155,8 +155,22 @@
 	public:
 		// server 0x10007ef9 (thiscall, ret 4): it sets m_Flags to the
 		// parameter and all other fields to 0. The static nodes NODE_IN
-		// and NODE_OUT use it (server 0x10007eec, 0x10007f38).
-		Node(DDWORD flags);
+		// and NODE_OUT use it (server 0x10007eec, 0x10007f38). It is
+		// inline: Client.exe expands it in the static initializers of
+		// de_objects.cpp (0x41b8f0, 0x41b950).
+		Node(DDWORD flags)
+		{
+			m_Flags = flags;
+			m_pPoly = 0;
+			m_pPlane = 0;
+			m_PlaneType = 0;
+			m_pLeaf = 0;
+			m_pWorldBsp = 0;
+			m_Center.x = m_Center.y = m_Center.z = 0.0f;
+			m_Radius = 0.0f;
+			m_pObjNode = 0;
+			m_Sides[0] = m_Sides[1] = 0;
+		}
 
 		DDWORD		m_Flags;			// +0x00 NF_ flags (wb_Load 0x10006871: = 8)
 		WorldPoly	*m_pPoly;			// +0x04 (wb_Load 0x1000692c)

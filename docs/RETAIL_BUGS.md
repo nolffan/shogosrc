@@ -455,6 +455,34 @@ It calls `strncpy` with the full buffer length. `si_IsSoundDone`'s error message
 
 Fixed in the modern build: not yet (package 9).
 
+### ClientDE: UpdateMovement does not set the offset without physics
+
+`Client.exe` 0x404d00 (`CLTPhysicsClient::UpdateMovement`), `src/engine/client/clientde_impl.cpp`.
+When the object has no physics, the function returns without a value in `m_Offset`.
+
+Fixed in the modern build: not yet (package 9).
+
+### ClientDE: GetObjectColor returns values up to 65025
+
+`Client.exe` (`GetObjectColor`), `src/engine/client/clientde_impl.cpp`.
+The function multiplies the color by 255 and does not divide, so the results are in 0..65025, not 0..255.
+
+Fixed in the modern build: not yet (package 9).
+
+### ClientDE: missing NULL checks
+
+`Client.exe` (`SetLightRadius`; `cis_DrawBitmapToSurface` 0x40adc0; `GetSurfaceDims`), `src/engine/client/clientde_impl.cpp`.
+`SetLightRadius` does not test `hObj`. `cis_DrawBitmapToSurface` does not test the result of `cr_ClipRect`. `GetSurfaceDims` writes through `pWidth` and `pHeight` when the surface is NULL.
+
+Fixed in the modern build: not yet (package 9).
+
+### ClientDE: wrong function names in error messages
+
+`Client.exe` (SetObjectDims, RotatePushObjects, GetPointShade, FreeServiceList, RenderObjects, SetPixel, WarpSurfaceToSurface), `src/engine/client/clientde_impl.cpp`.
+The error messages name another function, for example "ClientDE::OpenFile" in GetPointShade.
+
+Fixed in the modern build: not yet (package 9).
+
 ## Known from the 2.2 release notes
 
 Monolith's notes (`READTHIS.txt` in the patch) name known problems of

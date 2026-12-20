@@ -37,6 +37,7 @@
 	class ClientDE;
 	class CClientShell;
 	class CMsgObjectIO;			// ltmessage.h
+	class CPacket;				// packet.h
 	struct ClientShellDE_t;		// clientshell_de.h (ClientShellDE)
 	struct ClientFileMgr;		// filemgr.h
 	struct InputMgr;			// input.cpp
@@ -65,6 +66,30 @@
 	class CClientMgr
 	{
 	public:
+
+		// Gets a free packet (packet_Get), with m_pObjectIO in its
+		// message. Client 0x40f240 (name ours). ClientDE::StartMessage
+		// (Client 0x406316) and StartHMessageWrite (0x4063d8) call it.
+		CPacket*		AllocPacket();
+
+		// The functions that clientde_impl.cpp calls (names ours, from
+		// the 3.x CClientMgr).
+		DRESULT			StartShell(StartGameRequest *pRequest);	// Client 0x40de50 (ClientDE::StartGame)
+		DBOOL			InitMusic(char *pMusicDLL);				// Client 0x40e400 (ClientDE::InitMusic)
+		void			ShowDrawSurface(DDWORD flags);			// Client 0x40eaf0 (ClientDE::FlipScreen)
+		DRESULT			PlaySound(PlaySoundInfo *pInfo, class FileRef *pFile, float startOffsetTime);	// Client 0x40eb40 (ClientDE::PlaySound)
+		// Makes the console again (name ours, from 3.x; the console
+		// command RestartConsole, Client 0x416b00).
+		void			InitConsole();							// Client 0x40e630
+		DRESULT			ClearInput();							// Client 0x40eac0 (ClientDE::ClearInput)
+		// Puts m_pObjectIO into the message of the packet (name ours;
+		// shellnet.cpp calls it before it gives a message to the client
+		// shell DLL).
+		void			SetupPacketIO(CPacket *pPacket);		// Client 0x40f290
+		// Counts one frame and gives m_FrameTime to the frame rate
+		// tracker at +0xd34 (c_unknown.cpp; name ours). The demo
+		// manager calls it each frame (Client 0x41d25d).
+		void			UpdateFrameRate();						// Client 0x401f70
 
 		// How an object handle goes into and out of a message (8 bytes,
 		// vtable 0x47b6a0, Client 0x4114b0 constructor). The client

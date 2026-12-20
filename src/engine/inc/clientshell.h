@@ -29,6 +29,7 @@
 	class CPacket;
 	class HHashTable;
 	class WorldData;			// de_world.h
+	class MainWorld;			// de_world.h
 
 
 	// ---------------------------------------------------------------- //
@@ -48,6 +49,24 @@
 	class CClientShell : public CNetHandler
 	{
 	public:
+
+		// The client object (name ours; ClientDE::GetClientObject,
+		// Client 0x4090df). Client 0x459910.
+		LTObject*		GetClientObject();
+
+		// shellnet.cpp: reads the packets from the server and calls
+		// g_ShellHandlers (Client 0x459710); sends CMSG_GOODBYE
+		// (Client 0x459800).
+		DRESULT			ProcessPackets();
+		void			SendGoodbye();
+
+		// Loads the world of the SMSG_LOADWORLD packet (name ours;
+		// thiscall, `ret 8`). Client 0x410690.
+		DRESULT			DoLoadWorld(CPacket *pPacket, DBOOL bLocal);
+		// The saved sound info of a file ID (the 3.x name; `ret 4`).
+		// Client 0x4110a0.
+		struct FileIDInfo*	GetClientFileIDInfo(D_WORD wFileID);
+
 
 		// 16 bytes that the constructor makes from a table (Client
 		// 0x40fcf3 .. 0x40fd18).
@@ -94,7 +113,8 @@
 
 		// The world of the server (+0x04: the WorldBsp; Client 0x404813,
 		// 0x4119f7).
-		WorldData		*m_pWorld;				// +0x94 (Client 0x40fcc0 constructor)
+		MainWorld		*m_pWorld;				// +0x94 (Client 0x40fcc0 constructor; a MainWorld:
+												//       ClientDE GetPolyTextureFlags Client 0x405295 reads +0xa4)
 		DDWORD			m_Unknown_0x98;			// +0x98 (Client 0x40fcba constructor)
 
 		CClientMgr		*m_pClientMgr;			// +0x9c (Client 0x40fda7 Init)
@@ -128,6 +148,9 @@
 		DRESULT			Update();
 		// Client 0x4105d0.
 		void			SendToServer(CPacket *pPacket);
+		// Sends a console command to the server (name ours, from 3.x).
+		// Client 0x410570.
+		void			SendCommandToServer(char *pCommand);
 
 		virtual int		NewConnectionNotify(CBaseConn *id, int bIsLocal);
 		virtual void	DisconnectNotify(CBaseConn *id);	// one argument: `ret 4` at Client 0x455c10

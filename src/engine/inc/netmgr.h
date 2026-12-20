@@ -305,8 +305,8 @@
 		virtual DRESULT	JoinSession(NetSession *pSession) {return 1;}				// 0x34
 		virtual DRESULT	UpdateSessionName(char *pName) {return 1;}					// 0x38 CNetMgr (Client 0x43c489)
 		virtual DRESULT	GetSessionName(char *pName, DDWORD bufferSize) {return 1;}	// 0x3c CNetMgr (Client 0x43c464)
-		virtual DBOOL	IsLobbyLaunched() {return FALSE;}							// 0x40
-		virtual DBOOL	GetLobbyLaunchInfo(void **ppLobbyLaunchData) {return FALSE;}	// 0x44
+		virtual BOOL	IsLobbyLaunched() {return FALSE;}							// 0x40
+		virtual BOOL	GetLobbyLaunchInfo(void **ppLobbyLaunchData) {return FALSE;}	// 0x44
 		virtual DRESULT	HostLobbyLaunchSession(void *pInfo) {return 1;}				// 0x48
 		virtual DBOOL	_v4c() {return FALSE;}										// 0x4c
 		virtual DRESULT	GetTcpIpAddress(char *pAddress, DDWORD bufferSize, D_WORD &hostPort) {return 0;}	// 0x50 CNetMgr (Client 0x43c4b9)
@@ -317,7 +317,10 @@
 		// 0x60: send the data of a packet. extraSpace is the free room
 		// after the data in the packet buffer (m_nElements - m_DataLen,
 		// Client 0x43dccd).
-		virtual void	SendPacket(void *pData, DDWORD dataLen, DDWORD extraSpace, CBaseConn *pConn)=0;
+		// It returns a value: TRUE if DirectPlay sent it (Client 0x41f10c),
+		// 0 from CLocalDriver (Client 0x433ce0), the send result from
+		// TCPDriver (Client 0x462a80).
+		virtual DBOOL	SendPacket(void *pData, DDWORD dataLen, DDWORD extraSpace, CBaseConn *pConn)=0;
 
 		// 0x64: copy the next received packet into pPacket; set
 		// m_DataLen and m_pSender (Client 0x433d8c). FALSE if there is
@@ -382,6 +385,7 @@
 		void			Update(char *pTraceName, float curTime, DBOOL bAllowTimeout);	// Client 0x43c4c0
 
 		CBaseDriver*	AddDriver(char *pDriverName);				// Client 0x43cbe0 ("local", "internet", "dplay2")
+		CBaseDriver*	GetDriver(char *pDriverName);				// Client 0x43ebe0 (name ours; the driver with this name, or NULL)
 		void			RemoveDriver(CBaseDriver *pDriver);			// Client 0x43cdb0
 		void			Disconnect(CBaseConn *pConn, DDWORD reason);	// Client 0x43cee0
 
