@@ -263,7 +263,7 @@ extern "C" float	g_100454f4;					// 0x100454f4 (env map offset V)
 extern "C" float	g_100454f8;					// 0x100454f8 (env map offset U)
 extern float		g_fWarbleSpeed;				// 0x100453e8 (the warble time)
 extern float		g_fWarbleScale;				// 0x100453e4 (its fraction)
-void	d3d_InitWarbleTable();							// 0x1000c610
+void	d3d_RebuildWarbleTable();							// 0x1000c610
 
 // drawobjects.cpp
 extern ObjectHandler	g_ObjectHandlers[NUM_OBJECTTYPES+1];	// 0x100419a0
@@ -1304,7 +1304,7 @@ int d3d_RenderScene(void *pContext)
 	if(!g_bWarbleScaleSet || g_LastWarbleScale != g_CV_WarbleScale)
 	{
 		AddDebugMessage(9, "Rebuilding warble table");
-		d3d_InitWarbleTable();
+		d3d_RebuildWarbleTable();
 		g_bWarbleScaleSet = TRUE;
 		g_LastWarbleScale = g_CV_WarbleScale;
 	}
