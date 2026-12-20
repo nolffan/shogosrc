@@ -386,6 +386,9 @@ void RetransformWorldModel(LTObject *pWorldModel)
 }
 
 
+// NEAR (Client): same size. In the expanded MatVMul_InPlace_H, the
+// compiler adds the three products of a row in another order. The
+// server copy is identical.
 // Client 0x4376c0, server 0x10015a72. The dims of a world model for its
 // rotation.
 static void SetupWorldModelDims(LTObject *pObj, DMatrix *pTransform)
@@ -1307,6 +1310,10 @@ static void DetectAndProcessCollisions(MoveState *pState, DVector *pStartPos, DV
 // MoveObject.
 // ------------------------------------------------------------------ //
 
+// NEAR (Client): same size. In the expanded SetObjectBoundingBox, four
+// fadd instructions have the operands in the other order (Pos + Dims
+// against Dims + Pos), and one store moves. The server copy is
+// identical.
 // Client 0x437a80, server 0x10015d53. THE function to move an object.
 // It moves MAX_CARRIED_OBJECTS objects that stand on it.
 void MoveObject(MoveState *pState, DVector P1, DDWORD flags)
@@ -1771,6 +1778,9 @@ static void CollideWorldModelTree(MoveState *pState, ObjectTreeNode *pNode)
 }
 
 
+// NEAR (Client): one instruction longer. Retail uses esi for the head
+// of m_ObjectsStandingOn (add esi,0xc4); ours uses lea ecx. The server
+// copy is identical.
 // Client 0x43ad80, server 0x10017b47. Rotates the world model and moves
 // the objects out of the way.
 void RotateWorldModel(MoveState *pState, DRotation *pNewRot)
