@@ -97,7 +97,7 @@ TARGETS = [
          app=[(0x10001000, 0x1002bf80)]),
     dict(label="d3d.ren", what="the Direct3D renderer", kind="image",
          shipped=REFERENCE + "/d3d.ren", stem="d3d",
-         built="src/built/Release/d3d/d3d.ren", optional=True,
+         built="src/engine/d3d/Release/d3d.ren", optional=True,
          # Intel C/C++ 2.4 /O1 (out/engine/survey-ren/REPORT.md). The app
          # code ends at 0x100338c0; then the ddraw thunks, operator delete
          # (0x100338d0), StdLith's struct_bank (0x100338e0, the one cl 8168
@@ -114,13 +114,13 @@ TARGETS = [
          app=[(0x10001000, 0x100284b0)]),
     dict(label="SoftSnd.dll", what="the sound driver", kind="image",
          shipped=REFERENCE + "/SoftSnd.dll", stem="SoftSnd",
-         built="src/built/Release/SoftSnd/SoftSnd.dll", optional=True,
+         built="src/engine/softsnd/Release/SoftSnd.dll", optional=True,
          # provisional: libcmt.lib from lldiv.obj (__alldiv, 0x10003b40) to
          # 0x1000eabc, and again from log.obj (0x10010cf0)
          app=[(0x10001000, 0x10003b40)]),
     dict(label="cdaudio.dll", what="the CD-audio music driver", kind="image",
          shipped=REFERENCE + "/cdaudio.dll", stem="cdaudio",
-         built="src/built/Release/cdaudio/cdaudio.dll", optional=True,
+         built="src/engine/cdaudio/Release/cdaudio.dll", optional=True,
          # VC5 SP3, MFC 4.2 static. The app code ends at 0x10001cdc (MFC's
          # from there); libcmt.lib 0x10002250 .. 0x100095b3; lithshared's
          # CRedMgr 0x100095c0 .. 0x10009b80; MFC again to the end
@@ -129,12 +129,12 @@ TARGETS = [
     dict(label="ima.dll", what="the Interactive Music driver",
          kind="image",
          shipped=REFERENCE + "/ima.dll", stem="ima",
-         built="src/built/Release/ima/ima.dll", optional=True,
+         built="src/engine/ima/Release/ima.dll", optional=True,
          # provisional: libcmt.lib from onexit.obj (0x10002cb0)
          app=[(0x10001000, 0x10002cb0)]),
     dict(label="Launch.dll", what="the engine's command-line helper", kind="image",
          shipped=REFERENCE + "/Launch.dll", stem="Launch",
-         built="src/built/Release/Launch/Launch.dll", optional=True,
+         built="src/engine/launch/Release/Launch.dll", optional=True,
          # provisional: libcmt.lib from trnsctrl.obj (0x10001fc0)
          app=[(0x10001000, 0x10001fc0)]),
     # ---- the launcher and the dedicated server --------------------------

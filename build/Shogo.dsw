@@ -2,7 +2,8 @@ Microsoft Developer Studio Workspace File, Format Version 5.00
 # WARNING: DO NOT EDIT OR DELETE THIS WORKSPACE FILE!
 
 # The workspace of the Shogo source release's five projects, and of the
-# launcher (Launcher, our reconstruction). The release has no workspace
+# launcher (Launcher) and the engine (src/engine/), our reconstructions.
+# The release has no workspace
 # of its own; this one is ours (build/build.mk reads it
 # with ext/tools/dsp2mk.py). The projects do not depend on each other.
 
@@ -69,6 +70,66 @@ Package=<4>
 ###############################################################################
 
 Project: "Launcher"=..\src\Shogo\Launcher\Launcher.dsp - Package Owner=<4>
+
+Package=<5>
+{{{
+}}}
+
+Package=<4>
+{{{
+}}}
+
+###############################################################################
+
+Project: "Launch"=..\src\engine\launch\Launch.dsp - Package Owner=<4>
+
+Package=<5>
+{{{
+}}}
+
+Package=<4>
+{{{
+}}}
+
+###############################################################################
+
+Project: "SoftSnd"=..\src\engine\softsnd\SoftSnd.dsp - Package Owner=<4>
+
+Package=<5>
+{{{
+}}}
+
+Package=<4>
+{{{
+}}}
+
+###############################################################################
+
+Project: "cdaudio"=..\src\engine\cdaudio\cdaudio.dsp - Package Owner=<4>
+
+Package=<5>
+{{{
+}}}
+
+Package=<4>
+{{{
+}}}
+
+###############################################################################
+
+Project: "ima"=..\src\engine\ima\ima.dsp - Package Owner=<4>
+
+Package=<5>
+{{{
+}}}
+
+Package=<4>
+{{{
+}}}
+
+###############################################################################
+
+Project: "d3d"=..\src\engine\d3d\d3d.dsp - Package Owner=<4>
 
 Package=<5>
 {{{

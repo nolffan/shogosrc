@@ -6,3 +6,16 @@
 # when the last stand-in is gone.
 Shogo.exe	retail	*
 Shogo.exe	ours	*
+
+# The engine binaries are being written (docs/PLAN.md, package 5): their
+# sources are stand-ins. Remove each pair when its last stand-in is gone.
+d3d.ren	retail	*
+d3d.ren	ours	*
+SoftSnd.dll	retail	*
+SoftSnd.dll	ours	*
+cdaudio.dll	retail	*
+cdaudio.dll	ours	*
+ima.dll	retail	*
+ima.dll	ours	*
+Launch.dll	retail	*
+Launch.dll	ours	*
