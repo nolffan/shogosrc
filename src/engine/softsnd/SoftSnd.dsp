@@ -5,6 +5,31 @@
 # The engine's SoftSnd.dll. Retail has no project file for it: this one is
 # ours. The sources are in the order of the retail image (the link order).
 # Each source says its address range.
+#
+# softsnd.cpp is the only object. The rest of the code comes from three
+# libraries of Monolith (src/lithshared/, the workspace's dependencies):
+# StdLith (StructBank), Lith (the base list and dprintf) and DSndMgr. The
+# link line gives the order in which the linker searches the libraries,
+# and that order gives the retail layout and import order:
+#  - libcmt.lib first: retail has the first run of libcmt, then StdLith
+#    (0x1000eac0) and DSndMgr (0x1000ebf0). The linker searches the
+#    libraries of the command line before the default libraries of the
+#    objects (LIBCMT of /MT), and a #pragma comment(lib) in softsnd.obj
+#    comes before its LIBCMT. Thus libcmt.lib must be on the link line.
+#  - kernel32.lib after DSndMgr.lib: the RtlUnwind thunk follows DSndMgr
+#    (0x10010ce0), then the second run of libcmt that DSndMgr pulls
+#    (log.obj, ...).
+#  - Lith.lib before DSndMgr.lib: in the first pass nothing needs Lith; in
+#    the second pass DSndMgr needs it (0x10012380).
+#  - the DSOUND import library after Lith.lib and before DSndMgr.lib: the
+#    DirectSoundCreate thunk follows Lith (0x10012840), then the third run
+#    of libcmt (strstr.obj, strupr.obj) that Lith pulls.
+#  - kernel32.lib before winmm.lib and user32.lib, and DSOUND last: the
+#    order of the imported DLLs is the order in which the linker first
+#    takes a member of each import library.
+# Retail imports DirectSoundCreate by name (hint 0), not by ordinal as the
+# dsound.lib of the DirectX 6.0 SDK does: dsoundnm.lib (build/build.mk)
+# gives the import by name; dsound.lib after it gives the descriptor.
 
 # TARGTYPE "Win32 (x86) Dynamic-Link Library" 0x0102
 
@@ -46,7 +71,7 @@ RSC=rc.exe
 # PROP Ignore_Export_Lib 0
 # PROP Target_Dir ""
 # ADD BASE CPP /nologo /MD /W3 /GX /O2 /D "WIN32" /D "NDEBUG" /D "_WINDOWS" /D "_AFXDLL" /Yu"stdafx.h" /FD /c
-# ADD CPP /nologo /MT /W3 /GX /O2 /D "WIN32" /D "NDEBUG" /D "_WINDOWS" /FD /c
+# ADD CPP /nologo /MT /W3 /GX /O2 /I "..\..\lithshared\StdLith" /I "..\..\lithshared\DSndMgr" /D "WIN32" /D "NDEBUG" /D "_WINDOWS" /FD /c
 # ADD BASE MTL /nologo /D "NDEBUG" /mktyplib203 /o NUL /win32
 # ADD MTL /nologo /D "NDEBUG" /mktyplib203 /o NUL /win32
 # ADD BASE RSC /l 0x409 /d "NDEBUG" /d "_AFXDLL"
@@ -56,7 +81,7 @@ BSC32=bscmake.exe
 # ADD BSC32 /nologo
 LINK32=link.exe
 # ADD BASE LINK32 /nologo /subsystem:windows /machine:I386
-# ADD LINK32 kernel32.lib winmm.lib user32.lib dsound.lib /nologo /subsystem:windows /dll /machine:I386 /out:"Release/SoftSnd.dll"
+# ADD LINK32 libcmt.lib StdLith.lib Lith.lib dsoundnm.lib dsound.lib DSndMgr.lib kernel32.lib winmm.lib user32.lib /nologo /subsystem:windows /dll /machine:I386 /out:"Release/SoftSnd.dll" /libpath:"..\..\lithshared\StdLith\Release" /libpath:"..\..\lithshared\Lith\Release" /libpath:"..\..\lithshared\DSndMgr\Release"
 
 !ELSEIF  "$(CFG)" == "SoftSnd - Win32 Debug"
 
@@ -96,18 +121,6 @@ LINK32=link.exe
 # Begin Source File
 
 SOURCE=.\softsnd.cpp
-# End Source File
-# Begin Source File
-
-SOURCE=.\struct_bank.cpp
-# End Source File
-# Begin Source File
-
-SOURCE=.\dsndmgr.cpp
-# End Source File
-# Begin Source File
-
-SOURCE=.\dslist.cpp
 # End Source File
 # End Group
 # Begin Group "Header Files"

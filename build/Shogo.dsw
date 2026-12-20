@@ -130,6 +130,66 @@ Package=<4>
 
 ###############################################################################
 
+Project: "StdLithVC5"=..\src\lithshared\StdLith\StdLith.dsp - Package Owner=<4>
+
+Package=<5>
+{{{
+}}}
+
+Package=<4>
+{{{
+}}}
+
+###############################################################################
+
+Project: "LithVC5"=..\src\lithshared\Lith\Lith.dsp - Package Owner=<4>
+
+Package=<5>
+{{{
+}}}
+
+Package=<4>
+{{{
+}}}
+
+###############################################################################
+
+Project: "DSndMgr"=..\src\lithshared\DSndMgr\DSndMgr.dsp - Package Owner=<4>
+
+Package=<5>
+{{{
+}}}
+
+Package=<4>
+{{{
+}}}
+
+###############################################################################
+
+Project: "RedMgr"=..\src\lithshared\RedMgr\RedMgr.dsp - Package Owner=<4>
+
+Package=<5>
+{{{
+}}}
+
+Package=<4>
+{{{
+}}}
+
+###############################################################################
+
+Project: "IMAMgr"=..\src\engine\lib\IMAMgr\IMAMgr.dsp - Package Owner=<4>
+
+Package=<5>
+{{{
+}}}
+
+Package=<4>
+{{{
+}}}
+
+###############################################################################
+
 Project: "Launch"=..\src\engine\launch\Launch.dsp - Package Owner=<4>
 
 Package=<5>
@@ -150,6 +210,15 @@ Package=<5>
 
 Package=<4>
 {{{
+    Begin Project Dependency
+    Project_Dep_Name StdLithVC5
+    End Project Dependency
+    Begin Project Dependency
+    Project_Dep_Name LithVC5
+    End Project Dependency
+    Begin Project Dependency
+    Project_Dep_Name DSndMgr
+    End Project Dependency
 }}}
 
 ###############################################################################
@@ -162,6 +231,9 @@ Package=<5>
 
 Package=<4>
 {{{
+    Begin Project Dependency
+    Project_Dep_Name RedMgr
+    End Project Dependency
 }}}
 
 ###############################################################################
@@ -174,6 +246,9 @@ Package=<5>
 
 Package=<4>
 {{{
+    Begin Project Dependency
+    Project_Dep_Name IMAMgr
+    End Project Dependency
 }}}
 
 ###############################################################################

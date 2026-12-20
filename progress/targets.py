@@ -115,9 +115,10 @@ TARGETS = [
     dict(label="SoftSnd.dll", what="the sound driver", kind="image",
          shipped=REFERENCE + "/SoftSnd.dll", stem="SoftSnd",
          built="src/engine/softsnd/Release/SoftSnd.dll", optional=True,
-         # provisional: libcmt.lib from lldiv.obj (__alldiv, 0x10003b40) to
-         # 0x1000eabc, and again from log.obj (0x10010cf0)
-         app=[(0x10001000, 0x10003b40)]),
+         # the app; libcmt.lib from lldiv.obj (__alldiv, 0x10003b40); the
+         # Monolith libraries StdLith + DSndMgr 0x1000eac0..0x10010ce0;
+         # libcmt again from log.obj; Lith 0x10012380..0x10012840
+         app=[(0x10001000, 0x10003b40), (0x1000eac0, 0x10010ce0), (0x10012380, 0x10012840)]),
     dict(label="cdaudio.dll", what="the CD-audio music driver", kind="image",
          shipped=REFERENCE + "/cdaudio.dll", stem="cdaudio",
          built="src/engine/cdaudio/Release/cdaudio.dll", optional=True,
@@ -125,7 +126,7 @@ TARGETS = [
          # from there); libcmt.lib 0x10002250 .. 0x100095b3; lithshared's
          # CRedMgr 0x100095c0 .. 0x10009b80; MFC again to the end
          # (out/engine/survey-ren/REPORT.md)
-         app=[(0x10001000, 0x10001cdc)]),
+         app=[(0x10001000, 0x10001cdc), (0x100095b0, 0x10009b80)]),
     dict(label="ima.dll", what="the Interactive Music driver",
          kind="image",
          shipped=REFERENCE + "/ima.dll", stem="ima",

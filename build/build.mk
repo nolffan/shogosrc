@@ -16,8 +16,8 @@
 #
 # Targets: all (the default); a project by its workspace name
 # (RiotClientShell, Object, ClientRes, ServerRes, CoolServ, Launcher,
-# Launch, SoftSnd, cdaudio, ima, d3d, Client, server); any single
-# output.
+# Launch, SoftSnd, cdaudio, ima, d3d, Client, server, and the libraries
+# they link); any single output.
 #
 # The compilers see the tree's src/ as drive S: and ext/toolchains/ as T:,
 # so they see the same paths wherever the tree is.
@@ -155,6 +155,20 @@ SHOGO_EXE_RETAIL := $(ROOT)/out/reference/Shogo.exe
 # beside its own; -Qvc5 from the configuration file it reads, ICLCFG).
 ICL24 := $(TC)/icl-2.4
 $(foreach p,Launch SoftSnd cdaudio ima,$(eval CL_$(p) := $(VC5)/BIN/cl.exe)$(eval ENV_$(p) := $(call vc_env,$(VC5))))
+# The static libraries that SoftSnd.dll, cdaudio.dll and ima.dll link (the
+# workspace's dependencies): VC5 SP3, as the DLLs. StdLithVC5, LithVC5,
+# DSndMgr and RedMgr are Monolith's libraries (src/lithshared/); IMAMgr is
+# ima.dll's own (src/engine/lib/IMAMgr). Each DLL names its libraries on
+# its link line, after libcmt.lib where retail has them after the C run
+# time (the comments in the .dsp files).
+ENGINE_VC5_LIBS := StdLithVC5 LithVC5 DSndMgr RedMgr IMAMgr
+$(foreach p,$(ENGINE_VC5_LIBS),$(eval CL_$(p) := $(VC5)/BIN/cl.exe)$(eval ENV_$(p) := $(call vc_env,$(VC5))))
+# SoftSnd.dll imports DirectSoundCreate by name (hint 0); the DirectX 6.0
+# SDK's dsound.lib imports it by ordinal. dsoundnm.lib (ext/tools/
+# mkimplib.py, in out/build/softsnd/, on SoftSnd's LIB) gives the import by
+# name; SoftSnd.dsp names it before dsound.lib, which gives the descriptor.
+SOFTSND_LIB := $(ROOT)/out/build/softsnd
+ENV_SoftSnd := $(call vc_env,$(VC5),,;$(call ws,$(SOFTSND_LIB)))
 CL_d3d  := $(ICL24)/BIN/icl.exe
 ENV_d3d := WINEPREFIX=$(PFX) ICLCFG='$(call ws,$(ROOT)/build/icl24.cfg)' WINEPATH='$(call ws,$(ICL24))\BIN;$(call ws,$(VC5))\BIN' \
     INCLUDE='$(call ws,$(DXSDK))\include;$(call ws,$(ICL24))\INCLUDE;$(call ws,$(VC5))\INCLUDE' \
@@ -247,7 +261,7 @@ endef
 DEPDIR := $(ROOT)/out/build
 $(shell mkdir -p $(DEPDIR))
 PROJECTS :=
-WANTED := RiotClientShell Object ClientRes ServerRes CoolServ RegMgr RegMgr32 DibMgr MusicMgr Launcher Launch SoftSnd cdaudio ima d3d Client server
+WANTED := RiotClientShell Object ClientRes ServerRes CoolServ RegMgr RegMgr32 DibMgr MusicMgr Launcher Launch StdLithVC5 LithVC5 DSndMgr SoftSnd RedMgr cdaudio IMAMgr ima d3d Client server
 DSP_OK := $(shell python3 ext/tools/dsp2mk.py --drive s=src build/Shogo.dsw Release $(DEPDIR)/Shogo.mk $(WANTED) 2>$(DEPDIR)/dsp2mk.log && echo ok)
 ifneq ($(DSP_OK),ok)
 $(error ext/tools/dsp2mk.py failed: $(file <$(DEPDIR)/dsp2mk.log))
@@ -271,6 +285,9 @@ IMA_DIR := src/engine/ima
 $(foreach l,imusic25 msynth25,$(eval $(call tool,$(IMA_DIR)/libs/$(l).lib,$(IMA_DIR)/libs/$(l).def | wine-drives,\
     cd $(IMA_DIR) && $(ENV_ima) $(WINE) $(LIBEXE) /nologo /machine:i386 '/def:libs\$(l).def' '/out:libs\$(l).lib' >/dev/null)))
 $(IMA_DIR)/Release/ima.dll: $(IMA_DIR)/libs/imusic25.lib $(IMA_DIR)/libs/msynth25.lib
+$(eval $(call tool,out/build/softsnd/dsoundnm.lib,,\
+    python3 ext/tools/mkimplib.py out/build/softsnd/dsoundnm.lib DSOUND.dll _DirectSoundCreate@12 >/dev/null))
+src/engine/softsnd/Release/SoftSnd.dll: out/build/softsnd/dsoundnm.lib
 $(eval $(call tool,out/build/launcher/res.ready,$(SHOGO_EXE_RETAIL),\
     python3 ext/tools/rsrc2rc.py $(SHOGO_EXE_RETAIL) out/build/launcher/rc/Shogo.rc >/dev/null && \
     mkdir -p $(LAUNCHER_DIR)/res && cp out/build/launcher/rc/res/* $(LAUNCHER_DIR)/res/ && touch out/build/launcher/res.ready))

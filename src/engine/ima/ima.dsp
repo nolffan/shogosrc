@@ -5,6 +5,13 @@
 # The engine's ima.dll. Retail has no project file for it: this one is
 # ours. The sources are in the order of the retail image (the link order).
 # Each source says its address range.
+#
+# ima.cpp is the only object; CIMAMgr, CNotifySink and CSong come from the
+# IMAMgr library (src/engine/lib/IMAMgr, the workspace's dependency). The
+# link line names IMAMgr.lib before the import libraries of IMA: then the
+# library follows ima.obj (0x10001d50 .. 0x10002cb0, before libcmt) and
+# the imports are in the retail order. With IMAMgr.lib after them, the
+# import order is not the retail order.
 
 # TARGTYPE "Win32 (x86) Dynamic-Link Library" 0x0102
 
@@ -46,7 +53,7 @@ RSC=rc.exe
 # PROP Ignore_Export_Lib 0
 # PROP Target_Dir ""
 # ADD BASE CPP /nologo /MD /W3 /GX /O2 /D "WIN32" /D "NDEBUG" /D "_WINDOWS" /D "_AFXDLL" /Yu"stdafx.h" /FD /c
-# ADD CPP /nologo /MT /W3 /GX /O2 /D "WIN32" /D "NDEBUG" /D "_WINDOWS" /YX /FD /c
+# ADD CPP /nologo /MT /W3 /GX /O2 /I "..\lib\IMAMgr" /D "WIN32" /D "NDEBUG" /D "_WINDOWS" /YX /FD /c
 # ADD BASE MTL /nologo /D "NDEBUG" /mktyplib203 /o NUL /win32
 # ADD MTL /nologo /D "NDEBUG" /mktyplib203 /o NUL /win32
 # ADD BASE RSC /l 0x409 /d "NDEBUG" /d "_AFXDLL"
@@ -56,7 +63,7 @@ BSC32=bscmake.exe
 # ADD BSC32 /nologo
 LINK32=link.exe
 # ADD BASE LINK32 /nologo /subsystem:windows /machine:I386
-# ADD LINK32 libs\imusic25.lib libs\msynth25.lib uuid.lib /nologo /subsystem:windows /dll /machine:I386 /out:"Release/ima.dll"
+# ADD LINK32 IMAMgr.lib libs\imusic25.lib libs\msynth25.lib uuid.lib /nologo /subsystem:windows /dll /machine:I386 /out:"Release/ima.dll" /libpath:"..\lib\IMAMgr\Release"
 
 !ELSEIF  "$(CFG)" == "ima - Win32 Debug"
 
@@ -97,18 +104,6 @@ LINK32=link.exe
 
 SOURCE=.\ima.cpp
 # End Source File
-# Begin Source File
-
-SOURCE=.\imamgr.cpp
-# End Source File
-# Begin Source File
-
-SOURCE=.\imasink.cpp
-# End Source File
-# Begin Source File
-
-SOURCE=.\imasong.cpp
-# End Source File
 # End Group
 # Begin Group "Header Files"
 
@@ -120,18 +115,6 @@ SOURCE=.\dynarray.h
 # Begin Source File
 
 SOURCE=.\ima.h
-# End Source File
-# Begin Source File
-
-SOURCE=.\imaguids.h
-# End Source File
-# Begin Source File
-
-SOURCE=.\imamgr.h
-# End Source File
-# Begin Source File
-
-SOURCE=.\imusic.h
 # End Source File
 # Begin Source File
 

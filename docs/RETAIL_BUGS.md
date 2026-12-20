@@ -211,7 +211,7 @@ Fixed in the modern build: not yet (package 9).
 
 ### IMA music: no null check after new CNotifySink
 
-`ima.dll` 0x10001ef0 (`CIMAMgr::Init`, `src/engine/ima/imamgr.cpp`). The
+`ima.dll` 0x10001ef0 (`CIMAMgr::Init`, `src/engine/lib/IMAMgr/imamgr.cpp`). The
 function calls `QueryInterface` on the result of `new CNotifySink`
 without a check for NULL.
 
@@ -219,7 +219,7 @@ Fixed in the modern build: not yet (package 9).
 
 ### IMA music: a ninth personality overwrites the song-end callback
 
-`ima.dll` (`CIMAMgr::InitInstruments`, `src/engine/ima/imamgr.cpp`). The
+`ima.dll` (`CIMAMgr::InitInstruments`, `src/engine/lib/IMAMgr/imamgr.cpp`). The
 personality array has eight entries. A ninth writes over
 `m_pfnSongEnd`.
 
@@ -227,7 +227,7 @@ Fixed in the modern build: not yet (package 9).
 
 ### IMA music: GetMotif returns a wrong motif when it finds none
 
-`ima.dll` 0x10002780 (`CIMAMgr::GetMotif`, `src/engine/ima/imamgr.cpp`).
+`ima.dll` 0x10002780 (`CIMAMgr::GetMotif`, `src/engine/lib/IMAMgr/imamgr.cpp`).
 When `FindMotif` fails, the function returns the last motif in the
 list, or, when the list is empty, the value in the `szName` argument
 slot.
@@ -236,7 +236,7 @@ Fixed in the modern build: not yet (package 9).
 
 ### IMA music: a motif never loops
 
-`ima.dll` 0x100028d0 (`CIMAMgr::PlayMotif`, `src/engine/ima/imamgr.cpp`).
+`ima.dll` 0x100028d0 (`CIMAMgr::PlayMotif`, `src/engine/lib/IMAMgr/imamgr.cpp`).
 The function does not use `bLoop`, and nothing sets `m_bLoop`.
 
 Fixed in the modern build: not yet (package 9).
@@ -264,49 +264,49 @@ Fixed in the modern build: not yet (package 9).
 
 ### DSndMgr: every error code becomes 1
 
-`SoftSnd.dll` (`src/engine/softsnd/dsndmgr.cpp`, all error checks).
+`SoftSnd.dll` (`src/lithshared/DSndMgr/dsndmgr.cpp`, all error checks).
 The checks are written `if(hr = X() != DS_OK)`. This puts 0 or 1 in `hr`, so `DSMgrError` gets 1, not the error code. In `Play` and `Lock`, `hr` is thus never `DSERR_BUFFERLOST`, and a lost buffer is never restored.
 
 Fixed in the modern build: not yet (package 9).
 
 ### DSndMgr: CreateDuplicate leaks on failure
 
-`SoftSnd.dll` (`CDirectSoundSourceBuffer::CreateDuplicate`, `src/engine/softsnd/dsndmgr.cpp`).
+`SoftSnd.dll` (`CDirectSoundSourceBuffer::CreateDuplicate`, `src/lithshared/DSndMgr/dsndmgr.cpp`).
 When `DuplicateSoundBuffer` fails, the duplicate object is not deleted.
 
 Fixed in the modern build: not yet (package 9).
 
 ### DSndMgr: 16-to-8-bit fill uses a byte count as a sample count
 
-`SoftSnd.dll` (`CDirectSoundSourceBuffer::Fill`, `src/engine/softsnd/dsndmgr.cpp`).
+`SoftSnd.dll` (`CDirectSoundSourceBuffer::Fill`, `src/lithshared/DSndMgr/dsndmgr.cpp`).
 In 16-to-8-bit mode, the second part starts n1 bytes into the source, not n1 samples.
 
 Fixed in the modern build: not yet (package 9).
 
 ### DSndMgr: Term keeps the released primary buffer
 
-`SoftSnd.dll` (`CDirectSoundMgr::Term`, `src/engine/softsnd/dsndmgr.cpp`).
+`SoftSnd.dll` (`CDirectSoundMgr::Term`, `src/lithshared/DSndMgr/dsndmgr.cpp`).
 The function does not set `m_pPrimary` to NULL. A later `Init` uses the released pointer.
 
 Fixed in the modern build: not yet (package 9).
 
 ### DSndMgr: RemoveNotifies can loop without end
 
-`SoftSnd.dll` (`CDSNotifyList::RemoveNotifies`, `src/engine/softsnd/dsndmgr.cpp`).
+`SoftSnd.dll` (`CDSNotifyList::RemoveNotifies`, `src/lithshared/DSndMgr/dsndmgr.cpp`).
 A `continue` does not go to the next node.
 
 Fixed in the modern build: not yet (package 9).
 
 ### DSndMgr: stream threading errors
 
-`SoftSnd.dll` (`CDirectSoundMgrStreamThread`, `src/engine/softsnd/dsndmgr.cpp`).
+`SoftSnd.dll` (`CDirectSoundMgrStreamThread`, `src/lithshared/DSndMgr/dsndmgr.cpp`).
 `InitThreading` keeps `m_bThreading` TRUE when `CreateThread` fails. When `InitStream` fails, `Init` calls `LeaveCriticalSection` without `EnterCriticalSection`. The destructor does not remove the stream from `m_Streams`.
 
 Fixed in the modern build: not yet (package 9).
 
 ### dprintf: the filter uses 15 of its 16 ranges, and LPT2 selects LPT1
 
-`SoftSnd.dll` (`CDPrintfFilter::AddRange`, `CDPrintfInit`, `src/engine/softsnd/dslist.cpp`).
+`SoftSnd.dll` (`CDPrintfFilter::AddRange`, `CDPrintfInit`, `src/lithshared/Lith/dslist.cpp`).
 The test `m_nRanges + 1 < 16` keeps one range unused. "LPT2" selects the LPT1 mode, and at the end the mode is always set to MONO, which overwrites the DPRINTF setting.
 
 Fixed in the modern build: not yet (package 9).
