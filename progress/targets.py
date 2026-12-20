@@ -122,11 +122,12 @@ TARGETS = [
     dict(label="cdaudio.dll", what="the CD-audio music driver", kind="image",
          shipped=REFERENCE + "/cdaudio.dll", stem="cdaudio",
          built="src/engine/cdaudio/Release/cdaudio.dll", optional=True,
-         # VC5 SP3, MFC 4.2 static. The app code ends at 0x10001cdc (MFC's
-         # from there); libcmt.lib 0x10002250 .. 0x100095b3; lithshared's
+         # VC5 SP3, MFC 4.2 static. The app code ends at 0x10001cc0 (MFC's
+         # from there: 0x10001cc0 is nafxcw except.obj's scalar deleting
+         # destructor); libcmt.lib 0x10002250 .. 0x100095b3; lithshared's
          # CRedMgr 0x100095c0 .. 0x10009b80; MFC again to the end
          # (out/engine/survey-ren/REPORT.md)
-         app=[(0x10001000, 0x10001cdc), (0x100095b0, 0x10009b80)]),
+         app=[(0x10001000, 0x10001cc0), (0x100095b0, 0x10009b80)]),
     dict(label="ima.dll", what="the Interactive Music driver",
          kind="image",
          shipped=REFERENCE + "/ima.dll", stem="ima",
