@@ -182,8 +182,8 @@ BOOL CalcMotion(MotionInfo *pInfo)
 			// Try to disable its physics.
 			if (velocityMagSqr < 0.1f && accelMagSqr < 0.1f)
 			{
-				pObj->m_Velocity.Init();
-				pObj->m_Acceleration.Init();
+				VEC_SET(pObj->m_Velocity, 0.0f, 0.0f, 0.0f);
+				VEC_SET(pObj->m_Acceleration, 0.0f, 0.0f, 0.0f);
 				pObj->m_InternalFlags &= ~IFLAG_APPLYPHYSICS;
 				return FALSE;
 			}
