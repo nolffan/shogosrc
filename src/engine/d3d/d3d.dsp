@@ -96,6 +96,7 @@ LINK32=link.exe
 # Begin Source File
 
 SOURCE=.\drawmodel_tri.cpp
+# ADD CPP /Qip /O2
 # End Source File
 # Begin Source File
 
@@ -108,22 +109,27 @@ SOURCE=.\d3d_matrix.cpp
 # Begin Source File
 
 SOURCE=.\drawmodel.cpp
+# ADD CPP /Qip
 # End Source File
 # Begin Source File
 
 SOURCE=.\common_draw.cpp
+# ADD CPP /Qip
 # End Source File
 # Begin Source File
 
 SOURCE=.\common_init.cpp
+# ADD CPP /Qip
 # End Source File
 # Begin Source File
 
 SOURCE=.\common_stuff.cpp
+# ADD CPP /Qip
 # End Source File
 # Begin Source File
 
 SOURCE=.\conparse.cpp
+# ADD CPP /Qip
 # End Source File
 # Begin Source File
 
@@ -131,55 +137,63 @@ SOURCE=.\counter.cpp
 # End Source File
 # Begin Source File
 
-SOURCE=.\d3d_common.cpp
-# End Source File
-# Begin Source File
-
 SOURCE=.\d3d_draw.cpp
+# ADD CPP /Qip /O2
 # End Source File
 # Begin Source File
 
 SOURCE=.\d3d_skyobjects.cpp
+# ADD CPP /Qip
 # End Source File
 # Begin Source File
 
 SOURCE=.\d3d_init.cpp
+# ADD CPP /Qip /O2
 # End Source File
 # Begin Source File
 
 SOURCE=.\d3d_optimizedsurface.cpp
+# ADD CPP /Qip
 # End Source File
 # Begin Source File
 
 SOURCE=.\d3d_surface.cpp
+# ADD CPP /Qip
 # End Source File
 # Begin Source File
 
 SOURCE=.\d3d_texture.cpp
+# ADD CPP /Qip /O2
 # End Source File
 # Begin Source File
 
 SOURCE=.\drawgouraud.cpp
+# ADD CPP /Qip
 # End Source File
 # Begin Source File
 
 SOURCE=.\drawlight.cpp
+# ADD CPP /Ot
 # End Source File
 # Begin Source File
 
 SOURCE=.\drawlinesystem.cpp
+# ADD CPP /Qip /Ot
 # End Source File
 # Begin Source File
 
 SOURCE=.\drawmodelshadows.cpp
+# ADD CPP /Qip /Ot
 # End Source File
 # Begin Source File
 
 SOURCE=.\drawobjects.cpp
+# ADD CPP /Ot
 # End Source File
 # Begin Source File
 
 SOURCE=.\drawoverlays.cpp
+# ADD CPP /Qip
 # End Source File
 # Begin Source File
 
@@ -188,14 +202,17 @@ SOURCE=.\drawparticles.cpp
 # Begin Source File
 
 SOURCE=.\drawpolygrid.cpp
+# ADD CPP /Qip /Ot /Oi
 # End Source File
 # Begin Source File
 
 SOURCE=.\drawsky.cpp
+# ADD CPP /Qip /Ot
 # End Source File
 # Begin Source File
 
 SOURCE=.\drawsprite.cpp
+# ADD CPP /Qip /Ot
 # End Source File
 # Begin Source File
 

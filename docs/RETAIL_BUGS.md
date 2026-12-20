@@ -378,6 +378,41 @@ The index buffer leaks when it grows. The environment-map coordinates use sums w
 
 Fixed in the modern build: not yet (package 9).
 
+### Direct3D: the window rectangle uses the desktop width for its top
+
+`d3d.ren` 0x1000fd10 (`d3d_Init`, `src/engine/d3d/common_init.cpp`).
+`rect.top` is calculated from the width of the desktop, not from its height.
+
+Fixed in the modern build: not yet (package 9).
+
+### Direct3D: the sky polygon light loop uses the wrong count
+
+`d3d.ren` 0x100126a0 (`d3d_DrawSkyPoly`, `src/engine/d3d/d3d_skyobjects.cpp`).
+The loop uses `m_nVertices`, not the vertex count after clipping.
+
+Fixed in the modern build: not yet (package 9).
+
+### Direct3D: GetTileSize uses < where <= is necessary
+
+`d3d.ren` (`GetTileSize`, `src/engine/d3d/d3d_optimizedsurface.cpp`).
+A size that is equal to the tile size gets the next larger tile.
+
+Fixed in the modern build: not yet (package 9).
+
+### Direct3D: texture management errors
+
+`d3d.ren` (`src/engine/d3d/d3d_texture.cpp`).
+`FreePaletteData` does not decrement `g_PaletteList.m_nElements`. `GetPaletteData` leaks the data when `CreatePalette` fails. `CreateLMTextures` leaks, and sets `g_LMCounts` in its loop. `SelectTextureFormats` writes past the end of `g_SizeIndex`. `UploadTexture` uses 16-bit pixels for 8-bit formats.
+
+Fixed in the modern build: not yet (package 9).
+
+### Direct3D: drawing errors
+
+`d3d.ren` (`src/engine/d3d/d3d_draw.cpp`).
+`DrawLightAddPoly` does not set z and rhw. `DeferPoly` can write through NULL. `RenderScene` sets the table sizes when the table is NULL.
+
+Fixed in the modern build: not yet (package 9).
+
 ## Known from the 2.2 release notes
 
 Monolith's notes (`READTHIS.txt` in the patch) name known problems of

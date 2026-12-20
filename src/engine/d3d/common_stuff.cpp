@@ -30,7 +30,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include "common_stuff.h"
+#include "d3d_state.h"
 
 
 // Defined in other files (to headers at integration)
@@ -60,7 +60,11 @@ float	g_CV_FogFarZ = 2000.0f;           // 0x10041130
 float	g_CV_ModelDist1 = 150.0f;         // 0x10041134
 float	g_CV_ModelDist2 = 250.0f;         // 0x10041138
 float	g_CV_ModelDist3 = 350.0f;         // 0x1004113c
-// 0x10041140 .. 0x1004114b: other data of this file (not known yet).
+// 0x10041140 .. 0x1004114b: three floats that no code and no table entry
+// uses (perhaps the variables of removed console variables).
+float	g_Unused41140 = 800.0f;           // 0x10041140
+float	g_Unused41144 = 1300.0f;          // 0x10041144
+float	g_Unused41148 = 1800.0f;          // 0x10041148
 long	g_CV_ClearScreen = 1;              // 0x1004114c
 long	g_CV_DrawEnable = 1;               // 0x10041150
 long	g_CV_DrawSky = 1;                  // 0x10041154
@@ -83,21 +87,44 @@ long	g_CV_TintModels = 1;               // 0x10041190
 // Console variables without a value (.bss; icl puts .bss in the reverse
 // order of definition: these are in the order of their addresses, high to low).
 
+// The address names that drawmodel.cpp uses for the model light table
+// (to remove at integration, when all files use one name).
+#pragma comment(linker, "/alternatename:_g_10045c64=?g_ModelLightTableMaxX@@3KA")
+#pragma comment(linker, "/alternatename:_g_10045c68=?g_ModelLightTableMaxY@@3KA")
+#pragma comment(linker, "/alternatename:_g_10045c6c=?g_ModelLightTableWidth@@3KA")
+#pragma comment(linker, "/alternatename:_g_10045c74=?g_pModelLightTable@@3PAEA")
+
 float	g_CV_ColorScale;                  // 0x10045c80
 long	g_CV_DrawGuns;                     // 0x10045c7c
-// 0x10045c54 .. 0x10045c7b: other globals of this file (not known yet).
+DWORD	g_ScreenFormat;                    // 0x10045c78 (1: 5-5-5, 0: 5-6-5)
+BYTE	*g_pModelLightTable;               // 0x10045c74 (?) (width*height bytes)
+DWORD	g_ModelLightTableHeight;           // 0x10045c70 (?)
+DWORD	g_ModelLightTableWidth;            // 0x10045c6c (?)
+DWORD	g_ModelLightTableMaxY;             // 0x10045c68 (?) (height-1)
+DWORD	g_ModelLightTableMaxX;             // 0x10045c64 (?) (width-1)
+void	*g_pModelLightTableTexture;        // 0x10045c60 (?) (the texture that made the table)
+HWND	g_hWnd;                            // 0x10045c5c
+DWORD	g_bWindowed;                       // 0x10045c58
+DWORD	g_ScreenBitDepth;                  // 0x10045c54 (always 16)
 float	g_CV_SoftBrightScale;             // 0x10045c50
-// 0x10045c40 .. 0x10045c4f: other globals of this file (not known yet).
+DWORD	g_SurfaceMemFlag;                  // 0x10045c4c (DDSCAPS_VIDEOMEMORY or DDSCAPS_SYSTEMMEMORY)
+DWORD	g_ScreenWidth;                     // 0x10045c48
+DWORD	g_ScreenHeight;                    // 0x10045c44
+DWORD	g_nFramesDrawn;                    // 0x10045c40 (?) (common_draw increments it)
 long	g_bNoLightmaps;                    // 0x10045c3c (?) (d3d_Init sets it to 0; InitDevice reads it)
-// 0x10045c30 .. 0x10045c3b: other globals of this file (not known yet).
+DWORD	g_Unused45c38;                     // 0x10045c38 (no code uses it)
+DWORD	g_Unused45c34;                     // 0x10045c34 (no code uses it)
+DWORD	g_bSysMem;                         // 0x10045c30 (the "SysMem" console variable)
 long	g_CV_Saturate;                     // 0x10045c2c
 float	g_CV_LightSaturate;               // 0x10045c28
-// 0x10045c20 .. 0x10045c27: other globals of this file (not known yet).
+float	g_LastLightSaturate;               // 0x10045c24 (d3d_draw.cpp)
+DWORD	g_bLightSaturateSet;               // 0x10045c20
 long	g_CV_FilterOptimized;              // 0x10045c1c
 long	g_CV_FixTJunc;                     // 0x10045c18
 float	g_CV_WarbleSpeed;                 // 0x10045c14
 float	g_CV_WarbleScale;                 // 0x10045c10
-// 0x10045c08 .. 0x10045c0f: other globals of this file (not known yet).
+DWORD	g_ScreenScaleX;                    // 0x10045c0c (?) (d3d_Init sets it to 1)
+DWORD	g_ScreenScaleY;                    // 0x10045c08 (?) (d3d_Init sets it to 1)
 long	g_CV_BrightRamps;                  // 0x10045c04
 long	g_CV_ShowPVS;                      // 0x10045c00
 float	g_CV_EnvScale;                    // 0x10045bfc
@@ -129,7 +156,7 @@ long	g_CV_FogEnable;                    // 0x10045b98
 float	g_CV_FogNearZ;                    // 0x10045b94
 float	g_CV_SkyFogNearZ;                 // 0x10045b90
 float	g_CV_SkyFogFarZ;                  // 0x10045b8c
-// 0x10045b70 .. 0x10045b8b: other globals of this file (not known yet).
+float	g_FogValues[7];                    // 0x10045b70 .. 0x10045b8b: [0..2] (fog color - 0.5)*2*255 (r, g, b), [3] FogFarZ - FogNearZ, [4..6] the fog color from 0 to 1 (d3d_SetGamma)
 long	g_CV_LockPVS;                      // 0x10045b6c
 long	g_CV_Texture4444;                  // 0x10045b68
 long	g_CV_ShowFullbriteModels;          // 0x10045b64
@@ -146,11 +173,11 @@ long	g_CV_LodOffset;                    // 0x10045b3c
 long	g_CV_Wireframe;                    // 0x10045b38
 long	g_CV_ModelBoxes;                   // 0x10045b34
 float	g_CV_MipmapBias;                  // 0x10045b30
-// 0x10045b2c .. 0x10045b2f: other globals of this file (not known yet).
+DWORD	g_Unused45b2c;                     // 0x10045b2c (no code uses it)
 long	g_CV_RenderDebug;                  // 0x10045b28
 long	g_CV_ShowPolyCounts;               // 0x10045b24
 long	g_CV_DrawFlat;                     // 0x10045b20
-// 0x10045b1c .. 0x10045b1f: other globals of this file (not known yet).
+DWORD	g_Unused45b1c;                     // 0x10045b1c (no code uses it)
 long	g_CV_LightmapsOnly;                // 0x10045b18
 long	g_CV_Bilinear;                     // 0x10045b14
 
