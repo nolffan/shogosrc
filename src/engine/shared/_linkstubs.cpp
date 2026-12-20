@@ -23,8 +23,3 @@ char	*g_ReturnErrString = "DE ERROR: %s returned %s (%s)";		// Client 0x4800d0, 
 
 char	g_EmptyString[4];										// Client 0x489d18, server 0x1004d8d4 (csbase.cpp uses it; owner not known)
 
-
-// netmgr.cpp (the inline CServerMgr constructor and destructor need
-// these).
-CNetMgr::CNetMgr() {}										// netmgr.cpp
-CNetMgr::~CNetMgr() {}										// netmgr.cpp

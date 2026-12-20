@@ -14,9 +14,10 @@
 //              server 0x100128c5..0x10012eb1. The split puts Client
 //              0x433600 and 0x433620 (WriteHStringFormatted,
 //              WriteHStringArgList) in localdriver.cpp: they are the
-//              last two functions of ltmessage.cpp. The seven Client
-//              functions 0x4314f0..0x431b98 (containers: an object
-//              type 8 test, the box at +0x174) are not LMessage code.
+//              last two functions of ltmessage.cpp. The six Client
+//              functions 0x4314f0..0x431b98 are linesystem.cpp (the
+//              ClientDE line system functions), not LMessage code.
+//              The file is lmessage.cpp.
 //
 //------------------------------------------------------------------
 

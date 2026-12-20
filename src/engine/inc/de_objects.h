@@ -491,7 +491,7 @@
 	struct LSLine
 	{
 		LSLinePoint	m_Points[2];		// +0x00
-		class LineSystem *m_pSystem;	// +0x38 (LithTech 3.x name; not proven)
+		class LineSystem *m_pSystem;	// +0x38 (LithTech 3.x name; ci_SetLineInfo Client 0x431600)
 		LSLine		*m_pPrev;			// +0x3c (line system init server 0x1001a60b)
 		LSLine		*m_pNext;			// +0x40 (line system term server 0x1001a688)
 	};

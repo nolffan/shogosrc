@@ -28,6 +28,7 @@
 	// Includes....
 	#include "bdefs.h"
 	#include "packet.h"
+	#include "counter.h"
 
 
 	class CNetMgr;
@@ -56,6 +57,11 @@
 		void	Update(float timeDelta);			// Client 0x441910
 		void	CalcRate();							// Client 0x441950 (name ours)
 
+		// Inline in netmgr.cpp (names ours): the sum (Client 0x43d4bb
+		// IncRecvCounter) and the rate (Client 0x43c7e3 Update).
+		void	Add(float val)	{m_Total += val;}
+		float	GetRate()		{return m_Total / m_Time;}
+
 	public:
 
 		float	m_Total;		// +0x00 the sum; the rate after CalcRate (Client 0x441900)
@@ -75,44 +81,52 @@
 	// Names ours.
 	// ---------------------------------------------------------------- //
 
-	class CNetQueueNode
+	// The nodes are a CGLinkedList (StdLith GoodLinkList.h): Client
+	// 0x43ed20 is its InsertAfter, 0x43eda0 its AddHead. Size 0x20:
+	// CNetMgr::AllocQueueNode does `new` with 0x20 (Client 0x43e845).
+	// +0x00 m_pGPrev, +0x04 m_pGNext (CGLLNode).
+	class CNetQueueNode : public CGLLNode
 	{
 	public:
 
-		CNetQueueNode	*m_pPrev;		// +0x00 (Client 0x43c01e)
-		CNetQueueNode	*m_pNext;		// +0x04 (Client 0x43e8e6 TermQueue)
 		DBYTE			*m_pData;		// +0x08 (Client 0x43e8f3 TermQueue)
-		DDWORD			m_AllocSize;	// +0x0c counted in CNetMgr::m_nQueuedBytes (Client 0x43e900)
-		DDWORD			m_DataLen;		// +0x10 (Client 0x43d1fc)
-		DDWORD			m_Unknown14;	// +0x14 not known (Client 0x43e2d0 `inc`)
+		int				m_AllocSize;	// +0x0c (an int: signed compares, Client 0x43e83d) counted in CNetMgr::m_nQueuedBytes (Client 0x43e900)
+		int				m_DataLen;		// +0x10 (Client 0x43d1fc; an int: Client 0x43db63 `jge`)
+		DDWORD			m_nResends;		// +0x14 the resend count (Client 0x43e2d0 `inc`); 0 from AllocQueueNode (Client 0x43e8b6)
 		DDWORD			m_PacketID;		// +0x18 the queue of guaranteed packets is in this order
+		DDWORD			m_bDelayed;		// +0x1c not sent yet: ReallySendPacket sends it later (Client 0x43d9da, 0x43db37)
 	};
 
-	class CNetQueue
+	typedef char __check_CNetQueueNode[(sizeof(CNetQueueNode) == 0x20) ? 1 : -1];
+
+	class CNetQueue : public CGLinkedList<CNetQueueNode*>
 	{
 	public:
 
-		DDWORD			m_nElements;	// +0x00 (Client 0x43e924 TermQueue)
-		CNetQueueNode	*m_pHead;		// +0x04 (Client 0x43e8d7 TermQueue)
+		// m_nElements +0x00 (Client 0x43e924 TermQueue), m_pHead +0x04
+		// (Client 0x43e8d7 TermQueue). Public for the callers (an
+		// access declaration).
+		CGLinkedList<CNetQueueNode*>::m_nElements;
+		CGLinkedList<CNetQueueNode*>::m_pHead;
 	};
 
 
-	// A packet that waits for its ack: the nodes of CBaseConn::m_SentPackets.
-	// They come from CNetMgr::m_PacketBank (0x68 bytes, Client 0x43c0f7).
-	// When the timer is past the resend time, CNetMgr::Update sends the
-	// packet again (Client 0x43c56a; the node goes back to the free list
-	// of the bank, Client 0x43c5b0). Names ours.
-	class CSentPacket
+	// A packet that waits for the LatencySim time (the console variable)
+	// before it goes: the nodes of CBaseConn::m_Latent (name from
+	// LithTech 3.x). They come from CNetMgr::m_LatentPacketBank (0x68
+	// bytes, Client 0x43c0f7). CNetMgr::LagOrSend (Client 0x43d230) adds
+	// them; CNetMgr::Update (Client 0x43c5dc) sends them when the timer
+	// is past LatencySim.
+	class LatentPacket : public CGLLNode
 	{
 	public:
 
-		CSentPacket		*m_pPrev;		// +0x00 (Client 0x43c5a4)
-		CSentPacket		*m_pNext;		// +0x04 (Client 0x43c553)
-		float			m_ResendTimer;	// +0x08 (Client 0x43c55d)
-		CPacket			m_Packet;		// +0x0c (Client 0x43c56a, CPacket destructor 0x43ed50 on +0xc)
+		// +0x00 m_pGPrev, +0x04 m_pGNext (CGLLNode).
+		float			m_SendTimeCounter;	// +0x08 (Client 0x43c5e8)
+		CPacket			m_Packet;			// +0x0c (Client 0x43c616; the destructor Client 0x43c890 on +0xc)
 	};
 
-	typedef char __check_CSentPacket[(sizeof(CSentPacket) == 0x68) ? 1 : -1];
+	typedef char __check_LatentPacket[(sizeof(LatentPacket) == 0x68) ? 1 : -1];
 
 
 	// ---------------------------------------------------------------- //
@@ -192,11 +206,10 @@
 		CRateTracker	m_RecvPackets;		// +0x24 (Client 0x43d4b4 adds 1.0)
 
 		CBaseDriver		*m_pDriver;			// +0x30 (Client 0x433e5e, 0x43cee0 Disconnect)
-		CNetQueue		m_Queue34;			// +0x34 not known (Client 0x43bfcf ~CBaseConn TermQueue)
+		CNetQueue		m_Queue34;			// +0x34 the sent guaranteed packets that wait for an ack (Client 0x43d9a3 ReallySendPacket)
 		CNetQueue		m_GuaranteedIn;		// +0x3c received guaranteed packets, in m_PacketID order (Client 0x43d530)
-		DDWORD			m_nSentPackets;		// +0x44 the count of m_pSentPackets (Client 0x43c5b8)
-		CSentPacket		*m_pSentPackets;	// +0x48 the packets that wait for an ack (Client 0x43c51f Update)
-		CNetQueue		m_UnguaranteedIn;	// +0x4c received packets that need no ack (Client 0x43cfec GetPacket)
+		CGLinkedList<LatentPacket*>	m_Latent;	// +0x44 (Client 0x43d318 LagOrSend, 0x43c5cb Update)
+		CNetQueue		m_UnguaranteedIn;	// +0x4c received packets that need no ack: the subpackets of a group (Client 0x43e55e, 0x43d02c GetPacket)
 		DDWORD			m_Unknown54;		// +0x54 not known
 		DDWORD			m_Unknown58;		// +0x58 not known
 		DDWORD			m_Unknown5c;		// +0x5c zero at NewConnectionNotify (Client 0x43d58f)
@@ -204,15 +217,15 @@
 		DDWORD			m_nTotalSent;		// +0x64 "total sent" (Client 0x43c03e ~CBaseConn); incremented by SendPacket (Client 0x43d9cb), written in the ack (Client 0x43c9b8)
 		DDWORD			m_nResent;			// +0x68 "resent" (Client 0x43c03b ~CBaseConn)
 		DDWORD			m_NextRecvID;		// +0x6c the next guaranteed id to give out (Client 0x43d530)
-		DDWORD			m_Unknown70;		// +0x70 not known (Client 0x43cb9d ack)
+		DDWORD			m_RemoteRecvID;		// +0x70 the next id that the other side waits for (Client 0x43e128 the ack, 0x43cae7 WriteAck)
 		float			m_IdleTime;			// +0x74 killed when more than m_pDriver->m_Timeout (Client 0x43c61c)
-		DDWORD			m_Unknown78;		// +0x78 not known
-		DDWORD			m_Unknown7c;		// +0x7c not known
+		float			m_SendWait;			// +0x78 "Send - Wait" (Client 0x43c833); 0 at each send (Client 0x43cf58)
+		DDWORD			m_nPacketsIn;		// +0x7c the received packets (Client 0x43dde9)
 		DDWORD			m_Unknown80;		// +0x80 not known
 		float			m_AckTimer;			// +0x84 an ack goes when it is more than a constant (Client 0x43c5f9)
-		float			m_AckTimeout;		// +0x88 (Client 0x43c0a6 IsAckTimedOut)
-		DDWORD			m_Unknown8c;		// +0x8c not known
-		DDWORD			m_PingStart[2];		// +0x90 a counter.cpp counter (Client 0x43c95e calls 0x417170 with it)
+		float			m_AckTimeout;		// +0x88 (Client 0x43c0a6 IsAckTimedOut); 0 at each ack (Client 0x43e096)
+		float			m_Unknown8c;		// +0x8c the ping: "Ping: %.2f" (Client 0x43c7cb, 0x43e45a). The old name stays: servermgr.cpp and serverde_impl.cpp use it
+		Counter			m_PingCounter;		// +0x90 started at each ping (Client 0x43c95d), read at the ping reply (Client 0x43e443)
 		float			m_PingTimer;		// +0x98 (Client 0x43c93a)
 		D_WORD			m_PingID;			// +0x9c (Client 0x43c947)
 		D_WORD			m_Unknown9e;		// +0x9e not known
@@ -351,8 +364,8 @@
 	//
 	// No vtable. Constructor Client 0x43c0f0, server 0x1001840b;
 	// destructor Client 0x43c1a0, server 0x10018463.
-	// The size is not proven: the last known field is m_pMainDriver at
-	// +0xd0.
+	// Size 0xd4: CServerMgr::m_NetMgr is +0x220, the next field +0x2f4;
+	// CClientMgr has 0xd4 bytes for it (clientmgr.h).
 	// ---------------------------------------------------------------- //
 
 	// CNetMgr::m_Flags.
@@ -374,58 +387,86 @@
 		void			TermDrivers();								// Client 0x43c2d0, server 0x10018547
 
 		DRESULT			GetServiceList(NetService* &pListHead);		// Client 0x43c300, server 0x1001856a
-		DRESULT			FreeServiceList(NetService *pListHead);		// Client 0x43c340
-		DRESULT			SelectService(HNETSERVICE hNetService);		// Client 0x43c370
-		DRESULT			GetSessionList(NetSession* &pListHead, char *pInfo);	// Client 0x43c3e0
-		DRESULT			FreeSessionList(NetSession *pListHead);		// Client 0x43c410
-		DRESULT			GetSessionName(char *pName, DDWORD bufferSize);	// Client 0x43c440
-		DRESULT			UpdateSessionName(char *pName);				// Client 0x43c470
-		DRESULT			GetTcpIpAddress(char *pAddress, DDWORD bufferSize, D_WORD &hostPort);	// Client 0x43c490
+		DRESULT			FreeServiceList(NetService *pListHead);		// Client 0x43c340, server 0x10018596
+		DRESULT			SelectService(HNETSERVICE hNetService);		// Client 0x43c370, server 0x100185b8
+		DRESULT			GetSessionList(NetSession* &pListHead, char *pInfo);	// Client 0x43c3e0, server 0x10018607
+		DRESULT			FreeSessionList(NetSession *pListHead);		// Client 0x43c410 (not in server.dll)
+		DRESULT			GetSessionName(char *pName, DDWORD bufferSize);	// Client 0x43c440, server 0x1001862c
+		DRESULT			UpdateSessionName(char *pName);				// Client 0x43c470 (not in server.dll)
+		DRESULT			GetTcpIpAddress(char *pAddress, DDWORD bufferSize, D_WORD &hostPort);	// Client 0x43c490, server 0x10018647
 
 		// pTraceName goes to m_pTraceName (Client 0x43c4c0).
-		void			Update(char *pTraceName, float curTime, DBOOL bAllowTimeout);	// Client 0x43c4c0
+		void			Update(char *pTraceName, float curTime, DBOOL bAllowTimeout);	// Client 0x43c4c0, server 0x10018670
 
-		CBaseDriver*	AddDriver(char *pDriverName);				// Client 0x43cbe0 ("local", "internet", "dplay2")
-		CBaseDriver*	GetDriver(char *pDriverName);				// Client 0x43ebe0 (name ours; the driver with this name, or NULL)
-		void			RemoveDriver(CBaseDriver *pDriver);			// Client 0x43cdb0
-		void			Disconnect(CBaseConn *pConn, DDWORD reason);	// Client 0x43cee0
+		CBaseDriver*	AddDriver(char *pDriverName);				// Client 0x43cbe0, server 0x10018ae4 ("local", "internet", "dplay2")
+		CBaseDriver*	GetDriver(char *pDriverName);				// Client 0x43ebe0 (name from 3.x; the driver with this name, or NULL)
+		void			RemoveDriver(CBaseDriver *pDriver);			// Client 0x43cdb0, server 0x10018b7c
+		void			Disconnect(CBaseConn *pConn, DDWORD reason);	// Client 0x43cee0, server 0x10018bd2
 
-		void			StartGettingPackets()	{m_Flags |= NETMGR_GETTINGPACKETS;}		// Client 0x43cf90
-		void			EndGettingPackets()		{m_Flags &= ~NETMGR_GETTINGPACKETS;}	// Client 0x43cfa0
+		// Sends a packet with the MESSAGE_ flags (the flags go into the
+		// top 2 bits of the id byte). FALSE if pConn is NULL; TRUE without
+		// a send if the connection is in trouble (ConnTroubleCount2).
+		DBOOL			SendPacket(CPacket *pPacket, CBaseConn *pConn, DDWORD flags);	// Client 0x43cf10, server 0x10018bfd
+		DBOOL			SendPacketFlags(CPacket *pPacket, CBaseConn *pConn, DDWORD flags)	// the old name of SendPacket (c_net.cpp)
+						{
+							return SendPacket(pPacket, pConn, flags);
+						}
 
-		DBOOL			GetPacket(CPacket *pPacket);				// Client 0x43cfb0
+		// Out of line (Client 0x43cf90, 0x43cfa0; server 0x10018c5b, 0x10018c5f).
+		void			StartGettingPackets();
+		void			EndGettingPackets();
+
+		// TRUE if it put a packet into pPacket. An int: the callers test
+		// eax.
+		int				GetPacket(CPacket *pPacket);				// Client 0x43cfb0, server 0x10018c63
 
 		// Called by the drivers.
 		BOOL			NewConnectionNotify(CBaseConn *pConn);		// Client 0x43d550 ("NewConnectionNotify"); BOOL: Client 0x41f494 tests eax
 		void			DisconnectNotify(CBaseConn *pConn);			// Client 0x43d770 ("DisconnectNotify")
 
-		void			SendPacket(CPacket *pPacket, CBaseConn *pConn, DDWORD flags);	// Client 0x43d8a0 (name ours)
-		// Sends a packet with the MESSAGE_ flags (the flags go into the
-		// top 2 bits of the id byte). FALSE if pConn is NULL; TRUE without
-		// a send if the connection is in trouble (ConnTroubleCount2).
-		// c_net.cpp calls it (name ours).
-		DBOOL			SendPacketFlags(CPacket *pPacket, CBaseConn *pConn, DDWORD flags);	// Client 0x43cf10
-		void			TermQueue(CNetQueue *pQueue);				// Client 0x43e8d0 (name ours)
-		void			SetGuid(DGUID *pGuid);						// Client 0x43eba0 (name ours)
+		// The internal functions (names ours, or from LithTech 3.x).
+		void			ResendQueue(CBaseConn *pConn);				// Client 0x43d1e0, server 0x10018ddc
+		DBOOL			LagOrSend(CPacket *pPacket, CBaseConn *pConn, DBYTE packetID);	// Client 0x43d230, server 0x10018e21
+		void			IncRecvCounter(CBaseConn *pConn, DDWORD packetLen);	// Client 0x43d4b0, server 0x10018ed2
+		void			IncSendCounter(CBaseConn *pConn, DDWORD packetLen);	// Client 0x43d4f0, server 0x10018f01
+		void			NextRecvID(CBaseConn *pConn);				// Client 0x43d530, server 0x10018f2e
+		DBOOL			ReallySendPacket(CPacket *pPacket, CBaseConn *pConn);	// Client 0x43d8a0, server 0x1001906b
+		DBOOL			HandleReceivedPacket(CPacket *pPacket, CBaseConn *pConn, DBOOL bMaybeDrop);	// Client 0x43dd20, server 0x100193f2
+		DBOOL			HandleInternalPacket(CBaseConn *pConn, CPacket *pPacket);	// Client 0x43e050, server 0x1001968f
+		DBOOL			HandleSpecialPacket(CBaseConn *pConn, CPacket *pPacket);	// Client 0x43e600, server 0x10019aac (returns FALSE)
+		void			WriteAck(CBaseConn *pConn, CPacket *pPacket);	// Client 0x43c910, server 0x100189b4
+		void			RemoveQueueUpTo(CNetQueue *pQueue, DDWORD packetID);	// Client 0x43e610, server 0x10019ab1
+		void			InsertQueueSorted(CNetQueue *pQueue, CNetQueueNode *pNode);	// Client 0x43e690, server 0x10019af7
+		void			FreeQueueNode(CNetQueueNode *pNode);		// Client 0x43e720, server 0x10019b4f
+		CNetQueueNode*	FindQueuedPacket(CNetQueue *pQueue, DDWORD packetID);	// Client 0x43e7d0, server 0x10019bb4
+		CNetQueueNode*	AllocQueueNode(int dataLen);				// Client 0x43e810, server 0x10019be2
+		void			TermQueue(CNetQueue *pQueue);				// Client 0x43e8d0, server 0x10019c53
+		void			MakeGroupPacket(CPacketRef &groupPacket);	// Client 0x43e940, server 0x10019caa
+		void			AddToGroup(CPacket *pGroup, CPacket *pPacket);	// Client 0x43eac0, server 0x10019ce6
+		void			AddRawToGroup(CPacket *pGroup, void *pData, D_WORD dataLen);	// Client 0x43eae0, server 0x10019cfe
+		void			SetGuid(DGUID *pGuid);						// Client 0x43eba0, server 0x10019d1e
+		void			NetDebugOut(int debugLevel, char *pMsg, ...);	// Client 0x43ec30, server 0x10019d4d
+		void			NetDebugOut2(CBaseConn *pConn, int debugLevel, char *pMsg, ...);	// Client 0x43eca0, server 0x10019da1
 
 	public:
 
 		DDWORD			m_Flags;			// +0x00 NETMGR_ (Client 0x43cf90; 0x43c19a constructor)
-		StructBank		m_PacketBank;		// +0x04 CSentPacket nodes, 0x68 bytes, cache 0x20 (Client 0x43c0fd sb_Init); its free list is +0x1c (Client 0x43c5b0)
-		DDWORD			m_Unknown20;		// +0x20 not known
+		ObjectBank<LatentPacket>	m_LatentPacketBank;	// +0x04 0x68 bytes, cache 0x20 (Client 0x43c0fd sb_Init); the StructBank free list is +0x1c (Client 0x43c5b0); +0x20 the NullCS
 		CMoArray<CBaseConn*>	m_Connections;	// +0x24 (Client 0x43c4f0 Update, 0x43d559 NewConnectionNotify)
 		CMoArray<CBaseDriver*>	m_Drivers;		// +0x30 (Client 0x43c2d4 TermDrivers)
 		char			m_Name[100];		// +0x3c (Client 0x43c207 Init: strncpy 0x64)
 		CNetHandler		*m_pHandler;		// +0xa0 (Client 0x43d63b NewConnectionNotify)
-		CNetQueue		m_QueueA4;			// +0xa4 not known (Client 0x43c28b Term)
+		CNetQueue		m_QueueA4;			// +0xa4 the free queue nodes, small to large (Client 0x43e720 FreeQueueNode, 0x43e810 AllocQueueNode)
 		char			*m_pTraceName;		// +0xac "" after Init (Client 0x43c22c), the Update argument (Client 0x43c4cc)
 		float			m_FrameTime;		// +0xb0 the Update time delta, 0.001..0.3 (Client 0x43c4f7)
 		DDWORD			m_nQueuedBytes;		// +0xb4 the bytes in the queues (Client 0x43e903 TermQueue)
-		DDWORD			m_UnknownB8;		// +0xb8 zero after Init (Client 0x43c222)
+		DDWORD			m_UnknownB8;		// +0xb8 the dropped packets (DropRate, Client 0x43dd9a); zero after Init (Client 0x43c222)
 		float			m_LastTime;			// +0xbc (Client 0x43c243 Init, 0x43c4f1 Update)
 		DGUID			m_Guid;				// +0xc0 (Client 0x43c16d constructor; server 0x10018446 memset 0x10)
 		CBaseDriver		*m_pMainDriver;		// +0xd0 the selected driver (Client 0x43c3bc SelectService)
 	};
+
+	typedef char __check_CNetMgr[(sizeof(CNetMgr) == 0xd4) ? 1 : -1];
 
 
 #endif  // __NETMGR_H__

@@ -28,12 +28,12 @@
 	// The client's CMsgObjectIO: an object goes on the wire as its
 	// object ID. 8 bytes: CreateClientMgr does `new` with 8 bytes and
 	// calls the constructor (Client 0x40eeed). Vtable: Client 0x47b6a0
-	// (4 slots). Name ours (the server's class is
+	// (4 slots). Name ours, as in clientmgr.cpp (the server's class is
 	// CMessageObjectHelper).
-	class CClientMessageObjectHelper : public CMsgObjectIO
+	class CClientObjectIO : public CMsgObjectIO
 	{
 	public:
-						CClientMessageObjectHelper(CClientMgr *pClientMgr);	// Client 0x4114b0
+						CClientObjectIO(CClientMgr *pClientMgr);	// Client 0x4114b0
 		virtual DRESULT	ReadObject(LMessageImpl *pMsg, HOBJECT &hObj);		// Client 0x4114d0
 		virtual DRESULT	WriteObject(LMessageImpl *pMsg, HOBJECT hObj);		// Client 0x411580
 		virtual DRESULT	WriteHStringArgList(LMessageImpl *pMsg, int messageCode, va_list *pList);	// Client 0x411790

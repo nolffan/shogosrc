@@ -323,6 +323,18 @@ SOURCE=..\shared\parse_world_info.cpp
 # End Source File
 # Begin Source File
 
+SOURCE=.\particlesystem.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=.\polygrid.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=.\ratetracker.cpp
+# End Source File
+# Begin Source File
+
 SOURCE=.\render.cpp
 # End Source File
 # Begin Source File

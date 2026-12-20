@@ -553,6 +553,48 @@ In the buffer-list loop, a link with no data does not go to the next link. In pr
 
 Fixed in the modern build: not yet (package 9).
 
+### Client: SendUpdate compares and copies the wrong buffer
+
+`Client.exe` 0x401610 (`CClientMgr::SendUpdate`, `src/engine/client/c_net.cpp`).
+The `memcmp` and `memcpy` use the wrong buffer, so the change test does not work as intended.
+
+Fixed in the modern build: not yet (package 9).
+
+### Client: GetSharedTexture does not test its allocation
+
+`Client.exe` 0x401fa0 (`cm_GetSharedTexture`).
+The function does a `memset` on the `sb_Allocate` result without a NULL test.
+
+Fixed in the modern build: not yet (package 9).
+
+### Client: c_ProcessError gives OnEvent the disconnect bit
+
+`Client.exe` (`c_ProcessError`).
+The error code goes to the shell's `OnEvent` with the disconnect bit still set.
+
+Fixed in the modern build: not yet (package 9).
+
+### Client: cfm_GetFileIdentifier can read an uninitialized name
+
+`Client.exe` 0x4044e0 (`cfm_GetFileIdentifier`, `src/engine/client/client_filemgr.cpp`).
+On one path `pFilename` is used without a value.
+
+Fixed in the modern build: not yet (package 9).
+
+### Client: GetClientFileIDInfo frees struct-bank memory with dfree
+
+`Client.exe` (`GetClientFileIDInfo`).
+The memory comes from a struct bank but is freed with `dfree`.
+
+Fixed in the modern build: not yet (package 9).
+
+### Engine: InitExtraClassData returns an error on success
+
+`Client.exe` (`InitExtraClassData`, `src/engine/shared/classmgr.cpp`).
+The function returns DE_ERROR on success too. The caller ignores the result. `bm_GetInstanceHandle` also prints the name "bm_SetInstanceHandle" in its error message.
+
+Fixed in the modern build: not yet (package 9).
+
 ## Known from the 2.2 release notes
 
 Monolith's notes (`READTHIS.txt` in the patch) name known problems of

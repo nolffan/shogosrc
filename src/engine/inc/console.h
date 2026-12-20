@@ -28,21 +28,86 @@
 	class HHashElement;
 
 	struct ConsoleState;
+	struct LTCommandVar;
 
-	// The LASM script machine (lasm.cpp). Only the fields that the
-	// console uses (concommand.cpp). 0x108 bytes: lasm_CreateMachine
-	// allocates 0x108 (server 0x10011eaf). lasm.cpp can add the others.
+	// ---------------------------------------------------------------- //
+	// The LASM script machine (lasm.cpp; the console runs a line with
+	// LASM when it starts with '(' , cc_HandleCommand3). The names
+	// are ours.
+	// ---------------------------------------------------------------- //
+
+	struct LasmMachine;
+	struct LasmFunction;
+
+	// A built-in or C function of the machine (lasm_RunFunction,
+	// Client 0x4306f7).
+	typedef void (*LasmFn)(LasmMachine *pMachine);
+
+	// LasmValue::m_Type (lasm_GetFloat, Client 0x42ffa0).
+	#define LASMVAL_CONSOLEVAR	0	// m_pVar (the float value of a console variable)
+	#define LASMVAL_FLOAT		1	// m_Float
+	#define LASMVAL_STRING		2	// m_pString
+	#define LASMVAL_REF			3	// m_pRef (a variable of the frame)
+
+	// A value on the stack of the machine. 8 bytes (the stack pointer
+	// moves 8 bytes: Client 0x42feb0).
+	struct LasmValue
+	{
+		DDWORD			m_Type;			// +0x00 LASMVAL_
+		union
+		{
+			DDWORD			m_Data;		// +0x04 (the pushes copy it as a DWORD: Client 0x42fe95)
+			LTCommandVar	*m_pVar;
+			float			m_Float;
+			char			*m_pString;
+			LasmValue		*m_pRef;
+			LasmFunction	*m_pFunction;	// another type: lasm_GetFloat runs it (Client 0x42ffda)
+		};
+	};
+
+	// LasmFunction::m_Type (lasm_AddFunction, Client 0x4309bb).
+	#define LASMFN_C			0	// LasmMachine::AddFunction
+	#define LASMFN_BUILTIN		1	// an operator of the machine; it cannot be replaced
+	#define LASMFN_SCRIPT		2	// a function of LASM code ("()name ... end")
+
+	#define LASM_MAX_LABELS		20
+
+	// A function. 0x70 bytes: lasm_AllocFunction (Client 0x430a71).
+	struct LasmFunction
+	{
+		DDWORD			m_Type;			// +0x00 LASMFN_ (Client 0x4309fc)
+		LasmFn			m_Fn;			// +0x04 (Client 0x4306e7)
+		HHashElement	*m_hElement;	// +0x08 in LasmMachine::m_hFunctions (Client 0x4309c9)
+		int				m_Labels[LASM_MAX_LABELS];	// +0x0c code offsets, -1: none (Client 0x430a85)
+		char			**m_pVarNames;	// +0x5c (Client 0x430fab)
+		DDWORD			m_nParams;		// +0x60 (Client 0x430716)
+		DDWORD			m_nVars;		// +0x64 the parameters, then the locals (Client 0x430f97)
+		DBYTE			*m_pCode;		// +0x68 (Client 0x430759)
+		DDWORD			m_CodeLen;		// +0x6c (Client 0x430705)
+	};
+
+	typedef char __check_LasmFunction[(sizeof(LasmFunction) == 0x70) ? 1 : -1];
+
+	// 0x108 bytes: lasm_CreateMachine allocates 0x108 (server 0x10011eaf).
 	struct LasmMachine
 	{
 		// Runs one console line (server 0x10003f68 cc_HandleCommand3).
 		int		(*Execute)(LasmMachine *pMachine, char *pLine);			// +0x00 (server 0x10011f03)
-		void	*m_Unknown_0x4;											// +0x04 (server 0x10011f15)
-		void	*m_Unknown_0x8;											// +0x08 (server 0x10011f1c)
+		// Adds a C function (LASMFN_C).
+		int		(*AddFunction)(LasmMachine *pMachine, char *pName, LasmFn fn);	// +0x04 (server 0x10011f15)
+		// Runs the functions of m_RunList.
+		int		(*RunList)(LasmMachine *pMachine);						// +0x08 (server 0x10011f1c)
 		// The console's functions (server 0x10003f4e cc_HandleCommand3).
 		void	(*ConsolePrint)(char *pMsg, ...);						// +0x0c
 		void	(*PrintStringColor)(DBYTE r, DBYTE g, DBYTE b, char *pMsg, ...);	// +0x10
 		ConsoleState	*m_pConsoleState;								// +0x14
-		DBYTE	m_Unknown_0x18[0x108 - 0x18];
+		HHashTable		*m_hFunctions;		// +0x18 name -> LasmFunction (Client 0x43080a)
+		DLink			m_RunList;			// +0x1c m_pData: +0x0c is a LasmFunction (Client 0x431446). Nothing adds to it.
+		int				m_bDefiningFunction;// +0x28 (Client 0x43086d)
+		LasmValue		*m_pStack;			// +0x2c (Client 0x430835)
+		DDWORD			m_StackSize;		// +0x30 values (Client 0x430826)
+		LasmFunction	m_CurFunction;		// +0x34 the code of the line, or of the function that is defined
+		char			m_FunctionName[100];// +0xa4 (Client 0x430ca1)
 	};
 
 	typedef char __check_LasmMachine[(sizeof(LasmMachine) == 0x108) ? 1 : -1];
