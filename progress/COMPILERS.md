@@ -134,8 +134,15 @@ all of them). Possibly Monolith had VC6 installed over VC5 with VC5's
 `c1xx.dll` found first. The C runtime in all of these images is still
 VC5's (`libcmt.lib`, above).
 
+When Monolith changed to the hybrid is bounded by *Blood II* (blood2src).
+Blood II 2.1 and its Nightmare Levels (early 1999) are plain VC5 SP3: with
+the Release flags and no change to the source, `msvc-5.00-7303` gives
+66.2 % of their scored code, the hybrid 32.2 %, VC6 RTM 25.2 %. Shogo
+2.2 (March 1999) is the hybrid. So the change came between the two.
+
 The engine images' 8168 objects (130 in `Client.exe`, 88 in `server.dll`,
-1 in `d3d.ren`) are probably the same hybrid; not yet tested.
+1 in `d3d.ren`) are probably the same hybrid; not yet tested. Their
+objects without `@comp.id` are VC5's, as all of Blood II's are.
 
 ## Gaps
 
