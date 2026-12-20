@@ -1,6 +1,7 @@
 // StdLith's StructBank, as SoftSnd.dll links it: 0x1000eac0 .. 0x1000ebf0
-// (five functions, VC5 /O2). It is nolfsrc's
-// lithshared/stdlith/struct_bank.cpp without sb_FreeAll and
+// (five functions, VC5 /O2), and soft.ren: 0x100284c0 .. 0x10028630 (six
+// functions: also sb_FreeAll, which SoftSnd.dll does not call). It is
+// nolfsrc's lithshared/stdlith/struct_bank.cpp without
 // sb_IsObjectAllocated, and with dalloc/dfree in place of g_DefAlloc.
 
 
@@ -41,6 +42,34 @@ int sb_Init2(StructBank *pBank, DWORD structSize, DWORD cacheSize, DWORD nPreall
 }
 
 
+// soft.ren 0x10028540 (SoftSnd.dll does not call it: its link removes it)
+void sb_FreeAll(StructBank *pBank)
+{
+	StructBankPage *pPage;
+	StructLink *pStruct;
+	BYTE *pDataPos;
+	DWORD count;
+
+	pBank->m_FreeListHead = NULL;
+
+	pPage = pBank->m_PageHead;
+	while(pPage)
+	{
+		pDataPos = (BYTE*)pPage->m_Data;
+		count = pPage->m_nObjects;
+		while(count--)
+		{
+			pStruct = (StructLink*)pDataPos;
+			pStruct->m_pSLNext = pBank->m_FreeListHead;
+			pBank->m_FreeListHead = pStruct;
+			pDataPos += pBank->m_AlignedStructSize;
+		}
+
+		pPage = pPage->m_pNext;
+	}
+}
+
+
 // 0x1000eb40
 void sb_Term2(StructBank *pBank, int bCheckObjects)
 {
@@ -69,10 +98,7 @@ void sb_Term(StructBank *pBank)
 }
 
 
-// 0x1000eb90
-// NEAR: the multiply has the other operand order (retail: mov eax,edi;
-// imul eax,[esi+4]; ours: mov eax,[esi+4]; imul eax,edi). Same size.
-// soft.ren has the same difference (docs/surveys/engine-renderers.md).
+// 0x1000eb90 (soft.ren 0x100285d0)
 int sb_AllocateNewStructPage(StructBank *pBank, DWORD nAllocations)
 {
 	StructLink *pStruct;

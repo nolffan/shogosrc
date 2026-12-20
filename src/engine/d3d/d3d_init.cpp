@@ -218,6 +218,7 @@ void d3d_SetGamma()
 //
 //	PURPOSE:	Prints the driver and the caps of the device (the
 //				LISTDEVICECAPS command).
+// Also tried: YESNO as an inline function.
 // ----------------------------------------------------------------------- //
 
 #define YESNO(x)	((x) ? "Yes" : "No")
@@ -424,7 +425,6 @@ BOOL d3d_IsForceMode(char *pParam, char *pValue)
 
 // ----------------------------------------------------------------------- //
 //	ROUTINE:	d3d_DetectCard   [0x100142f0]
-//	NEAR: same size; retail keeps the flags in al/edx, ours in eax.
 //
 //	PURPOSE:	Turns off what the card cannot do. The ForceMode console
 //				variable can name the card.
@@ -452,21 +452,21 @@ void d3d_DetectCard()
 	}
 	else
 	{
+		bPowerVR = FALSE;
 		if(d3d_IsForceMode("ForceMode", "Permedia2"))
 			bPermedia = TRUE;
+	}
 
-		bPowerVR = FALSE;
-		if(!bPermedia)
+	if(!bPowerVR && !bPermedia)
+	{
+		if(id.dwVendorId == 0x104C)
 		{
-			if(id.dwVendorId == 0x104C)
-			{
-				bPermedia = TRUE;
-			}
-			else if(id.dwVendorId == 0x1033)
-			{
-				if(id.dwDeviceId == 0x46 || id.dwDeviceId == 0x2A)
-					bPowerVR = TRUE;
-			}
+			bPermedia = TRUE;
+		}
+		else if(id.dwVendorId == 0x1033)
+		{
+			if(id.dwDeviceId == 0x46 || id.dwDeviceId == 0x2A)
+				bPowerVR = TRUE;
 		}
 	}
 
@@ -479,8 +479,8 @@ void d3d_DetectCard()
 	else if(bPermedia)
 	{
 		g_pStruct->ConsolePrint("PERMEDIA 2 DETECTED: disabling lightmapping and shadows");
-		g_bCanDoShadows = FALSE;
 		g_bLightmapCapable = FALSE;
+		g_bCanDoShadows = FALSE;
 	}
 }
 
@@ -601,12 +601,17 @@ DWORD d3d_GetInfoFlags()
 
 // ----------------------------------------------------------------------- //
 //	ROUTINE:	d3d_Start3D   [0x10014660] (RenderStruct 0x78)
-//	NEAR: same size; retail puts the BeginScene success path first.
 // ----------------------------------------------------------------------- //
 
 int d3d_Start3D()
 {
-	if(!g_bIn3D && g_pD3DDevice && IDirect3DDevice3_BeginScene(g_pD3DDevice) == D3D_OK)
+	HRESULT hResult;
+
+	if(g_bIn3D || !g_pD3DDevice)
+		return(FALSE);
+
+	hResult = IDirect3DDevice3_BeginScene(g_pD3DDevice);
+	if(hResult == D3D_OK)
 	{
 		g_bIn3D = TRUE;
 		return(TRUE);

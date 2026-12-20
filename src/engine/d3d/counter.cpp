@@ -27,7 +27,8 @@
 //
 // NEAR: retail loads the argument before the import address ("mov eax,
 // [esp+8]; mov edx,ds:QueryPerformanceCounter"); ours loads the import
-// first. Tried: the inline member, a direct call, a local pointer.
+// first. Tried: the inline member, a direct call, a local pointer; the
+// flags /G6 /Qscope_alloc /Qmem /Qip /O2 /Oy-.
 // ----------------------------------------------------------------------- //
 
 void cnt_StartCounter(CBaseCounter *pCounter)

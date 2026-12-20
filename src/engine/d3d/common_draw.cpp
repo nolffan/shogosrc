@@ -563,6 +563,11 @@ int d3d_InitFrustum(ViewParams *pParams, DVector vUnused,
 
 struct LitPolyLink;
 
+// .data 0x100410d0 .. 0x100410ef: 32 bytes with initial values (0, 1,
+// 800.0f, 0, 1, 0, 0, 0). No code uses them. soft.ren has the same block
+// in its common_draw.cpp (0x100370c0). The names and types are not known.
+DWORD			g_Unused100410d0[8] = {0, 1, 0x44480000, 0, 1, 0, 0, 0};	// 0x100410d0
+
 LitPolyLink		*g_LitPolys;			// 0x10045a8c (drawlight.cpp)
 long			g_nLitPolies;			// 0x10045a88
 StructBank		g_LightLinkBank;		// 0x10045a6c
@@ -602,6 +607,8 @@ extern BYTE		g_10045510;				// 0x10045510: the fog value at the eye
 //
 //	NEAR:		Same size. Retail keeps nearZ as a double (fstpl, fsubl,
 //				fmull) and has a dead fldl/fstp.
+// Also tried: -farZ * nearZ without parentheses, -(farZ * nearZ), w and h
+// as floats.
 // ----------------------------------------------------------------------- //
 
 static void d3d_SetupPerspectiveMatrix(DMatrix *pMatrix, float nearZ, float farZ)
@@ -658,6 +665,7 @@ void d3d_SetupSkyStuff()
 //
 //	NEAR:		352 against 356 bytes. Retail does "fld corner; fmul st(1)"
 //				in the dot product, we do "fld st(0); fmul corner".
+// Also tried: corner * normal, the Dot member both ways.
 // ----------------------------------------------------------------------- //
 
 int d3d_NodeFilter(VisNode *pNode)
@@ -715,8 +723,6 @@ void d3d_SetupProjectionTerms(ViewParams *pParams)
 
 // ----------------------------------------------------------------------- //
 //	ROUTINE:	d3d_FreeWorldBankList   [0x1000d130]
-//
-//	NEAR:		Same size and instructions; the register use is different.
 // ----------------------------------------------------------------------- //
 
 struct BankUser
@@ -738,7 +744,7 @@ struct BankLink
 
 void d3d_FreeWorldBankList()
 {
-	BankUser *pUser;
+	BankUser *pUser, *pNextUser;
 	BankLink *pLink, *pNextLink;
 
 	g_nLitPolies = 0;
@@ -756,8 +762,9 @@ void d3d_FreeWorldBankList()
 		}
 
 		pUser->m_pObj->m_pLinks = NULL;
+		pNextUser = pUser->m_pNext;
 		sb_Free(&g_LitPolyBank, pUser);
-		pUser = pUser->m_pNext;
+		pUser = pNextUser;
 	}
 }
 

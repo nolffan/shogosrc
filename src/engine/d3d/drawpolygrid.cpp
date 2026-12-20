@@ -210,18 +210,18 @@ inline void d3d_UnsetTexture()
 
 // Globals...
 
-// .bss is in the reverse order of definition.
-WORD			*g_pPolyGridIndices;			// 0x10046718
-DWORD			g_nPolyGridIndices;				// 0x10046714
-ClipVert		*g_pPolyGridVerts;				// 0x10046710
-float			g_fPolyGridUOffset;				// 0x1004670c
-float			g_fPolyGridVOffset;				// 0x10046708
-float			g_fPolyGridUScale;				// 0x10046704
-DWORD			g_nPolyGridVerts;				// 0x10046700
-float			g_fPolyGridVScale;				// 0x100466fc
-float			g_fPolyGridAlphaScale;			// 0x100466f8
-DLink			g_TranslucentPolyGrids;			// 0x100466ec
-DLink			g_SolidPolyGrids;				// 0x100466e0
+// The globals are static: .bss is then in the order of definition.
+static DLink			g_SolidPolyGrids;				// 0x100466e0
+static DLink			g_TranslucentPolyGrids;			// 0x100466ec
+static float			g_fPolyGridAlphaScale;			// 0x100466f8
+static float			g_fPolyGridVScale;				// 0x100466fc
+static DWORD			g_nPolyGridVerts;				// 0x10046700
+static float			g_fPolyGridUScale;				// 0x10046704
+static float			g_fPolyGridVOffset;				// 0x10046708
+static float			g_fPolyGridUOffset;				// 0x1004670c
+static ClipVert		*g_pPolyGridVerts;				// 0x10046710
+static DWORD			g_nPolyGridIndices;				// 0x10046714
+static WORD			*g_pPolyGridIndices;			// 0x10046718
 
 
 // Inline functions...

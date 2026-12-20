@@ -1085,9 +1085,6 @@ DWORD si_GetDuration(CSoundInstance *pInstance)
 //
 // ----------------------------------------------------------------------- //
 
-// NEAR: 4 bytes short. Retail keeps the duplicate in esi and copies it to
-// eax; the stream branch loads its CalcStreamBufferSize arguments into
-// other registers.
 CDirectSoundBuffer* si_GetBuffer(CSoundInstance *pInstance)
 {
 	SoundSample *pSample;
@@ -1139,25 +1136,23 @@ CDirectSoundBuffer* si_GetBuffer(CSoundInstance *pInstance)
 			return NULL;
 
 		pDup->m_bAvailable = FALSE;
-		pInstance->m_pData->m_pBuffer = pDup;
-		return pDup;
 	}
 	else
 	{
 		dwBufferSize = CalcStreamBufferSize(pInstance->m_Stream.m_WaveFormat.nAvgBytesPerSec,
 			pInstance->m_Stream.m_dwDataLen);
 
-		pSource = g_DSndMgr.CreateBuffer(&pInstance->m_Stream.m_WaveFormat, dwBufferSize,
+		pDup = g_DSndMgr.CreateBuffer(&pInstance->m_Stream.m_WaveFormat, dwBufferSize,
 			pInstance->m_Stream.m_dwBufferFlags);
-		if(!pSource)
+		if(!pDup)
 			return NULL;
 
 		pInstance->m_Stream.Init(&g_DSndMgr, &pInstance->m_Stream.m_WaveFormat, dwBufferSize,
-			dwBufferSize >> 3, pSource, (DWORD)-1);
-
-		pInstance->m_pData->m_pBuffer = pSource;
-		return pSource;
+			dwBufferSize >> 3, pDup, (DWORD)-1);
 	}
+
+	pInstance->m_pData->m_pBuffer = pDup;
+	return pDup;
 }
 
 
@@ -1179,6 +1174,12 @@ inline DWORD CalcTimeLeft(float fPlayed, float fDuration)
 // (ours uses eax for the subtraction). In the other branch, retail makes
 // two 64-bit integer temporaries (frame 0x10) and divides with fdivp
 // (buffer size loaded first); ours uses fidiv.
+// Tried: a float temporary for the buffer size and separate float
+// locals for the play position and the size. These give the two
+// temporaries and fdivp, but then the fraction stays on the FPU stack
+// as a variable (fld st(0)), and the two returns are no longer one
+// shared tail as in retail. A common tail after the if/else puts
+// fPlayed in memory.
 DWORD si_GetTimeLeft(CSoundInstance *pInstance)
 {
 	CDirectSoundBuffer *pBuffer;
@@ -1432,9 +1433,17 @@ void si_UpdateLocal(CSoundInstance *pInstance, SoundListener *pListener, DWORD d
 //
 // ----------------------------------------------------------------------- //
 
-// NEAR: about 60 bytes short. Retail copies the inner and outer radius to
-// stack floats and computes the distance scale with more FPU stack
-// traffic. Probably an inline helper or float locals that we did not find.
+// NEAR: about 60 bytes short. Retail computes the squared outer radius
+// before the first test and keeps it on the FPU stack across that test.
+// Two float locals for the squares, set before the tests, give this (and
+// 740 bytes), but the two new locals make CSoundStream::Read non-identical
+// (VC5 here is sensitive to the count of symbols in the file), so this
+// form is not used. Also, in each expression that uses a radius two
+// times, retail reads one operand from the member and one from a stack
+// copy of it (mov/mov, or fstp), also in the sqrt branch, and it stores
+// (1 - x) to a float before it multiplies by the rolloff. Float locals or
+// an inline helper with float parameters copy both operands; /Op makes
+// the other functions worse.
 void si_UpdateAmbient(CSoundInstance *pInstance, SoundListener *pListener, DWORD dwFrameTime)
 {
 	CDirectSoundBuffer *pBuffer;

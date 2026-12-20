@@ -94,7 +94,8 @@ static BOOL WINAPI d3d_EnumDDrawCallback(GUID *pGUID, LPSTR pDesc, LPSTR pName, 
 // NEAR: retail loads the four arguments before "add esp,-16" and keeps
 // pContext in ebp and pName in ebx. Ours loads them after it and does not
 // use ebp and ebx (it still saves them). Tried: a void call and
-// "return(TRUE)", static with forward declarations.
+// "return(TRUE)", static with forward declarations. The flag and mcpcom
+// option tries of d3d_Clear (d3d_draw.cpp) also apply here.
 // ----------------------------------------------------------------------- //
 
 static BOOL WINAPI d3d_EnumDDrawCallbackEx(GUID *pGUID, LPSTR pDesc, LPSTR pName, LPVOID pContext, HMONITOR hMonitor)

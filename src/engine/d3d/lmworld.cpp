@@ -324,6 +324,14 @@ inline void d3d_SetUV1(LMVert *pVert, float u, float v)
 	pVert->u1 = u;
 }
 
+// Sets the scaled texture coordinates of a vertex (the last loop of
+// d3d_DrawLMPoly).
+inline void d3d_ScaleUV1(LMVert *pVert, float v, float u)
+{
+	pVert->u1 = u;
+	pVert->v1 = v;
+}
+
 
 // The clippers of the 0x24-byte vertices (lmclip.cpp).
 int ClipLMNear(void *pUnused, LMVert **ppVerts, int *pnVerts, LMVert **ppOut);		// 0x1002e000
@@ -356,6 +364,14 @@ inline void d3d_GetPolyVerts(LMWorldPoly *pPoly, LMPolyVert **ppVert, DWORD *pnV
 }
 
 
+// Sets the texture coordinates of a TL vertex.
+inline void d3d_SetTLVertUV(D3DTLVERTEX *pVert, float tu, float tv)
+{
+	pVert->tu = tu;
+	pVert->tv = tv;
+}
+
+
 // ----------------------------------------------------------------------- //
 //	ROUTINE:	d3d_DrawLMTexGroups   [0x1002cb70]
 //
@@ -366,6 +382,7 @@ inline void d3d_GetPolyVerts(LMWorldPoly *pPoly, LMPolyVert **ppVert, DWORD *pnV
 //				Retail puts a d3d_FreeDeferredPolies call after each
 //				d3d_BindTexture block. Ours merges these calls into one
 //				block. Some registers are different (esi and ebx).
+// Also tried: the bind test as "if (d3d_BindTexture()) {...} else free".
 // ----------------------------------------------------------------------- //
 
 void d3d_DrawLMTexGroups()
@@ -547,9 +564,8 @@ inline BOOL d3d_XFormClipTL(D3DTLVERTEX **ppVerts, DWORD *pnVerts)
 //	PURPOSE:	Draws the polygons of one texture group and frees their
 //				references. The vertices get the lightmap coordinates.
 //
-//	NEAR:		1264 bytes, retail 1248. One instruction is different: in
-//				the first vertex loop, ours loads pVerts again between
-//				the stores of tv and tu. Retail loads it one time.
+//	d3d_SetTLVertUV keeps the vertex pointer in a register for the
+//	two stores (retail does not load pVerts again between them).
 // ----------------------------------------------------------------------- //
 
 static void d3d_DrawLMTexGroup(PolyGroup *pGroup)
@@ -581,8 +597,7 @@ static void d3d_DrawLMTexGroup(PolyGroup *pGroup)
 				pVerts->sz = pVert->m_pVec[2];
 				tv = g_TextureScale[0][1] * pVert->m_TexV;
 				tu = pVert->m_TexU * g_TextureScale[0][0];
-				pVerts->tv = tv;
-				pVerts->tu = tu;
+				d3d_SetTLVertUV(pVerts, tu, tv);
 				pVerts->color = 0xFFFFFFFF;
 				pVert++;
 				pVerts++;
@@ -606,8 +621,7 @@ static void d3d_DrawLMTexGroup(PolyGroup *pGroup)
 				tv = g_TextureScale[0][1] * pVert->m_TexV;
 				tu = pVert->m_TexU * g_TextureScale[0][0];
 				pOut->color = 0xFFFFFFFF;
-				pOut->tv = tv;
-				pOut->tu = tu;
+				d3d_SetTLVertUV(pOut, tu, tv);
 				pVert++;
 				pOut++;
 			}
@@ -777,8 +791,11 @@ inline BOOL d3d_SetPolyLMTexture(LMWorldPoly *pPoly)
 //	NEAR:		2960 bytes, retail 2976. The x87 order of the u2 dot
 //				product is different. In d3d_BindTexture, retail sets
 //				pData to NULL in a register when the search fails; ours
-//				does not. The order of the two stores in the last
-//				(texture scale) loop is different.
+//				does not. In the last (texture scale) loop, retail loads
+//				v1 before the scale ("fld v1; fmul scale"), ours loads
+//				the scale first. d3d_ScaleUV1 gives the retail store order
+//				there. Tried for the v1 product: both operand orders,
+//				"*=", the order of the declarations of pVerts and nVerts.
 // ----------------------------------------------------------------------- //
 
 BOOL d3d_DrawLMPoly(LMWorldPoly *pPoly)
@@ -882,8 +899,7 @@ BOOL d3d_DrawLMPoly(LMWorldPoly *pPoly)
 	i = nVerts;
 	while (i--)
 	{
-		pOut->u1 = g_TextureScale[0][0] * pOut->u1;
-		pOut->v1 = pOut->v1 * g_TextureScale[0][1];
+		d3d_ScaleUV1(pOut, pOut->v1 * g_TextureScale[0][1], g_TextureScale[0][0] * pOut->u1);
 		pOut++;
 	}
 

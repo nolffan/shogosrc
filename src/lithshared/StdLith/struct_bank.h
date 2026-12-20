@@ -1,10 +1,18 @@
-// StdLith's StructBank, in the form that SoftSnd.dll links (1998). It is
-// the form of nolfsrc's lithshared/stdlith/struct_bank.h without
-// sb_FreeAll and sb_IsObjectAllocated. The pages come from dalloc and go
+// StdLith's StructBank, in the form that SoftSnd.dll and soft.ren link
+// (1998). It is the form of nolfsrc's lithshared/stdlith/struct_bank.h
+// without sb_IsObjectAllocated. The pages come from dalloc and go
 // back to dfree; the binary that links this library defines them.
+//
+// VC5 /O2 is sensitive to the declarations that a file sees. With
+// <string.h> and sb_Allocate_z here (as nolfsrc has them),
+// sb_AllocateNewStructPage and SoftSnd's CSoundStream::Read are the same
+// as retail. With sb_FreeAll only, CSoundStream::Read is not.
 
 #ifndef __STRUCTBANK_H__
 #define __STRUCTBANK_H__
+
+	// For the memset of sb_Allocate_z.
+	#include <string.h>
 
 	#ifndef __STDLITH_DEFS__
 	#define __STDLITH_DEFS__
@@ -70,6 +78,9 @@
 	int sb_Init2(StructBank *pBank, unsigned long structSize, unsigned long cacheSize,
 		unsigned long nPreallocations);
 
+	// Puts all the structures of all the pages in the free list.
+	void sb_FreeAll(StructBank *pBank);
+
 	// Shutdown.
 	void sb_Term(StructBank *pBank);
 	void sb_Term2(StructBank *pBank, int bCheckObjects);
@@ -89,6 +100,25 @@
 		}
 
 		pBank->m_FreeListHead = pRet->m_pSLNext;
+		return pRet;
+	}
+
+	// Allocate a zero-initted instance.
+	inline void* sb_Allocate_z(StructBank *pBank)
+	{
+		StructLink *pRet;
+
+		pRet = pBank->m_FreeListHead;
+		if(!pRet)
+		{
+			sb_AllocateNewStructPage(pBank, pBank->m_CacheSize);
+			pRet = pBank->m_FreeListHead;
+			if(!pRet)
+				return 0;
+		}
+
+		pBank->m_FreeListHead = pRet->m_pSLNext;
+		memset(pRet, 0, pBank->m_StructSize);
 		return pRet;
 	}
 

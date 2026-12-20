@@ -4,7 +4,7 @@
 //
 // Memory (dalloc, dalloc_z, dfree), AddDebugMessage, and the console
 // variables: the table at .data 0x10041194 (95 entries), the values
-// (.data 0x10041100 .. 0x10041193 and .bss 0x10045b18 .. 0x10045c80),
+// (.data 0x10041100 .. 0x10041193 and .bss 0x10045ad0 .. 0x10045c87),
 // AddConsoleVariables and ReadConsoleVariables.
 //
 // Evidence: The cvar names (.data1 0x1004a390 .. 0x1004a9c0) and then
@@ -173,6 +173,27 @@ long	g_CV_DrawFlat;                     // 0x10045b20
 DWORD	g_Unused45b1c;                     // 0x10045b1c (no code uses it)
 long	g_CV_LightmapsOnly;                // 0x10045b18
 long	g_CV_Bilinear;                     // 0x10045b14
+
+// The last value given to the device of each render state, and if it is
+// set (0x10045ad0 .. 0x10045b13: the lowest .bss addresses of this file).
+// d3d_Init sets the "Set" flags to 0.
+DWORD					g_bWarbleScaleSet;				// 0x10045b10
+float					g_LastWarbleScale;				// 0x10045b0c
+DWORD					g_bGammaSet;					// 0x10045b08
+float					g_LastGamma;					// 0x10045b04
+DWORD					g_bFogSet;						// 0x10045b00
+long					g_LastFogEnable;				// 0x10045afc
+long					g_LastFogB;						// 0x10045af8
+long					g_LastFogG;						// 0x10045af4
+long					g_LastFogR;						// 0x10045af0
+float					g_LastFogNearZ;					// 0x10045aec (?)
+float					g_LastFogFarZ;					// 0x10045ae8 (?)
+DWORD					g_bMipmapBiasSet;				// 0x10045ae4
+float					g_LastMipmapBias;				// 0x10045ae0
+DWORD					g_bDitherSet;					// 0x10045adc
+long					g_LastDither;					// 0x10045ad8
+DWORD					g_bBilinearSet;					// 0x10045ad4
+long					g_LastBilinear;					// 0x10045ad0
 
 // The table (.data 0x10041194, 95 entries).
 
