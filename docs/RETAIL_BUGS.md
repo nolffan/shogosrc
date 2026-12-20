@@ -148,9 +148,12 @@ Not fixed: it has no effect on the game.
 `Launch.dll` 0x100012d0 (`GetLithTechCommandLine`, `src/engine/launch/launch.cpp`).
 For the registry option "Disable Fog", the DLL adds `+DisableFox 1` to
 the engine's command line, not `+DisableFog 1`. The engine does not
-know the variable, so the option has no effect when the game starts
-through Launch.dll. Blood II's LAUNCH.DLL has the same typo. (The
-launcher Shogo.exe writes `+DisableFog 1` correctly.)
+know the variable, so the option has no effect. Client.exe loads
+Launch.dll ("Unable to load launch.dll.") only when it starts with no
+command line. The launcher Shogo.exe writes its own command line, with
+`+DisableFog 1` correctly. So the bug shows only when Client.exe starts
+without arguments. Blood II's LAUNCH.DLL has the same typo and the same
+behaviour (blood2src, docs/RETAIL_BUGS.md).
 
 Fixed in the modern build: not yet (package 9).
 
