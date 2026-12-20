@@ -1319,7 +1319,6 @@ void MoveObject(MoveState *pState, DVector P1, DDWORD flags)
 	BOOL bWorldModel;
 	MoveState moveState;
 	CollisionInfo collisionInfo, *pOldCollisionInfo;
-	DDWORD bTeleport, bMoveStandingOns;
 
 	pState->SetupCall();
 
@@ -1355,8 +1354,7 @@ void MoveObject(MoveState *pState, DVector P1, DDWORD flags)
 	// physics flag: physics next time.
 	pState->m_pObj->m_InternalFlags |= IFLAG_MOVING | IFLAG_APPLYPHYSICS;
 
-	bTeleport = flags & MO_TELEPORT;
-	if (bTeleport)
+	if (flags & MO_TELEPORT)
 	{
 		VEC_COPY(startPos, P1);
 	}
@@ -1366,13 +1364,12 @@ void MoveObject(MoveState *pState, DVector P1, DDWORD flags)
 	}
 
 	// The object that it stands on.
-	if (pState->m_pObj->m_pStandingOn && !pState->m_pObj->m_pNodeStandingOn && !bTeleport)
+	if (pState->m_pObj->m_pStandingOn && !pState->m_pObj->m_pNodeStandingOn && !(flags & MO_TELEPORT))
 		pWasStandingOnObj = pState->m_pObj->m_pStandingOn;
 	else
 		pWasStandingOnObj = DNULL;
 
-	bMoveStandingOns = flags & MO_MOVESTANDINGONS;
-	if (bMoveStandingOns)
+	if (flags & MO_MOVESTANDINGONS)
 	{
 		// Keep the objects that stand on it, to move them later.
 		pCur = pState->m_pObj->m_ObjectsStandingOn.m_pNext;
@@ -1405,7 +1402,7 @@ void MoveObject(MoveState *pState, DVector P1, DDWORD flags)
 
 	if ((pState->m_pObj->m_Flags & (FLAG_SOLID|FLAG_TOUCH_NOTIFY)) || pState->m_pObj->m_ObjectType == OT_CONTAINER)
 	{
-		if (!bTeleport)
+		if (!(flags & MO_TELEPORT))
 		{
 			// Remove the small parts of the move.
 			if (fabs(delta.x) < 0.001)
@@ -1435,7 +1432,7 @@ void MoveObject(MoveState *pState, DVector P1, DDWORD flags)
 	}
 
 	// Collide it with the world.
-	if (!bTeleport && !(flags & MO_GOTHRUWORLD))
+	if (!(flags & MO_TELEPORT) && !(flags & MO_GOTHRUWORLD))
 	{
 		CollideAgainstWorld(pState, pState->m_pWorldBsp, pState->m_pObj, &startPos,
 			&pState->m_pObj->m_Pos, !(pState->m_pObj->m_Flags & FLAG_NOSLIDING), TRUE);
@@ -1444,7 +1441,7 @@ void MoveObject(MoveState *pState, DVector P1, DDWORD flags)
 	SetObjectBoundingBox(pState->m_pObj, TRUE);
 	obj_LinkIntoWorld(pState->m_pWorldBsp, pState->m_pObj, &pState->m_pObj->m_Pos, pState->m_pObj->m_Radius);
 
-	if (bMoveStandingOns)
+	if (flags & MO_MOVESTANDINGONS)
 	{
 		// Move all the objects that stood on it by the same amount.
 		while (nNumObjectsStanding >= 0)
@@ -1453,7 +1450,7 @@ void MoveObject(MoveState *pState, DVector P1, DDWORD flags)
 			VEC_ADD(delta, pState->m_pObj->m_Pos, startPosInfo[nNumObjectsStanding].m_vRelPos);
 
 			moveState.Inherit(pState, pObjOn);
-			MoveObject(&moveState, delta, MO_DETACHSTANDING|MO_SETCHANGEFLAG|MO_MOVESTANDINGONS|bTeleport);
+			MoveObject(&moveState, delta, MO_DETACHSTANDING|MO_SETCHANGEFLAG|MO_MOVESTANDINGONS|(flags & MO_TELEPORT));
 
 			// It still stands on it if it is near.
 			if (DoBoxesIntersect(&pObjOn->m_MinBox, &pObjOn->m_MaxBox,
@@ -1483,7 +1480,7 @@ void MoveObject(MoveState *pState, DVector P1, DDWORD flags)
 	{
 		pState->m_pAbstract->SetObjectChangeFlags(pState->m_pObj, CF_POSITION);
 
-		if (bTeleport)
+		if (flags & MO_TELEPORT)
 			pState->m_pAbstract->SetObjectChangeFlags(pState->m_pObj, CF_TELEPORT);
 	}
 
