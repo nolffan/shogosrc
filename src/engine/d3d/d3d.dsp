@@ -56,7 +56,7 @@ BSC32=bscmake.exe
 # ADD BSC32 /nologo
 LINK32=link.exe
 # ADD BASE LINK32 /nologo /subsystem:windows /machine:I386
-# ADD LINK32 ddraw.lib winmm.lib ..\lib\StdLith\Release\StdLith.lib /nologo /subsystem:windows /dll /machine:I386 /out:"Release/d3d.ren"
+# ADD LINK32 ddraw.lib dxguid.lib winmm.lib kernel32.lib user32.lib ..\lib\StdLith\Release\StdLith.lib /nologo /subsystem:windows /dll /machine:I386 /out:"Release/d3d.ren"
 
 !ELSEIF  "$(CFG)" == "d3d - Win32 Debug"
 
@@ -217,10 +217,12 @@ SOURCE=.\drawsprite.cpp
 # Begin Source File
 
 SOURCE=.\drawworldmodel.cpp
+# ADD CPP /Qip /O2
 # End Source File
 # Begin Source File
 
 SOURCE=.\gdenum.cpp
+# ADD CPP /Qip
 # End Source File
 # Begin Source File
 
@@ -229,10 +231,12 @@ SOURCE=.\intersect_line.cpp
 # Begin Source File
 
 SOURCE=.\lightmap.cpp
+# ADD CPP /O2
 # End Source File
 # Begin Source File
 
 SOURCE=.\lmpaging.cpp
+# ADD CPP /Qip
 # End Source File
 # Begin Source File
 
@@ -245,10 +249,12 @@ SOURCE=.\lmworld.cpp
 # Begin Source File
 
 SOURCE=.\modelanim.cpp
+# ADD CPP /Qip /O2
 # End Source File
 # Begin Source File
 
 SOURCE=.\tagnodes.cpp
+# ADD CPP /Qip /O2
 # End Source File
 # Begin Source File
 

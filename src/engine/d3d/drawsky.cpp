@@ -34,6 +34,8 @@
 
 // Defined in other files (to headers at integration)
 
+#include "common_draw.h"
+
 struct TLVec
 {
 	float	x, y, z;
@@ -148,16 +150,7 @@ inline void sb_Free(StructBank *pBank, void *pObj)
 	pBank->m_FreeListHead = (StructLink*)pObj;
 }
 
-// common_draw.cpp
-extern ViewParams	g_ViewParams;				// 0x1004551c
-extern void			*g_pClipScratch;			// 0x10045518
-extern DWORD		g_nSkyPortals;				// 0x100459b0
-extern StructBank	g_WorldBank12;				// 0x10045a34
-extern "C" SceneDesc	*g_10045a28;			// 0x10045a28: the scene of the frame
-
-int		d3d_InitViewParams(ViewParams *pParams, ViewBox *pViewBox,
-	float screenMinX, float screenMinY, float screenMaxX, float screenMaxY,
-	DVector *pPos, DRotation *pRot, DVector *pScale);	// 0x1000daf0 (common_draw.cpp)
+// common_draw.cpp: d3d_InitViewParams (0x1000daf0) is in common_draw.h.
 
 // d3d_skyobjects.cpp
 void	d3d_DrawSkyObjects();					// 0x10012f00
@@ -381,7 +374,7 @@ void d3d_DrawSky()
 	float viewLeft, viewTop, viewRight, viewBottom;
 	float x1, y1, x2, y2;
 
-	if(!g_CV_DrawSky || g_10045a28->m_nSkyObjects <= 0)
+	if(!g_CV_DrawSky || g_pSceneDesc->m_nSkyObjects <= 0)
 		return;
 
 	if(!d3d_GetSkyPortalBox())
@@ -407,13 +400,13 @@ void d3d_DrawSky()
 	box.m_fOffY = y1 + (y2 - y1) * 0.5f;
 	box.m_fFocal = 1.0f;
 	box.m_fNear = SKY_NEARZ;
-	box.m_fFar = g_10045a28->m_FarZ;
+	box.m_fFar = g_pSceneDesc->m_FarZ;
 
 	vScale.x = vScale.y = vScale.z = g_CV_SkyScale;
 
 	d3d_InitViewParams(&g_SkyViewParams, &box,
 		g_SkyPortalMinX, g_SkyPortalMinY, g_SkyPortalMaxX, g_SkyPortalMaxY,
-		&g_ViewParams.m_SkyViewPos, &g_10045a28->m_Rotation, &vScale);
+		&g_ViewParams.m_SkyViewPos, &g_pSceneDesc->m_Rotation, &vScale);
 
 	d3d_DrawSkyObjects();
 }

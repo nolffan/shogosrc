@@ -168,11 +168,17 @@ struct SceneDesc
 	long			m_ObjectListSize;		// 0xe4
 };
 
-// The frame state that d3d_InitFrame fills (0x2580 bytes on the stack).
+// The clip scratch buffer of a frame (0x2580 bytes on the stack).
+// d3d_InitFrame keeps its address in g_pClipScratch.
 struct FrameInfo
 {
 	BYTE			m_Data[0x2580];
 };
+
+// The queues of the texture pass (drawoverlays.cpp, lmsurfaces.cpp,
+// lmworld.cpp) and of the gouraud pass (drawgouraud.cpp).
+struct PolyGroup;
+struct GouraudGroup;
 
 // The functions of each object type (drawobjects.cpp).
 #define NUM_OBJECTTYPES		10
@@ -238,35 +244,11 @@ typedef TextureData* (*GetTextureFn)(void *pTexture, DBOOL *pbFlag);
 
 // Defined in other files (to headers at integration)
 
+#include "common_draw.h"
+
 // common_draw.cpp
-extern DWORD		g_ClipFlags;				// 0x10045514
-extern void			*g_pClipScratch;			// 0x10045518
-extern ViewParams	g_ViewParams;				// 0x1004551c
-extern float		g_fFillArea;				// 0x100459a4 ("Tri area drawn")
-extern DWORD		g_nTrianglesDrawn;			// 0x100459a8
-extern DWORD		g_nWorldPoliesDrawn;		// 0x100459d0
-extern void			*g_pSceneWorld;				// 0x10045a24 (+0x118: lightmap flag (?))
-extern void			**g_ppMainWorld;			// 0x10045a30
 
-extern "C" SceneDesc	*g_10045a28;			// 0x10045a28 (the scene of the frame)
-extern DVector		g_vLightScale;				// 0x100459f4 (the model light scale)
-extern DWORD		g_nWorldPoliesProcessed;	// 0x100459cc
-extern DWORD		g_nLightTests;				// 0x100459bc
-extern long			g_nLitPolies;				// 0x10045a88
-extern DWORD		g_nLitPoliesUploaded;		// 0x1004599c
-extern DWORD		g_nModelTrisDrawn;			// 0x100459c4
-extern DWORD		g_nParticlesDrawn;			// 0x100459c0
-extern DWORD		g_nClipTests;				// 0x100459b8
-extern DWORD		g_nLeavesVisible;			// 0x100459b4
-extern DWORD		g_nSkyPortals;				// 0x100459b0
-extern DWORD		g_nSkyPolies;				// 0x100459ac
-extern DWORD		g_nTextureUploadSaves;		// 0x100459a0
-extern DWORD		g_nTextureBinds;			// 0x100458f4 ("Texture changes")
-extern DWORD		g_nTextureUploads;			// 0x100458f0
-extern DWORD		g_nDynamicLights;			// 0x100458f8 ("Visible lights")
-extern DWORD		g_nLightPolysRejected;		// 0x100458ec
 
-int		d3d_InitFrame(SceneDesc *pDesc, FrameInfo *pFrame);	// 0x1000d230 (common_draw.cpp)
 void	d3d_FreeWorldBankList();						// 0x1000d130 (common_draw.cpp) (?)
 void	d3d_ClearWorldBankList();						// 0x1000d220 (common_draw.cpp) (?)
 
@@ -332,9 +314,9 @@ DWORD			g_nTLVertPool14;						// 0x10046014 (?) (RenderScene sets it to 0)
 DWORD			g_nTLVertPool;							// 0x10046010
 StructBank		g_ClipVertBank;							// 0x10045ff4
 StructBank		g_DeferredPolyBank;						// 0x10045fd8
-StructBank		g_ClipPointBank;						// 0x10045fbc
-void			*g_pClipPoints2;						// 0x10045fb8 (?)
-void			*g_pGouraudPolies;						// 0x10045fb4 (?)
+StructBank		g_PolyGroupBank;						// 0x10045fbc
+PolyGroup		*g_pPolyGroups;							// 0x10045fb8: the texture groups of the textured polygons
+GouraudGroup	*g_pGouraudPolies;						// 0x10045fb4: the gouraud groups
 DeferredPoly	*g_pDeferredPolies;						// 0x10045fb0
 BYTE			g_LightTableB[256];						// 0x10045eb0 (?)
 BYTE			g_LightTableG[256];						// 0x10045db0 (?)
@@ -825,7 +807,7 @@ static void d3d_SetDrawFunctions(int mode)
 		g_pfnDrawLightmapPoly = pFn;
 		g_pfnDrawTexturedPoly = pFn;
 	}
-	else if(!g_CV_LightMap || !g_bLightmapCapable || !((DWORD*)g_pSceneWorld)[0x118/4])
+	else if(!g_CV_LightMap || !g_bLightmapCapable || !((DWORD*)g_pWorldBsp)[0x118/4])
 	{
 		pFn = d3d_QueueGouraudPoly;
 		g_pfnDrawTexturedPoly = pFn;
@@ -839,7 +821,7 @@ static void d3d_SetDrawFunctions(int mode)
 		g_pfnDrawLightmapPoly = pFn;
 	}
 
-	if(!*g_ppMainWorld)
+	if(!*(void**)g_pGlobalPan)
 		g_pfnDrawTexturedPoly = d3d_QueueGouraudPoly;
 }
 
@@ -1141,7 +1123,7 @@ int d3d_RenderScene(void *pContext)
 	if(d3d_InitFrame(pDesc, &frame))
 	{
 		// Make the model light table from the texture of the world.
-		if(g_pModelLightTableTexture != *g_ppMainWorld)
+		if(g_pModelLightTableTexture != *(void**)g_pGlobalPan)
 		{
 			g_pModelLightTableTexture = NULL;
 			if(g_pModelLightTable)
@@ -1150,9 +1132,9 @@ int d3d_RenderScene(void *pContext)
 				g_pModelLightTable = NULL;
 			}
 
-			if(*g_ppMainWorld)
+			if(*(void**)g_pGlobalPan)
 			{
-				pTex = ((GetTextureFn)g_pStruct->GetTexture)(*g_ppMainWorld, &bFlag);
+				pTex = ((GetTextureFn)g_pStruct->GetTexture)(*(void**)g_pGlobalPan, &bFlag);
 				if(pTex)
 				{
 					pMip = &pTex->m_Mips[0];
@@ -1182,8 +1164,8 @@ int d3d_RenderScene(void *pContext)
 					g_ModelLightTableHeight = pMip->m_Height;
 					g_ModelLightTableMaxX = pMip->m_Width - 1;
 					g_ModelLightTableMaxY = pMip->m_Height - 1;
-					g_pModelLightTableTexture = *g_ppMainWorld;
-					g_pStruct->FreeTexture(*g_ppMainWorld);
+					g_pModelLightTableTexture = *(void**)g_pGlobalPan;
+					g_pStruct->FreeTexture(*(void**)g_pGlobalPan);
 				}
 			}
 		}
@@ -1202,7 +1184,7 @@ int d3d_RenderScene(void *pContext)
 		g_nTLVertPool14 = 0;
 		g_pDeferredPolies = NULL;
 		g_pGouraudPolies = NULL;
-		g_pClipPoints2 = NULL;
+		g_pPolyGroups = NULL;
 		g_pStruct->m_nPolysDrawn = 0;
 		g_pStruct->m_nTrisDrawn = 0;
 
@@ -1217,10 +1199,10 @@ int d3d_RenderScene(void *pContext)
 
 		if(g_CV_DrawEnable)
 		{
-			if(g_10045a28->m_DrawMode == DRAWMODE_OBJECTLIST)
+			if(g_pSceneDesc->m_DrawMode == DRAWMODE_OBJECTLIST)
 			{
-				ppObj = g_10045a28->m_pObjectList;
-				nObjects = g_10045a28->m_ObjectListSize;
+				ppObj = g_pSceneDesc->m_pObjectList;
+				nObjects = g_pSceneDesc->m_ObjectListSize;
 				for(i=0; i < nObjects; i++)
 				{
 					pObj = ppObj[i];
@@ -1241,7 +1223,7 @@ int d3d_RenderScene(void *pContext)
 
 			cnt_StartCounter(&counter);
 			d3d_DrawObjects();
-			*g_10045a28->m_pTicks_Render_Objects += cnt_EndCounter(&counter);
+			*g_pSceneDesc->m_pTicks_Render_Objects += cnt_EndCounter(&counter);
 
 			d3d_DrawLightAddPoly(&pDesc->m_GlobalLightAdd.x);
 		}
@@ -1292,7 +1274,7 @@ int d3d_RenderScene(void *pContext)
 		g_LastWarbleScale = g_CV_WarbleScale;
 	}
 
-	g_fWarbleSpeed += g_CV_WarbleSpeed * g_10045a28->m_FrameTime;
+	g_fWarbleSpeed += g_CV_WarbleSpeed * g_pSceneDesc->m_FrameTime;
 	g_fWarbleScale = (float)(g_fWarbleSpeed - floor(g_fWarbleSpeed));
 
 	g_nFramesSinceClear++;
@@ -1308,7 +1290,7 @@ void d3d_TermDraw()
 {
 	d3d_TermWorldBanks();
 	sb_Term(&g_ClipVertBank);
-	sb_Term(&g_ClipPointBank);
+	sb_Term(&g_PolyGroupBank);
 	sb_Term(&g_DeferredPolyBank);
 
 	if(g_TLVertPool)
@@ -1327,7 +1309,7 @@ void d3d_InitDraw()
 {
 	d3d_InitWorldBanks();
 	sb_Init(&g_ClipVertBank, 0x100, 0x10);
-	sb_Init(&g_ClipPointBank, 0xc, 0x64);
+	sb_Init(&g_PolyGroupBank, 0xc, 0x64);
 	sb_Init2(&g_DeferredPolyBank, sizeof(DeferredPoly), 0x80, 0x300);
 	g_TLVertPool = NULL;
 }

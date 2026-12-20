@@ -56,13 +56,7 @@
 
 // Defines...
 
-// The texture format groups (g_TextureFormats).
-#define TF_ALPHA		0
-#define TF_NORMAL		1
-#define TF_PALETTIZED	2
-#define TF_INTERFACE	3
-#define TF_LIGHTMAP		4
-#define NUM_TF			5
+// The texture format groups (TF_, g_TextureFormats) are in d3d_state.h.
 
 #define NUM_TEXTURE_SIZES	7
 #define NUM_LM_SIZES		3
@@ -215,10 +209,8 @@ typedef void* (*GetTextureFn)(void *pTexture, DWORD *pUnknown);
 
 // Defined in other files (to headers at integration)
 
-extern "C" SceneDesc	*g_10045a28;		// 0x10045a28 (common_draw.cpp)
-extern DWORD			g_nLitPoliesUploaded;	// 0x1004599c (d3d_draw.cpp (?))
-extern DWORD			g_nTextureUploadSaves;	// 0x100459a0 (d3d_draw.cpp (?))
-extern WORD				g_CurFrameCode;		// 0x10045a1c (common_draw.cpp (?))
+#include "common_draw.h"
+
 
 struct LMPoly;
 BOOL	lm_AddDynamicLights(LMPoly *pPoly, WORD *pSrc, long srcPitch,
@@ -1644,7 +1636,7 @@ int d3d_UpdateLightmap(LMWorldPoly *pPoly)
 		return(FALSE);
 
 	{
-		CountAdder counter(g_10045a28->m_pTicks[5]);
+		CountAdder counter(g_pSceneDesc->m_pTicks[5]);
 
 		bRet = FALSE;
 

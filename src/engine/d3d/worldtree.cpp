@@ -32,16 +32,19 @@
 
 // Defined in other files (to headers at integration)
 
-struct DVector
+template<class T> class _CVector
 {
+public:
 	float		x, y, z;
 };
 
-struct DPlane
+#define DVector _CVector<float>
+
+typedef struct DPlane_t
 {
 	DVector		m_Normal;
 	float		m_Dist;
-};
+} DPlane;
 
 struct DLink
 {

@@ -4,7 +4,7 @@
 // load/inc/store of the globals and the code of the clippers; /Qip gives
 // the register entry of GetTextureLOD (0x10001034). The .dsp has /O1.
 //
-// d3d.ren 0x10001000 .. 0x10007a00: 17 functions, 27136 bytes.
+// d3d.ren 0x10001000 .. 0x10007a20: 18 functions, 27168 bytes.
 //
 // Draws the model triangles: the big triangle setup and draw functions,
 // and six near-plane/side clippers (0x10005f20 .. 0x10006d10) that 17
@@ -26,7 +26,7 @@
 //   0x100011c0  6816  DrawModelTris_11C0 (not written; stub)
 //   0x10002c60  6288  DrawModelTris_2C60 (not written; stub; with clipping)
 //   0x100044f0  2112  DrawModelTris_44F0 (NEAR; no clipping)
-//   0x10004d30  4592  ? (not written)
+//   0x10004d30  4592  d3d_DrawModelShadowClip (not written; stub)
 //   0x10005f20   720  ClipNear
 //   0x100061f0   720  ClipLeft
 //   0x100064c0   704  ClipTop
@@ -36,6 +36,7 @@
 //   0x10006fe0  1360  d3d_DrawModelShadow (NEAR)
 //   0x10007530    48  d3d_ReleaseModelVB
 //   0x10007560  1184  DrawModelIndexed (NEAR)
+//   0x10007a00    32  dl_Insert (the SDK's dlink.h: the extern __inline copy)
 
 
 // Includes...
@@ -46,6 +47,8 @@
 
 
 // Defined in other files (to headers at integration)
+
+#include "common_draw.h"
 
 // The view state (common_draw.cpp). Only the fields that this file uses.
 struct ViewParams
@@ -58,10 +61,7 @@ struct ViewParams
 	float		m_mTransform[4][4];		// +0x15c (0x10045678): world to screen (?)
 };
 
-extern ViewParams	g_ViewParams;		// 0x1004551c (common_draw.cpp)
 
-extern "C" long	g_100459b8;		// common_draw.cpp: the clip pass counter (?)
-extern "C" long	g_100459c4;		// common_draw.cpp: the count of model triangles drawn (?)
 
 extern LPDIRECT3DDEVICE3	g_pD3DDevice;	// 0x100461f8 (d3d_init.cpp (?))
 extern long		g_CV_FogEnable;			// 0x10045b98 (common_stuff.cpp)
@@ -86,8 +86,16 @@ extern "C" long				g_100453c0;		// use DrawIndexedPrimitive
 extern "C" long				g_100453d0;		// the first triangle pair (the LOD (?))
 extern "C" ModelInstanceData	*g_100453d8;	// the model instance
 extern "C" ModelPiece		*g_100453dc;	// the model piece (?)
-extern "C" DWORD			g_100410c8;		// .data: model draw flags (0x40: ...)
-extern "C" DWORD			g_10045514;		// common_draw.cpp: the clip flags of the model (?)
+// The model hook data (drawmodel.cpp, .data 0x100410c0). Only the fields
+// that this file uses.
+typedef struct ModelHookData_t
+{
+	void			*m_hObject;			// +0x00
+	unsigned long	m_Flags;			// +0x04
+	unsigned long	m_ObjectFlags;		// +0x08 (0x100410c8; 0x40: ...)
+} ModelHookData;
+
+extern ModelHookData	g_ModelHookData;	// 0x100410c0 (drawmodel.cpp)
 
 
 // Types...
@@ -101,10 +109,13 @@ inline long RoundF(float f)
 	return n;
 }
 
-struct DVector
+template<class T> class _CVector
 {
+public:
 	float x, y, z;
 };
+
+#define DVector _CVector<float>
 
 #define CLR(p, i)	(((unsigned char*)&(p)->m_Diffuse)[i])
 
@@ -270,14 +281,14 @@ void d3d_DrawModelTris(int bFullbright, int bVertUV)
 {
 	ClipVert scratch;
 
-	if (g_100410c8 & 0x40)
+	if (g_ModelHookData.m_ObjectFlags & 0x40)
 	{
 		if (bVertUV)
 			DrawModelTris_11C0(bFullbright, SetUV_FromVert, SetUV2_FromVert, NullVertFn, &scratch);
 		else
 			DrawModelTris_11C0(bFullbright, SetUV_FromPair, SetUV2_FromPair, NullVertFn, &scratch);
 	}
-	else if (g_10045514 & 0x3f)
+	else if (g_ClipFlags & 0x3f)
 	{
 		if (bVertUV)
 			DrawModelTris_2C60(bFullbright, SetUV_FromVert, SetUV2_FromVert, NullVertFn, &scratch);
@@ -371,7 +382,7 @@ void DrawModelTris_44F0(int bFullbright, SetUVFn fnUV, SetUVFn fnUV2, VertFn fnV
 				if (pOut == pEnd)
 				{
 					nVerts = pOut - verts;
-					g_100459c4 += nVerts / 3;
+					g_nModelTrisDrawn += nVerts / 3;
 					DRAW_MODEL_BATCH(verts, nVerts);
 
 					if (bFullbright)
@@ -423,7 +434,7 @@ void DrawModelTris_44F0(int bFullbright, SetUVFn fnUV, SetUVFn fnUV2, VertFn fnV
 	if (pOut != verts)
 	{
 		nVerts = pOut - verts;
-		g_100459c4 += nVerts / 3;
+		g_nModelTrisDrawn += nVerts / 3;
 		DRAW_MODEL_BATCH(verts, nVerts);
 
 		if (bFullbright)
@@ -560,7 +571,7 @@ int NAME(void *pUnused, ClipVert **ppVerts, int *pnVerts, ClipVert **ppOut) \
 	float t; \
  \
 	nInside = 0; \
-	++g_100459b8; \
+	++g_nClipTests; \
  \
 	pV = *ppVerts; \
 	pEnd = pV + *pnVerts; \
@@ -700,7 +711,7 @@ void d3d_DrawModelShadow(DWORD color)
 				if (pOut == pEnd)
 				{
 					nVerts = pOut - verts;
-					g_100459c4 += nVerts / 3;
+					g_nModelTrisDrawn += nVerts / 3;
 					g_pD3DDevice->DrawPrimitive(D3DPT_TRIANGLELIST, D3DFVF_TLVERTEX, verts, nVerts,
 						D3DDP_DONOTCLIP|D3DDP_DONOTUPDATEEXTENTS|D3DDP_DONOTLIGHT);
 					pOut = verts;
@@ -714,7 +725,7 @@ void d3d_DrawModelShadow(DWORD color)
 	if (pOut != verts)
 	{
 		nVerts = pOut - verts;
-		g_100459c4 += nVerts / 3;
+		g_nModelTrisDrawn += nVerts / 3;
 		g_pD3DDevice->DrawPrimitive(D3DPT_TRIANGLELIST, D3DFVF_TLVERTEX, verts, nVerts,
 			D3DDP_DONOTCLIP|D3DDP_DONOTUPDATEEXTENTS|D3DDP_DONOTLIGHT);
 	}
@@ -798,7 +809,7 @@ int DrawModelIndexed(int bFullbright, ClipVert *pScratch)
 	if (pOut != g_1004535c)
 	{
 		nIndices = pOut - g_1004535c;
-		g_100459c4 += (long)nIndices / 3;
+		g_nModelTrisDrawn += (long)nIndices / 3;
 
 		g_pD3DDevice->DrawIndexedPrimitive(D3DPT_TRIANGLELIST, D3DFVF_TLVERTEX, pVerts,
 			g_100453d0 + (g_100453dc->m_nVerts - g_100453dc->m_pLODVerts[g_100453d0]), g_1004535c, nIndices, D3DDP_DONOTCLIP|D3DDP_DONOTUPDATEEXTENTS|D3DDP_DONOTLIGHT);
@@ -850,9 +861,37 @@ int DrawModelIndexed(int bFullbright, ClipVert *pScratch)
 }
 
 
+// ----------------------------------------------------------------------- //
+//	ROUTINE:	dl_Insert   [0x10007a00]
+//
+//	PURPOSE:	The SDK's dl_Insert (dlink.h, INLINE_FN). Retail has one
+//				out-of-line copy at the end of this object, and only
+//				d3d_SetTextureDirect (drawpsys_tri.cpp) calls it. icl puts
+//				an "extern __inline" copy after the other functions of the
+//				object. It is the first copy in link order, thus the linker
+//				keeps it. (Which object of retail made this copy is not
+//				certain: no function of this file uses dl_Insert.)
+// ----------------------------------------------------------------------- //
+
+class DLink
+{
+public:
+	DLink		*m_pPrev, *m_pNext;
+	void		*m_pData;
+};
+
+extern __inline void dl_Insert(DLink *pAfter, DLink *pLink)
+{
+	pLink->m_pPrev = pAfter;
+	pLink->m_pNext = pAfter->m_pNext;
+	pLink->m_pPrev->m_pNext = pLink->m_pNext->m_pPrev = pLink;
+}
+
+
 // STUBS for the link test only. Remove each one when its function is
 // written.
 
 void DrawModelTris_11C0(int bFullbright, SetUVFn fnUV, SetUVFn fnUV2, VertFn fnVert, ClipVert *pScratch) {}		// 0x100011c0
 void DrawModelTris_2C60(int bFullbright, SetUVFn fnUV, SetUVFn fnUV2, VertFn fnVert, ClipVert *pScratch) {}		// 0x10002c60
 void __fastcall NullVertFn(ClipVert *pDest, ClipVert *pSrc) {}		// 0x10009380 (ICF)
+void d3d_DrawModelShadowClip(DWORD color) {}		// 0x10004d30 (the shadow with clipping; drawmodelshadows.cpp calls it)

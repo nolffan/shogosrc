@@ -1,8 +1,8 @@
 // drawpsys_tri.cpp -- texture stages and the particle system draw.
 //
-// d3d.ren 0x10007a00 .. 0x10009390: 8 functions, 6544 bytes.
+// d3d.ren 0x10007a20 .. 0x10009390: 7 functions, 6512 bytes.
 //
-// The texture stage code (dl_Insert, d3d_SetTextureDirect,
+// The texture stage code (d3d_SetTextureDirect,
 // d3d_SetTextureStage), the object transform (quat_ConvertToMatrix,
 // d3d_SetupTransform) and the particle system draw (d3d_DrawParticleSystem
 // and its batch drawer d3d_DrawParticleBatch). The batch drawer is static:
@@ -18,7 +18,6 @@
 // the SDK's dlink.h and matrix_ops.h.
 //
 // Functions (retail address, size, name):
-//   0x10007a00    32  dl_Insert (SDK dlink.h, not inline here)
 //   0x10007a20   256  quat_ConvertToMatrix
 //   0x10007b20   320  d3d_SetupTransform
 //   0x10007c60   176  d3d_SetTextureDirect
@@ -34,28 +33,32 @@
 #include <ddraw.h>
 #include <d3d.h>
 #include "counter.h"
+#include "../lib/StdLith/Dynarray.h"
 
 
 // The SDK types (basetypes_de.h, dlink.h, matrix_ops.h), as d3d.ren uses
 // them. The empty constructor of DVector gives the empty initializer.
 
-struct DVector
+template<class T> class _CVector
 {
-	DVector() {}
+public:
+	_CVector() {}
 
 	float x, y, z;
 };
+
+#define DVector _CVector<float>
 
 typedef struct
 {
 	float m[4][4];
 } DMatrix;
 
-struct DPlane
+typedef struct DPlane_t
 {
 	DVector		m_Normal;
 	float		m_Dist;
-};
+} DPlane;
 
 class DLink
 {
@@ -132,9 +135,8 @@ struct PSParticle
 	PSParticle	*m_pPrev;			// +0x2c
 };
 
-class LTParticleSystem
+struct LTParticleSystem
 {
-public:
 	char		m_Pad00[0x30];
 	BYTE		m_ColorR;			// +0x30
 	BYTE		m_ColorG;			// +0x31
@@ -166,7 +168,7 @@ struct SharedTexture
 };
 
 // The BSP node (de_world.h): only a pointer here.
-class Node;
+struct Node;
 
 
 // A counter that adds its time to a DWORD at the end of its scope.
@@ -189,6 +191,8 @@ public:
 
 
 // Defined in other files (to headers at integration)
+
+#include "common_draw.h"
 
 // A texture in video memory (d3d_state.h, range B).
 struct RTexture
@@ -248,21 +252,15 @@ struct SceneDesc
 	DWORD		*m_pTicks_Render_Particles;	// +0x14
 };
 
-struct WorldBspInfo
+struct WorldBsp
 {
 	char		m_Pad00[0x44];
 	Node		*m_pRootNode;		// +0x44
 };
 
-extern ViewParams		g_ViewParams;					// 0x1004551c (common_draw.cpp)
-extern "C" WORD			g_10045a1c;						// common_draw.cpp: the frame code
-extern "C" DWORD		g_100458f4;						// common_draw.cpp: texture changes
-extern "C" SceneDesc	*g_10045a28;					// common_draw.cpp: the scene
-extern "C" WorldBspInfo	*g_10045a24;					// common_draw.cpp: the world BSP
 extern "C" float		g_100459dc;						// common_draw.cpp: the light scale (r)
 extern "C" float		g_100459e0;						// common_draw.cpp: (g)
 extern "C" float		g_100459e4;						// common_draw.cpp: (b)
-extern "C" DWORD		g_100459c0;						// common_draw.cpp: particles drawn
 
 extern RenderStruct			*g_pStruct;					// 0x10045c84 (common_stuff.cpp)
 extern LPDIRECT3DDEVICE3	g_pD3DDevice;				// 0x100461f8 (d3d_init.cpp)
@@ -270,13 +268,12 @@ extern DWORD				g_CurTextureStage;			// 0x1004603c (d3d_init.cpp)
 extern RTexture				*g_pCurTexture[2];			// 0x10046520 (d3d_texture.cpp)
 extern float				g_TextureScale[2][2];		// 0x10046510 (d3d_texture.cpp)
 extern DLink				g_TextureList;				// 0x10041958 (d3d_texture.cpp)
-extern "C" WORD				*g_100466c0;				// drawparticles.cpp: the m_pArray of the
-														// CMoArray<WORD> of the quad indices
+extern CMoArray<WORD>		g_ParticleIndices;			// 0x100466c0 (drawparticles.cpp): the quad indices
 
 int		d3d_SetTexture(void *pTexture, DWORD stage, DWORD flags);	// 0x10019690 (d3d_texture.cpp):
 																	// makes the RTexture of a texture
-Node*	IntersectLine(Node *pRoot, DVector *pPoint1, DVector *pPoint2,
-			DVector *pIPos, DPlane *pIPlane, void *pUnknown);		// 0x1002a0a0 (intersect_line.cpp)
+Node*	i_IntersectLine(Node *pRoot, DVector *pPoint1, DVector *pPoint2,
+			DVector *pIPos, DPlane *pIPlane, void (*fn)(Node *pNode));	// 0x1002a0a0 (intersect_line.cpp)
 
 
 // Globals...
@@ -308,26 +305,13 @@ inline long RoundFloatToLong(float val)
 }
 
 
+void dl_Insert(DLink *pAfter, DLink *pLink);		// 0x10007a00 (the SDK's dlink.h; the copy at the end of drawmodel_tri.obj)
+
 static PSParticle* d3d_DrawParticleBatch(LTParticleSystem *pSystem, PSParticle *pParticle,
 	int nParticles, DMatrix *pMat, int drawMode, float fParticleSize);
 
 
 // Functions...
-
-// ----------------------------------------------------------------------- //
-//	ROUTINE:	dl_Insert   [0x10007a00]
-//
-//	PURPOSE:	The SDK's dl_Insert (dlink.h). Here it is not inline: it is
-//				the first function of the file, before its caller.
-// ----------------------------------------------------------------------- //
-
-void dl_Insert(DLink *pAfter, DLink *pLink)
-{
-	pLink->m_pPrev = pAfter;
-	pLink->m_pNext = pAfter->m_pNext;
-	pLink->m_pPrev->m_pNext = pLink->m_pNext->m_pPrev = pLink;
-}
-
 
 // ----------------------------------------------------------------------- //
 //	ROUTINE:	quat_ConvertToMatrix   [0x10007a20]
@@ -430,12 +414,12 @@ void d3d_SetTextureDirect(RTexture *pTexture)
 
 	g_pCurTexture[pTexture->m_Stage] = pTexture;
 
-	if(pTexture->m_FrameCode != g_10045a1c)
+	if(pTexture->m_FrameCode != g_CurFrameCode)
 	{
 		dl_Remove(&pTexture->m_Link);
 		dl_Insert(g_TextureList.m_pPrev, &pTexture->m_Link);
 		g_pStruct->m_nTrisDrawn += pTexture->m_MemoryUse;
-		pTexture->m_FrameCode = g_10045a1c;
+		pTexture->m_FrameCode = g_CurFrameCode;
 	}
 
 	g_pD3DDevice->SetTexture(pTexture->m_Stage, pTexture->m_pD3DTexture);
@@ -443,7 +427,7 @@ void d3d_SetTextureDirect(RTexture *pTexture)
 	fInvWidth = pTexture->m_fInvWidth;
 	iStage = pTexture->m_Stage;
 	fInvHeight = pTexture->m_fInvHeight;
-	g_100458f4++;
+	g_nTextureBinds++;
 	g_TextureScale[iStage][0] = fInvWidth;
 	g_TextureScale[iStage][1] = fInvHeight;
 }
@@ -509,7 +493,7 @@ int d3d_SetTextureStage(SharedTexture *pTexture, DWORD iStage)
 
 void d3d_DrawParticleSystem(LTParticleSystem *pSystem)
 {
-	CountAdder cntAdd(g_10045a28->m_pTicks_Render_Particles);
+	CountAdder cntAdd(g_pSceneDesc->m_pTicks_Render_Particles);
 	DMatrix mObj, mShadow, mTemp, mFull;
 	DMatrix *pShadow;
 	DVector vFrom, vTo, vIPos;
@@ -569,7 +553,7 @@ void d3d_DrawParticleSystem(LTParticleSystem *pSystem)
 		vTo.y = vFrom.y - 200.0f;
 		vTo.z = vFrom.z;
 
-		if(IntersectLine(g_10045a24->m_pRootNode, &vFrom, &vTo, &vIPos, &iPlane, NULL))
+		if(i_IntersectLine(g_pWorldBsp->m_pRootNode, &vFrom, &vTo, &vIPos, &iPlane, NULL))
 		{
 			pShadow = &mShadow;
 			pShadow->m[0][0] = iPlane.m_Normal.y;
@@ -747,10 +731,10 @@ static PSParticle* d3d_DrawParticleBatch(LTParticleSystem *pSystem, PSParticle *
 		{
 			nVerts = pVert - pStart;
 			nQuads = nVerts >> 2;
-			g_100459c0 += nQuads;
+			g_nParticlesDrawn += nQuads;
 
 			g_pD3DDevice->DrawIndexedPrimitive(D3DPT_TRIANGLELIST, D3DFVF_TLVERTEX,
-				pStart, nVerts, g_100466c0, nQuads * 6,
+				pStart, nVerts, g_ParticleIndices.GetArray(), nQuads * 6,
 				D3DDP_DONOTCLIP | D3DDP_DONOTUPDATEEXTENTS | D3DDP_DONOTLIGHT);
 		}
 	}

@@ -18,7 +18,7 @@
 //
 // Functions (retail address, size, name):
 //   0x1000c8f0   304  d3d_GetDynamicLightColor
-//   0x1000ca20   992  d3d_GetWorldLightColor
+//   0x1000ca20   992  d3d_GetFogColor
 //   0x1000ce00   160  d3d_SetupPerspectiveMatrix (static, register arguments)
 //   0x1000cea0   224  d3d_SetupSkyStuff
 //   0x1000cf80   352  d3d_NodeFilter (?)
@@ -51,23 +51,26 @@ typedef struct
 } DMatrix;
 
 // The SDK's DVector (_CVector<float> of dvector.h), as this file uses it.
-struct DVector
+template<class T> class _CVector
 {
-			DVector() {}
-			DVector(float mx, float my, float mz) {x=mx; y=my; z=mz;}
+public:
+			_CVector() {}
+			_CVector(float mx, float my, float mz) {x=mx; y=my; z=mz;}
 
 	void	Init(float px=0.0f, float py=0.0f, float pz=0.0f) {x = px; y = py; z = pz;}
-	float	Dot(DVector v) const {return (x * v.x) + (y * v.y) + (z * v.z);}
+	float	Dot(_CVector v) const {return (x * v.x) + (y * v.y) + (z * v.z);}
 
-	DVector	operator + (DVector v) const {return DVector(x + v.x, y + v.y, z + v.z);}
-	DVector	operator - (DVector v) const {return DVector(x - v.x, y - v.y, z - v.z);}
-	DVector	operator * (DVector v) const {return DVector(x * v.x, y * v.y, z * v.z);}
-	DVector	operator / (DVector v) const {return DVector(x / v.x, y / v.y, z / v.z);}
-	DVector	operator * (float v) const {return DVector(x * v, y * v, z * v);}
-	void	operator += (DVector v) {x += v.x; y += v.y; z += v.z;}
+	_CVector	operator + (_CVector v) const {return _CVector(x + v.x, y + v.y, z + v.z);}
+	_CVector	operator - (_CVector v) const {return _CVector(x - v.x, y - v.y, z - v.z);}
+	_CVector	operator * (_CVector v) const {return _CVector(x * v.x, y * v.y, z * v.z);}
+	_CVector	operator / (_CVector v) const {return _CVector(x / v.x, y / v.y, z / v.z);}
+	_CVector	operator * (float v) const {return _CVector(x * v, y * v, z * v);}
+	void	operator += (_CVector v) {x += v.x; y += v.y; z += v.z;}
 
 	float x, y, z;
 };
+
+#define DVector _CVector<float>
 
 // StdLith struct_bank.h.
 typedef struct StructLink_t
@@ -100,9 +103,8 @@ inline void sb_Free(StructBank *pBank, void *pObj)
 
 
 // An object of the engine (de_objects.h), as this file uses it.
-class LTObject
+struct LTObject
 {
-public:
 	BYTE		m_Pad00[0x28];
 	DWORD		m_Flags2;			// +0x28 (?)
 	BYTE		m_Pad2C[0x30 - 0x2c];
@@ -120,11 +122,11 @@ public:
 
 
 // A plane (basetypes_de.h DPlane).
-struct DPlane
+typedef struct DPlane_t
 {
 	DVector		m_Normal;
 	float		m_Dist;
-};
+} DPlane;
 
 
 // The view box: the centre of projection and the view window around it.
@@ -342,11 +344,11 @@ __inline void MatVMul_InPlace_Transposed3x3(DMatrix *pMat, DVector *pSrc)
 }
 
 // A rotation (the SDK's DRotation: a quaternion).
-struct DRotation
+typedef struct DRotation_t
 {
 	DVector		m_Vec;
 	float		m_Spin;
-};
+} DRotation;
 
 
 // A light table link (the leaf object lists).
@@ -436,7 +438,7 @@ struct WorldModel
 };
 
 // The main world data, with the light table (the fog grid).
-struct LightTable
+struct RenderWorld
 {
 	BYTE		m_Pad00[0x04];
 	WorldBsp	*m_pBsp;			// +0x04
@@ -455,7 +457,7 @@ struct LightTable
 struct WorldObj
 {
 	BYTE		m_Pad00[0x08];
-	LightTable	*m_pWorldData;		// +0x08
+	RenderWorld	*m_pWorldData;		// +0x08
 	WORD		m_FrameCode;		// +0x0c
 };
 
@@ -555,58 +557,39 @@ int d3d_InitFrustum(ViewParams *pParams, DVector vUnused,
 
 
 // Globals... (.bss is in the reverse order of definition: the highest
-// address is defined first). The names g_<address> are extern "C" so
-// that the other range A files can use them (see the report for the
-// names that ranges B, C and D use).
+// address is defined first). common_draw.h declares the globals that the
+// other files use. The names g_<address> are the globals that only this
+// file uses, and that have no certain meaning.
 
-extern "C"
-{
-	void			*g_10045a8c;		// 0x10045a8c: a list of world struct bank users (?)
-	long			g_10045a88;			// 0x10045a88: the length of that list (?)
-}
-StructBank		g_WorldBank8a;			// 0x10045a6c
-StructBank		g_WorldBank8b;			// 0x10045a50
+#include "common_draw.h"
+
+struct LitPolyLink;
+
+LitPolyLink		*g_LitPolys;			// 0x10045a8c (drawlight.cpp)
+long			g_nLitPolies;			// 0x10045a88
+StructBank		g_LightLinkBank;		// 0x10045a6c
+StructBank		g_LitPolyBank;			// 0x10045a50
 StructBank		g_WorldBank12;			// 0x10045a34
 
-extern "C"
-{
-	char			*g_10045a30;		// 0x10045a30: g_pStruct + 0xe0 (the main world (?))
-	WorldObj		*g_10045a2c;		// 0x10045a2c: the world object of the scene
-	SceneDesc		*g_10045a28;		// 0x10045a28: the scene of the frame
-	WorldBsp		*g_10045a24;		// 0x10045a24: the BSP of the main world
-	LightTable		*g_10045a20;		// 0x10045a20: the main world data (the light table)
-	WORD			g_10045a1c;			// 0x10045a1c: the frame code of the world
-	WORD			g_10045a18;			// 0x10045a18: SceneDesc +0x6c
-}
+PanInfo			*g_pGlobalPan;			// 0x10045a30: g_pStruct + 0xe0
+WorldObj		*g_pMainWorld;			// 0x10045a2c: the world object of the scene
+SceneDesc		*g_pSceneDesc;			// 0x10045a28: the scene of the frame
+WorldBsp		*g_pWorldBsp;			// 0x10045a24: the BSP of the main world
+RenderWorld		*g_pRenderWorld;		// 0x10045a20: the main world data (the light table)
+WORD			g_CurFrameCode;			// 0x10045a1c: the frame code of the world
+WORD			g_CurObjectFrameCode;	// 0x10045a18: SceneDesc +0x6c
 
+// (The globals 0x10045a0c .. 0x10045510 are defined after the bank
+// functions, see there.)
 extern "C"
 {
-	extern DVector	g_10045a0c;			// 0x10045a0c (defined below, with the initializer)
-	extern DVector	g_10045a00;			// 0x10045a00
-	extern float	g_100459fc, g_100459f8, g_100459f4;		// 0x100459f4: SceneDesc +0x50
-	extern DVector	g_100459e8;			// 0x100459e8: g_100459f4 * 255
-	extern float	g_100459e4, g_100459e0, g_100459dc;		// 0x100459dc: g_100459f4 / 255
-	extern BYTE		g_100459d8[4];		// 0x100459d8: g_100459f4 as a color (B, G, R, A)
-	extern BYTE		g_100459d4[4];		// 0x100459d4: the alpha of the current object (?)
-	extern DWORD	g_100459d0, g_100459cc, g_100459c8, g_100459c4, g_100459c0;
-	extern DWORD	g_100459bc, g_100459b8, g_100459b4, g_100459b0, g_100459ac, g_100459a8;
-	extern float	g_100459a4;			// 0x100459a4: the triangle area drawn
-	extern DWORD	g_100459a0, g_1004599c;
+	extern DVector	g_10045a0c;			// 0x10045a0c: SceneDesc +0x38
+	extern DVector	g_10045a00;			// 0x10045a00: SceneDesc +0x44
+	extern DVector	g_100459e8;			// 0x100459e8: g_vLightScale * 255
+	extern float	g_100459e4, g_100459e0, g_100459dc;		// 0x100459dc: g_vLightScale / 255
+	extern DWORD	g_100459c8;
 }
-extern LTObject	*g_DynamicLights[40];	// 0x100458fc
-extern DWORD	g_nDynamicLights;		// 0x100458f8
-extern "C"
-{
-	extern DWORD	g_100458f4, g_100458f0, g_100458ec;
-	extern void		*g_100458e8;		// 0x100458e8: the leaf of the eye
-}
-extern ViewParams	g_ViewParams;		// 0x1004551c
-extern "C"
-{
-	extern void		*g_10045518;		// 0x10045518: the second argument of d3d_InitFrame
-	extern DWORD	g_10045514;			// 0x10045514: the clip flags
-	extern BYTE		g_10045510;			// 0x10045510: the fog value at the eye
-}
+extern BYTE		g_10045510;				// 0x10045510: the fog value at the eye
 
 
 // Functions...
@@ -656,7 +639,7 @@ void d3d_GetDynamicLightColor(LTObject *pObj, DVector *pColor)
 
 
 // ----------------------------------------------------------------------- //
-//	ROUTINE:	d3d_GetWorldLightColor   [0x1000ca20]
+//	ROUTINE:	d3d_GetFogColor   [0x1000ca20]
 //
 //	PURPOSE:	Gets the fog value at a point from the light table of the
 //				world. It writes the value to pColor[3]. Without cool fog
@@ -666,9 +649,9 @@ void d3d_GetDynamicLightColor(LTObject *pObj, DVector *pColor)
 //				retail code keeps the fractions as doubles.
 // ----------------------------------------------------------------------- //
 
-void d3d_GetWorldLightColor(DVector *pPos, unsigned char *pColor)
+void d3d_GetFogColor(DVector *pPos, unsigned char *pColor)
 {
-	LightTable *pTable;
+	RenderWorld *pTable;
 	DVector vLocal, vInv;
 	int iPos[3];
 	double fX, fY, fZ;
@@ -678,7 +661,7 @@ void d3d_GetWorldLightColor(DVector *pPos, unsigned char *pColor)
 
 	if(g_CV_CoolFog)
 	{
-		pTable = g_10045a20;
+		pTable = g_pRenderWorld;
 
 		vLocal.x = pPos->x - pTable->m_Origin.x;
 		vLocal.y = pPos->y - pTable->m_Origin.y;
@@ -766,20 +749,20 @@ void d3d_SetupSkyStuff()
 {
 	float px, py, pz;
 
-	if(g_10045a28->m_DrawMode == 1)
+	if(g_pSceneDesc->m_DrawMode == 1)
 	{
-		px = (g_ViewParams.m_Pos.x - g_10045a24->m_MinBox.x) / (g_10045a24->m_MaxBox.x - g_10045a24->m_MinBox.x);
-		py = (g_ViewParams.m_Pos.y - g_10045a24->m_MinBox.y) / (g_10045a24->m_MaxBox.y - g_10045a24->m_MinBox.y);
-		pz = (g_ViewParams.m_Pos.z - g_10045a24->m_MinBox.z) / (g_10045a24->m_MaxBox.z - g_10045a24->m_MinBox.z);
+		px = (g_ViewParams.m_Pos.x - g_pWorldBsp->m_MinBox.x) / (g_pWorldBsp->m_MaxBox.x - g_pWorldBsp->m_MinBox.x);
+		py = (g_ViewParams.m_Pos.y - g_pWorldBsp->m_MinBox.y) / (g_pWorldBsp->m_MaxBox.y - g_pWorldBsp->m_MinBox.y);
+		pz = (g_ViewParams.m_Pos.z - g_pWorldBsp->m_MinBox.z) / (g_pWorldBsp->m_MaxBox.z - g_pWorldBsp->m_MinBox.z);
 	}
 	else
 	{
 		px = py = pz = 0.5f;
 	}
 
-	g_ViewParams.m_SkyViewPos.x = g_10045a28->m_SkyViewMin.x + (g_10045a28->m_SkyViewMax.x - g_10045a28->m_SkyViewMin.x) * px;
-	g_ViewParams.m_SkyViewPos.y = g_10045a28->m_SkyViewMin.y + (g_10045a28->m_SkyViewMax.y - g_10045a28->m_SkyViewMin.y) * py;
-	g_ViewParams.m_SkyViewPos.z = g_10045a28->m_SkyViewMin.z + (g_10045a28->m_SkyViewMax.z - g_10045a28->m_SkyViewMin.z) * pz;
+	g_ViewParams.m_SkyViewPos.x = g_pSceneDesc->m_SkyViewMin.x + (g_pSceneDesc->m_SkyViewMax.x - g_pSceneDesc->m_SkyViewMin.x) * px;
+	g_ViewParams.m_SkyViewPos.y = g_pSceneDesc->m_SkyViewMin.y + (g_pSceneDesc->m_SkyViewMax.y - g_pSceneDesc->m_SkyViewMin.y) * py;
+	g_ViewParams.m_SkyViewPos.z = g_pSceneDesc->m_SkyViewMin.z + (g_pSceneDesc->m_SkyViewMax.z - g_pSceneDesc->m_SkyViewMin.z) * pz;
 }
 
 
@@ -874,22 +857,22 @@ void d3d_FreeWorldBankList()
 	BankUser *pUser;
 	BankLink *pLink, *pNextLink;
 
-	g_10045a88 = 0;
-	pUser = (BankUser*)g_10045a8c;
+	g_nLitPolies = 0;
+	pUser = (BankUser*)g_LitPolys;
 	while(pUser)
 	{
-		g_10045a88++;
+		g_nLitPolies++;
 
 		pLink = pUser->m_pObj->m_pLinks;
 		while(pLink)
 		{
 			pNextLink = pLink->m_pNext;
-			sb_Free(&g_WorldBank8a, pLink);
+			sb_Free(&g_LightLinkBank, pLink);
 			pLink = pNextLink;
 		}
 
 		pUser->m_pObj->m_pLinks = NULL;
-		sb_Free(&g_WorldBank8b, pUser);
+		sb_Free(&g_LitPolyBank, pUser);
 		pUser = pUser->m_pNext;
 	}
 }
@@ -901,8 +884,8 @@ void d3d_FreeWorldBankList()
 
 void d3d_TermWorldBanks()
 {
-	sb_Term(&g_WorldBank8a);
-	sb_Term(&g_WorldBank8b);
+	sb_Term(&g_LightLinkBank);
+	sb_Term(&g_LitPolyBank);
 	sb_Term(&g_WorldBank12);
 }
 
@@ -914,30 +897,42 @@ extern "C"
 {
 	DVector			g_10045a0c;			// 0x10045a0c: SceneDesc +0x38
 	DVector			g_10045a00;			// 0x10045a00: SceneDesc +0x44
-	float			g_100459fc, g_100459f8, g_100459f4;
+}
+DVector			g_vLightScale;			// 0x100459f4: SceneDesc +0x50
+extern "C"
+{
 	DVector			g_100459e8;
 	float			g_100459e4, g_100459e0, g_100459dc;
-	BYTE			g_100459d8[4];
-	BYTE			g_100459d4[4];
-	DWORD			g_100459d0, g_100459cc, g_100459c8, g_100459c4, g_100459c0;
-	DWORD			g_100459bc, g_100459b8, g_100459b4, g_100459b0, g_100459ac, g_100459a8;
-	float			g_100459a4;
-	DWORD			g_100459a0, g_1004599c;
 }
+DWORD			g_LMColor;				// 0x100459d8
+BYTE			g_CurObjectAlpha;		// 0x100459d4
+DWORD			g_nWorldPoliesDrawn;	// 0x100459d0
+DWORD			g_nWorldPoliesProcessed;	// 0x100459cc
+extern "C"
+{
+	DWORD			g_100459c8;
+}
+DWORD			g_nModelTrisDrawn;		// 0x100459c4
+DWORD			g_nParticlesDrawn;		// 0x100459c0
+DWORD			g_nLightTests;			// 0x100459bc
+DWORD			g_nClipTests;			// 0x100459b8
+DWORD			g_nLeavesVisible;		// 0x100459b4
+DWORD			g_nSkyPortals;			// 0x100459b0
+DWORD			g_nSkyPolies;			// 0x100459ac
+DWORD			g_nTrianglesDrawn;		// 0x100459a8
+float			g_fFillArea;			// 0x100459a4: the triangle area drawn
+DWORD			g_nTextureUploadSaves;	// 0x100459a0
+DWORD			g_nLitPoliesUploaded;	// 0x1004599c
 LTObject		*g_DynamicLights[40];	// 0x100458fc
 DWORD			g_nDynamicLights;		// 0x100458f8
-extern "C"
-{
-	DWORD			g_100458f4, g_100458f0, g_100458ec;
-	void			*g_100458e8;
-}
+DWORD			g_nTextureBinds;		// 0x100458f4
+DWORD			g_nTextureUploads;		// 0x100458f0
+DWORD			g_nLightPolysRejected;	// 0x100458ec
+Leaf			*g_pViewLeaf;			// 0x100458e8: the leaf of the eye
 ViewParams		g_ViewParams;			// 0x1004551c
-extern "C"
-{
-	void			*g_10045518;
-	DWORD			g_10045514;
-	BYTE			g_10045510;
-}
+ClipVert		*g_pClipScratch;		// 0x10045518: the second argument of d3d_InitFrame
+DWORD			g_ClipFlags;			// 0x10045514: the clip flags
+BYTE			g_10045510;				// 0x10045510: the fog value at the eye
 
 
 // ----------------------------------------------------------------------- //
@@ -946,8 +941,8 @@ extern "C"
 
 void d3d_InitWorldBanks()
 {
-	sb_Init2(&g_WorldBank8a, 8, 64, 64);
-	sb_Init2(&g_WorldBank8b, 8, 64, 64);
+	sb_Init2(&g_LightLinkBank, 8, 64, 64);
+	sb_Init2(&g_LitPolyBank, 8, 64, 64);
 	sb_Init2(&g_WorldBank12, 12, 512, 2048);
 }
 
@@ -958,7 +953,7 @@ void d3d_InitWorldBanks()
 
 void d3d_ClearWorldBankList()
 {
-	g_10045a8c = NULL;
+	g_LitPolys = NULL;
 }
 
 
@@ -1009,12 +1004,12 @@ __inline void d3d_ResetBspFrameCodes(WorldBsp *pBsp)
 //				x87 order and different stack slots.
 // ----------------------------------------------------------------------- //
 
-int d3d_InitFrame(SceneDesc *pDesc, void *pParam2)
+int d3d_InitFrame(SceneDesc *pDesc, void *pClipScratch)
 {
 	WORD fpuControl;
 	WorldObj *pWorld;
 	DWORD i;
-	LightTable *pTable;
+	RenderWorld *pTable;
 	DVector vLocal, vInv;
 	int iPos[3];
 	float c000, c100, c010, c110, c001, c101, c011, c111, val;
@@ -1033,9 +1028,9 @@ int d3d_InitFrame(SceneDesc *pDesc, void *pParam2)
 
 	ReadConsoleVariables();
 	g_nFramesDrawn++;
-	g_10045a30 = (char*)g_pStruct + 0xe0;
-	g_10045a28 = pDesc;
-	g_10045518 = pParam2;
+	g_pGlobalPan = (PanInfo*)((char*)g_pStruct + 0xe0);
+	g_pSceneDesc = pDesc;
+	g_pClipScratch = (ClipVert*)pClipScratch;
 
 	if(pDesc->m_DrawMode == 1)
 	{
@@ -1043,37 +1038,37 @@ int d3d_InitFrame(SceneDesc *pDesc, void *pParam2)
 		if(!pWorld)
 			return(0);
 
-		g_10045a20 = pWorld->m_pWorldData;
-		g_10045a2c = pWorld;
-		g_10045a24 = g_10045a20->m_pBsp;
-		if((DWORD)g_10045a24->m_pRootNode < 0)
+		g_pRenderWorld = pWorld->m_pWorldData;
+		g_pMainWorld = pWorld;
+		g_pWorldBsp = g_pRenderWorld->m_pBsp;
+		if((DWORD)g_pWorldBsp->m_pRootNode < 0)
 			return(0);
 
-		g_10045a1c = pWorld->m_FrameCode;
+		g_CurFrameCode = pWorld->m_FrameCode;
 		if(pWorld->m_FrameCode == 0xFFFF)
 		{
 			pWorld->m_FrameCode = 1;
 
-			d3d_ResetBspFrameCodes(g_10045a20->m_pBsp);
-			for(i=0; i < g_10045a20->m_nModels; i++)
-				d3d_ResetBspFrameCodes(g_10045a20->m_Models[i]->m_pBsp);
+			d3d_ResetBspFrameCodes(g_pRenderWorld->m_pBsp);
+			for(i=0; i < g_pRenderWorld->m_nModels; i++)
+				d3d_ResetBspFrameCodes(g_pRenderWorld->m_Models[i]->m_pBsp);
 		}
 
 		pWorld->m_FrameCode++;
 	}
 	else
 	{
-		g_10045a24 = NULL;
-		g_10045a20 = NULL;
-		g_10045a2c = NULL;
+		g_pWorldBsp = NULL;
+		g_pRenderWorld = NULL;
+		g_pMainWorld = NULL;
 	}
 
-	g_10045a18 = pDesc->m_Word6C;
+	g_CurObjectFrameCode = pDesc->m_Word6C;
 
 	// The fog value at the eye.
 	if(g_CV_CoolFog)
 	{
-		pTable = g_10045a20;
+		pTable = g_pRenderWorld;
 
 		vLocal.x = pDesc->m_Pos.x - pTable->m_Origin.x;
 		vLocal.y = pDesc->m_Pos.y - pTable->m_Origin.y;
@@ -1112,13 +1107,13 @@ int d3d_InitFrame(SceneDesc *pDesc, void *pParam2)
 		g_10045510 = (BYTE)((255 - (BYTE)(int)val) / 4);
 	}
 
-	g_10045514 = 0x3f;
+	g_ClipFlags = 0x3f;
 
 	g_10045a0c = pDesc->m_Color38;
 	g_10045a00 = pDesc->m_Color44;
-	g_100459f4 = pDesc->m_FogColor.x;
-	g_100459f8 = pDesc->m_FogColor.y;
-	g_100459fc = pDesc->m_FogColor.z;
+	g_vLightScale.x = pDesc->m_FogColor.x;
+	g_vLightScale.y = pDesc->m_FogColor.y;
+	g_vLightScale.z = pDesc->m_FogColor.z;
 	g_100459dc = pDesc->m_FogColor.x * (1.0f / 255.0f);
 	g_100459e0 = pDesc->m_FogColor.y * (1.0f / 255.0f);
 	g_100459e4 = pDesc->m_FogColor.z * (1.0f / 255.0f);
@@ -1126,39 +1121,39 @@ int d3d_InitFrame(SceneDesc *pDesc, void *pParam2)
 	g_100459e8.y = pDesc->m_FogColor.y * 255.0f;
 	g_100459e8.z = pDesc->m_FogColor.z * 255.0f;
 
-	g_100459d8[2] = (BYTE)RoundFloatToInt(g_100459f4 * 255.0f);
-	g_100459d8[1] = (BYTE)RoundFloatToInt(g_100459f8 * 255.0f);
-	g_100459d8[0] = (BYTE)RoundFloatToInt(g_100459fc * 255.0f);
-	g_100459d8[3] = 0xff;
-	g_100459d4[0] = 0xff;
+	((BYTE*)&g_LMColor)[2] = (BYTE)RoundFloatToInt(g_vLightScale.x * 255.0f);
+	((BYTE*)&g_LMColor)[1] = (BYTE)RoundFloatToInt(g_vLightScale.y * 255.0f);
+	((BYTE*)&g_LMColor)[0] = (BYTE)RoundFloatToInt(g_vLightScale.z * 255.0f);
+	((BYTE*)&g_LMColor)[3] = 0xff;
+	g_CurObjectAlpha = 0xff;
 
 	// The counters of the frame.
-	g_100459cc = 0;
-	g_100459d0 = 0;
-	g_100459c0 = 0;
-	g_100459c4 = 0;
+	g_nWorldPoliesProcessed = 0;
+	g_nWorldPoliesDrawn = 0;
+	g_nParticlesDrawn = 0;
+	g_nModelTrisDrawn = 0;
 	g_100459c8 = 0;
-	g_100459bc = 0;
-	g_100459b8 = 0;
-	g_100458ec = 0;
-	g_100459b0 = 0;
-	g_100459ac = 0;
+	g_nLightTests = 0;
+	g_nClipTests = 0;
+	g_nLightPolysRejected = 0;
+	g_nSkyPortals = 0;
+	g_nSkyPolies = 0;
 	g_nDynamicLights = 0;
-	g_100459a8 = 0;
-	g_100458f0 = 0;
-	g_100458f4 = 0;
-	g_100459a4 = 0;
-	g_1004599c = 0;
-	g_100459a0 = 0;
+	g_nTrianglesDrawn = 0;
+	g_nTextureUploads = 0;
+	g_nTextureBinds = 0;
+	g_fFillArea = 0;
+	g_nLitPoliesUploaded = 0;
+	g_nTextureUploadSaves = 0;
 
 	// The leaf of the eye.
-	if(!g_10045a24)
+	if(!g_pWorldBsp)
 	{
-		g_100458e8 = NULL;
+		g_pViewLeaf = NULL;
 	}
 	else if(!g_CV_LockPVS)
 	{
-		pNode = g_10045a24->m_pRootNode;
+		pNode = g_pWorldBsp->m_pRootNode;
 		pLeaf = NULL;
 		while(!(pNode->m_Flags & 3))
 		{
@@ -1169,7 +1164,7 @@ int d3d_InitFrame(SceneDesc *pDesc, void *pParam2)
 			pNode = pNode->m_Sides[(VEC_DOT(pDesc->m_Pos, pPlane->m_Normal) - pPlane->m_Dist) >= -0.0001f];
 		}
 
-		g_100458e8 = pLeaf;
+		g_pViewLeaf = (Leaf*)pLeaf;
 	}
 
 	d3d_InitFrustum(&g_ViewParams, DVector(1.0f, 1.0f, 1.0f),

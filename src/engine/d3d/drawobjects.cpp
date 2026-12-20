@@ -101,10 +101,11 @@ extern StructBank	g_ObjectLinkBank;			// 0x10045a98 (common_init.cpp (?))
 extern DLink		g_TranslucentModels;		// 0x100453a4 (drawmodel.cpp)
 extern DLink		g_OpaqueModels;				// 0x100453b0 (drawmodel.cpp)
 
-void	d3d_DrawModel(LTObject *pObject);		// 0x1000c260 (drawmodel.cpp)
+struct ModelInstance;
+void	d3d_DrawModel(ModelInstance *pInstance);	// 0x1000c260 (drawmodel.cpp)
 void	d3d_InitModels();						// 0x1000c7c0 (drawmodel.cpp)
 void	d3d_TermModels();						// 0x1000c6c0 (drawmodel.cpp)
-void	d3d_ModelPreFrame();					// 0x1000c3f0 (drawmodel.cpp)
+void	d3d_InitModelLightDirs();				// 0x1000c3f0 (drawmodel.cpp: the model PreFrame)
 void	d3d_WorldModelPreFrame();				// 0x10027690 (drawworldmodel.cpp)
 void	d3d_ProcessWorldModel(LTObject *pObject);	// 0x100276c0 (drawworldmodel.cpp)
 void	d3d_SpritePreFrame();					// 0x10025e70 (drawsprite.cpp)
@@ -162,7 +163,7 @@ ObjectHandler g_ObjectHandlers[NUM_OBJECTTYPES+1] =
 	// OT_NORMAL
 	NULL, NULL, 0, NULL, NULL,
 	// OT_MODEL
-	d3d_InitModels, d3d_TermModels, 0, d3d_ModelPreFrame, d3d_ProcessModel,
+	d3d_InitModels, d3d_TermModels, 0, d3d_InitModelLightDirs, d3d_ProcessModel,
 	// OT_WORLDMODEL
 	NULL, NULL, 0, d3d_WorldModelPreFrame, d3d_ProcessWorldModel,
 	// OT_SPRITE
@@ -232,7 +233,7 @@ void d3d_DrawOpaqueModels()
 	{
 		pLink = (ObjectLink*)pCur->m_pData;
 		pNext = pCur->m_pNext;
-		d3d_DrawModel(pLink->m_pObject);
+		d3d_DrawModel((ModelInstance*)pLink->m_pObject);
 		sb_Free(&g_ObjectLinkBank, pLink);
 		pCur = pNext;
 	}
@@ -258,7 +259,7 @@ void d3d_DrawTranslucentModels()
 	{
 		pLink = (ObjectLink*)pCur->m_pData;
 		pNext = pCur->m_pNext;
-		d3d_DrawModel(pLink->m_pObject);
+		d3d_DrawModel((ModelInstance*)pLink->m_pObject);
 		sb_Free(&g_ObjectLinkBank, pLink);
 		pCur = pNext;
 	}

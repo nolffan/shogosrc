@@ -47,6 +47,8 @@
 
 // Defined in other files (to headers at integration)
 
+#include "common_draw.h"
+
 // The view parameters of the frame (.bss 0x1004551c (?)).
 struct ViewParams
 {
@@ -67,7 +69,6 @@ struct ViewParams
 	DPlane		m_ClipPlanes[6];		// 0x2d0 (0x100457ec)
 };
 
-extern ViewParams	g_ViewParams;				// 0x1004551c (common_draw.cpp (?))
 
 // The model draw data of drawmodel.cpp (the names of drawmodel.cpp).
 struct ModelAnim
@@ -118,16 +119,13 @@ extern "C"
 	extern Model			*g_100453dc;		// 0x100453dc (drawmodel.cpp) the model
 	extern ModelAnimTracker	*g_100453d4;		// 0x100453d4 (drawmodel.cpp) its anim tracker
 	extern long				g_100453d0;			// 0x100453d0 (drawmodel.cpp) the LOD
-	extern DWORD			g_10045514;			// 0x10045514 (common_draw.cpp) the clip flags of the model
 }
 extern float		g_fModelDist;				// 0x100453cc (drawmodel.cpp)
 extern long			g_bModelEnvMap;				// 0x100453c8 (drawmodel.cpp)
 extern float		g_fModelRadius;				// 0x100453c4 (drawmodel.cpp)
 extern DVector		g_ModelLightDirs[5];		// 0x10045368 (drawmodel.cpp)
 extern ModelHookData g_ModelHookData;			// 0x100410c0 (drawmodel.cpp; m_Flags 0x100410c4, m_ObjectFlags 0x100410c8)
-extern WORD			g_CurFrameCode;				// 0x10045a1c (common_draw.cpp (?))
-extern DWORD		g_nTextureBinds;			// 0x100458f4 (common_draw.cpp (?))
-extern DWORD		g_SavedFillMode;			// 0x10046690 (?) (.bss after d3d_texture.cpp)
+DWORD			g_SavedFillMode;			// 0x10046690: the fill mode before the wireframe model (the only .bss of this file)
 
 void	d3d_DrawModelTris(int bFullbright, int bVertUV);	// 0x10001070 (drawmodel_tri.cpp)
 void	d3d_DrawModelShadowClip(DWORD color);				// 0x10004d30 (drawmodel_tri.cpp, "?" there)
@@ -201,19 +199,11 @@ inline long d3d_RoundFloatToLong(float val)
 	return(ret);
 }
 
-// 0x1001b120
-inline void d3d_ProjectTLVert(TLVertex *pVert, ViewParams *pParams)
-{
-	float rhw;
-
-	pVert->rhw = rhw = 1.0f / pVert->z;
-	pVert->x = (pVert->x * pParams->m_fProjScaleX + pVert->z * pParams->m_fProjCenterX) * rhw;
-	pVert->y = (pVert->y * pParams->m_fProjScaleY + pVert->z * pParams->m_fProjCenterY) * rhw;
-	pVert->z = (pVert->z * pParams->m_fProjScaleZ + pParams->m_fProjOffsetZ) * rhw;
-}
+// 0x1001b120 (drawlinesystem.cpp: the linker keeps that copy).
+void d3d_ProjectTLVert(TLVertex *pVert, ViewParams *pParams);
 
 // 0x1001b1a0: the texture coordinates and the color of a clipped vertex.
-inline void d3d_LerpTLVert(TLVertex *pA, TLVertex *pB, TLVertex *pDest, float t)
+inline void LerpClipVert(TLVertex *pA, TLVertex *pB, TLVertex *pDest, float t)
 {
 	pDest->tu = (pB->tu - pA->tu) * t + pA->tu;
 	pDest->tv = (pB->tv - pA->tv) * t + pA->tv;
@@ -256,7 +246,7 @@ inline BOOL d3d_ClipLine(TLVertex *pVerts, DWORD flags)
 			p0->y = (p1->y - p0->y) * t + p0->y;
 			p0->x = (p1->x - p0->x) * t + p0->x;
 			p0->z = g_ViewParams.m_NearZ;
-			d3d_LerpTLVert(p0, p1, p0, t);
+			LerpClipVert(p0, p1, p0, t);
 		}
 		else if(p1->z < g_ViewParams.m_NearZ)
 		{
@@ -264,7 +254,7 @@ inline BOOL d3d_ClipLine(TLVertex *pVerts, DWORD flags)
 			p1->y = (p1->y - p0->y) * t + p0->y;
 			p1->x = (p1->x - p0->x) * t + p0->x;
 			p1->z = g_ViewParams.m_NearZ;
-			d3d_LerpTLVert(p0, p1, p1, t);
+			LerpClipVert(p0, p1, p1, t);
 		}
 	}
 
@@ -279,7 +269,7 @@ inline BOOL d3d_ClipLine(TLVertex *pVerts, DWORD flags)
 			p0->z = (p1->z - p0->z) * t + p0->z;
 			p0->x = -p0->z;
 			p0->y = (p1->y - p0->y) * t + p0->y;
-			d3d_LerpTLVert(p0, p1, p0, t);
+			LerpClipVert(p0, p1, p0, t);
 		}
 		else if(p1->x < -p1->z)
 		{
@@ -287,7 +277,7 @@ inline BOOL d3d_ClipLine(TLVertex *pVerts, DWORD flags)
 			p1->z = (p1->z - p0->z) * t + p0->z;
 			p1->x = -p1->z;
 			p1->y = (p1->y - p0->y) * t + p0->y;
-			d3d_LerpTLVert(p0, p1, p1, t);
+			LerpClipVert(p0, p1, p1, t);
 		}
 	}
 
@@ -301,14 +291,14 @@ inline BOOL d3d_ClipLine(TLVertex *pVerts, DWORD flags)
 			t = -(p0->y - p0->z) / (p1->y - p0->y - p1->z + p0->z);
 			p0->y = p0->z = (p1->z - p0->z) * t + p0->z;
 			p0->x = (p1->x - p0->x) * t + p0->x;
-			d3d_LerpTLVert(p0, p1, p0, t);
+			LerpClipVert(p0, p1, p0, t);
 		}
 		else if(p1->z <= p1->y)
 		{
 			t = -(p0->y - p0->z) / (p1->y - p0->y - p1->z + p0->z);
 			p1->y = p1->z = (p1->z - p0->z) * t + p0->z;
 			p1->x = (p1->x - p0->x) * t + p0->x;
-			d3d_LerpTLVert(p0, p1, p1, t);
+			LerpClipVert(p0, p1, p1, t);
 		}
 	}
 
@@ -322,14 +312,14 @@ inline BOOL d3d_ClipLine(TLVertex *pVerts, DWORD flags)
 			t = -(p0->x - p0->z) / (p1->x - p0->x - p1->z + p0->z);
 			p0->x = p0->z = (p1->z - p0->z) * t + p0->z;
 			p0->y = (p1->y - p0->y) * t + p0->y;
-			d3d_LerpTLVert(p0, p1, p0, t);
+			LerpClipVert(p0, p1, p0, t);
 		}
 		else if(p1->z <= p1->x)
 		{
 			t = -(p0->x - p0->z) / (p1->x - p0->x - p1->z + p0->z);
 			p1->x = p1->z = (p1->z - p0->z) * t + p0->z;
 			p1->y = (p1->y - p0->y) * t + p0->y;
-			d3d_LerpTLVert(p0, p1, p1, t);
+			LerpClipVert(p0, p1, p1, t);
 		}
 	}
 
@@ -344,7 +334,7 @@ inline BOOL d3d_ClipLine(TLVertex *pVerts, DWORD flags)
 			p0->z = (p1->z - p0->z) * t + p0->z;
 			p0->y = -p0->z;
 			p0->x = (p1->x - p0->x) * t + p0->x;
-			d3d_LerpTLVert(p0, p1, p0, t);
+			LerpClipVert(p0, p1, p0, t);
 		}
 		else if(p1->y < -p1->z)
 		{
@@ -352,7 +342,7 @@ inline BOOL d3d_ClipLine(TLVertex *pVerts, DWORD flags)
 			p1->z = (p1->z - p0->z) * t + p0->z;
 			p1->y = -p1->z;
 			p1->x = (p1->x - p0->x) * t + p0->x;
-			d3d_LerpTLVert(p0, p1, p1, t);
+			LerpClipVert(p0, p1, p1, t);
 		}
 	}
 
@@ -367,7 +357,7 @@ inline BOOL d3d_ClipLine(TLVertex *pVerts, DWORD flags)
 			p0->y = (p1->y - p0->y) * t + p0->y;
 			p0->x = (p1->x - p0->x) * t + p0->x;
 			p0->z = g_ViewParams.m_FarZ;
-			d3d_LerpTLVert(p0, p1, p0, t);
+			LerpClipVert(p0, p1, p0, t);
 		}
 		else if(p1->z > g_ViewParams.m_FarZ)
 		{
@@ -375,7 +365,7 @@ inline BOOL d3d_ClipLine(TLVertex *pVerts, DWORD flags)
 			p1->y = (p1->y - p0->y) * t + p0->y;
 			p1->x = (p1->x - p0->x) * t + p0->x;
 			p1->z = g_ViewParams.m_FarZ;
-			d3d_LerpTLVert(p0, p1, p1, t);
+			LerpClipVert(p0, p1, p1, t);
 		}
 	}
 
@@ -648,8 +638,8 @@ void d3d_DrawModelShadows(DMatrix *pMat)
 	g_100453d0 += g_CV_ShadowLodOffset;
 	g_100453d0 = g_100453d0 < 0 ? 0 : (g_100453d0 > g_100453dc->m_nLODs ? g_100453dc->m_nLODs : g_100453d0);
 
-	oldClipFlags = g_10045514;
-	g_10045514 = 0x3f;
+	oldClipFlags = g_ClipFlags;
+	g_ClipFlags = 0x3f;
 
 	d3d_UnsetTexture();
 
@@ -680,7 +670,7 @@ void d3d_DrawModelShadows(DMatrix *pMat)
 		// Clip the shadow sphere against the view planes.
 		MatVMul_H(&vCenter, &mShadow, &g_100453d8->m_Pos);
 
-		g_10045514 = 0x3f;
+		g_ClipFlags = 0x3f;
 		fRadius = g_fModelRadius;
 		for(iPlane=0; iPlane < 6; iPlane++)
 		{
@@ -692,12 +682,12 @@ void d3d_DrawModelShadows(DMatrix *pMat)
 				goto NextShadow;
 
 			if(fDist > fRadius)
-				g_10045514 &= ~(1 << iPlane);
+				g_ClipFlags &= ~(1 << iPlane);
 		}
 
 		d3d_TransformModelVertsDefault();
 
-		if(!g_10045514)
+		if(!g_ClipFlags)
 			d3d_DrawModelShadow((DWORD)fAlpha << 24);
 		else
 			d3d_DrawModelShadowClip((DWORD)fAlpha << 24);
@@ -714,7 +704,7 @@ NextShadow:;
 	if(g_CV_FogEnable)
 		g_pD3DDevice->SetRenderState(D3DRENDERSTATE_FOGENABLE, TRUE);
 
-	g_10045514 = oldClipFlags;
+	g_ClipFlags = oldClipFlags;
 }
 
 

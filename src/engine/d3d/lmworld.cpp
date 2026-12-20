@@ -24,7 +24,7 @@
 //   0x1002f080   832  ?
 //   0x1002f3c0  1008  ?
 //   0x1002f7b0  2240  ?
-//   0x10030070  1488  ?
+//   0x10030070  1488  d3d_DrawMultiPassPolies (not written; stub)
 //   0x10030640   192  ?
 //   0x10030700   256  ?
 //   0x10030800    64  ?
@@ -36,6 +36,8 @@
 
 
 // Defined in other files (to headers at integration)
+
+#include "common_draw.h"
 
 // The view state (common_draw.cpp, 0x3c0 bytes). Only the fields that
 // this file uses.
@@ -59,14 +61,8 @@ struct ViewParams
 	BYTE			m_Pad234[0x3c0 - 0x234];
 };
 
-extern ViewParams	g_ViewParams;			// 0x1004551c (common_draw.cpp)
-extern DWORD		g_ClipFlags;			// 0x10045514 (common_draw.cpp (?)): the clip planes of the current polygon
-extern D3DTLVERTEX	*g_pClipBuffer;			// 0x10045518 (common_draw.cpp (?))
-extern DWORD		g_nTextureBinds;		// 0x100458f4 (common_draw.cpp (?))
-extern long			g_nClipPasses;			// 0x100459b8 (common_draw.cpp (?))
-extern DWORD		g_LMColor;				// 0x100459d8 (common_draw.cpp (?)): the diffuse color of the lightmap vertices (?)
-extern WORD			g_CurFrameCode;			// 0x10045a1c (common_draw.cpp (?))
-extern BYTE			*g_pWorldVerts;			// 0x10046018 (d3d_draw.cpp (?)): the transformed world vertices (32 bytes each)
+struct ClipVert;
+extern ClipVert		*g_TLVertPool;			// 0x10046018 (d3d_draw.cpp): the transformed world vertices (32 bytes each)
 extern DLink		g_TextureList;			// 0x10041958 (d3d_texture.cpp (?)): the textures, the most recently used last
 
 // StdLith struct_bank.h (the inline functions).
@@ -115,7 +111,7 @@ inline void sb_Free(StructBank *pBank, void *pObj)
 
 // The engine's world and texture types (only the fields that this file
 // uses).
-struct LMTexGroup;
+struct PolyGroup;
 struct SharedTexture;
 
 // The render data of a texture on one texture stage (d3d_texture.cpp).
@@ -141,7 +137,7 @@ struct SharedTexture
 	BYTE			m_Pad00[0x08];
 	TextureData		*m_pRenderData;			// +0x08
 	BYTE			m_Pad0C[0x18 - 0x0c];
-	LMTexGroup		*m_pGroup;				// +0x18
+	PolyGroup		*m_pGroup;				// +0x18
 	BYTE			m_Pad1C[0x30 - 0x1c];
 	char			m_bTranslucent;			// +0x30 (?): draw in the second pass
 };
@@ -189,42 +185,42 @@ struct LMWorldPoly
 	LMPolyVert		m_Vertices[1];			// +0x44
 };
 
-// A polygon to draw (bank g_LMPolyRefBank, 0x18 bytes).
-struct LMPolyRef
+// A polygon to draw (bank g_DeferredPolyBank, 0x18 bytes).
+struct DeferredPoly
 {
 	LMWorldPoly		*m_pPoly;				// +0x00
-	DWORD			m_iVert;				// +0x04: the first vertex in g_pWorldVerts
+	DWORD			m_iVert;				// +0x04: the first vertex in g_TLVertPool
 	DWORD			m_nVerts;				// +0x08
-	DWORD			m_bTransform;			// +0x0c: 0: the vertices are in g_pWorldVerts
+	DWORD			m_bTransform;			// +0x0c: 0: the vertices are in g_TLVertPool
 	DWORD			m_ClipFlags;			// +0x10
-	LMPolyRef		*m_pNext;				// +0x14
+	DeferredPoly		*m_pNext;				// +0x14
 };
 
-// The polygons of one texture (bank g_LMTexGroupBank).
-struct LMTexGroup
+// The polygons of one texture (bank g_PolyGroupBank).
+struct PolyGroup
 {
 	SharedTexture	*m_pTexture;			// +0x00
-	LMPolyRef		*m_pPolies;				// +0x04
-	LMTexGroup		*m_pNext;				// +0x08
+	DeferredPoly		*m_pPolies;				// +0x04
+	PolyGroup		*m_pNext;				// +0x08
 };
 
-extern LMTexGroup	*g_pLMTexGroups;		// 0x10045fb8 (d3d_draw.cpp (?))
-extern StructBank	g_LMTexGroupBank;		// 0x10045fbc (d3d_draw.cpp (?))
-extern StructBank	g_LMPolyRefBank;		// 0x10045fd8 (d3d_draw.cpp (?))
-extern DWORD		g_10046014;				// 0x10046014 (d3d_draw.cpp (?))
+extern PolyGroup	*g_pPolyGroups;		// 0x10045fb8 (d3d_draw.cpp (?))
+extern StructBank	g_PolyGroupBank;		// 0x10045fbc (d3d_draw.cpp (?))
+extern StructBank	g_DeferredPolyBank;		// 0x10045fd8 (d3d_draw.cpp (?))
+extern DWORD		g_nTLVertPool14;				// 0x10046014 (d3d_draw.cpp (?))
 
-void	d3d_FreePolyRefs(LMPolyRef *pRef);							// 0x100113b0 (d3d_draw.cpp)
-void	d3d_DrawWorldPoly(LMWorldPoly *pPoly);						// 0x10010900 (d3d_draw.cpp): the draw without the lightmap (?)
-int		d3d_UpdateLightmap(LMWorldPoly *pPoly);						// 0x10019730 (d3d_texture.cpp (?))
-extern DWORD		g_nLMPoliesDrawn;		// 0x100459d0 (common_draw.cpp (?))
+void	d3d_FreeDeferredPolies(DeferredPoly *pRef);					// 0x100113b0 (d3d_draw.cpp)
+struct WorldPoly;
+void	d3d_DeferPoly(WorldPoly *pPoly);							// 0x10010900 (d3d_draw.cpp): the draw without the lightmap
+int		d3d_UpdateLightmap(LMWorldPoly *pPoly);						// 0x10019730 (d3d_texture.cpp)
 
 // The model clippers (drawmodel_tri.cpp): 32-byte vertices.
-int		ClipNear(void *pUnused, D3DTLVERTEX **ppVerts, int *pnVerts, D3DTLVERTEX **ppOut);	// 0x10005f20
-int		ClipLeft(void *pUnused, D3DTLVERTEX **ppVerts, int *pnVerts, D3DTLVERTEX **ppOut);	// 0x100061f0 (?)
-int		ClipTop(void *pUnused, D3DTLVERTEX **ppVerts, int *pnVerts, D3DTLVERTEX **ppOut);	// 0x100064c0 (?)
-int		ClipRight(void *pUnused, D3DTLVERTEX **ppVerts, int *pnVerts, D3DTLVERTEX **ppOut);	// 0x10006780 (?)
-int		ClipBottom(void *pUnused, D3DTLVERTEX **ppVerts, int *pnVerts, D3DTLVERTEX **ppOut);	// 0x10006a40 (?)
-int		ClipFar(void *pUnused, D3DTLVERTEX **ppVerts, int *pnVerts, D3DTLVERTEX **ppOut);	// 0x10006d10 (?)
+int		ClipNear(void *pUnused, ClipVert **ppVerts, int *pnVerts, ClipVert **ppOut);	// 0x10005f20
+int		ClipLeft(void *pUnused, ClipVert **ppVerts, int *pnVerts, ClipVert **ppOut);	// 0x100061f0
+int		ClipTop(void *pUnused, ClipVert **ppVerts, int *pnVerts, ClipVert **ppOut);	// 0x100064c0
+int		ClipRight(void *pUnused, ClipVert **ppVerts, int *pnVerts, ClipVert **ppOut);	// 0x10006780
+int		ClipBottom(void *pUnused, ClipVert **ppVerts, int *pnVerts, ClipVert **ppOut);	// 0x10006a40
+int		ClipFar(void *pUnused, ClipVert **ppVerts, int *pnVerts, ClipVert **ppOut);	// 0x10006d10
 
 
 // Binds a texture to the current texture stage. The same code is in
@@ -313,7 +309,7 @@ struct LMVert
 
 // Functions...
 
-static void d3d_DrawLMTexGroup(LMTexGroup *pGroup);
+static void d3d_DrawLMTexGroup(PolyGroup *pGroup);
 int ClipLMNear(void *pUnused, LMVert **ppVerts, int *pnVerts, LMVert **ppOut);
 int ClipLMLeft(void *pUnused, LMVert **ppVerts, int *pnVerts, LMVert **ppOut);
 int ClipLMTop(void *pUnused, LMVert **ppVerts, int *pnVerts, LMVert **ppOut);
@@ -349,7 +345,7 @@ inline void d3d_GetPolyVerts(LMWorldPoly *pPoly, LMPolyVert **ppVert, DWORD *pnV
 void d3d_DrawLMTexGroups()
 {
 	DWORD oldAlphaBlend;
-	LMTexGroup *pGroup, *pNext, *pPass2;
+	PolyGroup *pGroup, *pNext, *pPass2;
 
 	g_pD3DDevice->GetRenderState(D3DRENDERSTATE_ALPHABLENDENABLE, &oldAlphaBlend);
 	g_pD3DDevice->SetRenderState(D3DRENDERSTATE_ALPHABLENDENABLE, TRUE);
@@ -360,19 +356,19 @@ void d3d_DrawLMTexGroups()
 	g_pD3DDevice->SetRenderState(D3DRENDERSTATE_DESTBLEND, D3DBLEND_SRCCOLOR);
 
 	pPass2 = NULL;
-	for (pGroup = g_pLMTexGroups; pGroup; pGroup = pNext)
+	for (pGroup = g_pPolyGroups; pGroup; pGroup = pNext)
 	{
 		pNext = pGroup->m_pNext;
 
 		if (g_CV_LightmapsOnly)
 		{
-			d3d_FreePolyRefs(pGroup->m_pPolies);
+			d3d_FreeDeferredPolies(pGroup->m_pPolies);
 		}
 		else if (pGroup->m_pPolies)
 		{
 			if (!d3d_BindTexture(pGroup->m_pPolies->m_pPoly->m_pSurface->m_pTexture, g_CurTextureStage))
 			{
-				d3d_FreePolyRefs(pGroup->m_pPolies);
+				d3d_FreeDeferredPolies(pGroup->m_pPolies);
 			}
 			else if (((TextureData*)g_pCurTexture[g_CurTextureStage])->m_pSharedTexture->m_bTranslucent)
 			{
@@ -387,7 +383,7 @@ void d3d_DrawLMTexGroups()
 		}
 
 		pGroup->m_pTexture->m_pGroup = NULL;
-		sb_Free(&g_LMTexGroupBank, pGroup);
+		sb_Free(&g_PolyGroupBank, pGroup);
 	}
 
 	g_pD3DDevice->SetRenderState(D3DRENDERSTATE_SRCBLEND, D3DBLEND_SRCALPHA);
@@ -397,17 +393,17 @@ void d3d_DrawLMTexGroups()
 		pNext = pGroup->m_pNext;
 
 		if (!d3d_BindTexture(pGroup->m_pPolies->m_pPoly->m_pSurface->m_pTexture, g_CurTextureStage))
-			d3d_FreePolyRefs(pGroup->m_pPolies);
+			d3d_FreeDeferredPolies(pGroup->m_pPolies);
 		else
 			d3d_DrawLMTexGroup(pGroup);
 
 		pGroup->m_pTexture->m_pGroup = NULL;
-		sb_Free(&g_LMTexGroupBank, pGroup);
+		sb_Free(&g_PolyGroupBank, pGroup);
 	}
 
 	g_pD3DDevice->SetRenderState(D3DRENDERSTATE_ALPHABLENDENABLE, oldAlphaBlend);
-	g_10046014 = 0;
-	g_pLMTexGroups = NULL;
+	g_nTLVertPool14 = 0;
+	g_pPolyGroups = NULL;
 }
 
 // Transforms a polygon to the screen. With clip planes, it transforms it
@@ -444,41 +440,41 @@ inline BOOL d3d_XFormClipTL(D3DTLVERTEX **ppVerts, DWORD *pnVerts)
 
 		pClipVerts = *ppVerts;
 		nClipVerts = *pnVerts;
-		pClipBuf = g_pClipBuffer;
+		pClipBuf = (D3DTLVERTEX*)g_pClipScratch;
 		if (g_ClipFlags & 1)
 		{
 			DWORD unused;
-			if (!ClipNear(&unused, &pClipVerts, (int*)&nClipVerts, &pClipBuf))
+			if (!ClipNear(&unused, (ClipVert**)&pClipVerts, (int*)&nClipVerts, (ClipVert**)&pClipBuf))
 				return(FALSE);
 		}
 		if (g_ClipFlags & 4)
 		{
 			DWORD unused;
-			if (!ClipLeft(&unused, &pClipVerts, (int*)&nClipVerts, &pClipBuf))
+			if (!ClipLeft(&unused, (ClipVert**)&pClipVerts, (int*)&nClipVerts, (ClipVert**)&pClipBuf))
 				return(FALSE);
 		}
 		if (g_ClipFlags & 8)
 		{
 			DWORD unused;
-			if (!ClipTop(&unused, &pClipVerts, (int*)&nClipVerts, &pClipBuf))
+			if (!ClipTop(&unused, (ClipVert**)&pClipVerts, (int*)&nClipVerts, (ClipVert**)&pClipBuf))
 				return(FALSE);
 		}
 		if (g_ClipFlags & 0x10)
 		{
 			DWORD unused;
-			if (!ClipRight(&unused, &pClipVerts, (int*)&nClipVerts, &pClipBuf))
+			if (!ClipRight(&unused, (ClipVert**)&pClipVerts, (int*)&nClipVerts, (ClipVert**)&pClipBuf))
 				return(FALSE);
 		}
 		if (g_ClipFlags & 0x20)
 		{
 			DWORD unused;
-			if (!ClipBottom(&unused, &pClipVerts, (int*)&nClipVerts, &pClipBuf))
+			if (!ClipBottom(&unused, (ClipVert**)&pClipVerts, (int*)&nClipVerts, (ClipVert**)&pClipBuf))
 				return(FALSE);
 		}
 		if (g_ClipFlags & 2)
 		{
 			DWORD unused;
-			if (!ClipFar(&unused, &pClipVerts, (int*)&nClipVerts, &pClipBuf))
+			if (!ClipFar(&unused, (ClipVert**)&pClipVerts, (int*)&nClipVerts, (ClipVert**)&pClipBuf))
 				return(FALSE);
 		}
 
@@ -510,11 +506,11 @@ inline BOOL d3d_XFormClipTL(D3DTLVERTEX **ppVerts, DWORD *pnVerts)
 //				references. The vertices get the lightmap coordinates.
 // ----------------------------------------------------------------------- //
 
-static void d3d_DrawLMTexGroup(LMTexGroup *pGroup)
+static void d3d_DrawLMTexGroup(PolyGroup *pGroup)
 {
 	D3DTLVERTEX verts[80];
 	D3DTLVERTEX *pBase, *pVerts, *pOut, *pWorld;
-	LMPolyRef *pRef, *pNext;
+	DeferredPoly *pRef, *pNext;
 	LMWorldPoly *pPoly;
 	LMPolyVert *pVert;
 	DWORD nVerts, i;
@@ -553,7 +549,7 @@ static void d3d_DrawLMTexGroup(LMTexGroup *pGroup)
 		}
 		else
 		{
-			pWorld = (D3DTLVERTEX*)&g_pWorldVerts[pRef->m_iVert << 5];
+			pWorld = (D3DTLVERTEX*)&((BYTE*)g_TLVertPool)[pRef->m_iVert << 5];
 			pOut = pWorld;
 			i = pRef->m_nVerts;
 			while (i--)
@@ -569,7 +565,7 @@ static void d3d_DrawLMTexGroup(LMTexGroup *pGroup)
 				pRef->m_nVerts, D3DDP_DONOTCLIP|D3DDP_DONOTUPDATEEXTENTS|D3DDP_DONOTLIGHT);
 		}
 
-		sb_Free(&g_LMPolyRefBank, pRef);
+		sb_Free(&g_DeferredPolyBank, pRef);
 	}
 }
 
@@ -579,7 +575,7 @@ static void d3d_DrawLMTexGroup(LMTexGroup *pGroup)
 
 void d3d_FlushLMTexGroups()
 {
-	if (g_pLMTexGroups)
+	if (g_pPolyGroups)
 		d3d_DrawLMTexGroups();
 }
 
@@ -620,37 +616,37 @@ inline BOOL d3d_XFormClipLM(LMVert **ppVerts, DWORD *pnVerts)
 		if (flags & 1)
 		{
 			DWORD unused;
-			if (!ClipLMNear(&unused, &pClipVerts, (int*)&nClipVerts, &pClipBuf))
+			if (!ClipLMNear(&unused, (ClipVert**)&pClipVerts, (int*)&nClipVerts, (ClipVert**)&pClipBuf))
 				return(FALSE);
 		}
 		if (flags & 4)
 		{
 			DWORD unused;
-			if (!ClipLMLeft(&unused, &pClipVerts, (int*)&nClipVerts, &pClipBuf))
+			if (!ClipLMLeft(&unused, (ClipVert**)&pClipVerts, (int*)&nClipVerts, (ClipVert**)&pClipBuf))
 				return(FALSE);
 		}
 		if (flags & 8)
 		{
 			DWORD unused;
-			if (!ClipLMTop(&unused, &pClipVerts, (int*)&nClipVerts, &pClipBuf))
+			if (!ClipLMTop(&unused, (ClipVert**)&pClipVerts, (int*)&nClipVerts, (ClipVert**)&pClipBuf))
 				return(FALSE);
 		}
 		if (flags & 0x10)
 		{
 			DWORD unused;
-			if (!ClipLMRight(&unused, &pClipVerts, (int*)&nClipVerts, &pClipBuf))
+			if (!ClipLMRight(&unused, (ClipVert**)&pClipVerts, (int*)&nClipVerts, (ClipVert**)&pClipBuf))
 				return(FALSE);
 		}
 		if (flags & 0x20)
 		{
 			DWORD unused;
-			if (!ClipLMBottom(&unused, &pClipVerts, (int*)&nClipVerts, &pClipBuf))
+			if (!ClipLMBottom(&unused, (ClipVert**)&pClipVerts, (int*)&nClipVerts, (ClipVert**)&pClipBuf))
 				return(FALSE);
 		}
 		if (flags & 2)
 		{
 			DWORD unused;
-			if (!ClipLMFar(&unused, &pClipVerts, (int*)&nClipVerts, &pClipBuf))
+			if (!ClipLMFar(&unused, (ClipVert**)&pClipVerts, (int*)&nClipVerts, (ClipVert**)&pClipBuf))
 				return(FALSE);
 		}
 
@@ -685,7 +681,7 @@ inline BOOL d3d_SetPolyLMTexture(LMWorldPoly *pPoly)
 	pTexture = pPoly->m_pLMTexture;
 	if (!pTexture)
 	{
-		d3d_DrawWorldPoly(pPoly);
+		d3d_DeferPoly((WorldPoly*)pPoly);
 		return(FALSE);
 	}
 
@@ -820,7 +816,7 @@ BOOL d3d_DrawLMPoly(LMWorldPoly *pPoly)
 
 	g_pD3DDevice->DrawPrimitive(D3DPT_TRIANGLEFAN, D3DFVF_XYZRHW|D3DFVF_DIFFUSE|D3DFVF_TEX2,
 		pVerts, nVerts, D3DDP_DONOTCLIP|D3DDP_DONOTUPDATEEXTENTS|D3DDP_DONOTLIGHT);
-	++g_nLMPoliesDrawn;
+	++g_nWorldPoliesDrawn;
 	return(TRUE);
 }
 
@@ -839,7 +835,7 @@ int ClipLMNear(void *pUnused, LMVert **ppVerts, int *pnVerts, LMVert **ppOut)
 	float t;
 
 	nInside = 0;
-	++g_nClipPasses;
+	++g_nClipTests;
 
 	pV = *ppVerts;
 	pEnd = pV + *pnVerts;
@@ -920,7 +916,7 @@ int ClipLMLeft(void *pUnused, LMVert **ppVerts, int *pnVerts, LMVert **ppOut)
 	float t;
 
 	nInside = 0;
-	++g_nClipPasses;
+	++g_nClipTests;
 
 	pV = *ppVerts;
 	pEnd = pV + *pnVerts;
@@ -1001,7 +997,7 @@ int ClipLMTop(void *pUnused, LMVert **ppVerts, int *pnVerts, LMVert **ppOut)
 	float t;
 
 	nInside = 0;
-	++g_nClipPasses;
+	++g_nClipTests;
 
 	pV = *ppVerts;
 	pEnd = pV + *pnVerts;
@@ -1082,7 +1078,7 @@ int ClipLMRight(void *pUnused, LMVert **ppVerts, int *pnVerts, LMVert **ppOut)
 	float t;
 
 	nInside = 0;
-	++g_nClipPasses;
+	++g_nClipTests;
 
 	pV = *ppVerts;
 	pEnd = pV + *pnVerts;
@@ -1163,7 +1159,7 @@ int ClipLMBottom(void *pUnused, LMVert **ppVerts, int *pnVerts, LMVert **ppOut)
 	float t;
 
 	nInside = 0;
-	++g_nClipPasses;
+	++g_nClipTests;
 
 	pV = *ppVerts;
 	pEnd = pV + *pnVerts;
@@ -1244,7 +1240,7 @@ int ClipLMFar(void *pUnused, LMVert **ppVerts, int *pnVerts, LMVert **ppOut)
 	float t;
 
 	nInside = 0;
-	++g_nClipPasses;
+	++g_nClipTests;
 
 	pV = *ppVerts;
 	pEnd = pV + *pnVerts;
@@ -1310,6 +1306,13 @@ int ClipLMFar(void *pUnused, LMVert **ppVerts, int *pnVerts, LMVert **ppOut)
 }
 
 
+// STUBS for the link test only. Remove each one when its function is
+// written. The multi-pass draw: 0x10030070 calls 0x1002f7b0, which calls
+// 0x1002f3c0. d3d_DrawWorldPolies (d3d_draw.cpp, 0x10011a5f) calls
+// 0x10030070.
+
+void d3d_DrawMultiPassPolies() {}		// 0x10030070
+
 // ----------------------------------------------------------------------- //
 //	ROUTINE:	d3d_SetLightmapTextureStages   [0x10030700]
 //
@@ -1362,22 +1365,22 @@ void d3d_ResetTextureStages()
 void d3d_QueueLMPoly(LMWorldPoly *pPoly)
 {
 	SharedTexture *pTexture;
-	LMTexGroup *pGroup;
-	LMPolyRef *pRef;
+	PolyGroup *pGroup;
+	DeferredPoly *pRef;
 
 	pTexture = pPoly->m_pSurface->m_pTexture;
 	pGroup = pTexture->m_pGroup;
 	if (!pGroup)
 	{
-		pGroup = (LMTexGroup*)sb_Allocate(&g_LMTexGroupBank);
+		pGroup = (PolyGroup*)sb_Allocate(&g_PolyGroupBank);
 		pGroup->m_pTexture = pTexture;
 		pTexture->m_pGroup = pGroup;
 		pGroup->m_pPolies = NULL;
-		pGroup->m_pNext = g_pLMTexGroups;
-		g_pLMTexGroups = pGroup;
+		pGroup->m_pNext = g_pPolyGroups;
+		g_pPolyGroups = pGroup;
 	}
 
-	pRef = (LMPolyRef*)sb_Allocate(&g_LMPolyRefBank);
+	pRef = (DeferredPoly*)sb_Allocate(&g_DeferredPolyBank);
 	pRef->m_pNext = pGroup->m_pPolies;
 	pGroup->m_pPolies = pRef;
 	pRef->m_pPoly = pPoly;

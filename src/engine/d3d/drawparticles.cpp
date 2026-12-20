@@ -43,6 +43,8 @@
 
 // Defined in other files (to headers at integration)
 
+#include "common_draw.h"
+
 // The engine types (src/engine/inc/de_objects.h), as d3d.ren uses them.
 struct LTObject
 {
@@ -120,9 +122,9 @@ struct ObjectLink
 
 extern long			g_CV_DrawParticles;			// 0x1004117c (common_stuff.cpp)
 extern StructBank	g_ObjectLinkBank;			// 0x10045a98 (common_init.cpp (?))
-extern ViewParams	g_ViewParams;				// 0x1004551c (common_draw.cpp (?))
 
-void	d3d_DrawParticleSystem(LTObject *pObject);	// 0x10007dc0 (drawpsys_tri.cpp)
+struct LTParticleSystem;
+void	d3d_DrawParticleSystem(LTParticleSystem *pSystem);	// 0x10007dc0 (drawpsys_tri.cpp)
 
 
 // Defines...
@@ -255,7 +257,7 @@ void d3d_DrawParticleSystems()
 		{
 			pLink = (ObjectLink*)pCur->m_pData;
 			pNext = pCur->m_pNext;
-			d3d_DrawParticleSystem(pLink->m_pObject);
+			d3d_DrawParticleSystem((LTParticleSystem*)pLink->m_pObject);
 			sb_Free(&g_ObjectLinkBank, pLink);
 			pCur = pNext;
 		}

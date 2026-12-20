@@ -87,13 +87,6 @@ long	g_CV_TintModels = 1;               // 0x10041190
 // Console variables without a value (.bss; icl puts .bss in the reverse
 // order of definition: these are in the order of their addresses, high to low).
 
-// The address names that drawmodel.cpp uses for the model light table
-// (to remove at integration, when all files use one name).
-#pragma comment(linker, "/alternatename:_g_10045c64=?g_ModelLightTableMaxX@@3KA")
-#pragma comment(linker, "/alternatename:_g_10045c68=?g_ModelLightTableMaxY@@3KA")
-#pragma comment(linker, "/alternatename:_g_10045c6c=?g_ModelLightTableWidth@@3KA")
-#pragma comment(linker, "/alternatename:_g_10045c74=?g_pModelLightTable@@3PAEA")
-
 float	g_CV_ColorScale;                  // 0x10045c80
 long	g_CV_DrawGuns;                     // 0x10045c7c
 DWORD	g_ScreenFormat;                    // 0x10045c78 (1: 5-5-5, 0: 5-6-5)

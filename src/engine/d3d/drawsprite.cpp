@@ -37,21 +37,24 @@
 
 // The SDK types (basetypes_de.h, dlink.h, matrix_ops.h), as d3d.ren uses them.
 
-struct DVector
+template<class T> class _CVector
 {
+public:
 	float x, y, z;
 };
+
+#define DVector _CVector<float>
 
 typedef struct
 {
 	float m[4][4];
 } DMatrix;
 
-struct DPlane
+typedef struct DPlane_t
 {
 	DVector		m_Normal;
 	float		m_Dist;
-};
+} DPlane;
 
 class DLink
 {
@@ -364,8 +367,8 @@ struct SpriteBsp
 	DWORD				m_nPolies;		// +0x14
 };
 
-// The world of the scene (common_draw.cpp g_10045a20).
-struct SpriteWorld
+// The world of the scene (common_draw.cpp g_pRenderWorld).
+struct RenderWorld
 {
 	char				m_Pad00[4];
 	SpriteBsp			*m_pMainBsp;	// +0x04
@@ -446,18 +449,11 @@ DWORD	cnt_EndCounter(CBaseCounter *pCounter);			// 0x10010430
 
 // Defined in other files (to headers at integration)
 
+#include "common_draw.h"
+
 extern long				g_CV_DrawSprites;			// 0x1004115c (common_stuff.cpp)
 extern RenderStruct		*g_pStruct;					// 0x10045c84 (common_stuff.cpp)
 extern StructBank		g_ObjectLinkBank;			// 0x10045a98 (common_init.cpp)
-extern DWORD			g_ClipFlags;				// 0x10045514 (common_draw.cpp)
-extern ClipVert			*g_pClipScratch;			// 0x10045518 (common_draw.cpp)
-extern ViewParams		g_ViewParams;				// 0x1004551c (common_draw.cpp)
-extern DWORD			g_nTextureBinds;			// 0x100458f4 (common_draw.cpp (?))
-extern DWORD			g_nClipPasses;				// 0x100459b8 (common_draw.cpp (?))
-extern DVector			g_vLightScale;				// 0x100459f4 (common_draw.cpp (?))
-extern WORD				g_CurFrameCode;				// 0x10045a1c (common_draw.cpp (?))
-extern SpriteWorld		*g_pSceneWorld;				// 0x10045a20 (common_draw.cpp)
-extern SceneDesc		*g_pSceneDesc;				// 0x10045a28 (common_draw.cpp)
 extern DLink			g_TextureList;				// 0x10041958 (d3d_texture.cpp)
 extern DWORD			g_CurTextureStage;			// 0x1004603c (d3d_init.cpp)
 extern BOOL				g_bZBufferEnable;			// 0x100461f4 (d3d_init.cpp)
@@ -469,8 +465,6 @@ int		d3d_SetTexture(void *pTexture, DWORD stage, DWORD flags);			// 0x10019690 (
 int		d3d_SetTextureStage(SharedTexture *pTexture, DWORD iStage);			// 0x10007d10 (drawpsys_tri.cpp)
 void	d3d_SetupTransform(DVector *pPos, float *pRot, DVector *pScale, DMatrix *pMat);	// 0x10007b20 (drawpsys_tri.cpp)
 void	MatVMul_InPlace_3x3(DMatrix *pMat, DVector *pSrc);					// 0x10009ef0 (d3d_matrix.cpp)
-void	d3d_GetDynamicLightColor(LTObject *pObj, DVector *pColor);			// 0x1000c8f0 (common_draw.cpp)
-void	d3d_GetFogColor(DVector *pPos, DWORD *pSpecular);					// 0x1000ca20 (common_draw.cpp)
 
 // drawmodel_tri.cpp: the six clippers.
 int ClipNear(void *pUnused, ClipVert **ppVerts, int *pnVerts, ClipVert **ppOut);		// 0x10005f20
@@ -682,7 +676,7 @@ inline void d3d_GetSpriteColor(LTObject *pObject, SpriteColor *pColor)
 	pColor->a = pObject->m_ColorA;
 	if(!(pObject->m_Flags & FLAG_NOLIGHT))
 	{
-		d3d_GetLightGridColorInline(&g_pSceneWorld->m_LightGrid, &pObject->m_Pos, lightColor);
+		d3d_GetLightGridColorInline(&g_pRenderWorld->m_LightGrid, &pObject->m_Pos, lightColor);
 		d3d_GetDynamicLightColor(pObject, &vAdd);
 
 		r = (float)lightColor[2] + (float)pObject->m_ColorR * g_vLightScale.x + vAdd.x;
@@ -812,7 +806,7 @@ inline BOOL d3d_ClipSprite(DWORD hPoly, ClipVert **ppPoints, int *pnPoints, Clip
 	int nInside, iPrev, iCur;
 	ClipVert *pPrev, *pCur, *pEnd, *pOldOut;
 
-	if(!g_pSceneWorld)
+	if(!g_pRenderWorld)
 		return(FALSE);
 
 	// Get the poly.
@@ -820,14 +814,14 @@ inline BOOL d3d_ClipSprite(DWORD hPoly, ClipVert **ppPoints, int *pnPoints, Clip
 	iPoly = hPoly & 0xFFFF;
 	if(iWorld == 0xFFFF)
 	{
-		pBsp = g_pSceneWorld->m_pMainBsp;
+		pBsp = g_pRenderWorld->m_pMainBsp;
 	}
 	else
 	{
-		if(iWorld >= g_pSceneWorld->m_nWorldModels)
+		if(iWorld >= g_pRenderWorld->m_nWorldModels)
 			return(FALSE);
 
-		pBsp = *g_pSceneWorld->m_WorldModels[iWorld];
+		pBsp = *g_pRenderWorld->m_WorldModels[iWorld];
 	}
 
 	if(iPoly >= pBsp->m_nPolies)
@@ -855,7 +849,7 @@ inline BOOL d3d_ClipSprite(DWORD hPoly, ClipVert **ppPoints, int *pnPoints, Clip
 		VEC_NORM(thePlane.m_Normal);
 		thePlane.m_Dist = VEC_DOT(thePlane.m_Normal, *pCurPoint->m_pVec);
 
-		g_nClipPasses++;
+		g_nClipTests++;
 
 		nInside = 0;
 		pCur = pVerts;
@@ -960,7 +954,7 @@ static void d3d_DrawRotatableSprite(ViewParams *pParams, LTObject *pObject, DVec
 	fWidth = (float)g_pCurTexture[g_CurTextureStage]->m_pSelf->m_Width;
 	fHeight = (float)g_pCurTexture[g_CurTextureStage]->m_pSelf->m_Height;
 
-	d3d_GetFogColor(&pObject->m_Pos, &specular);
+	d3d_GetFogColor(&pObject->m_Pos, (BYTE*)&specular);
 
 	uMax = (fWidth - 2.0f) * g_TextureScale[0][0];
 	uMin = 2.0f * g_TextureScale[0][0];
@@ -1218,7 +1212,7 @@ void d3d_DrawSprite(ViewParams *pParams, LTObject *pObject)
 	scaleX = pObject->m_Scale.x;
 
 	MatVMul(&vCamPos, &pParams->m_mWorldToCamera, &pObject->m_Pos);
-	d3d_GetFogColor(pPos, &specular);
+	d3d_GetFogColor(pPos, (BYTE*)&specular);
 
 	if(vCamPos.z <= SPRITE_MINZ)
 		return;

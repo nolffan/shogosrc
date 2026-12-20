@@ -38,6 +38,8 @@
 
 // Defined in other files (to headers at integration)
 
+#include "common_draw.h"
+
 // The engine types (src/engine/inc/de_objects.h), as d3d.ren uses them.
 struct LTObject
 {
@@ -187,10 +189,6 @@ struct ClipVert
 
 extern long			g_CV_DrawPolyGrids;			// 0x10041160 (common_stuff.cpp)
 extern StructBank	g_ObjectLinkBank;			// 0x10045a98 (common_init.cpp (?))
-extern ViewParams	g_ViewParams;				// 0x1004551c (common_draw.cpp)
-extern ClipVert		*g_pClipScratch;			// 0x10045518 (common_draw.cpp)
-extern DWORD		g_nTextureBinds;			// 0x100458f4 (common_draw.cpp (?))
-extern WORD			g_CurFrameCode;				// 0x10045a1c (common_draw.cpp (?))
 extern BYTE			g_LightTableB[256];			// 0x10045eb0 (d3d_draw.cpp)
 extern BYTE			g_LightTableG[256];			// 0x10045db0 (d3d_draw.cpp)
 extern BYTE			g_LightTableR[256];			// 0x10045cb0 (d3d_draw.cpp)

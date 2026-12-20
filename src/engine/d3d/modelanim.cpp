@@ -44,12 +44,15 @@ typedef struct
 	float m[4][4];
 } DMatrix;
 
-struct DVector
+template<class T> class _CVector
 {
-	DVector() {}
+public:
+	_CVector() {}
 
 	float x, y, z;
 };
+
+#define DVector _CVector<float>
 
 // matrix_ops.h
 __inline void MatMul(DMatrix *pDest, DMatrix *pMat1, DMatrix *pMat2)

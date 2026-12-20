@@ -38,6 +38,8 @@
 
 // Defined in other files (to headers at integration)
 
+#include "common_draw.h"
+
 // The vectors are the SDK's DVector (its assignment copies x, y, z).
 typedef DVector TLVec;
 
@@ -146,7 +148,7 @@ struct PolyRef
 	PolyRef			*m_pNext;			// +0x14
 };
 
-// The polygons of one texture (bank g_ClipPointBank, 0x0c bytes).
+// The polygons of one texture (bank g_PolyGroupBank, 0x0c bytes).
 struct PolyGroup
 {
 	SharedTexture	*m_pTexture;		// +0x00
@@ -166,20 +168,11 @@ struct PanInfo
 };
 
 // common_draw.cpp
-extern DWORD		g_ClipFlags;				// 0x10045514
-extern void			*g_pClipScratch;			// 0x10045518
-extern ViewParams	g_ViewParams;				// 0x1004551c
-extern DWORD		g_nTextureBinds;			// 0x100458f4
-extern DWORD		g_nLightTests;				// 0x100459bc
-extern DWORD		g_nWorldPoliesDrawn;		// 0x100459d0
-extern BYTE			g_CurObjectAlpha;			// 0x100459d4
-extern WORD			g_CurFrameCode;				// 0x10045a1c
 
-extern "C" PanInfo	*g_10045a30;		// 0x10045a30 (common_draw.cpp) the global pan texture
 
 // d3d_draw.cpp
-extern PolyGroup	*g_pClipPoints2;			// 0x10045fb8: the texture groups of the texture pass
-extern StructBank	g_ClipPointBank;			// 0x10045fbc: the PolyGroup bank
+extern PolyGroup	*g_pPolyGroups;			// 0x10045fb8: the texture groups of the texture pass
+extern StructBank	g_PolyGroupBank;			// 0x10045fbc: the PolyGroup bank
 extern StructBank	g_DeferredPolyBank;			// 0x10045fd8: the PolyRef bank
 extern BYTE			g_LightTableB[256];			// 0x10045eb0
 extern BYTE			g_LightTableG[256];			// 0x10045db0
@@ -226,12 +219,12 @@ inline PolyRef* d3d_QueueTexturePass(WorldPoly *pPoly, int nVerts)
 	pGroup = pTexture->m_pGroup;
 	if(!pGroup)
 	{
-		pGroup = (PolyGroup*)sb_Allocate(&g_ClipPointBank);
+		pGroup = (PolyGroup*)sb_Allocate(&g_PolyGroupBank);
 		pGroup->m_pTexture = pTexture;
 		pTexture->m_pGroup = pGroup;
 		pGroup->m_pPolies = NULL;
-		pGroup->m_pNext = g_pClipPoints2;
-		g_pClipPoints2 = pGroup;
+		pGroup->m_pNext = g_pPolyGroups;
+		g_pPolyGroups = pGroup;
 	}
 
 	pRef = (PolyRef*)sb_Allocate(&g_DeferredPolyBank);
@@ -550,7 +543,7 @@ void d3d_DrawOverlays()
 	if(!g_pPanPolies)
 		return;
 
-	d3d_SetPolyTexture(g_10045a30->m_pTexture);
+	d3d_SetPolyTexture(g_pGlobalPan->m_pTexture);
 	d3d_SetupPanCoords();
 
 	for(pRef=g_pPanPolies; pRef; pRef=pNext)
@@ -662,11 +655,11 @@ void d3d_QueueTexturedPoly(WorldPoly *pPoly)
 
 void d3d_SetupPanCoords()
 {
-	if(g_10045a30)
+	if(g_pGlobalPan)
 	{
-		g_fPanScaleX = g_TextureScale[g_b1PassLightmaps][0] / g_10045a30->m_ScaleX;
-		g_fPanScaleZ = g_TextureScale[g_b1PassLightmaps][1] / g_10045a30->m_ScaleZ;
-		g_fPanOffsetX = g_10045a30->m_OffsetX;
-		g_fPanOffsetZ = g_10045a30->m_OffsetZ;
+		g_fPanScaleX = g_TextureScale[g_b1PassLightmaps][0] / g_pGlobalPan->m_ScaleX;
+		g_fPanScaleZ = g_TextureScale[g_b1PassLightmaps][1] / g_pGlobalPan->m_ScaleZ;
+		g_fPanOffsetX = g_pGlobalPan->m_OffsetX;
+		g_fPanOffsetZ = g_pGlobalPan->m_OffsetZ;
 	}
 }

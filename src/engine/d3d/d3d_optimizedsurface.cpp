@@ -50,9 +50,7 @@ struct TextureFormat
 	DWORD			m_b565;				// 0x98
 };
 
-#define TF_INTERFACE	3
 
-extern TextureFormat	*g_TextureFormats[5];			// 0x1004652c (d3d_texture.cpp)
 void	d3d_SetTextureModulate();						// 0x10010660 (d3d_common.cpp)
 
 

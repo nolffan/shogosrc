@@ -29,6 +29,8 @@
 
 // Defined in other files (to headers at integration)
 
+#include "common_draw.h"
+
 // The engine types (src/engine/inc/de_objects.h, de_world.h), as the
 // renderer uses them.
 struct LTObject
@@ -164,14 +166,6 @@ public:
 };
 
 extern long			g_CV_DynamicLight;			// 0x10041164 (common_stuff.cpp)
-extern WorldBsp		*g_pWorldBsp;				// 0x10045a24 (common_draw.cpp (?))
-extern SceneDesc	*g_pSceneDesc;				// 0x10045a28 (common_draw.cpp (?))
-extern DWORD		g_nDynamicLights;			// 0x100458f8 (common_draw.cpp (?))
-extern LTObject		*g_DynamicLights[40];		// 0x100458fc (common_draw.cpp (?))
-extern DWORD		g_nLightPolysRejected;		// 0x100458ec (common_draw.cpp (?)) name ours
-extern StructBank	g_LitPolyBank;				// 0x10045a50 (common_draw.cpp (?))
-extern StructBank	g_LightLinkBank;			// 0x10045a6c (common_draw.cpp (?))
-extern LitPolyLink	*g_LitPolys;				// 0x10045a8c (common_draw.cpp (?))
 
 
 // Defines...

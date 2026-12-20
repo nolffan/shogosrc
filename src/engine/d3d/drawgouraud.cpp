@@ -1,10 +1,9 @@
 // drawgouraud.cpp -- gouraud-shaded world polygons.
 //
-// d3d.ren 0x1001a180 .. 0x1001ac60: 4 functions, 2784 bytes.
+// d3d.ren 0x1001a0c0 .. 0x1001ac60: 5 functions, 2976 bytes.
 //
-// The world polygons without a lightmap: d3d_QueueGouraudPoly (in
-// d3d_texture.cpp, 0x1001a0c0) puts them in lists, one list for each
-// texture. d3d_FlushGouraudPolies draws the lists with
+// The world polygons without a lightmap: d3d_QueueGouraudPoly puts them
+// in lists, one list for each texture. d3d_FlushGouraudPolies draws the lists with
 // d3d_DrawGouraudPoly: the vertex colors, the dynamic lights, the
 // transform, the clip, the texture and the projection.
 //
@@ -16,6 +15,8 @@
 // the same light code)
 //
 // Functions (retail address, size, name):
+//   0x1001a0c0   192  d3d_QueueGouraudPoly (after the initializer of
+//                     d3d_texture.cpp, thus the first function here)
 //   0x1001a180  2544  d3d_DrawGouraudPoly (register entry 0x1001a184)
 //   0x1001ab70    80  d3d_SetGouraudBlend
 //   0x1001abc0    48  d3d_UnsetGouraudBlend
@@ -36,6 +37,8 @@
 
 
 // Defined in other files (to headers at integration)
+
+#include "common_draw.h"
 
 // The vectors are the SDK's DVector (its assignment copies x, y, z).
 typedef DVector TLVec;
@@ -143,7 +146,7 @@ struct GouraudPolyRef
 	GouraudPolyRef	*m_pNext;			// +0x14
 };
 
-// The polygons of one texture (bank g_ClipPointBank, 0x0c bytes).
+// The polygons of one texture (bank g_PolyGroupBank, 0x0c bytes).
 struct GouraudGroup
 {
 	SharedTexture	*m_pTexture;		// +0x00
@@ -152,18 +155,10 @@ struct GouraudGroup
 };
 
 // common_draw.cpp
-extern DWORD		g_ClipFlags;				// 0x10045514
-extern void			*g_pClipScratch;			// 0x10045518
-extern ViewParams	g_ViewParams;				// 0x1004551c
-extern DWORD		g_nTextureBinds;			// 0x100458f4
-extern DWORD		g_nLightTests;				// 0x100459bc
-extern DWORD		g_nWorldPoliesDrawn;		// 0x100459d0
-extern BYTE			g_CurObjectAlpha;			// 0x100459d4
-extern WORD			g_CurFrameCode;				// 0x10045a1c
 
 // d3d_draw.cpp
-extern GouraudGroup	*g_pGouraudPolies;			// 0x10045fb4 (d3d_draw.cpp declares void*)
-extern StructBank	g_ClipPointBank;			// 0x10045fbc: the GouraudGroup bank
+extern GouraudGroup	*g_pGouraudPolies;			// 0x10045fb4
+extern StructBank	g_PolyGroupBank;			// 0x10045fbc: the GouraudGroup bank
 extern StructBank	g_DeferredPolyBank;			// 0x10045fd8: the GouraudPolyRef bank
 extern BYTE			g_LightTableB[256];			// 0x10045eb0
 extern BYTE			g_LightTableG[256];			// 0x10045db0
@@ -471,6 +466,39 @@ Bind:
 // Functions...
 
 // ----------------------------------------------------------------------- //
+//	ROUTINE:	d3d_QueueGouraudPoly   [0x1001a0c0]
+//
+//	PURPOSE:	Puts a polygon in the list of its texture.
+//				d3d_FlushGouraudPolies draws the lists.
+// ----------------------------------------------------------------------- //
+
+void d3d_QueueGouraudPoly(WorldPoly *pPoly)
+{
+	SharedTexture *pTexture;
+	GouraudGroup *pGroup;
+	GouraudPolyRef *pRef;
+
+	pTexture = pPoly->m_pSurface->m_pTexture;
+	pGroup = pTexture->m_pGouraudGroup;
+	if(!pGroup)
+	{
+		pGroup = (GouraudGroup*)sb_Allocate(&g_PolyGroupBank);
+		pGroup->m_pTexture = pTexture;
+		pTexture->m_pGouraudGroup = pGroup;
+		pGroup->m_pPolies = NULL;
+		pGroup->m_pNext = g_pGouraudPolies;
+		g_pGouraudPolies = pGroup;
+	}
+
+	pRef = (GouraudPolyRef*)sb_Allocate(&g_DeferredPolyBank);
+	pRef->m_pNext = pGroup->m_pPolies;
+	pGroup->m_pPolies = pRef;
+	pRef->m_pPoly = pPoly;
+	pRef->m_ClipFlags = g_ClipFlags;
+}
+
+
+// ----------------------------------------------------------------------- //
 //	ROUTINE:	d3d_DrawGouraudPoly   [0x1001a180]
 //
 //	PURPOSE:	Draws one world polygon with the vertex colors and the
@@ -620,7 +648,7 @@ void d3d_FlushGouraudPolies()
 		}
 
 		pGroup->m_pTexture->m_pGouraudGroup = NULL;
-		sb_Free(&g_ClipPointBank, pGroup);
+		sb_Free(&g_PolyGroupBank, pGroup);
 	}
 
 	g_pGouraudPolies = NULL;

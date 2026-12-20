@@ -40,6 +40,8 @@
 
 // Defined in other files (to headers at integration)
 
+#include "common_draw.h"
+
 // StdLith struct_bank.h.
 typedef struct StructLink_t
 {
@@ -211,34 +213,25 @@ struct ViewParams
 
 typedef void (*DrawPolyFn)(WorldPoly *pPoly);
 
-extern ViewParams	g_ViewParams;			// 0x1004551c (common_draw.cpp)
-extern DWORD		g_ClipFlags;			// 0x10045514 (common_draw.cpp (?))
-extern D3DTLVERTEX	*g_pClipBuffer;			// 0x10045518 (common_draw.cpp (?))
-extern DWORD		g_nWMPoliesDrawn;		// 0x100459cc (common_draw.cpp (?))
-extern DWORD		g_nLightPolyTests;		// 0x100459bc (common_draw.cpp (?))
-extern BYTE			g_CurObjectAlpha;		// 0x100459d4 (common_draw.cpp (?))
-extern DWORD		g_nTextureBinds;		// 0x100458f4 (common_draw.cpp (?))
-extern WORD			g_CurFrameCode;			// 0x10045a1c (common_draw.cpp (?))
 extern StructBank	g_ObjectLinkBank;		// 0x10045a98 (common_init.cpp (?))
-extern BYTE			g_RedTable[256];		// 0x10045cb0 (d3d_draw.cpp (?))
-extern BYTE			g_GreenTable[256];		// 0x10045db0 (d3d_draw.cpp (?))
-extern BYTE			g_BlueTable[256];		// 0x10045eb0 (d3d_draw.cpp (?))
-extern DrawPolyFn	g_DrawPolyFn;			// 0x10045c9c (d3d_draw.cpp)
-extern DrawPolyFn	g_DrawNoTexturePolyFn;	// 0x10045ca0 (d3d_draw.cpp)
-extern DrawPolyFn	g_DrawPolyFn80;			// 0x10045ca4 (d3d_draw.cpp) (surface flag 0x80)
-extern DrawPolyFn	g_DrawPolyFn8000;		// 0x10045ca8 (d3d_draw.cpp) (surface flag 0x8000)
+extern BYTE			g_LightTableR[256];		// 0x10045cb0 (d3d_draw.cpp)
+extern BYTE			g_LightTableG[256];		// 0x10045db0 (d3d_draw.cpp)
+extern BYTE			g_LightTableB[256];		// 0x10045eb0 (d3d_draw.cpp)
+extern DrawPolyFn	g_pfnDrawGouraudPoly;	// 0x10045c9c (d3d_draw.cpp)
+extern DrawPolyFn	g_pfnDrawDeferredPoly;	// 0x10045ca0 (d3d_draw.cpp)
+extern DrawPolyFn	g_pfnDrawLightmapPoly;	// 0x10045ca4 (d3d_draw.cpp) (surface flag 0x80)
+extern DrawPolyFn	g_pfnDrawTexturedPoly;	// 0x10045ca8 (d3d_draw.cpp) (surface flag 0x8000)
 
-void	d3d_StartWorldDraw(int bFlag);		// 0x100119c0 (d3d_draw.cpp) (?)
-void	d3d_EndWorldDraw(int bFlag);		// 0x10011a40 (d3d_draw.cpp) (?)
-void	d3d_DrawNoTexturePoly(WorldPoly *pPoly);	// 0x10010e20 (d3d_draw.cpp) (?)
+// d3d_SetDrawMode (0x100119c0) and d3d_DrawWorldPolies (0x10011a40) are in d3d_state.h.
+void	d3d_DrawPolyFlat(WorldPoly *pPoly);	// 0x10010e20 (d3d_draw.cpp)
 
 // The six clippers (drawmodel_tri.cpp). The first argument is not used.
-int		d3d_ClipNear(void *pUnused, D3DTLVERTEX **ppVerts, DWORD *pnVerts, D3DTLVERTEX **ppBuf);	// 0x10005f20
-int		d3d_ClipLeft(void *pUnused, D3DTLVERTEX **ppVerts, DWORD *pnVerts, D3DTLVERTEX **ppBuf);	// 0x100061f0
-int		d3d_ClipTop(void *pUnused, D3DTLVERTEX **ppVerts, DWORD *pnVerts, D3DTLVERTEX **ppBuf);		// 0x100064c0
-int		d3d_ClipRight(void *pUnused, D3DTLVERTEX **ppVerts, DWORD *pnVerts, D3DTLVERTEX **ppBuf);	// 0x10006780
-int		d3d_ClipBottom(void *pUnused, D3DTLVERTEX **ppVerts, DWORD *pnVerts, D3DTLVERTEX **ppBuf);	// 0x10006a40
-int		d3d_ClipFar(void *pUnused, D3DTLVERTEX **ppVerts, DWORD *pnVerts, D3DTLVERTEX **ppBuf);		// 0x10006d10
+int		ClipNear(void *pUnused, ClipVert **ppVerts, int *pnVerts, ClipVert **ppOut);	// 0x10005f20
+int		ClipLeft(void *pUnused, ClipVert **ppVerts, int *pnVerts, ClipVert **ppOut);	// 0x100061f0
+int		ClipTop(void *pUnused, ClipVert **ppVerts, int *pnVerts, ClipVert **ppOut);		// 0x100064c0
+int		ClipRight(void *pUnused, ClipVert **ppVerts, int *pnVerts, ClipVert **ppOut);	// 0x10006780
+int		ClipBottom(void *pUnused, ClipVert **ppVerts, int *pnVerts, ClipVert **ppOut);	// 0x10006a40
+int		ClipFar(void *pUnused, ClipVert **ppVerts, int *pnVerts, ClipVert **ppOut);		// 0x10006d10
 
 
 // Defines...
@@ -362,44 +355,44 @@ inline BOOL d3d_TransformClipProject(D3DTLVERTEX **ppVerts, DWORD *pnVerts, DWOR
 	}
 
 	// The clip.
-	pBuf = g_pClipBuffer;
+	pBuf = (D3DTLVERTEX*)g_pClipScratch;
 	pVerts = *ppVerts;
 	nVerts = *pnVerts;
 	flags = g_ClipFlags;
 	if (flags & CLIP_NEAR)
 	{
 		DWORD unused;
-		if (!d3d_ClipNear(&unused, &pVerts, &nVerts, &pBuf))
+		if (!ClipNear(&unused, (ClipVert**)&pVerts, (int*)&nVerts, (ClipVert**)&pBuf))
 			return(FALSE);
 	}
 	if (flags & CLIP_LEFT)
 	{
 		DWORD unused;
-		if (!d3d_ClipLeft(&unused, &pVerts, &nVerts, &pBuf))
+		if (!ClipLeft(&unused, (ClipVert**)&pVerts, (int*)&nVerts, (ClipVert**)&pBuf))
 			return(FALSE);
 	}
 	if (flags & CLIP_TOP)
 	{
 		DWORD unused;
-		if (!d3d_ClipTop(&unused, &pVerts, &nVerts, &pBuf))
+		if (!ClipTop(&unused, (ClipVert**)&pVerts, (int*)&nVerts, (ClipVert**)&pBuf))
 			return(FALSE);
 	}
 	if (flags & CLIP_RIGHT)
 	{
 		DWORD unused;
-		if (!d3d_ClipRight(&unused, &pVerts, &nVerts, &pBuf))
+		if (!ClipRight(&unused, (ClipVert**)&pVerts, (int*)&nVerts, (ClipVert**)&pBuf))
 			return(FALSE);
 	}
 	if (flags & CLIP_BOTTOM)
 	{
 		DWORD unused;
-		if (!d3d_ClipBottom(&unused, &pVerts, &nVerts, &pBuf))
+		if (!ClipBottom(&unused, (ClipVert**)&pVerts, (int*)&nVerts, (ClipVert**)&pBuf))
 			return(FALSE);
 	}
 	if (flags & CLIP_FAR)
 	{
 		DWORD unused;
-		if (!d3d_ClipFar(&unused, &pVerts, &nVerts, &pBuf))
+		if (!ClipFar(&unused, (ClipVert**)&pVerts, (int*)&nVerts, (ClipVert**)&pBuf))
 			return(FALSE);
 	}
 
@@ -603,9 +596,9 @@ static void d3d_DrawGouraudWMTree(Node *pRoot, DWORD clipFlags)
 				pOut->sx = pSrc->m_Vertex->m_Vec.x;
 				pOut->sy = pSrc->m_Vertex->m_Vec.y;
 				pOut->sz = pSrc->m_Vertex->m_Vec.z;
-				((BYTE*)&pOut->color)[2] = g_RedTable[pSrc->m_ColorR];
-				((BYTE*)&pOut->color)[1] = g_GreenTable[pSrc->m_ColorG];
-				((BYTE*)&pOut->color)[0] = g_BlueTable[pSrc->m_ColorB];
+				((BYTE*)&pOut->color)[2] = g_LightTableR[pSrc->m_ColorR];
+				((BYTE*)&pOut->color)[1] = g_LightTableG[pSrc->m_ColorG];
+				((BYTE*)&pOut->color)[0] = g_LightTableB[pSrc->m_ColorB];
 				((BYTE*)&pOut->color)[3] = g_CurObjectAlpha;
 				pOut->tu = pSrc->m_U;
 				pOut->tv = pSrc->m_V;
@@ -625,7 +618,7 @@ static void d3d_DrawGouraudWMTree(Node *pRoot, DWORD clipFlags)
 				b = pLight->m_ColorB;
 				g = pLight->m_ColorG;
 				r = pLight->m_ColorR;
-				g_nLightPolyTests++;
+				g_nLightTests++;
 
 				pPlane = pPoly->m_pSurface->m_pPlane;
 				dist = pPlane->m_Normal.x*pLight->m_Pos.x + pPlane->m_Normal.y*pLight->m_Pos.y + pPlane->m_Normal.z*pLight->m_Pos.z - pPlane->m_Dist;
@@ -679,7 +672,7 @@ static void d3d_DrawGouraudWMTree(Node *pRoot, DWORD clipFlags)
 			// The texture.
 			if (!d3d_SetPolyTexture((SharedTexture*)pPoly->m_pSurface->m_pTexture))
 			{
-				d3d_DrawNoTexturePoly(pPoly);
+				d3d_DrawPolyFlat(pPoly);
 				goto NextNode;
 			}
 
@@ -712,7 +705,7 @@ NextNode:
 //				the world, and empties the list.
 //
 // NEAR: size-exact (3824 bytes). Retail keeps pLink in a stack slot
-// (esp+0x1034) and materializes &vCamPos after d3d_StartWorldDraw; ours
+// (esp+0x1034) and materializes &vCamPos after d3d_SetDrawMode; ours
 // keeps pLink in a register. One alignment pad before the stack-pop loop
 // is missing. The FPU schedule of the MatMuls differs a little.
 // ----------------------------------------------------------------------- //
@@ -742,7 +735,7 @@ void d3d_DrawWorldModels()
 		MatMul(&g_ViewParams.m_mView, &mSavedView, &pObj->m_Transform);
 		MatMul(&g_ViewParams.m_FullTransform, &g_ViewParams.m_mProjection, &g_ViewParams.m_mView);
 
-		d3d_StartWorldDraw(0);
+		d3d_SetDrawMode(0);
 
 		// The camera position in the space of the world model.
 		MatVMul_H(&vCamPos, &pObj->m_BackTransform, &g_ViewParams.m_Pos);
@@ -766,22 +759,22 @@ void d3d_DrawWorldModels()
 				pPoly = pNode->m_pPoly;
 				if (pPoly)
 				{
-					g_nWMPoliesDrawn++;
+					g_nWorldPoliesProcessed++;
 					flags = pPoly->m_pSurface->m_Flags;
 					if (!(flags & SURF_INVISIBLE))
 					{
 						if (pPoly->m_pSurface->m_pTexture)
 						{
 							if (flags & 0x80)
-								g_DrawPolyFn80(pPoly);
+								g_pfnDrawLightmapPoly(pPoly);
 							else if (flags & 0x8000)
-								g_DrawPolyFn8000(pPoly);
+								g_pfnDrawTexturedPoly(pPoly);
 							else
-								g_DrawPolyFn(pPoly);
+								g_pfnDrawGouraudPoly(pPoly);
 						}
 						else
 						{
-							g_DrawNoTexturePolyFn(pPoly);
+							g_pfnDrawDeferredPoly(pPoly);
 						}
 					}
 				}
@@ -794,7 +787,7 @@ void d3d_DrawWorldModels()
 		}
 
 Done:
-		d3d_EndWorldDraw(0);
+		d3d_DrawWorldPolies(0);
 
 		g_ViewParams.m_mView = mSavedView;
 		g_ViewParams.m_FullTransform = mSavedFull;

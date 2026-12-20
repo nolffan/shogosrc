@@ -46,6 +46,8 @@
 
 // Defined in other files (to headers at integration)
 
+#include "common_draw.h"
+
 // The engine types (src/engine/inc/de_objects.h), as the renderer uses
 // them.
 struct LTObject
@@ -148,13 +150,12 @@ struct ObjectLink
 };
 
 extern StructBank	g_ObjectLinkBank;			// 0x10045a98 (common_init.cpp (?))
-extern ViewParams	g_ViewParams;				// 0x1004551c (common_draw.cpp)
 
 // The SDK's matrix_ops.h: MatMul is 0x100093b0 (d3d_matrix.cpp), and
 // MatVMul_H is not inlined in d3d_DrawLineSystem (0x1001cbb0 is its copy).
 
-// 0x10007b20 (drawpsys_tri.cpp (?)): the transform of an object.
-void	d3d_SetupTransformation(DVector *pPos, DRotation *pRot, DVector *pScale, DMatrix *pMat);
+// 0x10007b20 (drawpsys_tri.cpp): the transform of an object. pRot is a DRotation.
+void	d3d_SetupTransform(DVector *pPos, float *pRot, DVector *pScale, DMatrix *pMat);
 
 
 // Defines...
@@ -429,7 +430,7 @@ static void d3d_DrawLineSystem(LineSystem *pSystem)
 	LSLine *pLine;
 	float alphaScale;
 
-	d3d_SetupTransformation(&pSystem->m_Pos, &pSystem->m_Rotation, &pSystem->m_Scale, &mSystem);
+	d3d_SetupTransform(&pSystem->m_Pos, (float*)&pSystem->m_Rotation, &pSystem->m_Scale, &mSystem);
 	MatMul(&mFull, &g_ViewParams.m_mWorldToCamera, &mSystem);
 
 	alphaScale = (float)pSystem->m_ColorA;

@@ -38,7 +38,7 @@
 // Defined in other files (to headers at integration)
 
 // The pixel format of the lightmap pages (d3d_texture.cpp).
-struct LMPixelFormat
+struct TextureFormat
 {
 	BYTE			m_Unknown0[0xc];
 	DDPIXELFORMAT	m_PF;				// 0x0c
@@ -58,7 +58,6 @@ struct LMPixelFormat
 	DWORD			m_bIs565;			// 0x98 (copy the 565 data as it is)
 };
 
-extern LMPixelFormat	*g_pLMFormat;						// 0x1004653c (d3d_texture.cpp)
 
 // The world tree walk (worldtree.cpp).
 struct LMLeaf;
@@ -266,7 +265,7 @@ LMPage* d3d_AddLMPage(LMContext *pContext)
 	ddsd.dwFlags = DDSD_CAPS | DDSD_HEIGHT | DDSD_WIDTH | DDSD_PIXELFORMAT | DDSD_TEXTURESTAGE;
 	ddsd.ddsCaps.dwCaps = DDSCAPS_TEXTURE;
 	ddsd.ddsCaps.dwCaps2 = DDSCAPS2_TEXTUREMANAGE | DDSCAPS2_HINTDYNAMIC;
-	memcpy(&ddsd.ddpfPixelFormat, &g_pLMFormat->m_PF, sizeof(DDPIXELFORMAT));
+	memcpy(&ddsd.ddpfPixelFormat, &g_TextureFormats[TF_LIGHTMAP]->m_PF, sizeof(DDPIXELFORMAT));
 
 	if (g_pDirectDraw->CreateSurface(&ddsd, &pPage->m_pSurface, NULL) != DD_OK)
 	{
@@ -451,7 +450,7 @@ __inline DWORD d3d_GetLMTextureSize(DWORD size)
 
 BOOL d3d_PageInPolyLM(LMContext *pContext, DWORD *pDummy, LMPoly *pPoly)
 {
-	LMPixelFormat *pFormat;
+	TextureFormat *pFormat;
 	BYTE *pData;
 	LMPage *pPage;
 	DWORD x, y, testX, testY, size, width, height;
@@ -471,7 +470,7 @@ BOOL d3d_PageInPolyLM(LMContext *pContext, DWORD *pDummy, LMPoly *pPoly)
 
 	pPoly->m_bPaged = TRUE;
 
-	pFormat = g_pLMFormat;
+	pFormat = g_TextureFormats[TF_LIGHTMAP];
 
 	pData = pPoly->m_pLMData;
 	if (!pData)

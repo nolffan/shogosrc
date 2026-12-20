@@ -49,16 +49,21 @@
 
 // Defined in other files (to headers at integration)
 
-struct DVector
+#include "common_draw.h"
+
+template<class T> class _CVector
 {
+public:
 	float		x, y, z;
 };
 
-struct DPlane
+#define DVector _CVector<float>
+
+typedef struct DPlane_t
 {
 	DVector		m_Normal;
 	float		m_Dist;
-};
+} DPlane;
 
 struct DLink
 {
@@ -198,34 +203,11 @@ struct ViewParams
 	DVector		m_Pos;					// +0x3b4 (0x100458d0)
 };
 
-extern ViewParams		g_ViewParams;				// 0x1004551c (common_draw.cpp)
-
-// common_draw.cpp gives these the names g_<address> (extern "C") until
-// integration.
-extern "C"
-{
-	extern DWORD		g_10045514;
-	extern void			*g_100458e8;
-	extern WORD			g_10045a18;
-	extern WORD			g_10045a1c;
-	extern RenderWorld	*g_10045a20;
-	extern WorldBsp		*g_10045a24;
-	extern DWORD		g_100459b4;
-	extern DWORD		g_100459cc;
-}
 
 #define g_ViewPoints			g_ViewParams.m_ViewPoints
 #define g_ClipPlanes			g_ViewParams.m_ClipPlanes
 #define g_ClipPlanes2			g_ViewParams.m_ClipPlanes2
 #define g_ViewPos				g_ViewParams.m_Pos
-#define g_ClipFlags				g_10045514					// 0x10045514
-#define g_pViewLeaf				((Leaf*)g_100458e8)			// 0x100458e8
-#define g_CurObjectFrameCode	g_10045a18					// 0x10045a18 (SceneDesc +0x6c)
-#define g_CurFrameCode			g_10045a1c					// 0x10045a1c
-#define g_pRenderWorld			g_10045a20					// 0x10045a20
-#define g_pWorldBsp				g_10045a24					// 0x10045a24
-#define g_nLeavesVisible		g_100459b4					// 0x100459b4
-#define g_nPolysVisible			g_100459cc					// 0x100459cc
 
 extern long				g_CV_DrawWorld;				// 0x10041104 (common_stuff.cpp)
 extern long				g_CV_DrawFlat;				// 0x10045b20 (common_stuff.cpp)
@@ -244,7 +226,7 @@ struct RTexture;
 extern RTexture*		g_pCurTexture[2];			// 0x10046520 (d3d_texture.cpp)
 
 void	d3d_AddSkyPortal(WorldPoly *pPoly);			// 0x10023c50 (drawpolygrid.cpp / drawsky.cpp)
-void	d3d_DrawSkyObjects();						// 0x10024210 (drawsky.cpp)
+void	d3d_DrawSky();								// 0x10024210 (drawsky.cpp)
 void	d3d_DrawPolyFlat(WorldPoly *pPoly);			// 0x10010e20 (d3d_draw.cpp)
 void	d3d_DrawGouraudPoly(WorldPoly *pPoly);		// 0x1001a180 (drawgouraud.cpp)
 struct VisNode;
@@ -670,7 +652,7 @@ static void d3d_TagAndDrawWorld(BOOL bNoPVS)
 		wt_FindObjectsInVisibleArea(&info);
 	}
 
-	d3d_DrawSkyObjects();
+	d3d_DrawSky();
 
 	if (!g_CV_DrawWorld)
 		return;
@@ -710,7 +692,7 @@ static void d3d_TagAndDrawWorld(BOOL bNoPVS)
 			}
 		}
 
-		g_nPolysVisible++;
+		g_nWorldPoliesProcessed++;
 
 		if (pPoly->m_pSurface->m_Flags & SURF_INVISIBLE)
 			continue;

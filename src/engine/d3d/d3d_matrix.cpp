@@ -42,12 +42,15 @@ typedef struct
 	float m[4][4];
 } DMatrix;
 
-struct DVector
+template<class T> class _CVector
 {
-	DVector() {}
+public:
+	_CVector() {}
 
 	float x, y, z;
 };
+
+#define DVector _CVector<float>
 
 
 // The world's light grid (one sample of 4 bytes per cell: b, g, r, a).
@@ -78,59 +81,29 @@ struct LightGridInfo
 
 // Functions...
 
+// The out-of-line copies of these __inline functions (COMDATs) are
+// first in link order here, thus the linker keeps them. icl puts the
+// "extern __inline" copies after the other functions of the object, in
+// the reverse order of definition. The definitions are thus in the
+// reverse order of the retail addresses.
+
+float	d3d_Floor(float val);											// 0x10009390
+void	MatMul(DMatrix *pDest, DMatrix *pMat1, DMatrix *pMat2);		// 0x100093b0
+void	MatVMul_3x3(DVector *pDest, DMatrix *pMat, DVector *pSrc);		// 0x10009610
+
 // ----------------------------------------------------------------------- //
-//	ROUTINE:	d3d_Floor   [0x10009390]
+//	ROUTINE:	MatVMul_InPlace_3x3   [0x10009ef0]
 // ----------------------------------------------------------------------- //
 
-float d3d_Floor(float val)
+extern __inline void MatVMul_InPlace_3x3(DMatrix *pMat, DVector *pSrc)
 {
-	return((float)floor(val));
+	DVector temp;
+
+	MatVMul_3x3(&temp, pMat, pSrc);
+	pSrc->x = temp.x;
+	pSrc->y = temp.y;
+	pSrc->z = temp.z;
 }
-
-
-// ----------------------------------------------------------------------- //
-//	ROUTINE:	MatMul   [0x100093b0]
-//
-//	PURPOSE:	pDest = pMat1 * pMat2.
-// ----------------------------------------------------------------------- //
-
-void MatMul(DMatrix *pDest, DMatrix *pMat1, DMatrix *pMat2)
-{
-	pDest->m[0][0] = pMat1->m[0][0]*pMat2->m[0][0] + pMat1->m[0][1]*pMat2->m[1][0] + pMat1->m[0][2]*pMat2->m[2][0] + pMat1->m[0][3]*pMat2->m[3][0];
-	pDest->m[1][0] = pMat1->m[1][0]*pMat2->m[0][0] + pMat1->m[1][1]*pMat2->m[1][0] + pMat1->m[1][2]*pMat2->m[2][0] + pMat1->m[1][3]*pMat2->m[3][0];
-	pDest->m[2][0] = pMat1->m[2][0]*pMat2->m[0][0] + pMat1->m[2][1]*pMat2->m[1][0] + pMat1->m[2][2]*pMat2->m[2][0] + pMat1->m[2][3]*pMat2->m[3][0];
-	pDest->m[3][0] = pMat1->m[3][0]*pMat2->m[0][0] + pMat1->m[3][1]*pMat2->m[1][0] + pMat1->m[3][2]*pMat2->m[2][0] + pMat1->m[3][3]*pMat2->m[3][0];
-
-	pDest->m[0][1] = pMat1->m[0][0]*pMat2->m[0][1] + pMat1->m[0][1]*pMat2->m[1][1] + pMat1->m[0][2]*pMat2->m[2][1] + pMat1->m[0][3]*pMat2->m[3][1];
-	pDest->m[1][1] = pMat1->m[1][0]*pMat2->m[0][1] + pMat1->m[1][1]*pMat2->m[1][1] + pMat1->m[1][2]*pMat2->m[2][1] + pMat1->m[1][3]*pMat2->m[3][1];
-	pDest->m[2][1] = pMat1->m[2][0]*pMat2->m[0][1] + pMat1->m[2][1]*pMat2->m[1][1] + pMat1->m[2][2]*pMat2->m[2][1] + pMat1->m[2][3]*pMat2->m[3][1];
-	pDest->m[3][1] = pMat1->m[3][0]*pMat2->m[0][1] + pMat1->m[3][1]*pMat2->m[1][1] + pMat1->m[3][2]*pMat2->m[2][1] + pMat1->m[3][3]*pMat2->m[3][1];
-
-	pDest->m[0][2] = pMat1->m[0][0]*pMat2->m[0][2] + pMat1->m[0][1]*pMat2->m[1][2] + pMat1->m[0][2]*pMat2->m[2][2] + pMat1->m[0][3]*pMat2->m[3][2];
-	pDest->m[1][2] = pMat1->m[1][0]*pMat2->m[0][2] + pMat1->m[1][1]*pMat2->m[1][2] + pMat1->m[1][2]*pMat2->m[2][2] + pMat1->m[1][3]*pMat2->m[3][2];
-	pDest->m[2][2] = pMat1->m[2][0]*pMat2->m[0][2] + pMat1->m[2][1]*pMat2->m[1][2] + pMat1->m[2][2]*pMat2->m[2][2] + pMat1->m[2][3]*pMat2->m[3][2];
-	pDest->m[3][2] = pMat1->m[3][0]*pMat2->m[0][2] + pMat1->m[3][1]*pMat2->m[1][2] + pMat1->m[3][2]*pMat2->m[2][2] + pMat1->m[3][3]*pMat2->m[3][2];
-
-	pDest->m[0][3] = pMat1->m[0][0]*pMat2->m[0][3] + pMat1->m[0][1]*pMat2->m[1][3] + pMat1->m[0][2]*pMat2->m[2][3] + pMat1->m[0][3]*pMat2->m[3][3];
-	pDest->m[1][3] = pMat1->m[1][0]*pMat2->m[0][3] + pMat1->m[1][1]*pMat2->m[1][3] + pMat1->m[1][2]*pMat2->m[2][3] + pMat1->m[1][3]*pMat2->m[3][3];
-	pDest->m[2][3] = pMat1->m[2][0]*pMat2->m[0][3] + pMat1->m[2][1]*pMat2->m[1][3] + pMat1->m[2][2]*pMat2->m[2][3] + pMat1->m[2][3]*pMat2->m[3][3];
-	pDest->m[3][3] = pMat1->m[3][0]*pMat2->m[0][3] + pMat1->m[3][1]*pMat2->m[1][3] + pMat1->m[3][2]*pMat2->m[2][3] + pMat1->m[3][3]*pMat2->m[3][3];
-}
-
-
-// ----------------------------------------------------------------------- //
-//	ROUTINE:	MatVMul_3x3   [0x10009610]
-//
-//	PURPOSE:	Matrix multiply with the upper left 3x3.
-// ----------------------------------------------------------------------- //
-
-void MatVMul_3x3(DVector *pDest, DMatrix *pMat, DVector *pSrc)
-{
-	pDest->x = pMat->m[0][0]*pSrc->x + pMat->m[0][1]*pSrc->y + pMat->m[0][2]*pSrc->z;
-	pDest->y = pMat->m[1][0]*pSrc->x + pMat->m[1][1]*pSrc->y + pMat->m[1][2]*pSrc->z;
-	pDest->z = pMat->m[2][0]*pSrc->x + pMat->m[2][1]*pSrc->y + pMat->m[2][2]*pSrc->z;
-}
-
 
 // ----------------------------------------------------------------------- //
 //	ROUTINE:	d3d_GetLightGridColor   [0x10009670]
@@ -146,7 +119,7 @@ void MatVMul_3x3(DVector *pDest, DMatrix *pMat, DVector *pSrc)
 //				do not change it.
 // ----------------------------------------------------------------------- //
 
-void d3d_GetLightGridColor(LightGridInfo *pGrid, DVector *pPos, DVector *pColorOut)
+extern __inline void d3d_GetLightGridColor(LightGridInfo *pGrid, DVector *pPos, DVector *pColorOut)
 {
 	int iCell[3];
 	DVector v;
@@ -245,17 +218,53 @@ void d3d_GetLightGridColor(LightGridInfo *pGrid, DVector *pPos, DVector *pColorO
 	pColor[0] = (unsigned char)vColor.z;
 }
 
-
 // ----------------------------------------------------------------------- //
-//	ROUTINE:	MatVMul_InPlace_3x3   [0x10009ef0]
+//	ROUTINE:	MatVMul_3x3   [0x10009610]
+//
+//	PURPOSE:	Matrix multiply with the upper left 3x3.
 // ----------------------------------------------------------------------- //
 
-void MatVMul_InPlace_3x3(DMatrix *pMat, DVector *pSrc)
+extern __inline void MatVMul_3x3(DVector *pDest, DMatrix *pMat, DVector *pSrc)
 {
-	DVector temp;
+	pDest->x = pMat->m[0][0]*pSrc->x + pMat->m[0][1]*pSrc->y + pMat->m[0][2]*pSrc->z;
+	pDest->y = pMat->m[1][0]*pSrc->x + pMat->m[1][1]*pSrc->y + pMat->m[1][2]*pSrc->z;
+	pDest->z = pMat->m[2][0]*pSrc->x + pMat->m[2][1]*pSrc->y + pMat->m[2][2]*pSrc->z;
+}
 
-	MatVMul_3x3(&temp, pMat, pSrc);
-	pSrc->x = temp.x;
-	pSrc->y = temp.y;
-	pSrc->z = temp.z;
+// ----------------------------------------------------------------------- //
+//	ROUTINE:	MatMul   [0x100093b0]
+//
+//	PURPOSE:	pDest = pMat1 * pMat2.
+// ----------------------------------------------------------------------- //
+
+extern __inline void MatMul(DMatrix *pDest, DMatrix *pMat1, DMatrix *pMat2)
+{
+	pDest->m[0][0] = pMat1->m[0][0]*pMat2->m[0][0] + pMat1->m[0][1]*pMat2->m[1][0] + pMat1->m[0][2]*pMat2->m[2][0] + pMat1->m[0][3]*pMat2->m[3][0];
+	pDest->m[1][0] = pMat1->m[1][0]*pMat2->m[0][0] + pMat1->m[1][1]*pMat2->m[1][0] + pMat1->m[1][2]*pMat2->m[2][0] + pMat1->m[1][3]*pMat2->m[3][0];
+	pDest->m[2][0] = pMat1->m[2][0]*pMat2->m[0][0] + pMat1->m[2][1]*pMat2->m[1][0] + pMat1->m[2][2]*pMat2->m[2][0] + pMat1->m[2][3]*pMat2->m[3][0];
+	pDest->m[3][0] = pMat1->m[3][0]*pMat2->m[0][0] + pMat1->m[3][1]*pMat2->m[1][0] + pMat1->m[3][2]*pMat2->m[2][0] + pMat1->m[3][3]*pMat2->m[3][0];
+
+	pDest->m[0][1] = pMat1->m[0][0]*pMat2->m[0][1] + pMat1->m[0][1]*pMat2->m[1][1] + pMat1->m[0][2]*pMat2->m[2][1] + pMat1->m[0][3]*pMat2->m[3][1];
+	pDest->m[1][1] = pMat1->m[1][0]*pMat2->m[0][1] + pMat1->m[1][1]*pMat2->m[1][1] + pMat1->m[1][2]*pMat2->m[2][1] + pMat1->m[1][3]*pMat2->m[3][1];
+	pDest->m[2][1] = pMat1->m[2][0]*pMat2->m[0][1] + pMat1->m[2][1]*pMat2->m[1][1] + pMat1->m[2][2]*pMat2->m[2][1] + pMat1->m[2][3]*pMat2->m[3][1];
+	pDest->m[3][1] = pMat1->m[3][0]*pMat2->m[0][1] + pMat1->m[3][1]*pMat2->m[1][1] + pMat1->m[3][2]*pMat2->m[2][1] + pMat1->m[3][3]*pMat2->m[3][1];
+
+	pDest->m[0][2] = pMat1->m[0][0]*pMat2->m[0][2] + pMat1->m[0][1]*pMat2->m[1][2] + pMat1->m[0][2]*pMat2->m[2][2] + pMat1->m[0][3]*pMat2->m[3][2];
+	pDest->m[1][2] = pMat1->m[1][0]*pMat2->m[0][2] + pMat1->m[1][1]*pMat2->m[1][2] + pMat1->m[1][2]*pMat2->m[2][2] + pMat1->m[1][3]*pMat2->m[3][2];
+	pDest->m[2][2] = pMat1->m[2][0]*pMat2->m[0][2] + pMat1->m[2][1]*pMat2->m[1][2] + pMat1->m[2][2]*pMat2->m[2][2] + pMat1->m[2][3]*pMat2->m[3][2];
+	pDest->m[3][2] = pMat1->m[3][0]*pMat2->m[0][2] + pMat1->m[3][1]*pMat2->m[1][2] + pMat1->m[3][2]*pMat2->m[2][2] + pMat1->m[3][3]*pMat2->m[3][2];
+
+	pDest->m[0][3] = pMat1->m[0][0]*pMat2->m[0][3] + pMat1->m[0][1]*pMat2->m[1][3] + pMat1->m[0][2]*pMat2->m[2][3] + pMat1->m[0][3]*pMat2->m[3][3];
+	pDest->m[1][3] = pMat1->m[1][0]*pMat2->m[0][3] + pMat1->m[1][1]*pMat2->m[1][3] + pMat1->m[1][2]*pMat2->m[2][3] + pMat1->m[1][3]*pMat2->m[3][3];
+	pDest->m[2][3] = pMat1->m[2][0]*pMat2->m[0][3] + pMat1->m[2][1]*pMat2->m[1][3] + pMat1->m[2][2]*pMat2->m[2][3] + pMat1->m[2][3]*pMat2->m[3][3];
+	pDest->m[3][3] = pMat1->m[3][0]*pMat2->m[0][3] + pMat1->m[3][1]*pMat2->m[1][3] + pMat1->m[3][2]*pMat2->m[2][3] + pMat1->m[3][3]*pMat2->m[3][3];
+}
+
+// ----------------------------------------------------------------------- //
+//	ROUTINE:	d3d_Floor   [0x10009390]
+// ----------------------------------------------------------------------- //
+
+extern __inline float d3d_Floor(float val)
+{
+	return((float)floor(val));
 }

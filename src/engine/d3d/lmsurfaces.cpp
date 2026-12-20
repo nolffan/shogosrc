@@ -33,6 +33,8 @@
 
 // Defined in other files (to headers at integration)
 
+#include "common_draw.h"
+
 struct TLVec
 {
 	float	x, y, z;
@@ -72,13 +74,13 @@ struct ViewParams
 	float		m_fProjOffsetZ;			// +0x230
 };
 
-struct LMTexGroup;
+struct PolyGroup;
 
 // The render data of a texture (only the group of the two-pass draw).
 struct SharedTexture
 {
 	BYTE			m_Pad00[0x18];
-	LMTexGroup		*m_pGroup;				// +0x18
+	PolyGroup		*m_pGroup;				// +0x18
 };
 
 // A surface of the world.
@@ -126,37 +128,31 @@ struct WorldPoly
 };
 
 // A polygon of the texture pass (bank g_DeferredPolyBank, 0x18 bytes).
-struct LMPolyRef
+struct DeferredPoly
 {
 	WorldPoly		*m_pPoly;				// +0x00
 	DWORD			m_iVert;				// +0x04: the first vertex in g_TLVertPool
 	DWORD			m_nVerts;				// +0x08
 	DWORD			m_bTransform;			// +0x0c: 0: the vertices in g_TLVertPool are good
 	DWORD			m_ClipFlags;			// +0x10
-	LMPolyRef		*m_pNext;				// +0x14
+	DeferredPoly		*m_pNext;				// +0x14
 };
 
-// The polygons of one texture (bank g_ClipPointBank, 0x0c bytes).
-struct LMTexGroup
+// The polygons of one texture (bank g_PolyGroupBank, 0x0c bytes).
+struct PolyGroup
 {
 	SharedTexture	*m_pTexture;			// +0x00
-	LMPolyRef		*m_pPolies;				// +0x04
-	LMTexGroup		*m_pNext;				// +0x08
+	DeferredPoly		*m_pPolies;				// +0x04
+	PolyGroup		*m_pNext;				// +0x08
 };
 
 // common_draw.cpp
-extern DWORD		g_ClipFlags;				// 0x10045514
-extern void			*g_pClipScratch;			// 0x10045518
-extern ViewParams	g_ViewParams;				// 0x1004551c
-extern DWORD		g_nWorldPoliesDrawn;		// 0x100459d0
-extern DWORD		g_LMColor;					// 0x100459d8: the diffuse color of the lightmap vertices
-extern WORD			g_CurFrameCode;				// 0x10045a1c
 
 // d3d_draw.cpp (lmworld.cpp has other names for the group list and the
-// banks: g_pLMTexGroups, g_LMTexGroupBank, g_LMPolyRefBank)
-extern LMTexGroup	*g_pClipPoints2;			// 0x10045fb8: the texture groups of the texture pass
-extern StructBank	g_ClipPointBank;			// 0x10045fbc: the LMTexGroup bank
-extern StructBank	g_DeferredPolyBank;			// 0x10045fd8: the LMPolyRef bank
+// banks: g_pPolyGroups, g_PolyGroupBank, g_DeferredPolyBank)
+extern PolyGroup	*g_pPolyGroups;			// 0x10045fb8: the texture groups of the texture pass
+extern StructBank	g_PolyGroupBank;			// 0x10045fbc: the PolyGroup bank
+extern StructBank	g_DeferredPolyBank;			// 0x10045fd8: the DeferredPoly bank
 extern DWORD		g_nTLVertPool;				// 0x10046010
 extern DWORD		g_nTLVertPool14;			// 0x10046014: the vertices used in g_TLVertPool
 extern ClipVert		*g_TLVertPool;				// 0x10046018
@@ -164,7 +160,8 @@ extern ClipVert		*g_TLVertPool;				// 0x10046018
 BOOL	d3d_ClipPoly(DWORD nClipFlags, ClipVert **ppVerts, int *pnVerts);	// 0x100104b0 (d3d_draw.cpp)
 BOOL	d3d_GrowTLVertPool(DWORD nWanted);								// 0x10010890 (d3d_draw.cpp)
 void	d3d_DeferPoly(WorldPoly *pPoly);								// 0x10010900 (d3d_draw.cpp)
-int		d3d_UpdateLightmap(WorldPoly *pPoly);							// 0x10019730 (d3d_texture.cpp (?))
+struct LMWorldPoly;
+int		d3d_UpdateLightmap(LMWorldPoly *pPoly);						// 0x10019730 (d3d_texture.cpp)
 void	d3d_GetPolyVertices(WorldPoly *pPoly, SPolyVertex **ppVerts, DWORD *pnVerts);	// 0x10027640 (drawworldmodel.cpp)
 
 // drawmodel_tri.cpp: the six clippers.
@@ -364,25 +361,25 @@ inline void d3d_SetLMCoords(WorldPoly *pPoly, SPolyVertex *pVert, ClipVert *pOut
 
 // Puts a polygon on the texture group of its texture, for the texture
 // pass.
-inline LMPolyRef* d3d_QueueTexturePass(WorldPoly *pPoly, int nVerts)
+inline DeferredPoly* d3d_QueueTexturePass(WorldPoly *pPoly, int nVerts)
 {
 	SharedTexture *pTexture;
-	LMTexGroup *pGroup;
-	LMPolyRef *pRef;
+	PolyGroup *pGroup;
+	DeferredPoly *pRef;
 
 	pTexture = pPoly->m_pSurface->m_pTexture;
 	pGroup = pTexture->m_pGroup;
 	if (!pGroup)
 	{
-		pGroup = (LMTexGroup*)sb_Allocate(&g_ClipPointBank);
+		pGroup = (PolyGroup*)sb_Allocate(&g_PolyGroupBank);
 		pGroup->m_pTexture = pTexture;
 		pTexture->m_pGroup = pGroup;
 		pGroup->m_pPolies = NULL;
-		pGroup->m_pNext = g_pClipPoints2;
-		g_pClipPoints2 = pGroup;
+		pGroup->m_pNext = g_pPolyGroups;
+		g_pPolyGroups = pGroup;
 	}
 
-	pRef = (LMPolyRef*)sb_Allocate(&g_DeferredPolyBank);
+	pRef = (DeferredPoly*)sb_Allocate(&g_DeferredPolyBank);
 	pRef->m_pNext = pGroup->m_pPolies;
 	pGroup->m_pPolies = pRef;
 	pRef->m_pPoly = pPoly;
@@ -455,7 +452,7 @@ void d3d_QueueLightmapPoly(WorldPoly *pPoly)
 	SPolyVertex *pPolyVerts, *pVert;
 	DWORD nPolyVerts;
 	int nVerts, i;
-	LMPolyRef *pRef;
+	DeferredPoly *pRef;
 
 	pBase = verts;
 	d3d_GetPolyVertices(pPoly, &pPolyVerts, &nPolyVerts);
@@ -485,7 +482,7 @@ void d3d_QueueLightmapPoly(WorldPoly *pPoly)
 
 		if (pPoly->m_pLightmapData)
 		{
-		if (d3d_UpdateLightmap(pPoly))
+		if (d3d_UpdateLightmap((LMWorldPoly*)pPoly))
 		{
 		if (pVerts == pBase)
 		{
@@ -580,7 +577,7 @@ void d3d_QueueLightmapPoly(WorldPoly *pPoly)
 
 		if (pPoly->m_pLightmapData)
 		{
-			if (d3d_UpdateLightmap(pPoly))
+			if (d3d_UpdateLightmap((LMWorldPoly*)pPoly))
 			{
 				pOut = pVerts;
 				pVert = pPolyVerts;

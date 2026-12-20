@@ -77,12 +77,13 @@ typedef struct
 	float m[4][4];
 } DMatrix;
 
-struct DVector
+template<class T> class _CVector
 {
-	DVector() {}
-	DVector(float a, float b, float c) {x=a; y=b; z=c;}
+public:
+	_CVector() {}
+	_CVector(float a, float b, float c) {x=a; y=b; z=c;}
 
-	float	Dot(DVector &v) {return x*v.x + y*v.y + z*v.z;}
+	float	Dot(_CVector &v) {return x*v.x + y*v.y + z*v.z;}
 
 	void	Norm()
 	{
@@ -95,24 +96,27 @@ struct DVector
 	float x, y, z;
 };
 
-struct DPlane
+#define DVector _CVector<float>
+
+typedef struct DPlane_t
 {
-	DPlane();
+	DPlane_t();
 
 	float	DistTo(DVector &vec) {return m_Normal.Dot(vec) - m_Dist;}
 
 	DVector	m_Normal;
 	float	m_Dist;
-};
+} DPlane;
 
-class LTObject;
+struct LTObject;
 struct LightGridInfo;
 
-// A list link (StdLith dlink.h LTLink).
-struct LTLink
+// A list link (the SDK's dlink.h DLink).
+class DLink
 {
-	LTLink	*m_pPrev;
-	LTLink	*m_pNext;
+public:
+	DLink	*m_pPrev;
+	DLink	*m_pNext;
 	void	*m_pData;
 };
 
@@ -143,7 +147,7 @@ struct RenderWorld
 };
 
 // The cloud map placement (the RenderStruct +0xe0).
-struct CloudMapInfo
+struct PanInfo
 {
 	DWORD	m_00;
 	float	m_OffsetX;			// 0x04
@@ -283,20 +287,13 @@ typedef void (*PreFn)();
 
 // Defined in other files (to headers at integration)
 
-extern ViewParams g_ViewParams;									// 0x1004551c (common_draw)
-extern "C" DWORD g_10045514;										// 0x10045514 (common_draw)
-extern "C" SceneDesc *g_10045a28;								// 0x10045a28 (common_draw) the scene
-extern "C" WorldBsp *g_10045a24;								// 0x10045a24 (common_draw) the world bsp
+#include "common_draw.h"
 
-extern "C" RenderWorld *g_10045a20;								// 0x10045a20 (common_draw) the render world
-extern "C" CloudMapInfo *g_10045a30;								// 0x10045a30 (common_draw) &g_pStruct->m_pWorld
-extern "C" float g_100459f4;										// 0x100459f4 (common_draw) the model light scale
-extern "C" float g_100459f8;										// 0x100459f8
-extern "C" float g_100459fc;										// 0x100459fc
-extern "C" long g_10045c64;										// 0x10045c64 (common_stuff) cloud map mask x
-extern "C" long g_10045c68;										// 0x10045c68 (common_stuff) cloud map mask y
-extern "C" long g_10045c6c;										// 0x10045c6c (common_stuff) cloud map pitch
-extern "C" unsigned char *g_10045c74;							// 0x10045c74 (common_stuff) cloud map data
+
+extern DWORD g_ModelLightTableMaxX;								// 0x10045c64 (common_stuff) cloud map mask x
+extern DWORD g_ModelLightTableMaxY;								// 0x10045c68 (common_stuff) cloud map mask y
+extern DWORD g_ModelLightTableWidth;							// 0x10045c6c (common_stuff) cloud map pitch
+extern BYTE *g_pModelLightTable;								// 0x10045c74 (common_stuff) cloud map data
 
 extern long		g_CV_CloudMapLight;								// 0x1004110c (common_stuff)
 extern long		g_CV_DrawModels;								// 0x10041180 (common_stuff)
@@ -306,8 +303,6 @@ void*	dalloc(unsigned long size);										// 0x10010150 (common_stuff.h: includ
 void	dfree(void *ptr);												// 0x100101e0
 void d3d_ReleaseModelVB();										// 0x10007530 (drawmodel_tri)
 void d3d_GetLightGridColor(LightGridInfo *pGrid, DVector *pPos, DVector *pColor);	// 0x10009670 (d3d_matrix)
-void d3d_GetDynamicLightColor(LTObject *pObj, DVector *pColor);	// 0x1000c8f0 (common_draw)
-void d3d_GetWorldLightColor(DVector *pPos, unsigned char *pColor);	// 0x1000ca20 (common_draw)
 void MatMul(DMatrix *pDest, DMatrix *pM1, DMatrix *pM2);			// 0x100093b0 (d3d_matrix)
 void d3d_SetupNodeTransforms(Model *pModel, void *p1, void *p2, void *p3, void *p4, void *p5);	// 0x100318e0 (modelanim)
 
@@ -355,11 +350,8 @@ long			g_bModelEnvMap;									// 0x100453c8
 float			g_fModelRadius;									// 0x100453c4
 extern "C" long				g_100453c0;
 extern "C" long				g_100453bc;
-extern "C"
-{
-	LTLink		g_100453b0;										// 0x100453b0 a list (drawmodelshadows uses it)
-	LTLink		g_100453a4;										// 0x100453a4 a list (drawmodelshadows uses it)
-}
+DLink			g_OpaqueModels;									// 0x100453b0 (drawobjects.cpp fills it)
+DLink			g_TranslucentModels;							// 0x100453a4 (drawobjects.cpp fills it)
 DVector			g_ModelLightDirs[5];							// 0x10045368 .. 0x100453a3
 extern "C" void				*g_10045364;
 static DWORD	g_n10045360;
@@ -495,7 +487,7 @@ void d3d_CallModelHook()
 	SceneDesc *pDesc;
 
 	pInstance = g_100453d8;
-	pDesc = g_10045a28;
+	pDesc = g_pSceneDesc;
 	g_ModelHookData.m_ObjectFlags = pInstance->m_Flags;
 	g_ModelHookData.m_hObject = pInstance;
 	g_ModelHookData.m_Flags = MHF_USETEXTURE;
@@ -521,7 +513,7 @@ void d3d_ApplyCloudShadow()
 	float u, v, fScale;
 	long x, y;
 
-	if (g_CV_CloudMapLight && g_10045c74 && g_10045a24)
+	if (g_CV_CloudMapLight && g_pModelLightTable && g_pWorldBsp)
 	{
 		pInstance = g_100453d8;
 		vEnd.x = pInstance->m_Pos.x;
@@ -529,17 +521,17 @@ void d3d_ApplyCloudShadow()
 		vEnd.z = pInstance->m_Pos.z;
 		vEnd.y -= 200.0f;
 
-		pNode = i_IntersectLine(g_10045a24->m_pRootNode, &pInstance->m_Pos, &vEnd, &vHit, &plane, NULL);
+		pNode = i_IntersectLine(g_pWorldBsp->m_pRootNode, &pInstance->m_Pos, &vEnd, &vHit, &plane, NULL);
 		if (pNode && pNode->m_pPoly && pNode->m_pPoly->m_pSurface &&
 			(pNode->m_pPoly->m_pSurface->m_Flags & 0x8000))
 		{
-			u = (pInstance->m_Pos.x + g_10045a30->m_OffsetX) / g_10045a30->m_ScaleX;
-			v = (g_10045a30->m_OffsetZ + pInstance->m_Pos.z) / g_10045a30->m_ScaleZ;
+			u = (pInstance->m_Pos.x + g_pGlobalPan->m_OffsetX) / g_pGlobalPan->m_ScaleX;
+			v = (g_pGlobalPan->m_OffsetZ + pInstance->m_Pos.z) / g_pGlobalPan->m_ScaleZ;
 			fScale = (pInstance->m_Pos.y - vHit.y) * 0.0025f;
 
-			x = (long)u & g_10045c64;
-			y = (long)v & g_10045c68;
-			fScale += (float)g_10045c74[x + y*g_10045c6c] * (1.0f / 255.0f);
+			x = (long)u & g_ModelLightTableMaxX;
+			y = (long)v & g_ModelLightTableMaxY;
+			fScale += (float)g_pModelLightTable[x + y*g_ModelLightTableWidth] * (1.0f / 255.0f);
 
 			fScale = (fScale < 0.2f) ? 0.2f : ((fScale > 1.0f) ? 1.0f : fScale);
 
@@ -583,31 +575,31 @@ void d3d_LightModel()
 		g_ModelLightAdd.z = (float)(DWORD)pInstance->m_ColorB;
 	}
 
-	g_ModelLightAdd.x += g_10045a28->m_ModelAdd.x;
-	g_ModelLightAdd.y += g_10045a28->m_ModelAdd.y;
-	g_ModelLightAdd.z += g_10045a28->m_ModelAdd.z;
+	g_ModelLightAdd.x += g_pSceneDesc->m_ModelAdd.x;
+	g_ModelLightAdd.y += g_pSceneDesc->m_ModelAdd.y;
+	g_ModelLightAdd.z += g_pSceneDesc->m_ModelAdd.z;
 
 	if (pInstance->m_Flags & 0x200)
 	{
-		g_ModelLightAdd.x *= g_100459f4;
-		g_ModelLightAdd.y *= g_100459f8;
-		g_ModelLightAdd.z *= g_100459fc;
+		g_ModelLightAdd.x *= g_vLightScale.x;
+		g_ModelLightAdd.y *= g_vLightScale.y;
+		g_ModelLightAdd.z *= g_vLightScale.z;
 		CLAMP255(g_ModelLightAdd.x);
 		CLAMP255(g_ModelLightAdd.y);
 		CLAMP255(g_ModelLightAdd.z);
 
 		d3d_CallModelHook();
 
-		g_ModelAmbient.x = (255.0f - g_ModelLightAdd.x) * g_100459f4;
-		g_ModelAmbient.y = (255.0f - g_ModelLightAdd.y) * g_100459f8;
-		g_ModelAmbient.z = (255.0f - g_ModelLightAdd.z) * g_100459fc;
+		g_ModelAmbient.x = (255.0f - g_ModelLightAdd.x) * g_vLightScale.x;
+		g_ModelAmbient.y = (255.0f - g_ModelLightAdd.y) * g_vLightScale.y;
+		g_ModelAmbient.z = (255.0f - g_ModelLightAdd.z) * g_vLightScale.z;
 	}
 	else
 	{
 		d3d_GetDynamicLightColor((LTObject*)pInstance, &vDynamic);
-		g_ModelLightAdd.x = (g_ModelLightAdd.x + vDynamic.x) * g_100459f4;
-		g_ModelLightAdd.y = (g_ModelLightAdd.y + vDynamic.y) * g_100459f8;
-		g_ModelLightAdd.z = (g_ModelLightAdd.z + vDynamic.z) * g_100459fc;
+		g_ModelLightAdd.x = (g_ModelLightAdd.x + vDynamic.x) * g_vLightScale.x;
+		g_ModelLightAdd.y = (g_ModelLightAdd.y + vDynamic.y) * g_vLightScale.y;
+		g_ModelLightAdd.z = (g_ModelLightAdd.z + vDynamic.z) * g_vLightScale.z;
 		CLAMP255(g_ModelLightAdd.x);
 		CLAMP255(g_ModelLightAdd.y);
 		CLAMP255(g_ModelLightAdd.z);
@@ -618,16 +610,16 @@ void d3d_LightModel()
 		vMax.y = 255.0f - g_ModelLightAdd.y;
 		vMax.z = 255.0f - g_ModelLightAdd.z;
 
-		if (g_10045a20)
+		if (g_pRenderWorld)
 		{
-			d3d_GetLightGridColor((LightGridInfo*)&g_10045a20->m_LightGrid, &g_100453d8->m_Pos, (DVector*)color);
+			d3d_GetLightGridColor((LightGridInfo*)&g_pRenderWorld->m_LightGrid, &g_100453d8->m_Pos, (DVector*)color);
 			g_ModelAmbient.x = (float)(DWORD)color[2];
 			g_ModelAmbient.y = (float)(DWORD)color[1];
 			g_ModelAmbient.z = (float)(DWORD)color[0];
 
-			g_ModelAmbient.x = (g_ModelAmbient.x + g_10045a28->m_ModelDirAdd.x) * g_100459f4;
-			g_ModelAmbient.y = (g_ModelAmbient.y + g_10045a28->m_ModelDirAdd.y) * g_100459f8;
-			g_ModelAmbient.z = (g_ModelAmbient.z + g_10045a28->m_ModelDirAdd.z) * g_100459fc;
+			g_ModelAmbient.x = (g_ModelAmbient.x + g_pSceneDesc->m_ModelDirAdd.x) * g_vLightScale.x;
+			g_ModelAmbient.y = (g_ModelAmbient.y + g_pSceneDesc->m_ModelDirAdd.y) * g_vLightScale.y;
+			g_ModelAmbient.z = (g_ModelAmbient.z + g_pSceneDesc->m_ModelDirAdd.z) * g_vLightScale.z;
 
 			if (g_ModelAmbient.x > vMax.x)
 				g_ModelAmbient.x = vMax.x;
@@ -655,7 +647,7 @@ void d3d_LightModel()
 //				(d3d_ApplyCloudShadow), thus it is not inlined there.
 // ----------------------------------------------------------------------- //
 
-DPlane::DPlane()
+DPlane_t::DPlane_t()
 {
 }
 
@@ -947,11 +939,11 @@ void d3d_DrawModel(ModelInstance *pInstance)
 
 	if (g_CV_DrawModels)
 	{
-		if (d3d_ClipModel(pInstance, &g_10045514))
+		if (d3d_ClipModel(pInstance, &g_ClipFlags))
 		{
 			cnt_StartCounter(&cnt);
 			d3d_DrawModelInstance(pInstance);
-			*g_10045a28->m_pTicks[1] += cnt_EndCounter(&cnt);
+			*g_pSceneDesc->m_pTicks[1] += cnt_EndCounter(&cnt);
 		}
 	}
 }
@@ -974,7 +966,7 @@ int d3d_ModelLineTest(DVector *pPos, DPlane *pPlane)
 	vEnd.x = pPos->x;
 	vEnd.y = pPos->y - 3000.0f;
 	vEnd.z = pPos->z;
-	return(i_IntersectLine(g_10045a24->m_pRootNode, pPos, &vEnd, &vHit, pPlane, NULL) != NULL);
+	return(i_IntersectLine(g_pWorldBsp->m_pRootNode, pPos, &vEnd, &vHit, pPlane, NULL) != NULL);
 }
 
 
@@ -1031,8 +1023,8 @@ void d3d_InitModelLightDirs()
 	VEC_NORM(g_ModelLightDirs[1]);
 	VEC_NORM(g_ModelLightDirs[2]);
 
-	g_100453b0.m_pPrev = g_100453b0.m_pNext = &g_100453b0;
-	g_100453a4.m_pPrev = g_100453a4.m_pNext = &g_100453a4;
+	g_OpaqueModels.m_pPrev = g_OpaqueModels.m_pNext = &g_OpaqueModels;
+	g_TranslucentModels.m_pPrev = g_TranslucentModels.m_pNext = &g_TranslucentModels;
 }
 
 
@@ -1120,8 +1112,8 @@ void d3d_InitModels()
 	g_10045364 = NULL;
 	g_10045358 = NULL;
 	g_1004535c = NULL;
-	g_100453b0.m_pPrev = g_100453b0.m_pNext = &g_100453b0;
+	g_OpaqueModels.m_pPrev = g_OpaqueModels.m_pNext = &g_OpaqueModels;
 	g_fWarbleScale = 0.0f;
 	g_fWarbleSpeed = 0.0f;
-	g_100453a4.m_pPrev = g_100453a4.m_pNext = &g_100453a4;
+	g_TranslucentModels.m_pPrev = g_TranslucentModels.m_pNext = &g_TranslucentModels;
 }

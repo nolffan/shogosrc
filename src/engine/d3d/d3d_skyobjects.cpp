@@ -28,6 +28,8 @@
 
 // Defined in other files (to headers at integration)
 
+#include "common_draw.h"
+
 // The engine's world (src/engine/inc/de_world.h), as this file uses it.
 struct Vertex
 {
@@ -156,12 +158,6 @@ struct ViewParams
 };
 
 extern ViewParams	g_SkyViewParams;		// 0x10046730 (drawsky.cpp (?)) the sky view
-extern void			*g_pClipScratch;		// 0x10045518 (common_draw.cpp)
-extern DWORD		g_nTextureBinds;		// 0x100458f4 (common_draw.cpp (?))
-extern DWORD		g_nLightPolyTests;		// 0x100459bc (common_draw.cpp (?))
-extern BYTE			g_CurObjectAlpha;		// 0x100459d4 (common_draw.cpp (?))
-extern WORD			g_CurFrameCode;			// 0x10045a1c (common_draw.cpp (?))
-extern "C" SceneDesc *g_10045a28;			// 0x10045a28 (common_draw.cpp) the scene
 extern BYTE			g_LightTableR[256];		// 0x10045cb0 (d3d_draw.cpp (?))
 extern BYTE			g_LightTableG[256];		// 0x10045db0 (d3d_draw.cpp (?))
 extern BYTE			g_LightTableB[256];		// 0x10045eb0 (d3d_draw.cpp (?))
@@ -335,7 +331,7 @@ inline void d3d_LightSkyPoly(WorldPoly *pPoly, D3DTLVERTEX *pVerts)
 		b = pLight->m_ColorB;
 		g = pLight->m_ColorG;
 		r = pLight->m_ColorR;
-		g_nLightPolyTests++;
+		g_nLightTests++;
 
 		pPlane = pPoly->m_pSurface->m_pPlane;
 		dist = pPlane->m_Normal.x*pLight->m_Pos.x + pPlane->m_Normal.y*pLight->m_Pos.y + pPlane->m_Normal.z*pLight->m_Pos.z - pPlane->m_Dist;
@@ -562,9 +558,9 @@ void d3d_DrawSkyObjects()
 	g_pD3DDevice->GetTextureStageState(1, D3DTSS_COLOROP, &oldColorOp);
 	g_pD3DDevice->SetTextureStageState(1, D3DTSS_COLOROP, D3DTOP_DISABLE);
 
-	for (i=0; i < g_10045a28->m_nSkyObjects; i++)
+	for (i=0; i < g_pSceneDesc->m_nSkyObjects; i++)
 	{
-		pObj = g_10045a28->m_SkyObjects[i];
+		pObj = g_pSceneDesc->m_SkyObjects[i];
 		if (!(pObj->m_Flags & FLAG_VISIBLE))
 			continue;
 

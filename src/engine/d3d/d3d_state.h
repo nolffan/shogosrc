@@ -205,13 +205,13 @@
 	// d3d_draw.cpp (.bss 0x10045c88 .. 0x1004602f), with the old
 	// d3d_common.cpp. The files give their own types to these globals:
 	//	ClipVert		*g_TLVertPool;			// 0x10046018 (32-byte TL vertices)
-	//	(?)				*g_pClipPoints2;		// 0x10045fb8 (the texture groups of the texture pass)
+	//	PolyGroup		*g_pPolyGroups;			// 0x10045fb8 (the texture groups of the texture pass)
 	//	(?)				*g_pGouraudPolies;		// 0x10045fb4 (the gouraud groups)
 	//	DeferredPoly	*g_pDeferredPolies;		// 0x10045fb0
 	//	DrawPolyFn		g_pfnDrawTexturedPoly;	// 0x10045ca8 (and Lightmap ca4, Deferred ca0, Gouraud c9c)
 	//	StructBank		g_ClipVertBank;			// 0x10045ff4 (0x100, 0x10)
 	//	StructBank		g_DeferredPolyBank;		// 0x10045fd8 (0x18, 0x80, 0x300)
-	//	StructBank		g_ClipPointBank;		// 0x10045fbc (0xc, 0x64)
+	//	StructBank		g_PolyGroupBank;		// 0x10045fbc (0xc, 0x64: PolyGroup, GouraudGroup)
 	//	DVector			g_vLastLightScale;		// 0x1004601c (5, 5, 5)
 	// and these functions:
 	//	BOOL d3d_ClipPoly(DWORD nClipFlags, ClipVert **ppVerts, int *pnVerts);	// 0x100104b0
@@ -232,7 +232,7 @@
 	void	d3d_SetTranslucentStates();							// 0x100107a0
 	void	d3d_UnsetTranslucentStates(int bZWrite);			// 0x10010830
 	BOOL	d3d_GrowTLVertPool(DWORD nWanted);					// 0x10010890
-	void	d3d_FreeDeferredPolies();							// 0x100113b0
+	void	d3d_FreeDeferredPolies(struct DeferredPoly *pList);	// 0x100113b0
 	void	d3d_DisableTexture();								// 0x100114d0
 	void	d3d_DrawDeferredPolies();							// 0x10011520
 	void	d3d_Clear(RECT *pRect, DWORD flags);				// 0x10011930 (RenderStruct 0x74)
@@ -268,6 +268,18 @@
 		DWORD					m_Flags;			// 0x34 (bit 0: kept, not freed by UnbindTexture)
 		RTexture				*m_pNext;			// 0x38
 	};
+
+	// The texture format groups: the pixel format of each kind of
+	// texture (d3d_SelectTextureFormats fills g_TextureFormats).
+	#define TF_ALPHA		0
+	#define TF_NORMAL		1
+	#define TF_PALETTIZED	2
+	#define TF_INTERFACE	3
+	#define TF_LIGHTMAP		4
+	#define NUM_TF			5
+
+	struct TextureFormat;
+	extern TextureFormat*			g_TextureFormats[NUM_TF];	// 0x1004652c
 
 	// The texture that is set on each texture stage (NULL: none).
 	extern RTexture*				g_pCurTexture[2];		// 0x10046520
