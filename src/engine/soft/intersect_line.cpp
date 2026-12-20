@@ -92,11 +92,15 @@ DPlane_t::DPlane_t()
 // ----------------------------------------------------------------------- //
 //	ROUTINE:	i_IntersectLine   [0x10008090]
 //
-//	NEAR: 800 against 848 bytes. Retail keeps fn in edi and makes the
-//		negative plane with "0.0f - x" (fld 0; fsub). The loop order
-//		also differs. Retail also has the COMDAT constructor of _CVector
-//		(0x10008080) before this function; ours does not make it (tried:
-//		an inline constructor here, basetypes_de.h, the vector operator-).
+//	NEAR: 800 against 848 bytes (the same instructions). Only the stack
+//		frame layout is different: retail puts point1 and point2 after
+//		the node stack (esp+0x3204, esp+0x3210); icl puts point2 at esp+4.
+//		Thus some displacements of ours are 8-bit, and the alignment fill
+//		is different. Tried: other declaration orders, a struct and an
+//		array for the two points (the struct gives esp+4 for both).
+//		Retail also has the COMDAT constructor of _CVector (0x10008080)
+//		before this function; ours does not make it (tried: an inline
+//		constructor here, basetypes_de.h, the vector operator-).
 //
 //	PURPOSE:	Finds the first solid node that the segment from pPoint1
 //				to pPoint2 touches. It returns the node whose plane the
@@ -117,17 +121,13 @@ Node* i_IntersectLine(Node *pRoot, DVector *pPoint1, DVector *pPoint2,
 	DPlane *pPlane;
 
 	pHit = NULL;
-	point1.x = pPoint1->x;
-	point1.y = pPoint1->y;
-	point1.z = pPoint1->z;
-	point2.x = pPoint2->x;
-	point2.y = pPoint2->y;
-	point2.z = pPoint2->z;
+	point1 = *pPoint1;
+	point2 = *pPoint2;
 	pStackPos = stack;
 
 	while (1)
 	{
-		while (pRoot->m_Flags & NF_IN)
+		if (pRoot->m_Flags & NF_IN)
 		{
 			if (pStackPos == stack)
 				return(NULL);
@@ -137,6 +137,7 @@ Node* i_IntersectLine(Node *pRoot, DVector *pPoint1, DVector *pPoint2,
 			point1 = pStackPos->m_Point1;
 			point2 = pStackPos->m_Point2;
 			pRoot = pStackPos->m_pNode;
+			continue;
 		}
 
 		if (pRoot->m_Flags & NF_OUT)
@@ -187,19 +188,19 @@ Node* i_IntersectLine(Node *pRoot, DVector *pPoint1, DVector *pPoint2,
 		pIPos->z = point1.z;
 
 		pPlane = pHit->m_pPlane;
-		if (pPlane->m_Normal.x*pPoint1->x + pPlane->m_Normal.y*pPoint1->y + pPlane->m_Normal.z*pPoint1->z - pPlane->m_Dist <= 0.0f)
-		{
-			pIPlane->m_Normal.x = -pHit->m_pPlane->m_Normal.x;
-			pIPlane->m_Normal.y = -pHit->m_pPlane->m_Normal.y;
-			pIPlane->m_Normal.z = -pHit->m_pPlane->m_Normal.z;
-			pIPlane->m_Dist = -pHit->m_pPlane->m_Dist;
-		}
-		else
+		if (pPlane->m_Normal.x*pPoint1->x + pPlane->m_Normal.y*pPoint1->y + pPlane->m_Normal.z*pPoint1->z - pPlane->m_Dist > 0.0f)
 		{
 			pIPlane->m_Normal.x = pHit->m_pPlane->m_Normal.x;
 			pIPlane->m_Normal.y = pHit->m_pPlane->m_Normal.y;
 			pIPlane->m_Normal.z = pHit->m_pPlane->m_Normal.z;
 			pIPlane->m_Dist = pHit->m_pPlane->m_Dist;
+		}
+		else
+		{
+			pIPlane->m_Normal.x = -pHit->m_pPlane->m_Normal.x;
+			pIPlane->m_Normal.y = -pHit->m_pPlane->m_Normal.y;
+			pIPlane->m_Normal.z = -pHit->m_pPlane->m_Normal.z;
+			pIPlane->m_Dist = -pHit->m_pPlane->m_Dist;
 		}
 	}
 

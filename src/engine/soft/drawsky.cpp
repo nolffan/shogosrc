@@ -55,13 +55,10 @@ struct ClipVert
 // (common_draw.cpp).
 struct ViewBox
 {
-	float		m_fOffX;			// +0x00 (the COP)
-	float		m_fOffY;			// +0x04
-	float		m_fFocal;			// +0x08
-	float		m_fHalfW;			// +0x0c (the window)
-	float		m_fHalfH;			// +0x10
-	float		m_fNear;			// +0x14
-	float		m_fFar;				// +0x18
+	DVector		m_COP;				// +0x00 (the centre of projection)
+	float		m_WindowSize[2];	// +0x0c (the half width and height)
+	float		m_NearZ;			// +0x14
+	float		m_FarZ;				// +0x18
 };
 
 // The view of the frame (common_draw.cpp, 0x3cc bytes), as this file uses
@@ -462,7 +459,14 @@ void soft_AddSkyPortal(WorldPoly *pPoly)
 //		ppOut through stack slots; ours uses the values directly. The
 //		frame is 0xbc8 vs 0xcc8. Tried: /Qip, /O1, /Ob1, /Oi-, static
 //		clippers, static inline, __inline, references, other definition
-//		orders, asm in LerpClipVert, pOut from the caller.
+//		orders, asm in LerpClipVert, pOut from the caller, the constructor
+//		defined at the end of the file, ClipPoly without local copies, the
+//		clippers called directly (then icl inlines only four),
+//		LerpClipVert and the ClipEdge helpers as macros. The limit is the
+//		size of the clippers: without three of the four color lerps, icl
+//		inlines all six. Thus the retail clipper source is smaller in
+//		some way that we do not know. Retail also calls the constructor
+//		(0x10005e50), which icl puts inline here.
 // ----------------------------------------------------------------------- //
 
 BOOL soft_GetSkyPortalBox()
@@ -521,18 +525,24 @@ BOOL soft_GetSkyPortalBox()
 //	PURPOSE:	Draws the sky objects in the screen box of the sky portals,
 //				with the sky view.
 //
-//	NEAR: 480 vs 464 (as in d3d.ren). Retail keeps &box.m_fHalfW in ebx
-//		and the pool has one 0.0 / 1.0 / 0.5 entry that two places use;
-//		this suggests an inline helper for the box setup.
+//	The box is the form of d3d_InitViewBox (AVP2 common_draw.cpp), inline.
+//	The ViewBox of common_draw.cpp (m_WindowSize is an array) gives the
+//	retail pointer to the window size in ebx.
+//
+//	NEAR: 480 vs 464 (as in d3d.ren). The FPU schedule is different:
+//		retail completes the y values (and stores the half height) before
+//		it starts on x. Ours starts x earlier, thus it needs edi (saved
+//		on the stack) for the far Z. The order of the statements has no
+//		effect. Tried: the division and reciprocal forms, the old form
+//		(view rectangle, then lerp), y before x, the box stores between.
 // ----------------------------------------------------------------------- //
 
 void soft_DrawSky()
 {
 	ViewBox box;
 	DVector vScale;
-	float ooWidth, ooHeight;
-	float viewLeft, viewTop, viewRight, viewBottom;
-	float x1, y1, x2, y2;
+	float xMinPrev, yMinPrev, xMaxPrev, yMaxPrev;
+	float xMin, yMin, xMax, yMax;
 
 	if(!g_CV_DrawSky || g_pSceneDesc->m_nSkyObjects <= 0)
 		return;
@@ -540,27 +550,27 @@ void soft_DrawSky()
 	if(!soft_GetSkyPortalBox())
 		return;
 
-	ooWidth = 1.0f / (float)(g_ViewParams.m_Right - g_ViewParams.m_Left);
-	ooHeight = 1.0f / (float)(g_ViewParams.m_Bottom - g_ViewParams.m_Top);
+	box.m_NearZ = SKY_NEARZ;
+	box.m_FarZ = g_pSceneDesc->m_FarZ;
+	box.m_COP.z = 1.0f;
 
-	viewLeft = g_ViewParams.m_ViewBox.m_fOffX - g_ViewParams.m_ViewBox.m_fHalfW;
-	viewRight = g_ViewParams.m_ViewBox.m_fOffX + g_ViewParams.m_ViewBox.m_fHalfW;
-	viewTop = g_ViewParams.m_ViewBox.m_fOffY + g_ViewParams.m_ViewBox.m_fHalfH;
-	viewBottom = g_ViewParams.m_ViewBox.m_fOffY - g_ViewParams.m_ViewBox.m_fHalfH;
+	yMinPrev = g_ViewParams.m_ViewBox.m_COP.y - g_ViewParams.m_ViewBox.m_WindowSize[1];
+	yMaxPrev = g_ViewParams.m_ViewBox.m_COP.y + g_ViewParams.m_ViewBox.m_WindowSize[1];
+	yMin = (g_SkyPortalMinY - (float)g_ViewParams.m_Top) / (float)(g_ViewParams.m_Bottom - g_ViewParams.m_Top);
+	yMax = (g_SkyPortalMaxY - (float)g_ViewParams.m_Top) / (float)(g_ViewParams.m_Bottom - g_ViewParams.m_Top);
+	yMin = -(yMinPrev + (yMaxPrev - yMinPrev) * yMin);
+	yMax = -(yMinPrev + (yMaxPrev - yMinPrev) * yMax);
+	box.m_WindowSize[1] = -(yMax - yMin) * 0.5f;
+	box.m_COP.y = yMin + (yMax - yMin) * 0.5f;
 
-	// The screen box in the view window.
-	x1 = viewLeft + (g_SkyPortalMinX - (float)g_ViewParams.m_Left) * ooWidth * (viewRight - viewLeft);
-	x2 = viewLeft + (g_SkyPortalMaxX - (float)g_ViewParams.m_Left) * ooWidth * (viewRight - viewLeft);
-	y1 = -(viewBottom + (g_SkyPortalMinY - (float)g_ViewParams.m_Top) * ooHeight * (viewTop - viewBottom));
-	y2 = -(viewBottom + (g_SkyPortalMaxY - (float)g_ViewParams.m_Top) * ooHeight * (viewTop - viewBottom));
-
-	box.m_fHalfW = (x2 - x1) * 0.5f;
-	box.m_fOffX = x1 + (x2 - x1) * 0.5f;
-	box.m_fHalfH = (y1 - y2) * 0.5f;
-	box.m_fOffY = y1 + (y2 - y1) * 0.5f;
-	box.m_fFocal = 1.0f;
-	box.m_fNear = SKY_NEARZ;
-	box.m_fFar = g_pSceneDesc->m_FarZ;
+	xMinPrev = g_ViewParams.m_ViewBox.m_COP.x - g_ViewParams.m_ViewBox.m_WindowSize[0];
+	xMaxPrev = g_ViewParams.m_ViewBox.m_COP.x + g_ViewParams.m_ViewBox.m_WindowSize[0];
+	xMin = (g_SkyPortalMinX - (float)g_ViewParams.m_Left) / (float)(g_ViewParams.m_Right - g_ViewParams.m_Left);
+	xMax = (g_SkyPortalMaxX - (float)g_ViewParams.m_Left) / (float)(g_ViewParams.m_Right - g_ViewParams.m_Left);
+	xMin = xMinPrev + (xMaxPrev - xMinPrev) * xMin;
+	xMax = xMinPrev + (xMaxPrev - xMinPrev) * xMax;
+	box.m_WindowSize[0] = (xMax - xMin) * 0.5f;
+	box.m_COP.x = xMin + box.m_WindowSize[0];
 
 	vScale.x = vScale.y = vScale.z = g_CV_SkyScale;
 
