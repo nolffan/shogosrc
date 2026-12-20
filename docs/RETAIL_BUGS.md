@@ -753,6 +753,13 @@ Its NULL test of `&pBitmap->m_Data` is always false, it does not test `dalloc`, 
 
 Fixed in the modern build: not yet (package 9).
 
+### Huffman: SaveTree never frees the tree nodes
+
+`Client.exe` 0x4266a0 and `server.dll` 0x1000e65d (`CHuffCounter::SaveTree`, `src/engine/shared/huffman.cpp`).
+Each table that the function saves leaks its tree.
+
+Fixed in the modern build: not yet (package 9).
+
 ## Known from the 2.2 release notes
 
 Monolith's notes (`READTHIS.txt` in the patch) name known problems of

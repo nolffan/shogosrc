@@ -47,7 +47,7 @@
 	void		hs_DestroyHashTable(HHashTable *hTable);			// Client 0x41d640, server 0x10008b52
 
 	// objectmgr.cpp.
-	DRESULT		om_Init(ObjectMgr *pMgr, DBOOL bClient);			// server 0x1001a6ec
+	DRESULT		om_Init(ObjectMgr *pMgr, BOOL bClient);			// server 0x1001a6ec
 	DRESULT		om_Term(ObjectMgr *pMgr);							// Client 0x43f650, server 0x1001a84e
 
 	// serverde_impl.cpp. Client 0x44b590, server 0x10021382.

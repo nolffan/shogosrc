@@ -30,6 +30,7 @@
 #include "netmgr.h"
 #include "objectmgr.h"
 #include "clientshell_de.h"
+#include "huffman.h"
 
 
 // ------------------------------------------------------------------ //
@@ -120,15 +121,6 @@ struct SharedTextureView
 	DDWORD			m_Flags;				// +0x00 bit 0: used (the preload list)
 };
 
-// The compression table of the update packets (0x814 bytes; names ours).
-class CCompressTable
-{
-public:
-					CCompressTable();						// Client 0x426250
-	BOOL			Load(DStream *pStream);					// Client 0x4262f0
-	DBYTE			m_Data[0x814];
-};
-
 // A sound instance of the sound manager (sound.cpp).
 class CSoundInstance
 {
@@ -204,8 +196,8 @@ void		om_CreateAttachment(ObjectMgr *pMgr, LTObject *pParent, D_WORD childID, DD
 BOOL		ct_UncompressPacket(CCompressTable *pTable, CPacket *pPacket);
 
 // render.cpp (the 3.x predict.cpp names). Client 0x4412b0, 0x441420.
-void		pd_OnObjectMove(CClientShell *pShell, LTObject *pObject, DVector *pNewPos, DBOOL bNew, DBOOL bTeleport);
-void		pd_OnObjectRotate(CClientShell *pShell, LTObject *pObject, DRotation *pNewRot, DBOOL bNew, DBOOL bSnap);
+void		pd_OnObjectMove(CClientShell *pShell, LTObject *pObject, DVector *pNewPos, BOOL bNew, BOOL bTeleport);
+void		pd_OnObjectRotate(CClientShell *pShell, LTObject *pObject, DRotation *pNewRot, BOOL bNew, BOOL bSnap);
 
 // console.cpp (a memory stream; Client 0x460720).
 DStream*	streamsim_MemStream();

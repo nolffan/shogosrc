@@ -34,6 +34,7 @@
 #include "console.h"
 #include "counter.h"
 #include "filemgr.h"
+#include "huffman.h"
 #include "objectmgr.h"
 #include "de_objects.h"
 #include "de_world.h"
@@ -288,16 +289,6 @@ static void RemoveAllObjectsFromWorldTree(CClientShell *pShell, DList *pList);
 // ------------------------------------------------------------------ //
 // CClientShell.
 // ------------------------------------------------------------------ //
-
-// The compression table of a connection (servermgr.cpp has the same
-// declaration). CClientShell::Term deletes them.
-class CCompressTable
-{
-public:
-	DDWORD				m_Unknown_0x0[0x808/4];		// +0x000 not known
-	CMoArray<DDWORD>	m_Unknown_0x808;			// +0x808
-};
-
 
 // Client 0x40fc80.
 CClientShell::CClientShell()
