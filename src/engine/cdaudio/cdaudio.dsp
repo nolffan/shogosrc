@@ -46,7 +46,7 @@ RSC=rc.exe
 # PROP Ignore_Export_Lib 0
 # PROP Target_Dir ""
 # ADD BASE CPP /nologo /MD /W3 /GX /O2 /D "WIN32" /D "NDEBUG" /D "_WINDOWS" /D "_AFXDLL" /Yu"stdafx.h" /FD /c
-# ADD CPP /nologo /MT /W3 /GX /O2 /D "WIN32" /D "NDEBUG" /D "_WINDOWS" /FD /c
+# ADD CPP /nologo /MT /W3 /GX /O2 /D "WIN32" /D "NDEBUG" /D "_WINDOWS" /YX /FD /c
 # ADD BASE MTL /nologo /D "NDEBUG" /mktyplib203 /o NUL /win32
 # ADD MTL /nologo /D "NDEBUG" /mktyplib203 /o NUL /win32
 # ADD BASE RSC /l 0x409 /d "NDEBUG" /d "_AFXDLL"
@@ -97,10 +97,30 @@ LINK32=link.exe
 
 SOURCE=.\cdaudio.cpp
 # End Source File
+# Begin Source File
+
+SOURCE=.\redmgr.cpp
+# End Source File
 # End Group
 # Begin Group "Header Files"
 
 # PROP Default_Filter "h;hpp;hxx;hm;inl"
+# Begin Source File
+
+SOURCE=.\cdaudio.h
+# End Source File
+# Begin Source File
+
+SOURCE=.\dynarray.h
+# End Source File
+# Begin Source File
+
+SOURCE=.\musicmgr.h
+# End Source File
+# Begin Source File
+
+SOURCE=.\redmgr.h
+# End Source File
 # End Group
 # End Target
 # End Project

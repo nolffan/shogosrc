@@ -46,7 +46,7 @@ RSC=rc.exe
 # PROP Ignore_Export_Lib 0
 # PROP Target_Dir ""
 # ADD BASE CPP /nologo /MD /W3 /GX /O2 /D "WIN32" /D "NDEBUG" /D "_WINDOWS" /D "_AFXDLL" /Yu"stdafx.h" /FD /c
-# ADD CPP /nologo /MT /W3 /GX /O2 /D "WIN32" /D "NDEBUG" /D "_WINDOWS" /FD /c
+# ADD CPP /nologo /MT /W3 /GX /O2 /D "WIN32" /D "NDEBUG" /D "_WINDOWS" /YX /FD /c
 # ADD BASE MTL /nologo /D "NDEBUG" /mktyplib203 /o NUL /win32
 # ADD MTL /nologo /D "NDEBUG" /mktyplib203 /o NUL /win32
 # ADD BASE RSC /l 0x409 /d "NDEBUG" /d "_AFXDLL"
@@ -56,7 +56,7 @@ BSC32=bscmake.exe
 # ADD BSC32 /nologo
 LINK32=link.exe
 # ADD BASE LINK32 /nologo /subsystem:windows /machine:I386
-# ADD LINK32 /nologo /subsystem:windows /dll /machine:I386 /out:"Release/ima.dll"
+# ADD LINK32 libs\imusic25.lib libs\msynth25.lib uuid.lib /nologo /subsystem:windows /dll /machine:I386 /out:"Release/ima.dll"
 
 !ELSEIF  "$(CFG)" == "ima - Win32 Debug"
 
@@ -97,10 +97,46 @@ LINK32=link.exe
 
 SOURCE=.\ima.cpp
 # End Source File
+# Begin Source File
+
+SOURCE=.\imamgr.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=.\imasink.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=.\imasong.cpp
+# End Source File
 # End Group
 # Begin Group "Header Files"
 
 # PROP Default_Filter "h;hpp;hxx;hm;inl"
+# Begin Source File
+
+SOURCE=.\dynarray.h
+# End Source File
+# Begin Source File
+
+SOURCE=.\ima.h
+# End Source File
+# Begin Source File
+
+SOURCE=.\imaguids.h
+# End Source File
+# Begin Source File
+
+SOURCE=.\imamgr.h
+# End Source File
+# Begin Source File
+
+SOURCE=.\imusic.h
+# End Source File
+# Begin Source File
+
+SOURCE=.\musicmgr.h
+# End Source File
 # End Group
 # End Target
 # End Project

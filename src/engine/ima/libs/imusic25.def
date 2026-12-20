@@ -1,0 +1,36 @@
+; IMUSIC25.DLL of the Interactive Music Architecture 2.5: all its exports,
+; in the order of its name table. LIB /DEF gives each import the hint of
+; the real DLL (its position in this list), as the retail ima.dll has it.
+; The names start with an underscore, thus the symbols have two:
+; ima.dll calls _LoadStyleFile (imusic.h).
+LIBRARY IMUSIC25.DLL
+EXPORTS
+	DllCanUnloadNow
+	DllGetClassObject
+	DllRegisterServer
+	DllUnregisterServer
+	_AllocAAEngine2@8
+	_AllocAAEngine@4
+	_AllocAALoader@4
+	_AllocAALoaderLite@4
+	_AllocAAMIDIIn@4
+	_GetFinalMIDISink@4
+	_LoadBandFile@12
+	_LoadMotifFile@12
+	_LoadPatternFile@12
+	_LoadPersonalityByName@12
+	_LoadPersonalityFile@12
+	_LoadPersonalityFromMemory@12
+	_LoadSectionFile@12
+	_LoadSongFile@12
+	_LoadStyleByName@12
+	_LoadStyleFile@12
+	_LoadStyleFromMemory@12
+	_LoadTemplateFile@12
+	_MusicEngineSimpleInit95@12
+	_MusicEngineSimpleInit@12
+	_MusicEngineSimpleInitNT@12
+	_Panic@4
+	_SaveSectionAsMIDIFile@8
+	_SaveSectionFile@8
+	_SetAADebug@4

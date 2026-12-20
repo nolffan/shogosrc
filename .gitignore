@@ -16,3 +16,6 @@ __pycache__/
 /src/Shogo/Launcher/res/
 /src/engine/*/Release/
 /src/lithshared/*/Release/
+/src/engine/ima/libs/*.lib
+/src/engine/ima/libs/*.exp
+/src/engine/ima/libs/*.cmd

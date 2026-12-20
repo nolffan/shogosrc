@@ -1,0 +1,8 @@
+; MSYNTH25.DLL of the Interactive Music Architecture 2.5: all its exports,
+; in the order of its name table (thus the hints of the real DLL).
+; The symbol is __imp__SynthesizerSimpleInit, without the size of the
+; arguments: imusic.h calls the function through it.
+LIBRARY MSYNTH25.DLL
+EXPORTS
+	AllocSynthesizerEngine
+	SynthesizerSimpleInit

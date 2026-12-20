@@ -184,6 +184,63 @@ packet thus gives random values to the caller, not zero.
 
 Fixed in the modern build: not yet (package 9).
 
+### CD audio: each MCI notification counts as the end of the track
+
+`cdaudio.dll` 0x100018f0 (`cdaudio_OnMCINotify`, `src/engine/cdaudio/cdaudio.cpp`).
+The function treats every `MM_MCINOTIFY` as "the track is done", also
+`MCI_NOTIFY_SUPERSEDED` and `MCI_NOTIFY_ABORTED`. A stop or a new play
+command can thus start the next track.
+
+Fixed in the modern build: not yet (package 9).
+
+### Music: GetSongFromList always returns NULL
+
+`cdaudio.dll` and `ima.dll` (`GetSongFromList`, `src/engine/cdaudio/cdaudio.cpp`,
+`src/engine/ima/ima.cpp`). The function never returns the song that it
+finds.
+
+Fixed in the modern build: not yet (package 9).
+
+### Music: RemoveList keeps the address of the deleted list
+
+`cdaudio.dll` and `ima.dll` (`RemoveList`). When the current play list
+is removed, `m_pCurPlayList` keeps its address. A later use reads freed
+memory.
+
+Fixed in the modern build: not yet (package 9).
+
+### IMA music: no null check after new CNotifySink
+
+`ima.dll` 0x10001ef0 (`CIMAMgr::Init`, `src/engine/ima/imamgr.cpp`). The
+function calls `QueryInterface` on the result of `new CNotifySink`
+without a check for NULL.
+
+Fixed in the modern build: not yet (package 9).
+
+### IMA music: a ninth personality overwrites the song-end callback
+
+`ima.dll` (`CIMAMgr::InitInstruments`, `src/engine/ima/imamgr.cpp`). The
+personality array has eight entries. A ninth writes over
+`m_pfnSongEnd`.
+
+Fixed in the modern build: not yet (package 9).
+
+### IMA music: GetMotif returns a wrong motif when it finds none
+
+`ima.dll` 0x10002780 (`CIMAMgr::GetMotif`, `src/engine/ima/imamgr.cpp`).
+When `FindMotif` fails, the function returns the last motif in the
+list, or, when the list is empty, the value in the `szName` argument
+slot.
+
+Fixed in the modern build: not yet (package 9).
+
+### IMA music: a motif never loops
+
+`ima.dll` 0x100028d0 (`CIMAMgr::PlayMotif`, `src/engine/ima/imamgr.cpp`).
+The function does not use `bLoop`, and nothing sets `m_bLoop`.
+
+Fixed in the modern build: not yet (package 9).
+
 ## Known from the 2.2 release notes
 
 Monolith's notes (`READTHIS.txt` in the patch) name known problems of

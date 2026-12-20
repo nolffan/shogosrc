@@ -265,6 +265,12 @@ $(eval $(call tool,out/build/launcher/mss32.lib,$(LAUNCHER_DIR)/libs/mss32.def |
     '/out:$(call ws,$(LAUNCHER_LIB))\mss32.lib' >/dev/null))
 $(eval $(call tool,out/build/launcher/mss32dec.lib,$(LAUNCHER_DIR)/libs/mss32.def,\
     python3 ext/tools/mkimplib.py --keep-decoration out/build/launcher/mss32dec.lib mss32.dll $(MSS32_DECORATED) >/dev/null))
+# ima.dll's import libraries (IMA's imusic25.dll and msynth25.dll): LIB
+# /DEF gives the hints that retail has. They are not in git.
+IMA_DIR := src/engine/ima
+$(foreach l,imusic25 msynth25,$(eval $(call tool,$(IMA_DIR)/libs/$(l).lib,$(IMA_DIR)/libs/$(l).def | wine-drives,\
+    cd $(IMA_DIR) && $(ENV_ima) $(WINE) $(LIBEXE) /nologo /machine:i386 '/def:libs\$(l).def' '/out:libs\$(l).lib' >/dev/null)))
+$(IMA_DIR)/Release/ima.dll: $(IMA_DIR)/libs/imusic25.lib $(IMA_DIR)/libs/msynth25.lib
 $(eval $(call tool,out/build/launcher/res.ready,$(SHOGO_EXE_RETAIL),\
     python3 ext/tools/rsrc2rc.py $(SHOGO_EXE_RETAIL) out/build/launcher/rc/Shogo.rc >/dev/null && \
     mkdir -p $(LAUNCHER_DIR)/res && cp out/build/launcher/rc/res/* $(LAUNCHER_DIR)/res/ && touch out/build/launcher/res.ready))
