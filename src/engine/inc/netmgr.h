@@ -180,8 +180,9 @@
 
 		// Client 0x43c0a0: TRUE if the connection is not local and the
 		// ack time is more than the AckTimeout console variable
-		// (Client 0x482740) (name ours).
-		DBOOL			IsAckTimedOut();
+		// (Client 0x482740) (name ours). It returns a full int: the
+		// callers test eax (Client 0x401794, 0x445757).
+		BOOL			IsAckTimedOut();
 
 	public:
 
@@ -290,7 +291,7 @@
 
 		virtual			~CBaseDriver() {}											// 0x00 Client 0x41dbc0
 
-		virtual DBOOL	Init()=0;													// 0x04 FALSE: AddDriver deletes the driver (Client 0x43ccd7)
+		virtual BOOL	Init()=0;													// 0x04 FALSE: AddDriver deletes the driver (Client 0x43ccd7)
 		virtual void	Term()=0;													// 0x08
 		virtual void	Update()=0;													// 0x0c CNetMgr::Update (Client 0x43c85d)
 		virtual void	ConnectLocal(CBaseDriver *pDriver) {}						// 0x10 base Client 0x41db60
@@ -308,7 +309,7 @@
 		virtual BOOL	IsLobbyLaunched() {return FALSE;}							// 0x40
 		virtual BOOL	GetLobbyLaunchInfo(void **ppLobbyLaunchData) {return FALSE;}	// 0x44
 		virtual DRESULT	HostLobbyLaunchSession(void *pInfo) {return 1;}				// 0x48
-		virtual DBOOL	_v4c() {return FALSE;}										// 0x4c
+		virtual BOOL	_v4c() {return FALSE;}										// 0x4c
 		virtual DRESULT	GetTcpIpAddress(char *pAddress, DDWORD bufferSize, D_WORD &hostPort) {return 0;}	// 0x50 CNetMgr (Client 0x43c4b9)
 		virtual DRESULT	ConnectTCP(char *pAddress) {return 0;}						// 0x54
 		virtual DRESULT	SendTo(void *pData, DDWORD len, char *pAddr, DDWORD port) {return 1;}	// 0x58
@@ -320,12 +321,12 @@
 		// It returns a value: TRUE if DirectPlay sent it (Client 0x41f10c),
 		// 0 from CLocalDriver (Client 0x433ce0), the send result from
 		// TCPDriver (Client 0x462a80).
-		virtual DBOOL	SendPacket(void *pData, DDWORD dataLen, DDWORD extraSpace, CBaseConn *pConn)=0;
+		virtual BOOL	SendPacket(void *pData, DDWORD dataLen, DDWORD extraSpace, CBaseConn *pConn)=0;
 
 		// 0x64: copy the next received packet into pPacket; set
 		// m_DataLen and m_pSender (Client 0x433d8c). FALSE if there is
 		// none.
-		virtual DBOOL	GetPacket(CPacket *pPacket)=0;
+		virtual BOOL	GetPacket(CPacket *pPacket)=0;
 
 	public:
 
@@ -395,10 +396,15 @@
 		DBOOL			GetPacket(CPacket *pPacket);				// Client 0x43cfb0
 
 		// Called by the drivers.
-		DBOOL			NewConnectionNotify(CBaseConn *pConn);		// Client 0x43d550 ("NewConnectionNotify")
+		BOOL			NewConnectionNotify(CBaseConn *pConn);		// Client 0x43d550 ("NewConnectionNotify"); BOOL: Client 0x41f494 tests eax
 		void			DisconnectNotify(CBaseConn *pConn);			// Client 0x43d770 ("DisconnectNotify")
 
 		void			SendPacket(CPacket *pPacket, CBaseConn *pConn, DDWORD flags);	// Client 0x43d8a0 (name ours)
+		// Sends a packet with the MESSAGE_ flags (the flags go into the
+		// top 2 bits of the id byte). FALSE if pConn is NULL; TRUE without
+		// a send if the connection is in trouble (ConnTroubleCount2).
+		// c_net.cpp calls it (name ours).
+		DBOOL			SendPacketFlags(CPacket *pPacket, CBaseConn *pConn, DDWORD flags);	// Client 0x43cf10
 		void			TermQueue(CNetQueue *pQueue);				// Client 0x43e8d0 (name ours)
 		void			SetGuid(DGUID *pGuid);						// Client 0x43eba0 (name ours)
 

@@ -148,12 +148,57 @@
 		// the caller loads m_DataLen first (name ours).
 		int				BytesLeft()		{return m_DataLen - m_Pos;}
 
+		// Empties the packet for the next message (name ours). One load
+		// of the packet pointer for both stores (s_client.cpp, server
+		// 0x1001beea; the two stores written in the caller load the
+		// CPacketRef twice).
+		void			Reset()			{m_Pos = 1; m_DataLen = 1;}
+
+		// The room left for writes, less 7 bytes, not below 0 (name
+		// ours). Out of line: server 0x1000b14d (filetransfer.cpp's
+		// copy), Client 0x4434d0 (s_client.cpp's copy).
+		// The form matters. With the two statements below, server.dll
+		// (/O1) always calls the copy (16 calls, as retail), and
+		// Client.exe (/O2) expands it with `jns` (Client 0x447c25). With
+		// one statement and an `if`, /O1 expands it; with `?:`, /O2
+		// makes `sets`.
+		int				GetSpaceLeft()
+		{
+			int space = m_MaxDataLen - m_Pos;
+			space -= 7;
+			if (space < 0)
+				space = 0;
+			return space;
+		}
+
 		// The packet.cpp functions (names ours).
 		DBOOL			AddPacket(CPacket *pPacket);			// Client 0x43ff40
 		char*			ReadStringPtr();						// Client 0x43ff90, server 0x1001ae6b
 		void			ReadRaw(void *pData, D_WORD len);		// Client 0x43ffe0
 		void			WriteString(char *pStr);				// Client 0x440060
 		void			WriteRaw(void *pData, D_WORD len);		// Client 0x4400a0
+
+		// Reads a T from the end of the data and makes the data
+		// shorter (name ours). No error: 0 if there are not enough
+		// bytes. Server 0x1001e9dc ReadTypeFromEnd<DBYTE> (s_net.cpp's
+		// copy); Client.exe expands it (0x449111).
+		template<class T>
+		T				ReadTypeFromEnd(T dummy)
+		{
+			T val;
+
+			if ((DDWORD)(m_DataLen - m_Pos) >= sizeof(T))
+			{
+				val = *(T*)&m_Data.GetArray()[m_DataLen - sizeof(T)];
+				m_DataLen -= sizeof(T);
+			}
+			else
+			{
+				val = 0;
+			}
+
+			return val;
+		}
 
 		// The template type comes in with the dummy argument; the code
 		// does not read it. Client.exe expands these into most
@@ -187,7 +232,7 @@
 		}
 
 		// Client 0x401830 WriteType<DBYTE>, 0x4222a0 <D_WORD>,
-		// 0x422520 <DDWORD>; server 0x1000b50b <D_WORD>,
+		// 0x422c30 <DDWORD>; server 0x1000b50b <D_WORD>,
 		// 0x1000b59f <DDWORD>. The data array grows one byte at a time
 		// (CMoArray::Append, server 0x1000b633 Insert).
 		template<class T>

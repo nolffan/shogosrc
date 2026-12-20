@@ -106,11 +106,13 @@
 	extern ShellPacketHandler g_ShellHandlers[256];		// Client 0x48c6b0
 	void InitShellNetHandlers();							// Client 0x455c60
 
-	// s_net.cpp: the packet is the second argument (server 0x1001e972
-	// `mov ecx,[esp+8]`); the third is the sender (server 0x1001e8ee
-	// `mov eax,[esp+0cH]`). The types of the first and third are not
-	// proven here.
-	typedef DRESULT (*ServerPacketHandler)(void *pServerMgr, CPacket *pPacket, void *pClient);
+	// s_net.cpp: the server, the packet and the client that sent it
+	// (or NULL). ProcessIncomingPackets (server 0x1001e66e) calls it
+	// with these three; OnMessagePacket (server 0x1001e91a) gives the
+	// third to the server shell as the HCLIENT.
+	class CServerMgr;
+	struct Client;
+	typedef DRESULT (*ServerPacketHandler)(CServerMgr *pServerMgr, CPacket *pPacket, Client *pClient);
 	extern ServerPacketHandler g_ServerHandlers[256];		// Client 0x48c20c, server 0x1004e0a4
 	void InitServerNetHandlers();							// Client 0x448c70, server 0x1001e6cd
 

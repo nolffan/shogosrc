@@ -112,8 +112,18 @@
 		return (err); \
 	}
 
+	// RETURN_ERROR must stringize err itself: through RETURN_ERROR_PARAM,
+	// the preprocessor expands err first and the string becomes "60"
+	// (not "DE_INVALIDPARAMS"). The two strings then also stop the tail
+	// merge of the error blocks (CommonLT::GetModelAnimUserDims, server
+	// 0x1000ea23).
 	#define RETURN_ERROR(debugLevel, fnName, err) \
-		RETURN_ERROR_PARAM(debugLevel, fnName, err, " ")
+	{ \
+		dsi_OnReturnError(err); \
+		if (g_DebugLevel >= debugLevel) \
+			dsi_PrintToConsole(g_ReturnErrString, #fnName, #err, " "); \
+		return (err); \
+	}
 
 	// The same, for a function that does not return the code.
 	#define GENERATE_ERROR(debugLevel, fnName, err, errorString) \

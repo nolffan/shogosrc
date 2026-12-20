@@ -66,8 +66,9 @@
 
 		// Slot 3: the reference box of the compressed positions
 		// (ReadCompPosFL Client 0x43227e, WriteCompPos 0x432e1e). The
-		// codecs (Client 0x428f20, 0x428ef0) test it for NULL.
-		virtual void	GetPosRef(CPosRef **ppRef)=0;
+		// codecs (Client 0x428f20, 0x428ef0) test it for NULL. It
+		// returns DE_OK (server 0x10028912, Client 0x459f6d `xor eax,eax`).
+		virtual DRESULT	GetPosRef(CPosRef **ppRef)=0;
 	};
 
 
@@ -163,6 +164,10 @@
 		virtual DRESULT		WriteObject(HOBJECT hObj);
 		virtual DRESULT		ResetPos();
 		virtual DRESULT		GetStatus(DDWORD &flags);
+
+		// Not virtual: m_pPacket->ReadString(). CSBase::ReadFromMessageString
+		// calls it directly (Client 0x41780e, server 0x10004dd7).
+		char*				ReadString();		// Client 0x431ba0, server 0x100128c5
 
 	public:
 

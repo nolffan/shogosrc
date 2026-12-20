@@ -58,5 +58,9 @@
 	// Server 0x1000156b: a strcmp on ClassDef::m_ClassName.
 	ClassDef*	cb_FindClass(ClassBindModule *hModule, char *pClassName);
 
+	// Client 0x402b30, server 0x100015a2: the first class of the parent
+	// chain (pClass first) that has one of the flags, or NULL.
+	ClassDef*	cb_IsClassFlagSet(ClassBindModule *hModule, ClassDef *pClass, DDWORD flags);
+
 
 #endif  // __CLASSBIND_H__

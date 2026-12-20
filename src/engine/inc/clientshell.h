@@ -151,6 +151,19 @@
 		// Sends a console command to the server (name ours, from 3.x).
 		// Client 0x410570.
 		void			SendCommandToServer(char *pCommand);
+		// Binds / unbinds the world to the renderer (the 3.x names;
+		// CClientMgr::BindClientShellWorlds calls them, Client 0x40e58a).
+		// BindWorlds returns a 32-bit value (Client 0x410e9d `mov eax,1`).
+		BOOL			BindWorlds();						// Client 0x410e40
+		void			UnbindWorlds();						// Client 0x410eb0
+		// Removes the server objects (the 3.x name). Client 0x4105f0.
+		void			RemoveAllObjects();
+		// Tells the client shell DLL that the world closes (the 3.x
+		// name). Client 0x410d00.
+		void			NotifyWorldClosing();
+		// Takes the objects out of the worlds and deletes the worlds
+		// (the 3.x name). Client 0x410d30.
+		void			CloseWorlds();
 
 		virtual int		NewConnectionNotify(CBaseConn *id, int bIsLocal);
 		virtual void	DisconnectNotify(CBaseConn *id);	// one argument: `ret 4` at Client 0x455c10
@@ -163,6 +176,20 @@
 	// The current client shell. Init sets it, Term clears it (Client
 	// 0x40fdc2, 0x40ff14). Client 0x48a8a0.
 	extern CClientShell *g_pCurClientShell;
+
+
+	// clientshell.cpp. Client 0x410ce0 (the 3.x name).
+	void cs_UnloadWorld(CClientShell *pShell);
+
+	// The functions that the local server calls (clientshell.cpp; the
+	// 3.x clienthack_ functions, names ours where 3.x has none).
+	class Model;
+	void clienthack_PreLoadWorld(char *pWorldName);			// Client 0x410f00
+	void clienthack_UnloadWorld();							// Client 0x410f30
+	DDWORD cm_GetUnknown_0xd28();							// Client 0x410f50
+	void clienthack_InheritModel(Model *pModel);			// Client 0x410f60
+	void cm_LoadWorldHook(int percent);						// Client 0x411040
+	void cm_TouchClientModels();							// Client 0x411060
 
 
 #endif  // __CLIENTSHELL_H__

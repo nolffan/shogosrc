@@ -114,7 +114,7 @@
 
 		// Server 0x100269b7, Client 0x452ef0. The time is in seconds
 		// (ServerInterface::Update gives timeGetTime()/1000).
-		DBOOL				Update(long flags, float curTime);
+		BOOL				Update(long flags, float curTime);
 
 		BOOL				AddResources(char **pResources, DDWORD nResources);	// Server 0x100263be.
 		void				SetGameInfo(void *pData, DDWORD dataLen);			// Server 0x10026432.
@@ -149,7 +149,7 @@
 		void				UpdateObjects();					// Server 0x100265c2, Client 0x452a90.
 		void				UpdateSounds(float frameTime);		// Server 0x100268e2, Client 0x452e20.
 		void				RemoveSounds();						// Server 0x1002691c, Client 0x452e60.
-		void				DoEndWorld(DBOOL bKeepGeometryAround);	// Server 0x100278ae, Client 0x454160.
+		void				DoEndWorld(BOOL bKeepGeometryAround);	// Server 0x100278ae, Client 0x454160.
 		void				SendCommandChanges(struct Client *pClient, DBYTE *pCommands, int nCommands);	// Server 0x100279d6, Client 0x4542b0.
 		void				InternalGetClientName(struct Client *pClient, char *pName, int maxLen);	// Server 0x10027a28, Client 0x454310.
 		class CSoundData*	FindSoundData(struct UsedFile *pFile);	// Server 0x10027bfd, Client 0x4545c0.

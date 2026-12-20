@@ -151,6 +151,10 @@ SOURCE=..\shared\debugging.cpp
 # End Source File
 # Begin Source File
 
+SOURCE=..\shared\dhashtable.cpp
+# End Source File
+# Begin Source File
+
 SOURCE=..\shared\dplaydriver.cpp
 # End Source File
 # Begin Source File
@@ -159,7 +163,23 @@ SOURCE=..\shared\dsys_interface.cpp
 # End Source File
 # Begin Source File
 
-SOURCE=..\shared\filetransfer.cpp
+SOURCE=..\shared\dutil.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=..\shared\engine_vars.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=..\shared\ftclient.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=..\shared\ftserv.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=..\shared\fullintersectline.cpp
 # End Source File
 # Begin Source File
 
@@ -168,6 +188,14 @@ SOURCE=..\shared\game_serialize.cpp
 # Begin Source File
 
 SOURCE=..\shared\impl_common.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=..\shared\interlink.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=..\shared\intersect_line.cpp
 # End Source File
 # Begin Source File
 
@@ -180,6 +208,10 @@ SOURCE=..\shared\lmessage.cpp
 # Begin Source File
 
 SOURCE=..\shared\localdriver.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=..\shared\lttimer.cpp
 # End Source File
 # Begin Source File
 

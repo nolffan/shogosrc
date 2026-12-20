@@ -518,6 +518,41 @@ The end-of-list test uses only `*pppList`, not the next free entry.
 
 Fixed in the modern build: not yet (package 9).
 
+### Server: RemoveAllObjectsFromWorld can loop without end
+
+`server.dll` and `Client.exe` (`sm_RemoveAllObjectsFromWorld`, `src/engine/shared/servermgr.cpp`).
+The loop does not stop if the first object is CF_STATIC and `bRemoveStatic` is FALSE.
+
+Fixed in the modern build: not yet (package 9).
+
+### Server: AddClientObjects does not test for the end of the list
+
+`server.dll` and `Client.exe` (`sm_AddClientObjects`, `src/engine/shared/servermgr.cpp`).
+The loop does not test for the end of the list.
+
+Fixed in the modern build: not yet (package 9).
+
+### Server: BPrint uses the message as a format string
+
+`server.dll` and `Client.exe` (`si_BPrint`, `sm_BroadcastPrint` server 0x10027cb2, `src/engine/shared/servermgr.cpp`).
+The formatted text is given to `sm_BroadcastPrint` as a format string again. A '%' in a message reads arguments that are not there.
+
+Fixed in the modern build: not yet (package 9).
+
+### Sound: the wave parsers skip only the fmt chunk correctly
+
+`server.dll` and `Client.exe` (Client 0x45aa10, 0x45b310; server 0x10028c09; `src/engine/client/soundbuffer.cpp`, `src/engine/shared/sounddata.cpp`).
+Other chunks are not skipped correctly. SoftSnd.dll's parser has the same error.
+
+Fixed in the modern build: not yet (package 9).
+
+### Sound: CSoundMgr::Term can loop without end
+
+`server.dll` and `Client.exe` (Client 0x45dbd0, `src/engine/client/soundmgr.cpp`).
+In the buffer-list loop, a link with no data does not go to the next link. In practice the list has no such links.
+
+Fixed in the modern build: not yet (package 9).
+
 ## Known from the 2.2 release notes
 
 Monolith's notes (`READTHIS.txt` in the patch) name known problems of

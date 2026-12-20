@@ -244,20 +244,71 @@
 	// The animation tracker of a model (animtracker.cpp). 0x44 bytes:
 	// trk_Init (server 0x10001000) does memset(p, 0, 0x44); the save
 	// code copies 0x11 dwords (server 0x10020147).
+	struct LTAnimTracker;
+	struct AnimKeyFrame;		// model.cpp (0x2c bytes)
+	struct ModelAnim;			// model.cpp (0x74 bytes)
+
+	// The function of a string key (AnimKeyFrame +0x1c not empty) or of
+	// a callback key (AnimKeyFrame +0x24). The 3.x name.
+	typedef void (*StringKeyCallback)(LTAnimTracker *pTracker, AnimKeyFrame *pFrame);
+
+	// One position of a tracker (animtracker.cpp; name ours). 3.x has
+	// indices (FrameLocator); 1.0 has the pointers. 0x10 bytes: the
+	// copy of m_Cur to m_Prev is memcpy(.., 0x10) (server 0x10001109).
+	struct TrackerFrameRef
+	{
+		ModelAnim		*m_pAnim;		// +0x00 (trk_Init server 0x10001036)
+		AnimKeyFrame	*m_pFrame;		// +0x04 (trk_Init server 0x10001049)
+		DDWORD			m_Time;			// +0x08 in ms (trk_ScanToKeyFrame server 0x10001210)
+		DDWORD			m_iFrame;		// +0x0c the index of m_pFrame (server 0x1000129f)
+	};
+
+	// The tracker flags (the 3.x values; trk_Update server 0x10001059,
+	// trk_ScanToKeyFrame 0x10001215, trk_ProcessKey 0x100012c6).
+	#define AT_PLAYING			(1<<0)
+	#define AT_LOOPING			(1<<1)
+	#define AT_DOCALLBACKS		(1<<2)
+
+	#define NOT_INTERPOLATING	0xFFFF
+
+	// The names from m_Link to m_Percent are the 3.x names
+	// (ltanimtracker.h). The m_Unknown_ names are older names that
+	// other files use: they stay as aliases.
 	struct LTAnimTracker
 	{
-		DBYTE		m_Unknown_0x0[0x14];// +0x00 not known
+		union {
+		DBYTE		m_Unknown_0x0[0x14];// +0x00
+		struct {
+		void		*m_Link[3];			// +0x00 not used by animtracker.cpp (3.x: LTLink)
+		StringKeyCallback m_StringKeyCallback;	// +0x0c (trk_ProcessKey server 0x100012ea)
+		void		*m_pUser1;			// +0x10 not used by animtracker.cpp
+		};
+		};
 		Model		*m_pModel;			// +0x14 (trk_Init 0x10001018)
-		DBYTE		m_Unknown_0x18[4];	// +0x18 not known
-		DBYTE		m_Flags;			// +0x1c (trk_Init 0x10001039: or 1, or 2) name ours
-		DBYTE		m_Unknown_0x1d;		// +0x1d not known
+		DDWORD		m_CurKey;			// +0x18 (trk_ScanToKeyFrame server 0x1000122d)
+		// A D_WORD in the retail code (shellnet.cpp, serverde_impl.cpp
+		// write it as a word), but the byte name stays (the AT_ bits are
+		// in the low byte).
+		DBYTE		m_Flags;			// +0x1c (trk_Init 0x10001039: or 1, or 2)
+		DBYTE		m_Unknown_0x1d;		// +0x1d
+		union {
 		D_WORD		m_Unknown_0x1e;		// +0x1e = 0xFFFF (trk_Init 0x1000103d)
-		void		*m_pCurAnim;		// +0x20 (trk_Init 0x10001034: model anim, 0x74 each)
-		DDWORD		m_Unknown_0x24;		// +0x24 (trk_Init 0x10001049)
-		DBYTE		m_Unknown_0x28[8];	// +0x28 not known
-		void		*m_Unknown_0x30;	// +0x30 = m_pCurAnim (trk_Init 0x10001031)
-		DDWORD		m_Unknown_0x34;		// +0x34 (trk_Init 0x10001046)
-		DBYTE		m_Unknown_0x38[0xc];// +0x38 not known
+		D_WORD		m_InterpolationMS;	// +0x1e NOT_INTERPOLATING, or the time of the transition (server 0x10001195)
+		};
+		union {
+		struct {
+		void		*m_pCurAnim;		// +0x20 (old name: it is m_Prev.m_pAnim)
+		DDWORD		m_Unknown_0x24;		// +0x24 (old name: m_Prev.m_pFrame)
+		DBYTE		m_Unknown_0x28[8];	// +0x28
+		void		*m_Unknown_0x30;	// +0x30 (old name: m_Cur.m_pAnim)
+		DDWORD		m_Unknown_0x34;		// +0x34 (old name: m_Cur.m_pFrame)
+		};
+		struct {
+		TrackerFrameRef	m_Prev;			// +0x20 (trk_SetCurAnim server 0x100010ff)
+		TrackerFrameRef	m_Cur;			// +0x30 (trk_SetCurAnim server 0x100010fc)
+		};
+		};
+		float		m_Percent;			// +0x40 (trk_SetCurAnim server 0x10001113)
 	};
 	typedef char __check_LTAnimTracker[(sizeof(LTAnimTracker) == 0x44) ? 1 : -1];
 

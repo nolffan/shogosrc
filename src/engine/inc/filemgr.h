@@ -30,6 +30,7 @@
 	#include "bdefs.h"
 	#include "rezmgr.h"
 	#include "object_bank.h"
+	#include "dhashtable.h"
 
 
 	class HHashTable;
@@ -37,6 +38,8 @@
 	class CServerMgr;
 	class CClientMgr;
 	struct FTClient;
+	struct FileIdentifier;
+	struct ClientFileIdent;		// client/soundmgr.h (0x20 bytes)
 
 
 	// ---------------------------------------------------------------- //
@@ -93,6 +96,13 @@
 	class BaseFileStream : public DStream
 	{
 	public:
+						BaseFileStream();				// server 0x100058f5, Client 0x4181c0
+		virtual			~BaseFileStream();				// server 0x10005951 (Client: in 0x4188c0)
+
+		DRESULT			ErrorStatus();					// server 0x10005918, Client 0x4181f0
+		DRESULT			GetLen(unsigned long *len);		// server 0x10005921, Client 0x418200
+		DRESULT			Write(void *pData, unsigned long dataLen);	// server 0x1000592f, Client 0x418210
+
 		DDWORD			m_FileLen;		// +0x04 (server 0x100054b6 df_Open, 0x10005921 GetLen)
 		DDWORD			m_SeekOffset;	// +0x08 the start of the data in the file (server 0x100059d2 SeekTo, 0x100059bd GetPos)
 		FILE			*m_pFile;		// +0x0c DosFileStream (server 0x100054b0 df_Open)
@@ -105,10 +115,20 @@
 
 	class DosFileStream : public BaseFileStream
 	{
+	public:
+		void			Release();							// server 0x10005171, Client 0x417c50
+		DRESULT			GetPos(unsigned long *pos);			// server 0x100059b2, Client 0x418240
+		DRESULT			SeekTo(unsigned long offset);		// server 0x100059cd, Client 0x418260
+		DRESULT			Read(void *pData, unsigned long size);	// server 0x100059f3, Client 0x418290
 	};
 
 	class RezFileStream : public BaseFileStream
 	{
+	public:
+		void			Release();							// server 0x10005189, Client 0x417c70
+		DRESULT			GetPos(unsigned long *pos);			// a shared copy (server 0x10029284), Client 0x418330
+		DRESULT			SeekTo(unsigned long offset);		// server 0x10005a89, Client 0x418340
+		DRESULT			Read(void *pData, unsigned long size);	// server 0x10005ab0, Client 0x418370
 	};
 
 
@@ -153,6 +173,9 @@
 	// sfm_Init, server 0x1002023c).
 	struct UsedFile
 	{
+		// Inline in sfm_AddUsedFile (Client 0x44b3fc, server 0x10020571).
+		char*			GetFilename() {return (char*)hs_GetElementKey(m_hElement, DNULL);}
+
 		HHashElement	*m_hElement;	// +0x00 the hash table element of the file name (server 0x10020551 sfm_AddUsedFile)
 		DDWORD			m_FileSize;		// +0x04 (server 0x10020536 sfm_AddUsedFile)
 		DDWORD			m_FileID;		// +0x08 (server 0x1002053d sfm_AddUsedFile)
@@ -205,6 +228,9 @@
 	int sfm_AddUsedFile(ServerFileMgr *pMgr, char *pFilename, short flags, UsedFile **ppFile);
 	// Server 0x100205a0.
 	void sfm_ClearUsedFiles(ServerFileMgr *pMgr);
+	// The file name of a used file ("" for NULL). Client 0x44b490,
+	// server 0x100205eb.
+	char* sfm_GetUsedFilename(ServerFileMgr *pMgr, UsedFile *pFile);
 
 
 	// ---------------------------------------------------------------- //
@@ -257,12 +283,16 @@
 	{
 		DLink			m_FileTrees;		// +0x000 FileTreeLink (Client 0x403f87 cfm_Init, 0x4043da cfm_AddResourceTrees)
 		// +0x00c StringHolder (StdLith; Client 0x403ef7 constructor
-		// 0x464fd0, 0x403f31 SetAllocSize(0x1000), 0x4041b5 AddString).
-		DBYTE			m_FilenameHolder[0x10];	// +0x00c
-		StructBank		m_FileDataBank;		// +0x01c 0x20-byte records (Client 0x403f4b sb_Init2)
-		DDWORD			m_Unknown_0x38;		// +0x038 not known
-		StructBank		m_FileIDBank;		// +0x03c FileIdentifier (Client 0x403f68 sb_Init2)
-		DDWORD			m_Unknown_0x58;		// +0x058 not known
+		// 0x464fd0, 0x403f31 SetAllocSize(0x1000), 0x4041b5 AddString,
+		// 0x404038 destructor in cfm_Term).
+		CStringHolder	m_FilenameHolder;	// +0x00c
+		// The two banks are ObjectBanks (a StructBank and the empty
+		// NullCS): `new ClientFileMgr` calls sb_Init(.., size, 32) for
+		// each (Client 0x403f07, 0x403f14), Init is sb_Term2 and
+		// sb_Init2 (0x403f3c, 0x403f4b), `delete` calls sb_Term2(.., 1)
+		// (0x404022, 0x40402d).
+		ObjectBank<ClientFileIdent>	m_FileDataBank;	// +0x01c 0x20-byte records (soundmgr.h has ClientFileIdent)
+		ObjectBank<FileIdentifier>	m_FileIDBank;	// +0x03c
 		HLTFileTree		m_hCacheTree;		// +0x05c "c:\de_cache" (Client 0x404098 cfm_OnConnect)
 		DLink			m_ServerFiles[CFM_NUM_SERVERFILE_BUCKETS];	// +0x060 (Client 0x403f70 cfm_Init, 0x4042a4)
 		DLink			m_ClientFiles[CFM_NUM_CLIENTFILE_BUCKETS];	// +0x510 (Client 0x403f92 cfm_Init)
@@ -294,6 +324,15 @@
 	char* cfm_GetFilename(ClientFileMgr *pMgr, FileRef *pFileRef);
 	// Client 0x404470.
 	FileEntry* cfm_GetFileList(ClientFileMgr *pMgr, char *pDirName);
+	// Finds or makes the ClientFileIdent of a file (typeCode is
+	// compared as a byte). Client 0x4044e0.
+	void* cfm_GetFileIdentifier(ClientFileMgr *pMgr, FileRef *pFileRef, int typeCode);
+	// Client 0x4046d0.
+	DStream* cfm_OpenFileIdent(ClientFileMgr *pMgr, ClientFileIdent *pIdent);
+	// Client 0x404700.
+	DStream* cfm_OpenFile(ClientFileMgr *pMgr, FileRef *pFileRef);
+	// DE_OK, DE_ERROR or DE_NOTFOUND. Client 0x404790.
+	DRESULT cfm_CopyFile(ClientFileMgr *pMgr, char *pSrc, char *pDest);
 
 #endif  // LT_CLIENT_BUILD
 

@@ -38,6 +38,7 @@
 	class CClientShell;
 	class CMsgObjectIO;			// ltmessage.h
 	class CPacket;				// packet.h
+	class CBaseConn;			// netmgr.h
 	struct ClientShellDE_t;		// clientshell_de.h (ClientShellDE)
 	struct ClientFileMgr;		// filemgr.h
 	struct InputMgr;			// input.cpp
@@ -75,7 +76,9 @@
 		// The functions that clientde_impl.cpp calls (names ours, from
 		// the 3.x CClientMgr).
 		DRESULT			StartShell(StartGameRequest *pRequest);	// Client 0x40de50 (ClientDE::StartGame)
-		DBOOL			InitMusic(char *pMusicDLL);				// Client 0x40e400 (ClientDE::InitMusic)
+		// The return value is a DRESULT (Client 0x40e400 sets eax), but
+		// ClientDE::InitMusic tests only al (Client 0x407c30).
+		DRESULT			InitMusic(char *pMusicDLL);				// Client 0x40e400 (ClientDE::InitMusic)
 		void			ShowDrawSurface(DDWORD flags);			// Client 0x40eaf0 (ClientDE::FlipScreen)
 		DRESULT			PlaySound(PlaySoundInfo *pInfo, class FileRef *pFile, float startOffsetTime);	// Client 0x40eb40 (ClientDE::PlaySound)
 		// Makes the console again (name ours, from 3.x; the console
@@ -86,6 +89,33 @@
 		// shellnet.cpp calls it before it gives a message to the client
 		// shell DLL).
 		void			SetupPacketIO(CPacket *pPacket);		// Client 0x40f290
+
+		// clientmgr.cpp (P1; names from the 3.x CClientMgr where the
+		// 3.x function does the same, otherwise ours).
+						CClientMgr();							// inline in CreateClientMgr (Client 0x40ec5e)
+						~CClientMgr();							// Client 0x40efe0
+		DRESULT			Init(char **pResTrees, DDWORD nResTrees, char *pConfigFile);	// Client 0x40da60
+		void			TermClientShellDE();					// Client 0x40dd60
+		void			OnEnterWorld(CClientShell *pShell);		// Client 0x40de10
+		void			OnExitWorld(CClientShell *pShell);		// Client 0x40de30
+		void			EndShell();								// Client 0x40e3d0
+		void			AppTermMusic();							// Client 0x40e570
+		BOOL			BindClientShellWorlds();				// Client 0x40e580
+		void			UnbindClientShellWorlds();				// Client 0x40e5a0
+		void			BindSharedTextures();					// Client 0x40e5b0
+		void			UnbindSharedTextures();					// Client 0x40e600
+		void			TermConsole();							// Client 0x40e680
+		// Sets g_pClientMgr and g_pConClientMgr (name ours).
+		void			SetGlobals();							// Client 0x40e690
+		DRESULT			Update();								// Client 0x40e790
+		void			ProcessAllInput(BOOL bForceClear);		// Client 0x40ea20
+		void			UpdateAllSounds(float frameTime);		// Client 0x40ebe0
+
+		// c_unknown.cpp (P1; thiscall, names from the 3.x CClientMgr).
+		void			SendUpdate(class CNetMgr *pNetMgr, CBaseConn *pConn, int *pCommandsOn, int nCommandsOn);	// Client 0x401610 (c_net.cpp)
+		void			UpdateObjects();						// Client 0x401980
+		void			ForwardMessagesToScript();				// Client 0x401e70
+		void			ForwardCommandChanges(int *pChanges, int nChanges);	// Client 0x401f10
 		// Counts one frame and gives m_FrameTime to the frame rate
 		// tracker at +0xd34 (c_unknown.cpp; name ours). The demo
 		// manager calls it each frame (Client 0x41d25d).
@@ -173,9 +203,12 @@
 		void			*m_Unknown_0xd2c;		// +0xd2c dalloc memory (Client 0x40f0d6 DestroyClientMgr)
 		DDWORD			m_Unknown_0xd30;		// +0xd30 (Client 0x40ecd6 CreateClientMgr, 0x40f0fa)
 
-		// A render.cpp object, 0x10 bytes (constructor Client 0x4418f0:
-		// 0x40ecbb).
-		DBYTE			m_Render_0xd34[0x10];	// +0xd34
+		// A render.cpp object, 0xc bytes (constructor Client 0x4418f0:
+		// 0x40ecbb; it sets +0x0, +0x4, +0x8. Its update is 0x441910).
+		DBYTE			m_Render_0xd34[0xc];	// +0xd34
+		// The client time of the last frame. m_FrameTime = m_CurTime -
+		// m_LastTime (demomgr.cpp, Client 0x41d239). Name ours.
+		float			m_LastTime;				// +0xd40
 		// The time of the last frame, in seconds (the time of the
 		// client, not the game time).
 		float			m_FrameTime;			// +0xd44 (Client 0x408fe5 GetFrameTime, 0x421a1c dutil)
@@ -196,10 +229,25 @@
 		DBYTE			m_Unknown_0xf9e[2];		// +0xf9e
 		DDWORD			m_iCurInputSlot;		// +0xfa0 (Client 0x40dad1 Init, 0x409086)
 
-		DBYTE			m_Unknown_0xfa4[0xfe4 - 0xfa4];	// +0xfa4 not known
+		// The commands of the last update that SendUpdate sent, their
+		// count, the time since that update, and its update rate
+		// (c_net.cpp, Client 0x40172d .. 0x40180c; names ours).
+		union {
+		DBYTE			m_Unknown_0xfa4[0xfe4 - 0xfa4];	// +0xfa4
+		DBYTE			m_LastCommands[0xfe4 - 0xfa4];	// +0xfa4
+		};
+		union {
 		DDWORD			m_Unknown_0xfe4;		// +0xfe4 (Client 0x40f2ea)
+		int				m_nLastCommands;		// +0xfe4 (Client 0x401704)
+		};
+		union {
 		DDWORD			m_Unknown_0xfe8;		// +0xfe8 (Client 0x40ed4a CreateClientMgr)
+		float			m_fUpdateTimer;			// +0xfe8 (Client 0x401625)
+		};
+		union {
 		DBYTE			m_Unknown_0xfec;		// +0xfec 10 (Client 0x40da89 Init)
+		DBYTE			m_LastUpdateRate;		// +0xfec (Client 0x40169d)
+		};
 		DBYTE			m_Unknown_0xfed[3];		// +0xfed
 		DDWORD			m_Unknown_0xff0;		// +0xff0 (Client 0x40dabd Init, 0x407bc5)
 		DDWORD			m_Unknown_0xff4;		// +0xff4 (Client 0x40dab7 Init, 0x407bd7)

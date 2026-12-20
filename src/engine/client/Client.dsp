@@ -107,7 +107,11 @@ SOURCE=..\shared\bindmgr.cpp
 # End Source File
 # Begin Source File
 
-SOURCE=.\c_unknown.cpp
+SOURCE=.\c_net.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=.\c_util.cpp
 # End Source File
 # Begin Source File
 
@@ -199,6 +203,10 @@ SOURCE=.\demomgr.cpp
 # End Source File
 # Begin Source File
 
+SOURCE=..\shared\dhashtable.cpp
+# End Source File
+# Begin Source File
+
 SOURCE=..\shared\dplaydriver.cpp
 # End Source File
 # Begin Source File
@@ -211,7 +219,11 @@ SOURCE=.\dtxmgr.cpp
 # End Source File
 # Begin Source File
 
-SOURCE=.\dutil.cpp
+SOURCE=..\shared\dutil.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=..\shared\engine_vars.cpp
 # End Source File
 # Begin Source File
 
@@ -219,7 +231,15 @@ SOURCE=.\errorlog.cpp
 # End Source File
 # Begin Source File
 
-SOURCE=..\shared\filetransfer.cpp
+SOURCE=..\shared\ftclient.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=..\shared\ftserv.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=..\shared\fullintersectline.cpp
 # End Source File
 # Begin Source File
 
@@ -239,7 +259,19 @@ SOURCE=.\interface_helpers.cpp
 # End Source File
 # Begin Source File
 
+SOURCE=..\shared\interlink.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=..\shared\intersect_line.cpp
+# End Source File
+# Begin Source File
+
 SOURCE=..\shared\lasm.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=.\linesystem.cpp
 # End Source File
 # Begin Source File
 
@@ -252,6 +284,10 @@ SOURCE=.\load_pcx.cpp
 # Begin Source File
 
 SOURCE=..\shared\localdriver.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=..\shared\lttimer.cpp
 # End Source File
 # Begin Source File
 
