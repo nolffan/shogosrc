@@ -2,7 +2,8 @@ Microsoft Developer Studio Workspace File, Format Version 5.00
 # WARNING: DO NOT EDIT OR DELETE THIS WORKSPACE FILE!
 
 # The workspace of the Shogo source release's five projects, and of the
-# launcher (Launcher) and the engine (src/engine/), our reconstructions.
+# launcher (Launcher), Monolith's libraries it links (src/lithshared/) and
+# the engine (src/engine/), our reconstructions.
 # The release has no workspace
 # of its own; this one is ours (build/build.mk reads it
 # with ext/tools/dsp2mk.py). The projects do not depend on each other.
@@ -58,6 +59,54 @@ Package=<4>
 ###############################################################################
 
 Project: "CoolServ"=..\src\Shogo\ShogoServ\CoolServ.dsp - Package Owner=<4>
+
+Package=<5>
+{{{
+}}}
+
+Package=<4>
+{{{
+}}}
+
+###############################################################################
+
+Project: "RegMgr"=..\src\lithshared\RegMgr\RegMgr.dsp - Package Owner=<4>
+
+Package=<5>
+{{{
+}}}
+
+Package=<4>
+{{{
+}}}
+
+###############################################################################
+
+Project: "RegMgr32"=..\src\lithshared\RegMgr32\RegMgr32.dsp - Package Owner=<4>
+
+Package=<5>
+{{{
+}}}
+
+Package=<4>
+{{{
+}}}
+
+###############################################################################
+
+Project: "DibMgr"=..\src\lithshared\DibMgr\DibMgr.dsp - Package Owner=<4>
+
+Package=<5>
+{{{
+}}}
+
+Package=<4>
+{{{
+}}}
+
+###############################################################################
+
+Project: "MusicMgr"=..\src\lithshared\MusicMgr\MusicMgr.dsp - Package Owner=<4>
 
 Package=<5>
 {{{
@@ -137,6 +186,84 @@ Package=<5>
 
 Package=<4>
 {{{
+}}}
+
+###############################################################################
+
+Project: "StdLith"=..\src\engine\lib\StdLith\StdLith.dsp - Package Owner=<4>
+
+Package=<5>
+{{{
+}}}
+
+Package=<4>
+{{{
+}}}
+
+###############################################################################
+
+Project: "RezMgr"=..\src\engine\lib\RezMgr\RezMgr.dsp - Package Owner=<4>
+
+Package=<5>
+{{{
+}}}
+
+Package=<4>
+{{{
+}}}
+
+###############################################################################
+
+Project: "Lith"=..\src\engine\lib\Lith\Lith.dsp - Package Owner=<4>
+
+Package=<5>
+{{{
+}}}
+
+Package=<4>
+{{{
+}}}
+
+###############################################################################
+
+Project: "Client"=..\src\engine\client\Client.dsp - Package Owner=<4>
+
+Package=<5>
+{{{
+}}}
+
+Package=<4>
+{{{
+    Begin Project Dependency
+    Project_Dep_Name StdLith
+    End Project Dependency
+    Begin Project Dependency
+    Project_Dep_Name RezMgr
+    End Project Dependency
+    Begin Project Dependency
+    Project_Dep_Name Lith
+    End Project Dependency
+}}}
+
+###############################################################################
+
+Project: "server"=..\src\engine\server\server.dsp - Package Owner=<4>
+
+Package=<5>
+{{{
+}}}
+
+Package=<4>
+{{{
+    Begin Project Dependency
+    Project_Dep_Name StdLith
+    End Project Dependency
+    Begin Project Dependency
+    Project_Dep_Name RezMgr
+    End Project Dependency
+    Begin Project Dependency
+    Project_Dep_Name Lith
+    End Project Dependency
 }}}
 
 ###############################################################################

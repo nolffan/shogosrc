@@ -174,6 +174,16 @@ the buffer.
 
 Fixed in the modern build: not yet (package 9).
 
+### A packet read past the end gives a random value
+
+`Client.exe` 0x4221a0 and the other copies of `CPacket::ReadType`
+(`src/engine/inc/packet.h`; also in `server.dll`). When the packet does
+not have enough data left, the function does not set its result and
+returns the uninitialized local variable. A short or damaged network
+packet thus gives random values to the caller, not zero.
+
+Fixed in the modern build: not yet (package 9).
+
 ## Known from the 2.2 release notes
 
 Monolith's notes (`READTHIS.txt` in the patch) name known problems of

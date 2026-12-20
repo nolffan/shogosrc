@@ -79,7 +79,7 @@ TARGETS = [
     # ---- the engine ----------------------------------------------------
     dict(label="Client.exe", what="the engine", kind="image",
          shipped=REFERENCE + "/Client.exe", stem="Client",
-         built="src/built/Release/Client/Client.exe", optional=True,
+         built="src/engine/client/Release/Client.exe", optional=True,
          # provisional: libcmt.lib from malloc.obj (__nh_malloc, 0x465730)
          # to 0x476210. A second run of libcmt.lib (strupr.obj to
          # ehvecdtr.obj) is at 0x478d90..0x47a51a; the 11 KB between the two
@@ -90,7 +90,7 @@ TARGETS = [
          app=[(0x00401000, 0x00465730)]),
     dict(label="server.dll", what="the engine's server", kind="image",
          shipped=REFERENCE + "/server.dll", stem="server",
-         built="src/built/Release/server/server.dll", optional=True,
+         built="src/engine/server/Release/server.dll", optional=True,
          # provisional: libcmt.lib from sqrt.obj (__CIsqrt, 0x1002bf80) to
          # 0x1003d0c0, and again from strupr.obj (0x1003fc40); the stretch
          # between them as in Client.exe
@@ -150,6 +150,24 @@ TARGETS = [
          # linked from our source); import thunks, three late libcmt
          # members, MFC's .text$AFX_* from 0x418360; the app's EH funclets
          # (.text$x) 0x4242a0 .. 0x424b14, then MFC's and the dib library's
+         #
+         # Our link (build/one.sh Launcher) puts the app objects at the
+         # retail addresses. Monolith's libraries come to the link as default
+         # libraries (#pragma comment(lib) in their headers), thus the .rsp
+         # does not name them: `objs` names them here. But progress.py reads
+         # `objs` only when there is no .rsp, thus it does not score them
+         # yet: their range (0x4161f0 .. 0x418070) is not in `app` until it
+         # does. Our map places them from 0x4161f0 in the retail order
+         # (RegMgr, RegMgr32, DibMgr, MusicMgr); RegMgr32 is 0x20 bytes
+         # shorter than retail (a compiler that we do not hold), thus DibMgr
+         # and MusicMgr are 0x20 lower. The app's EH funclets (.text$x
+         # 0x4242a0 .. 0x424b14; ours 0x30 lower) have no names in our map,
+         # thus they are not in `app` either.
+         objs=["src/Shogo/Launcher/Release/*.obj",
+               "src/lithshared/RegMgr/Release/RegMgr.lib",
+               "src/lithshared/RegMgr32/Release/RegMgr32.lib",
+               "src/lithshared/DibMgr/Release/DibMgr.lib",
+               "src/lithshared/MusicMgr/Release/MusicMgr.lib"],
          app=[(0x00401000, 0x004088d0)]),
     dict(label="ShogoSrv.exe", what="the dedicated server", kind="image",
          shipped=REFERENCE + "/ShogoSrv.exe", stem="ShogoSrv",

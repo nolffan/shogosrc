@@ -16,7 +16,7 @@
 #
 # Targets: all (the default); a project by its workspace name
 # (RiotClientShell, Object, ClientRes, ServerRes, CoolServ, Launcher,
-# Launch, SoftSnd, cdaudio, ima, d3d); any single
+# Launch, SoftSnd, cdaudio, ima, d3d, Client, server); any single
 # output.
 #
 # The compilers see the tree's src/ as drive S: and ext/toolchains/ as T:,
@@ -126,9 +126,27 @@ ENV_CoolServ  := $(call vc_env,$(VC5),;$(call ws,$(ROOT)/src/Shogo/AppHeaders);$
 LAUNCHER_DIR  := $(ROOT)/src/Shogo/Launcher
 LAUNCHER_LIB  := $(ROOT)/out/build/launcher
 CL_Launcher   := $(VC5)/BIN/cl.exe
-ENV_Launcher  := $(call vc_env,$(VC5),,;$(call ws,$(LAUNCHER_LIB)))
+LITHSHARED    := RegMgr RegMgr32 DibMgr MusicMgr
+LITHSHARED_LIBS := $(foreach l,$(LITHSHARED),src/lithshared/$(l)/Release/$(l).lib)
+ENV_Launcher  := $(call vc_env,$(VC5),,;$(call ws,$(LAUNCHER_LIB))$(subst $(space),,$(foreach l,$(LITHSHARED),;$(call ws,$(ROOT)/src/lithshared/$(l)/Release))))
+# Monolith's libraries (src/lithshared/): VC5 SP3 and its MFC. The
+# launcher names them with #pragma comment(lib) in their headers, so they
+# come to its link as default libraries, after the C run time, as in
+# retail; LIB above finds them.
+$(foreach p,$(LITHSHARED),$(eval CL_$(p) := $(VC5)/BIN/cl.exe)$(eval ENV_$(p) := $(call vc_env,$(VC5))))
+# but RegMgr32 is older: VC 4.x, with its own headers and MFC (the three
+# 4.x builds we hold all give its six functions; 4.2, the last, is the
+# nearest in time; progress/COMPILERS.md). Its C runtime DLLs are
+# Microsoft's, beside cl.exe.
+VC42 := $(TC)/msvc-4.20-6166
+CL_RegMgr32  := $(VC42)/BIN/cl.exe
+ENV_RegMgr32 := WINEDLLOVERRIDES='mscoree,mshtml=;msvcrt40,msvcrt=n' WINEPREFIX=$(PFX) WINEPATH='$(call ws,$(VC42))\BIN' \
+    INCLUDE='$(call ws,$(VC42))\INCLUDE;$(call ws,$(VC42))\MFC\INCLUDE' \
+    LIB='$(call ws,$(VC42))\LIB;$(call ws,$(VC42))\MFC\LIB'
 SHOGO_EXE_RETAIL := $(ROOT)/out/reference/Shogo.exe
-XLIBS_Launcher := out/build/launcher/mss32dec.lib
+# Miles' decorated names (mss32dec.lib) are named before mss32.lib on the
+# link line (Launcher.dsp), so they resolve the imports: _AIL_startup@0,
+# as retail imports them.
 
 # The engine (src/engine/; our projects, docs/PLAN.md package 5), by the
 # compilers the survey proved (docs/surveys/engine-renderers.md):
@@ -141,6 +159,14 @@ CL_d3d  := $(ICL24)/BIN/icl.exe
 ENV_d3d := WINEPREFIX=$(PFX) ICLCFG='$(call ws,$(ROOT)/build/icl24.cfg)' WINEPATH='$(call ws,$(ICL24))\BIN;$(call ws,$(VC5))\BIN' \
     INCLUDE='$(call ws,$(DXSDK))\include;$(call ws,$(ICL24))\INCLUDE;$(call ws,$(VC5))\INCLUDE' \
     LIB='$(call ws,$(DXSDK))\lib;$(call ws,$(ICL24))\LIB;$(call ws,$(VC5))\LIB'
+
+# Client.exe and server.dll (src/engine/client, src/engine/server, with the
+# libraries StdLith, RezMgr and Lith in src/engine/lib): the hybrid compiler
+# and ENV_GAME, the defaults (docs/surveys/engine-client-server.md). Both
+# import Miles by its decorated names (_AIL_startup@0 and so on), as the
+# launcher does: its mss32dec.lib (below).
+XLIBS_Client := out/build/launcher/mss32dec.lib
+XLIBS_server := out/build/launcher/mss32dec.lib
 
 # The prefix: made the first time, then only checked; every tool run waits
 # for it (an order-only prerequisite, so it causes no rebuild).
@@ -221,7 +247,7 @@ endef
 DEPDIR := $(ROOT)/out/build
 $(shell mkdir -p $(DEPDIR))
 PROJECTS :=
-WANTED := RiotClientShell Object ClientRes ServerRes CoolServ Launcher Launch SoftSnd cdaudio ima d3d
+WANTED := RiotClientShell Object ClientRes ServerRes CoolServ RegMgr RegMgr32 DibMgr MusicMgr Launcher Launch SoftSnd cdaudio ima d3d Client server
 DSP_OK := $(shell python3 ext/tools/dsp2mk.py --drive s=src build/Shogo.dsw Release $(DEPDIR)/Shogo.mk $(WANTED) 2>$(DEPDIR)/dsp2mk.log && echo ok)
 ifneq ($(DSP_OK),ok)
 $(error ext/tools/dsp2mk.py failed: $(file <$(DEPDIR)/dsp2mk.log))
@@ -243,7 +269,7 @@ $(eval $(call tool,out/build/launcher/res.ready,$(SHOGO_EXE_RETAIL),\
     python3 ext/tools/rsrc2rc.py $(SHOGO_EXE_RETAIL) out/build/launcher/rc/Shogo.rc >/dev/null && \
     mkdir -p $(LAUNCHER_DIR)/res && cp out/build/launcher/rc/res/* $(LAUNCHER_DIR)/res/ && touch out/build/launcher/res.ready))
 src/Shogo/Launcher/Release/Shogo.res: out/build/launcher/res.ready
-src/Shogo/Launcher/Release/Shogo.exe: out/build/launcher/mss32.lib
+src/Shogo/Launcher/Release/Shogo.exe: out/build/launcher/mss32.lib out/build/launcher/mss32dec.lib $(LITHSHARED_LIBS)
 
 # ---------------------------------------------------------------------------
 # The rules all compiles and tools share

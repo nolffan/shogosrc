@@ -19,3 +19,7 @@ ima.dll	retail	*
 ima.dll	ours	*
 Launch.dll	retail	*
 Launch.dll	ours	*
+Client.exe	retail	*
+Client.exe	ours	*
+server.dll	retail	*
+server.dll	ours	*
