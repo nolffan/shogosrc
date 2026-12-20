@@ -123,8 +123,8 @@ Architecture (`IMUSIC25.DLL`, `IMRT*.DLL`, `MSynth25.dll`, `AM18.dll`).
 | 2 | `import`: the source release into `src/`, as it is, with its EULA, and `docs/LICENSE_NOTES.md`, as nolfsrc's | 1 | done (below) |
 | 3 | `build`: `build/env.sh`, `build/build.mk` and `build/compile.sh` for `msvc-5.00-7303` under Wine, `build/all.sh` assembling a game directory, `build/variant.sh` (debug, modern); the hybrid compiler (`msvc-6.00-8168-c1xx7307`) for the 2.2 objects | 2 | done (below) |
 | 4 | `game`: `CShell.dll`, `Object.lto`, `CRes.dll`, `SRes.dll` and `ShogoSrv.exe` from the release; the 2.2 objects' compiler (found: the hybrid); `GameSpyMgr.lib` placed | 3 | the four game DLLs done: all their sections are retail's; `ShogoSrv.exe` to do (below) |
-| 5 | `engine`: `Client.exe`, `server.dll`, `d3d.ren`, `soft.ren`, `SoftSnd.dll`, `cdaudio.dll`, `ima.dll`, `DE_Msg.dll`, `Launch.dll` from the retail disassembly, with the SDK headers, `ltsdk242`'s and the 1.0 binaries as witnesses, Blood II's engine beside it, and nolfsrc's engine for what stayed the same | 3 | |
-| 6 | `launcher`: `Shogo.exe` (MFC) from the retail disassembly | 3 | |
+| 5 | `engine`: `Client.exe`, `server.dll`, `d3d.ren`, `soft.ren`, `SoftSnd.dll`, `cdaudio.dll`, `ima.dll`, `DE_Msg.dll`, `Launch.dll` from the retail disassembly, with the SDK headers, `ltsdk242`'s and the 1.0 binaries as witnesses, Blood II's engine beside it, and nolfsrc's engine for what stayed the same | 3 | surveys running (below) |
+| 6 | `launcher`: `Shogo.exe` (MFC) from the retail disassembly | 3 | in progress: the project and `RezFind.cpp` done (below) |
 | 7 | `boot`: the built binaries in the game under Wine, to the menu, a level, saving and loading (`make test`, `build/playtest.sh`) | 4-6 | the game DLLs done, with the retail engine; again when 5 and 6 are built (below) |
 | 8 | `match`: byte-matching, module by module, held by `make progress` | 4-6 | |
 | 9 | `modern`: the modern build (`SHOGOSRC_MODERN`, `docs/MODERN.md`) | 7 | |
@@ -233,6 +233,56 @@ The four game DLLs are done. `ShogoSrv.exe` is not.
   places that data in another order. VC5 RTM's MFC (`msvc-5.00-7022`) and
   SP2's (`msvc-5.00-7153`) are further from retail (`progress/COMPILERS.md`,
   "Gaps"). Open until one of the two is found.
+
+### 5. engine
+
+Shogo's engine and Blood II's are the same generation, built nine days
+apart (Blood II 2.1: 24 February 1999; Shogo 2.2: 5 March 1999). The
+functions whose bodies are the same (addresses masked): `soft.ren` all;
+`SoftSnd.dll` about 85%; `server.dll` about 45%; `Client.exe` and
+`d3d.ren` less (other structures, other features).
+
+Agreed with blood2src and the scaffolding session:
+
+- shogosrc writes the engine now, in `src/engine/`, one directory per
+  binary.
+- The engine source does not depend on the game. A difference between
+  the games goes behind a define, or in a file that the game owns.
+- blood2src takes the engine later in one import commit that names the
+  shogosrc commit, and then adds Blood II's differences. A shared
+  repository is the user's decision.
+
+Compilers (Rich headers): `Client.exe` and `server.dll` have the game
+DLLs' mix (C objects of cl 8168, C++ objects with no `@comp.id`).
+`soft.ren`, `d3d.ren`, `SoftSnd.dll`, `cdaudio.dll`, `ima.dll` and
+`Launch.dll` have no `@comp.id` objects. The renderers have `.data1` and
+`CONST` sections (Intel C/C++ or MASM). Two surveys find the compilers
+and the source modules (`out/engine/survey-*/REPORT.md`) before the
+work is divided.
+
+### 6. launcher
+
+`Shogo.exe` has no source. `src/Shogo/Launcher/Launcher.dsp` is our
+project, in `build/Shogo.dsw`: VC5 SP3 and its MFC, the same as the
+dedicated server. The launcher's `RezFind.cpp` functions are the same
+bytes as the server's. This proves the compiler.
+
+- The sources are in the order of the retail image (the link order).
+  Each source gives its address range.
+- The art is read out of the retail `Shogo.exe` (`rsrc2rc.py`); it is
+  not in git. Miles' import libraries are made from `libs/mss32.def`.
+- `build/one.sh <object>` compiles one object under a lock. Several
+  sessions can use it at the same time. `ext/tools/fndiff.py` compares
+  a function of the object with retail.
+- The files are written in parallel by agents, one range each
+  (`cdcheck` + `dlgcustom`, `dlgdisplay`, `dlghelp` + `preview`,
+  `launcher`, `gamedlg`, `dlgconfig` + `dlgsound` + `Utils`), and a
+  survey of the library region (MFC, CRT, `CRegMgr` at 0x4161f0).
+- A static initialiser (`_$E`) is where the file defines its globals,
+  usually at the top: the groups at 0x4013b0 and 0x404a10 start
+  `dlgcustom.cpp` and `launcher.cpp`.
+- Until the last stand-in is gone, `progress/data-known.txt` accepts
+  all text differences of `Shogo.exe`.
 
 ### 7. boot
 
