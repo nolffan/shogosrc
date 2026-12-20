@@ -80,6 +80,19 @@ difference.
 
 Not fixed: it has no effect.
 
+### A long value in autoexec.cfg overflows a stack buffer in the launcher
+
+`Shogo.exe` 0x402f20 (`CDisplayModes::ReadDisplayConfig`,
+`src/Shogo/Launcher/dlgdisplay.cpp`). The launcher reads lines of up to
+511 characters from autoexec.cfg. It copies the values of RenderDll,
+Renderer and CardDesc into 128-byte buffers, and the values of
+ScreenWidth, ScreenHeight and ScreenDepth into 64-byte buffers, all
+with `strcpy`. A longer value writes past the end of the buffer, on the
+stack. When a value is empty, the code that removes the trailing
+characters starts one byte before the buffer.
+
+Fixed in the modern build: not yet (package 9).
+
 ## Known from the 2.2 release notes
 
 Monolith's notes (`READTHIS.txt` in the patch) name known problems of
