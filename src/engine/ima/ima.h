@@ -19,6 +19,12 @@
 #include <objbase.h>
 #include <stdio.h>
 #include <string.h>
+// Nothing here uses math.h. But with it, VC5 puts the inline CIMAMgr
+// constructor and destructor after ima_OnSongEnd (0x10001a50, 0x10001a90),
+// as in retail, with or without an old ima.pch. Without it, VC5 puts them
+// after ima_PlayMotif and ima_StopMotif. (mmsystem.h first has the same
+// effect; WIN32_LEAN_AND_MEAN moves them earlier.)
+#include <math.h>
 
 #include "dynarray.h"
 #include "musicmgr.h"

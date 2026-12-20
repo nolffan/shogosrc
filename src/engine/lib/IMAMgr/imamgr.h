@@ -158,13 +158,9 @@ class CIMAMgr
 {
 public:
 
-	// 0x10001a50 and 0x10001a90 (in ima.obj)
-	// NEAR (layout): the code of the constructor and the destructor is the
-	// same as retail. Retail puts them after ima_OnSongEnd. VC5 here puts
-	// the constructor after ima_PlayMotif and the destructor after
-	// ima_StopMotif. Thus ima_StopMotif..ima_OnSongEnd are at +0x40 or
-	// +0x90 from retail. The functions after 0x10001ae0 are at the retail
-	// addresses.
+	// 0x10001a50 and 0x10001a90 (in ima.obj). Where VC5 puts these two
+	// inline functions in ima.obj depends on the headers that ima.cpp
+	// includes (see the math.h note in ima.h).
 	CIMAMgr()
 	{
 		m_pCurSong = NULL;
