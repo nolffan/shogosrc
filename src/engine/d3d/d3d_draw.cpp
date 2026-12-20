@@ -951,6 +951,11 @@ static void d3d_DrawLightAddPoly(float *pAdd)
 // "add esp,-N". Ours gets it after the add, with "mov reg,N; add reg,esp".
 // This is the same in all of d3d.ren (about 15 functions). No source form
 // or icl option changes it.
+// Also tried: a D3DRECT local filled field by field, a RECT[1]
+// array, a local D3DRECT pointer; the flags /G3 /G4 /G6 /GB /Qxi /Ox /Os
+// and the mcpcom options -mGLOB_machine_model, -mGLOB_opt_for_size,
+// -mP2OPT_rel_opt, -mP2OPT_optimize_call_stack, -mP3OPT_pcg_opt_level
+// (icl passes -m options to mcpcom; none gives the lea form).
 // ----------------------------------------------------------------------- //
 
 void d3d_Clear(RECT *pRect, DWORD flags)

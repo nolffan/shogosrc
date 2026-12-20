@@ -218,6 +218,7 @@ void d3d_SetGamma()
 //
 //	PURPOSE:	Prints the driver and the caps of the device (the
 //				LISTDEVICECAPS command).
+// Also tried: YESNO as an inline function.
 // ----------------------------------------------------------------------- //
 
 #define YESNO(x)	((x) ? "Yes" : "No")
@@ -478,8 +479,8 @@ void d3d_DetectCard()
 	else if(bPermedia)
 	{
 		g_pStruct->ConsolePrint("PERMEDIA 2 DETECTED: disabling lightmapping and shadows");
-		g_bCanDoShadows = FALSE;
 		g_bLightmapCapable = FALSE;
+		g_bCanDoShadows = FALSE;
 	}
 }
 

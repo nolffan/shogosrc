@@ -607,6 +607,8 @@ extern BYTE		g_10045510;				// 0x10045510: the fog value at the eye
 //
 //	NEAR:		Same size. Retail keeps nearZ as a double (fstpl, fsubl,
 //				fmull) and has a dead fldl/fstp.
+// Also tried: -farZ * nearZ without parentheses, -(farZ * nearZ), w and h
+// as floats.
 // ----------------------------------------------------------------------- //
 
 static void d3d_SetupPerspectiveMatrix(DMatrix *pMatrix, float nearZ, float farZ)
@@ -663,6 +665,7 @@ void d3d_SetupSkyStuff()
 //
 //	NEAR:		352 against 356 bytes. Retail does "fld corner; fmul st(1)"
 //				in the dot product, we do "fld st(0); fmul corner".
+// Also tried: corner * normal, the Dot member both ways.
 // ----------------------------------------------------------------------- //
 
 int d3d_NodeFilter(VisNode *pNode)

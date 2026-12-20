@@ -327,6 +327,7 @@ __inline void d3d_ResetLMPaging(WorldBsp *pBsp)
 //				the leaf pointer in a local (kept: it puts the leaf load
 //				first, as retail), an inline helper for the loop body,
 //				the declaration order of dummy, volatile globals.
+// Also tried: info at function scope, before and after dummy.
 // ----------------------------------------------------------------------- //
 
 int d3d_CreateLightmapPages(void *pContextIn)

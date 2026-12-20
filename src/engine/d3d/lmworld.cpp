@@ -382,6 +382,7 @@ inline void d3d_SetTLVertUV(D3DTLVERTEX *pVert, float tu, float tv)
 //				Retail puts a d3d_FreeDeferredPolies call after each
 //				d3d_BindTexture block. Ours merges these calls into one
 //				block. Some registers are different (esi and ebx).
+// Also tried: the bind test as "if (d3d_BindTexture()) {...} else free".
 // ----------------------------------------------------------------------- //
 
 void d3d_DrawLMTexGroups()
