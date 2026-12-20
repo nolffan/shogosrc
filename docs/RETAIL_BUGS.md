@@ -62,6 +62,24 @@ The code must check the length before each `strcat`.
 
 Fixed in the modern build: not yet (package 9).
 
+### Cancel in the DETAIL dialog does not stop the game from starting
+
+`Shogo.exe` 0x406160 (`LaunchGame`, `src/Shogo/Launcher/gamedlg.cpp`).
+On the first run, the launcher shows the DETAIL dialog. It does not
+look at the result of `DoDetailDialog`. When the player clicks Cancel,
+the game starts all the same. NOLF's launcher returns FALSE here.
+
+Fixed in the modern build: not yet (package 9).
+
+### PlayMusic plays "SHOGO", whatever its argument is
+
+`Shogo.exe` 0x405df0 (`PlayMusic`, `src/Shogo/Launcher/gamedlg.cpp`).
+The function checks its argument, but then plays the resource
+"SHOGO". The only caller gives "SHOGO", so the player sees no
+difference.
+
+Not fixed: it has no effect.
+
 ## Known from the 2.2 release notes
 
 Monolith's notes (`READTHIS.txt` in the patch) name known problems of
