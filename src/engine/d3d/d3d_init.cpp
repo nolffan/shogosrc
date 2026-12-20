@@ -601,12 +601,17 @@ DWORD d3d_GetInfoFlags()
 
 // ----------------------------------------------------------------------- //
 //	ROUTINE:	d3d_Start3D   [0x10014660] (RenderStruct 0x78)
-//	NEAR: same size; retail puts the BeginScene success path first.
 // ----------------------------------------------------------------------- //
 
 int d3d_Start3D()
 {
-	if(!g_bIn3D && g_pD3DDevice && IDirect3DDevice3_BeginScene(g_pD3DDevice) == D3D_OK)
+	HRESULT hResult;
+
+	if(g_bIn3D || !g_pD3DDevice)
+		return(FALSE);
+
+	hResult = IDirect3DDevice3_BeginScene(g_pD3DDevice);
+	if(hResult == D3D_OK)
 	{
 		g_bIn3D = TRUE;
 		return(TRUE);
