@@ -134,13 +134,16 @@ TARGETS = [
     dict(label="Shogo.exe", what="the launcher", kind="image",
          shipped=REFERENCE + "/Shogo.exe", stem="Shogo",
          built="src/Shogo/Launcher/Release/Shogo.exe", optional=True,
-         # our project src/Shogo/Launcher/Launcher.dsp (VC5 SP3, its MFC);
-         # its sources are stand-ins until written (docs/PLAN.md, package 6)
-         # MFC 4.2, static. provisional: nafxcw.lib (VC6's, standing in for
-         # VC5's) from arccore.obj (0x4089b1) to 0x408e42, libcmt.lib from
-         # trnsctrl.obj (0x409040) to 0x41835e, nafxcw.lib again from
-         # 0x41862e to the end of .text
-         app=[(0x00401000, 0x004089b1)]),
+         # our project src/Shogo/Launcher/Launcher.dsp (VC5 SP3, its MFC).
+         # The layout (out/launcher/lib/objmap.txt): the app objects
+         # 0x401000 .. 0x4088d0 (Utils.cpp ends 0x4088c4); MFC's inline
+         # COMDATs from 0x4088d0; libcmt.lib 0x409040 ..; Monolith's
+         # libraries 0x4161f0 .. 0x418070 (CRegMgr, CRegMgr32, CDibMgr, CDib,
+         # CDibPal, a music manager: src/lithshared/, scored when they are
+         # linked from our source); import thunks, three late libcmt
+         # members, MFC's .text$AFX_* from 0x418360; the app's EH funclets
+         # (.text$x) 0x4242a0 .. 0x424b14, then MFC's and the dib library's
+         app=[(0x00401000, 0x004088d0)]),
     dict(label="ShogoSrv.exe", what="the dedicated server", kind="image",
          shipped=REFERENCE + "/ShogoSrv.exe", stem="ShogoSrv",
          built="src/Shogo/ShogoServ/Release/ShogoSrv.exe", optional=True,
