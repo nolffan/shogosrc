@@ -1814,7 +1814,7 @@ void RotateWorldModel(MoveState *pState, DRotation *pNewRot)
 	MatMul(&fullTransform, &temp, &backTrans);
 
 	// The new rotation and its dims.
-	pObj->m_Rotation = *pNewRot;
+	ROT_COPY(pObj->m_Rotation, *pNewRot);
 	obj_SetupWorldModelTransform((WorldModelInstance*)pObj);
 	SetupWorldModelDims(pObj, &((WorldModelInstance*)pObj)->m_Transform);
 	SetObjectBoundingBox(pObj, TRUE);
@@ -1845,7 +1845,7 @@ void RotateWorldModel(MoveState *pState, DRotation *pNewRot)
 		{
 			nNumObjectsStanding++;
 			startPosInfo[nNumObjectsStanding].m_pObj = pObjOn;
-			startPosInfo[nNumObjectsStanding].m_vRelPos = pObjOn->m_Pos;
+			VEC_COPY(startPosInfo[nNumObjectsStanding].m_vRelPos, pObjOn->m_Pos);
 		}
 		else
 		{
