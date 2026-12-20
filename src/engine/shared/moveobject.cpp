@@ -1526,18 +1526,27 @@ static void GrowDim(MoveState *pState, int nDim, float *pNewDim)
 	VEC_COPY(vPos, pObj->m_Pos);
 	fHigh = vPos[nDim];
 
-	if (fOldPos + fDiff > fHigh && fOldPos - fDiff >= fLow)
+	if (fOldPos + fDiff > fHigh)
 	{
-		// It did not move in the positive direction: go back.
-		VEC_COPY(vNewPos, pObj->m_Pos);
-		vNewPos[nDim] -= fDiff + fDiff;
-		MoveObject(&moveState, vNewPos, MO_DETACHSTANDING);
+		if (fOldPos - fDiff >= fLow)
+		{
+			// It did not move in the positive direction: go back.
+			VEC_COPY(vNewPos, pObj->m_Pos);
+			vNewPos[nDim] -= fDiff + fDiff;
+			MoveObject(&moveState, vNewPos, MO_DETACHSTANDING);
 
-		VEC_COPY(vPos, pObj->m_Pos);
-		VEC_COPY(vNewPos, pObj->m_Pos);
-		fLow = vPos[nDim];
-		fGrow = (fHigh - fLow) * 0.5f;
-		vNewPos[nDim] += fGrow;
+			VEC_COPY(vPos, pObj->m_Pos);
+			VEC_COPY(vNewPos, pObj->m_Pos);
+			fLow = vPos[nDim];
+			fGrow = (fHigh - fLow) * 0.5f;
+			vNewPos[nDim] += fGrow;
+		}
+		else
+		{
+			VEC_COPY(vNewPos, pObj->m_Pos);
+			fGrow = (fHigh - fLow) * 0.5f;
+			vNewPos[nDim] -= fGrow;
+		}
 	}
 	else
 	{
