@@ -42,7 +42,7 @@
 //   0x10019ae0   240  d3d_UnbindTexture (0x60)    same
 //   0x10019bd0    64  d3d_ReleaseTexture (0x64)   same
 //   0x10019c10   112  d3d_SetMasterTexture (0x68)
-//   0x10019c80   928  d3d_SelectTextureFormats    NEAR
+//   0x10019c80   928  d3d_SelectTextureFormats
 //   0x1001a020   160  dynamic initializer         NEAR
 
 
@@ -239,9 +239,13 @@ StructBank			g_RTextureBank;						// 0x100464f4
 DLink				g_LMTextureLists[NUM_LM_SIZES];		// 0x100464d0 (?)
 RTexture			*g_pLMTextures[NUM_LM_SIZES];		// 0x100464c4 (?)
 char				g_FlagString[140];					// 0x10046438
-DWORD				g_HDToSysTicks;						// 0x10046434 (?)
-DWORD				g_bTexturesInitted;					// 0x10046430 (?)
-DWORD				g_SysToVidTicks;					// 0x1004642c (?)
+// The next three are static (see d3d_SelectTextureFormats). Thus icl puts
+// them below g_TexObjUnknown in .bss, not between g_PaletteRemap and
+// g_FlagString as in retail. Also the g_TexObj variables are not at
+// their retail addresses (retail puts them above g_UploadCounts).
+static DWORD		g_HDToSysTicks;						// 0x10046434 (?)
+static DWORD		g_bTexturesInitted;					// 0x10046430 (?)
+static DWORD		g_SysToVidTicks;					// 0x1004642c (?)
 BYTE				g_PaletteRemap[256];				// 0x1004632c (?)
 DWORD				g_bRemapPalette;					// 0x10046328 (g_PaletteRemap maps the colors of the next texture)
 BYTE				g_SizeIndex[257];					// 0x10046224 (?)
@@ -1812,8 +1816,11 @@ int d3d_SetMasterTexture(void *pTexture)
 //				device and selects the formats to use.
 // ----------------------------------------------------------------------- //
 
-// NEAR: the stores before EnumTextureFormats (retail uses edx for the
-// zeros and the NULL argument).
+// The three counters (g_HDToSysTicks, g_bTexturesInitted and
+// g_SysToVidTicks) are static: with them static, icl puts their stores
+// after the arguments of EnumTextureFormats, as retail does. The stores
+// of g_pCurTexture, g_pMasterPalette and g_PaletteList come in the
+// reverse order of the statements.
 int d3d_SelectTextureFormats()
 {
 	DWORD i;
@@ -1822,9 +1829,9 @@ int d3d_SelectTextureFormats()
 	BYTE *pSizeIndex;
 
 	memset(g_TextureFormats, 0, sizeof(g_TextureFormats));
-	dl_InitList(&g_PaletteList);
-	g_pMasterPalette = NULL;
 	g_pCurTexture[0] = g_pCurTexture[1] = NULL;
+	g_pMasterPalette = NULL;
+	dl_InitList(&g_PaletteList);
 	dl_TieOff(&g_TextureFormatList);
 	dl_TieOff(&g_TextureList);
 
