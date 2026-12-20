@@ -1,0 +1,12 @@
+; soft.def -- the exports of soft.ren.
+;
+; The export directory of retail gives the DLL name "Soft.ren" and these
+; ordinals (alphabetical order, as the linker gives them for a .def file
+; without ordinals; retail can also have had no .def file).
+
+LIBRARY Soft.ren
+
+EXPORTS
+	FreeModeList		@1
+	GetSupportedModes	@2
+	RenderDLLSetup		@3

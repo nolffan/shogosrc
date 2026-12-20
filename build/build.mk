@@ -173,6 +173,14 @@ CL_d3d  := $(ICL24)/BIN/icl.exe
 ENV_d3d := WINEPREFIX=$(PFX) ICLCFG='$(call ws,$(ROOT)/build/icl24.cfg)' WINEPATH='$(call ws,$(ICL24))\BIN;$(call ws,$(VC5))\BIN' \
     INCLUDE='$(call ws,$(DXSDK))\include;$(call ws,$(ICL24))\INCLUDE;$(call ws,$(VC5))\INCLUDE' \
     LIB='$(call ws,$(DXSDK))\lib;$(call ws,$(ICL24))\LIB;$(call ws,$(VC5))\LIB'
+# soft.ren: Intel C/C++ 3.0 (build 98309), /O2. It has no headers of its
+# own: VC5 SP3's, with -Qvc5 from its configuration file (build/icl30.cfg).
+# Its libm.lib gives floor, ceil and modf (progress/COMPILERS.md).
+ICL30 := $(TC)/icl-3.0
+CL_soft  := $(ICL30)/BIN/icl.exe
+ENV_soft := WINEPREFIX=$(PFX) ICLCFG='$(call ws,$(ROOT)/build/icl30.cfg)' WINEPATH='$(call ws,$(ICL30))\BIN;$(call ws,$(VC5))\BIN' \
+    INCLUDE='$(call ws,$(DXSDK))\include;$(call ws,$(VC5))\INCLUDE' \
+    LIB='$(call ws,$(DXSDK))\lib;$(call ws,$(ICL30))\LIB;$(call ws,$(VC5))\LIB'
 
 # Client.exe and server.dll (src/engine/client, src/engine/server, with the
 # libraries StdLith, RezMgr and Lith in src/engine/lib): the hybrid compiler
@@ -261,7 +269,7 @@ endef
 DEPDIR := $(ROOT)/out/build
 $(shell mkdir -p $(DEPDIR))
 PROJECTS :=
-WANTED := RiotClientShell Object ClientRes ServerRes CoolServ RegMgr RegMgr32 DibMgr MusicMgr Launcher Launch StdLithVC5 LithVC5 DSndMgr SoftSnd RedMgr cdaudio IMAMgr ima d3d Client server
+WANTED := RiotClientShell Object ClientRes ServerRes CoolServ RegMgr RegMgr32 DibMgr MusicMgr Launcher Launch StdLithVC5 LithVC5 DSndMgr SoftSnd RedMgr cdaudio IMAMgr ima d3d soft Client server
 DSP_OK := $(shell python3 ext/tools/dsp2mk.py --drive s=src build/Shogo.dsw Release $(DEPDIR)/Shogo.mk $(WANTED) 2>$(DEPDIR)/dsp2mk.log && echo ok)
 ifneq ($(DSP_OK),ok)
 $(error ext/tools/dsp2mk.py failed: $(file <$(DEPDIR)/dsp2mk.log))

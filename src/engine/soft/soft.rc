@@ -1,0 +1,14 @@
+// soft.rc -- the resources of soft.ren.
+//
+// Retail has one string table block (block 1, language 0x0409) with one
+// string: ID 5, RDLL_DESCRIPTION_STRINGID of basedefs_de.h (the engine
+// reads the description of a render DLL with it).
+
+#include <windows.h>
+
+LANGUAGE LANG_ENGLISH, SUBLANG_ENGLISH_US
+
+STRINGTABLE DISCARDABLE
+BEGIN
+	5	"LithTech Software Renderer"
+END

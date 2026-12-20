@@ -172,6 +172,8 @@ The function formats its message with `vsprintf` into a 256-byte buffer
 on the stack, with no limit. A longer message writes past the end of
 the buffer.
 
+The software renderer has the same bug: `soft.ren` 0x10004be0 (`src/engine/soft/common_stuff.cpp`).
+
 Fixed in the modern build: not yet (package 9).
 
 ### A packet read past the end gives a random value
@@ -515,6 +517,8 @@ Fixed in the modern build: not yet (package 9).
 
 `d3d.ren` 0x10032fb0 (`wt_AddNodeObjects`, `src/engine/d3d/worldtree.cpp`).
 The end-of-list test uses only `*pppList`, not the next free entry.
+
+The software renderer has the same bug: `soft.ren` 0x10027b90 (`src/engine/soft/worldtree.cpp`).
 
 Fixed in the modern build: not yet (package 9).
 

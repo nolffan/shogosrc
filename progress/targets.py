@@ -105,9 +105,9 @@ TARGETS = [
          app=[(0x10001000, 0x100338c0)]),
     dict(label="soft.ren", what="the software renderer", kind="image",
          shipped=REFERENCE + "/soft.ren", stem="soft",
-         built="src/built/Release/soft/soft.ren", optional=True,
-         # an Intel C/C++ we do not hold (between 2.4 and 4.0); the same
-         # code as Blood II's SOFT.REN (out/engine/survey-ren/REPORT.md).
+         built="src/engine/soft/Release/soft.ren", optional=True,
+         # Intel C/C++ 3.0 /O2 (progress/COMPILERS.md); the same code as
+         # Blood II's SOFT.REN (out/engine/survey-ren/REPORT.md).
          # The app code ends at 0x100284b0; then the ddraw thunks,
          # struct_bank (VC5, 0x100284c0), Intel's libm (0x10028630),
          # libcmt (0x10028810)

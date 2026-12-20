@@ -11,6 +11,8 @@ Shogo.exe	ours	*
 # sources are stand-ins. Remove each pair when its last stand-in is gone.
 d3d.ren	retail	*
 d3d.ren	ours	*
+soft.ren	retail	*
+soft.ren	ours	*
 SoftSnd.dll	retail	*
 SoftSnd.dll	ours	*
 cdaudio.dll	retail	*
