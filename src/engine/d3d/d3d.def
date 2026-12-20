@@ -1,0 +1,13 @@
+; d3d.def -- the exports of d3d.ren.
+;
+; The export directory of retail gives the DLL name "d3drender.DLL" and
+; these ordinals (they are not in alphabetical order). Thus retail used a
+; .def file. Retail built the DLL as d3drender.dll; our project writes
+; d3d.ren, so the name has its extension here.
+
+LIBRARY d3drender.DLL
+
+EXPORTS
+	GetSupportedModes	@1
+	FreeModeList		@2
+	RenderDLLSetup		@3

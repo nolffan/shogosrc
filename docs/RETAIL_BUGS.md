@@ -165,6 +165,15 @@ argument of `nMaxArgLen` characters or more has no terminating zero.
 
 Fixed in the modern build: not yet (package 9).
 
+### A long debug message overflows a stack buffer in the Direct3D renderer
+
+`d3d.ren` 0x10010200 (`AddDebugMessage`, `src/engine/d3d/common_stuff.cpp`).
+The function formats its message with `vsprintf` into a 256-byte buffer
+on the stack, with no limit. A longer message writes past the end of
+the buffer.
+
+Fixed in the modern build: not yet (package 9).
+
 ## Known from the 2.2 release notes
 
 Monolith's notes (`READTHIS.txt` in the patch) name known problems of

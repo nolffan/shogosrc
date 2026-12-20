@@ -56,7 +56,7 @@ BSC32=bscmake.exe
 # ADD BSC32 /nologo
 LINK32=link.exe
 # ADD BASE LINK32 /nologo /subsystem:windows /machine:I386
-# ADD LINK32 ddraw.lib /nologo /subsystem:windows /dll /machine:I386 /out:"Release/d3d.ren"
+# ADD LINK32 ddraw.lib winmm.lib ..\lib\StdLith\Release\StdLith.lib /nologo /subsystem:windows /dll /machine:I386 /out:"Release/d3d.ren"
 
 !ELSEIF  "$(CFG)" == "d3d - Win32 Debug"
 
@@ -95,12 +95,168 @@ LINK32=link.exe
 # PROP Default_Filter "cpp;c;cxx;rc;def;r;odl;idl;hpj;bat"
 # Begin Source File
 
-SOURCE=.\d3d.cpp
+SOURCE=.\drawmodel_tri.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=.\drawpsys_tri.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=.\d3d_matrix.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=.\drawmodel.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=.\common_draw.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=.\common_init.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=.\common_stuff.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=.\conparse.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=.\counter.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=.\d3d_common.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=.\d3d_draw.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=.\d3d_skyobjects.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=.\d3d_init.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=.\d3d_optimizedsurface.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=.\d3d_surface.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=.\d3d_texture.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=.\drawgouraud.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=.\drawlight.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=.\drawlinesystem.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=.\drawmodelshadows.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=.\drawobjects.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=.\drawoverlays.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=.\drawparticles.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=.\drawpolygrid.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=.\drawsky.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=.\drawsprite.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=.\drawworldmodel.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=.\gdenum.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=.\intersect_line.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=.\lightmap.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=.\lmpaging.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=.\lmsurfaces.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=.\lmworld.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=.\modelanim.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=.\tagnodes.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=.\worldtree.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=.\d3d.def
 # End Source File
 # End Group
 # Begin Group "Header Files"
 
 # PROP Default_Filter "h;hpp;hxx;hm;inl"
+# Begin Source File
+
+SOURCE=.\common_stuff.h
+# End Source File
+# Begin Source File
+
+SOURCE=.\d3d_state.h
+# End Source File
+# Begin Source File
+
+SOURCE=.\renderstruct.h
+# End Source File
 # End Group
 # End Target
 # End Project
