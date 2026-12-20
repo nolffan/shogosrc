@@ -1,6 +1,8 @@
 # Shogo: Mobile Armor Division, built from source.
 #
-#   make          compile and link what has source (build/compile.sh)
+#   make          the game in out/shogo-legacy-release/: the retail game's
+#                 data, and every binary that has source compiled here
+#                 (build/all.sh)
 #   make retail   install the retail game from your disc image and the 2.2
 #                 patch (once), and check it
 #   make help     everything else
@@ -29,16 +31,23 @@ DOCKER_RUN = docker run --rm --init --name $(CONTAINER) \
 	$(if $(SHOGOSRC_SKIP_RETAIL_CHECK),-e SHOGOSRC_SKIP_RETAIL_CHECK=$(SHOGOSRC_SKIP_RETAIL_CHECK)) \
 	-v $(CURDIR):/repo -w /repo $(ISO_MOUNT) $(IMAGE)
 
-.PHONY: all compile image retail retail-list reference progress progress-update progress-ci \
+.PHONY: all game debug modern modern-debug compile image retail retail-list reference progress progress-update progress-ci \
 	check-tools shell clean distclean help
 
-all: compile
+all: game
 
 help:
-	@echo "make            compile and link the game DLLs, their resources and the"
-	@echo "                dedicated server from src/ (build/compile.sh; outputs where"
-	@echo "                the release's project files put them: src/Shogo/Shogo/, ...)"
+	@echo "make            the game in out/shogo-legacy-release/ (build/all.sh): the"
+	@echo "                retail game's data, our game DLLs (in ShogoL.rez) and"
+	@echo "                dedicated server; the engine and launcher are still the"
+	@echo "                retail ones (INTERIM: no source yet)"
+	@echo "make compile    only compile and link the game DLLs, their resources and"
+	@echo "                the dedicated server from src/ (build/compile.sh; outputs"
+	@echo "                where the project files put them: src/Shogo/Shogo/, ...)"
 	@echo "                TARGETS=\"<project or output>...\" builds only those"
+	@echo "make debug, make modern, make modern-debug"
+	@echo "                the same game from a build/variant.sh tree, in"
+	@echo "                out/shogo-<variant>/ (never scored)"
 	@echo "make retail     install the retail game, Shogo (Europe) with the 2.2 patch,"
 	@echo "                from your disc image and the patch in isos/ into"
 	@echo "                out/retail/shogo-eu-2.2/ (once), and check it against"
@@ -82,6 +91,12 @@ endif
 # The build (build/compile.sh, build/build.mk). TARGETS: build/build.mk's
 # targets (a project by its workspace name, or an output); all by default.
 TARGETS ?=
+game: check-tools retail
+	$(DOCKER_RUN) bash build/all.sh
+
+debug modern modern-debug: check-tools retail
+	$(DOCKER_RUN) bash -c 'SHOGOSRC_VARIANT=$@ bash build/all.sh'
+
 compile: check-tools image
 	$(DOCKER_RUN) bash build/compile.sh $(TARGETS)
 

@@ -23,7 +23,7 @@ patch (`docs/BUILDING.md`).
 git submodule update --init
 ln <your disc image> <the patch> isos/   # the redump .zip and shogo_2214_full.zip (isos/SHA256SUMS)
 make retail                               # install the retail game into out/retail/
-make                                      # compile the game DLLs and the dedicated server from src/
+make                                      # the game in out/shogo-legacy-release/ (our game DLLs; the engine is still retail)
 make progress                             # score our build against the retail binaries
 make help                                 # everything else
 ```

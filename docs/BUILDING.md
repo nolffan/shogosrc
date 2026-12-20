@@ -47,9 +47,43 @@ retail` does.
   installed game in `out/retail/`, and 0.6 GB for the Wine prefix
   (`out/wineprefix`, made by the first step that runs in the container).
 
-## `make`: the compile
+## `make`: the game
 
-`make` (`make compile`) compiles and links what has source: the five
+`make` (`build/all.sh`) makes the game directory
+`out/shogo-legacy-release/`:
+
+1. **Resources.** The data of the retail game: the `.rez` archives, the
+   music, the joystick configurations, `Custom/` and `Save/`. Each binary
+   inside the archives (the game DLLs of 1.0, 2.0 and 2.2) is overwritten
+   with zeros. The archive stays valid, but its binaries are gone.
+2. **Third-party runtime.** Smacker, Miles and the Interactive Music
+   Architecture runtime, from the retail game.
+3. **Compile.** `make compile` (below).
+4. **Assemble.** Our four game DLLs go into `ShogoL.rez`
+   (`ext/tools/rezpack.py`), and `ShogoSrv.exe` into the root. The
+   launcher gives the engine `ShogoL.rez` last, after `SHOGO.REZ`,
+   `SOUND.REZ`, the `Custom` directory and `ShogoP.rez` to `ShogoP9.rez`,
+   but only if the file is there (`Shogo.exe`, 0x406180). A file in a
+   later archive replaces the same file in an earlier one. The retail game
+   has no `ShogoL.rez`, so the engine loads our game DLLs.
+   **Interim:** the engine and the launcher have no source yet
+   (`docs/PLAN.md`, packages 5 and 6). Until they do, the retail ones are
+   copied, with the origin `INTERIM` in `MANIFEST.txt`.
+5. **Audit.** Each PE file in the directory, with its origin. The build
+   fails if a file has no known origin, or if a retail archive still holds
+   a binary.
+
+Start the game with `Shogo.exe`. Under Wine: `cd out/shogo-legacy-release
+&& wine Shogo.exe`.
+
+`make debug`, `make modern` and `make modern-debug` make the same game
+from a `build/variant.sh` tree, in `out/shogo-<variant>/`. That tree is a
+copy of `src/` compiled with `SHOGOSRC_DEBUG` (debug information) or
+`SHOGOSRC_MODERN` (the modern build). The scoreboard never reads it.
+
+## `make compile`
+
+`make compile` compiles and links what has source: the five
 projects of the source release, through the workspace `build/Shogo.dsw`.
 `build/compile.sh` runs `build/build.mk` in the container.
 `ext/tools/dsp2mk.py` reads each project's "Release" configuration and
@@ -73,6 +107,12 @@ the layout of the image then is not retail's (`progress/COMPILERS.md`,
 "The linker"). All the compiles use VC5 SP3's
 headers and libraries, with the DirectX 6.0 SDK first
 (`progress/COMPILERS.md`).
+
+The compile does not read `src/` itself. It runs in `out/release-tree/`:
+a copy of `src/` without the `SHOGOSRC_MODERN` and `SHOGOSRC_DEBUG`
+blocks (`ext/tools/releasesrc.py`). A block that the compiler skips still
+moves the lines below it, and that can change where the compiler puts
+some functions. The outputs are then copied back into `src/`.
 
 The objects go into the `Release/` directory of each project. Beside each
 output, there is a `.cmd` file (the command line) and, for each image, a

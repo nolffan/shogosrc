@@ -121,7 +121,7 @@ Architecture (`IMUSIC25.DLL`, `IMRT*.DLL`, `MSynth25.dll`, `AM18.dll`).
 |---|---|---|---|
 | 1 | `scaffold`: submodules (`ext/tools`, `ext/toolchains`), `make retail` from the disc and the 2.2 patch, the build image, `make reference`/`progress`, `targets.py`, `COMPILERS.md` | -- | done (below) |
 | 2 | `import`: the source release into `src/`, as it is, with its EULA, and `docs/LICENSE_NOTES.md`, as nolfsrc's | 1 | done (below) |
-| 3 | `build`: `build/env.sh`, `build/build.mk` and `build/compile.sh` for `msvc-5.00-7303` under Wine, `build/all.sh` assembling a game directory, `build/variant.sh` (debug, modern); the hybrid compiler (`msvc-6.00-8168-c1xx7307`) for the 2.2 objects | 2 | the compile done; `all.sh`, `variant.sh` to do (below) |
+| 3 | `build`: `build/env.sh`, `build/build.mk` and `build/compile.sh` for `msvc-5.00-7303` under Wine, `build/all.sh` assembling a game directory, `build/variant.sh` (debug, modern); the hybrid compiler (`msvc-6.00-8168-c1xx7307`) for the 2.2 objects | 2 | done (below) |
 | 4 | `game`: `CShell.dll`, `Object.lto`, `CRes.dll`, `SRes.dll` and `ShogoSrv.exe` from the release; the 2.2 objects' compiler (found: the hybrid); `GameSpyMgr.lib` placed | 3 | the four game DLLs done: all their sections are retail's; `ShogoSrv.exe` to do (below) |
 | 5 | `engine`: `Client.exe`, `server.dll`, `d3d.ren`, `soft.ren`, `SoftSnd.dll`, `cdaudio.dll`, `ima.dll`, `DE_Msg.dll`, `Launch.dll` from the retail disassembly, with the SDK headers, `ltsdk242`'s and the 1.0 binaries as witnesses, Blood II's engine beside it, and nolfsrc's engine for what stayed the same | 3 | |
 | 6 | `launcher`: `Shogo.exe` (MFC) from the retail disassembly | 3 | |
@@ -169,7 +169,7 @@ Done.
 
 ### 3. build
 
-The compile is done; `build/all.sh` and `build/variant.sh` are not.
+Done.
 
 - `build/Shogo.dsw` (ours: the release has no workspace) names the five
   projects. `build/build.mk` (avp2src's, reduced) builds their "Release"
@@ -187,12 +187,22 @@ The compile is done; `build/all.sh` and `build/variant.sh` are not.
   the size of the retail images. `CRes.dll` and `SRes.dll` are identical,
   resource by resource. `CShell.dll` has 1,221 identical functions (99.7 %
   of its code), `Object.lto` 2,512 (96.6 %), `ShogoSrv.exe` 165 (97.8 %).
-- To do: `build/all.sh`, which assembles a game directory from the retail
-  install and our binaries, and `build/variant.sh` (the debug and modern
-  builds). With them comes the release tree of avp2src
-  (`ext/tools/releasesrc.py`), so that the legacy build compiles `src/`
-  without its `SHOGOSRC_MODERN` blocks. These are needed only when the
-  first such block is written.
+- `build/all.sh` (`make`) makes `out/shogo-legacy-release/`: the retail
+  data with every retail binary in the archives zeroed, the third-party
+  runtime, our game DLLs in `ShogoL.rez`, our `ShogoSrv.exe`, and, for now,
+  the retail engine and launcher (`INTERIM` in `MANIFEST.txt`, until
+  packages 5 and 6). The launcher gives the engine `ShogoL.rez` last in
+  its rez stack, if the file is there (`Shogo.exe`, 0x406180), and the
+  retail game has none. A smoke test under Xvfb (the retail engine with
+  the launcher's rez stack): the engine loads `cshell.dll` and `cres.dll`
+  from the stack, which can only be ours, and keeps running. The renderer
+  does not start under Xvfb: a boot test is package 7's.
+- `build/variant.sh` (`make debug`, `make modern`, `make modern-debug`)
+  compiles a copy of `src/` in `out/build-<variant>/` with
+  `SHOGOSRC_DEBUG` or `SHOGOSRC_MODERN`; `build/all.sh` makes a game
+  directory of it (`SHOGOSRC_VARIANT`). `build/compile.sh` compiles in
+  `out/release-tree/`, `src/` without those blocks
+  (`ext/tools/releasesrc.py`), and copies the outputs back.
 
 ### 4. game
 
