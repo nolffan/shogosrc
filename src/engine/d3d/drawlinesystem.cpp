@@ -207,82 +207,39 @@ inline long RoundFloatToLong(float f)
 //				clipped vertex.
 // ----------------------------------------------------------------------- //
 
-inline void LerpClipVert(TLVertex *a, TLVertex *b, TLVertex *dst, float t)
+inline long d3d_RoundFloatToLong(float val)
 {
-	dst->tu = (b->tu - a->tu) * t + a->tu;
-	dst->tv = (b->tv - a->tv) * t + a->tv;
-	dst->m_Color[2] = (BYTE)RoundFloatToLong((float)(DWORD)a->m_Color[2] + (float)((long)b->m_Color[2] - (long)a->m_Color[2]) * t);
-	dst->m_Color[1] = (BYTE)RoundFloatToLong((float)(DWORD)a->m_Color[1] + (float)((long)b->m_Color[1] - (long)a->m_Color[1]) * t);
-	dst->m_Color[0] = (BYTE)RoundFloatToLong((float)(DWORD)a->m_Color[0] + (float)((long)b->m_Color[0] - (long)a->m_Color[0]) * t);
-	dst->m_Color[3] = (BYTE)RoundFloatToLong((float)(DWORD)a->m_Color[3] + (float)((long)b->m_Color[3] - (long)a->m_Color[3]) * t);
+	long ret;
+
+	__asm
+	{
+		fld		val
+		fistp	ret
+	}
+
+	return(ret);
 }
 
-// The edges of the view frustum (camera space, 90 degree planes).
-
-inline float ClipEdgeNear(DVector *a, DVector *b, DVector *dst)
+inline void LerpClipVert(TLVertex *pA, TLVertex *pB, TLVertex *pDest, float t)
 {
-	float t;
-
-	t = (g_ViewParams.m_NearZ - a->z) / (b->z - a->z);
-	dst->x = (b->x - a->x) * t + a->x;
-	dst->y = (b->y - a->y) * t + a->y;
-	dst->z = g_ViewParams.m_NearZ;
-	return t;
-}
-
-inline float ClipEdgeLeft(DVector *a, DVector *b, DVector *dst)
-{
-	float t;
-
-	t = -(a->x + a->z) / (b->x - a->x + b->z - a->z);
-	dst->y = (b->y - a->y) * t + a->y;
-	dst->z = (b->z - a->z) * t + a->z;
-	dst->x = -dst->z;
-	return t;
-}
-
-inline float ClipEdgeTop(DVector *a, DVector *b, DVector *dst)
-{
-	float t;
-
-	t = -(a->y - a->z) / ((b->y - a->y) - b->z + a->z);
-	dst->x = (b->x - a->x) * t + a->x;
-	dst->z = (b->z - a->z) * t + a->z;
-	dst->y = dst->z;
-	return t;
-}
-
-inline float ClipEdgeRight(DVector *a, DVector *b, DVector *dst)
-{
-	float t;
-
-	t = -(a->x - a->z) / ((b->x - a->x) - b->z + a->z);
-	dst->y = (b->y - a->y) * t + a->y;
-	dst->z = (b->z - a->z) * t + a->z;
-	dst->x = dst->z;
-	return t;
-}
-
-inline float ClipEdgeBottom(DVector *a, DVector *b, DVector *dst)
-{
-	float t;
-
-	t = -(a->y + a->z) / (b->y - a->y + b->z - a->z);
-	dst->x = (b->x - a->x) * t + a->x;
-	dst->z = (b->z - a->z) * t + a->z;
-	dst->y = -dst->z;
-	return t;
-}
-
-inline float ClipEdgeFar(DVector *a, DVector *b, DVector *dst)
-{
-	float t;
-
-	t = (g_ViewParams.m_FarZ2 - a->z) / (b->z - a->z);
-	dst->x = (b->x - a->x) * t + a->x;
-	dst->y = (b->y - a->y) * t + a->y;
-	dst->z = g_ViewParams.m_FarZ2;
-	return t;
+	pDest->tu = (pB->tu - pA->tu) * t + pA->tu;
+	pDest->tv = (pB->tv - pA->tv) * t + pA->tv;
+	{
+		DWORD a = pA->m_Color[2], b = pB->m_Color[2];
+		pDest->m_Color[2] = d3d_RoundFloatToLong(a + (int)(b - a) * t);
+	}
+	{
+		DWORD a = pA->m_Color[1], b = pB->m_Color[1];
+		pDest->m_Color[1] = d3d_RoundFloatToLong(a + (int)(b - a) * t);
+	}
+	{
+		DWORD a = pA->m_Color[0], b = pB->m_Color[0];
+		pDest->m_Color[0] = d3d_RoundFloatToLong(a + (int)(b - a) * t);
+	}
+	{
+		DWORD a = pA->m_Color[3], b = pB->m_Color[3];
+		pDest->m_Color[3] = d3d_RoundFloatToLong(a + (int)(b - a) * t);
+	}
 }
 
 // Projects a camera space vertex to the screen with g_ViewParams (as
@@ -295,34 +252,175 @@ inline void d3d_ProjectLineVert(TLVertex *pVert)
 	pVert->m_Vec.z = (pVert->m_Vec.z*g_ViewParams.m_fProjZ + g_ViewParams.m_fProjZW) * pVert->rhw;
 }
 
-// Clips one end of a line to a plane. FALSE if all the line is out.
-#define CLIP_LINE_PLANE(INSIDE0, INSIDE1, EDGE) \
-	if(!(INSIDE0))\
-	{\
-		if(!(INSIDE1))\
-			return FALSE;\
-\
-		t = EDGE(&pVerts[0].m_Vec, &pVerts[1].m_Vec, &pVerts[0].m_Vec);\
-		LerpClipVert(&pVerts[0], &pVerts[1], &pVerts[0], t);\
-	}\
-	else if(!(INSIDE1))\
-	{\
-		t = EDGE(&pVerts[0].m_Vec, &pVerts[1].m_Vec, &pVerts[1].m_Vec);\
-		LerpClipVert(&pVerts[0], &pVerts[1], &pVerts[1], t);\
-	}
+// The planes of the view frustum (camera space, 90 degree planes).
+#define CLIP_NEAR		(1<<0)
+#define CLIP_FAR		(1<<1)
+#define CLIP_LEFT		(1<<2)
+#define CLIP_TOP		(1<<3)
+#define CLIP_RIGHT		(1<<4)
+#define CLIP_BOTTOM		(1<<5)
+#define CLIP_ALL		(CLIP_NEAR|CLIP_FAR|CLIP_LEFT|CLIP_TOP|CLIP_RIGHT|CLIP_BOTTOM)
 
-inline BOOL d3d_ClipLine(TLVertex *pVerts)
+// Clips a line (two vertices in camera space) against the planes in
+// flags (the same clipper as drawmodelshadows.cpp 0x1001cd10). Returns
+// FALSE if the line is outside.
+inline BOOL d3d_ClipLine(TLVertex *pVerts, DWORD flags)
 {
 	float t;
 
-	CLIP_LINE_PLANE(pVerts[0].m_Vec.z >= g_ViewParams.m_NearZ, pVerts[1].m_Vec.z >= g_ViewParams.m_NearZ, ClipEdgeNear)
-	CLIP_LINE_PLANE(-pVerts[0].m_Vec.z < pVerts[0].m_Vec.x, -pVerts[1].m_Vec.z < pVerts[1].m_Vec.x, ClipEdgeLeft)
-	CLIP_LINE_PLANE(pVerts[0].m_Vec.y < pVerts[0].m_Vec.z, pVerts[1].m_Vec.y < pVerts[1].m_Vec.z, ClipEdgeTop)
-	CLIP_LINE_PLANE(pVerts[0].m_Vec.x < pVerts[0].m_Vec.z, pVerts[1].m_Vec.x < pVerts[1].m_Vec.z, ClipEdgeRight)
-	CLIP_LINE_PLANE(-pVerts[0].m_Vec.z < pVerts[0].m_Vec.y, -pVerts[1].m_Vec.z < pVerts[1].m_Vec.y, ClipEdgeBottom)
-	CLIP_LINE_PLANE(pVerts[0].m_Vec.z <= g_ViewParams.m_FarZ2, pVerts[1].m_Vec.z <= g_ViewParams.m_FarZ2, ClipEdgeFar)
+	if(flags & CLIP_NEAR)
+	{
+		if(g_ViewParams.m_NearZ <= pVerts[0].m_Vec.z)
+		{
+			if(g_ViewParams.m_NearZ > pVerts[1].m_Vec.z)
+			{
+				t = (g_ViewParams.m_NearZ - pVerts[0].m_Vec.z) / (pVerts[1].m_Vec.z - pVerts[0].m_Vec.z);
+				pVerts[1].m_Vec.y = (pVerts[1].m_Vec.y - pVerts[0].m_Vec.y) * t + pVerts[0].m_Vec.y;
+				pVerts[1].m_Vec.x = (pVerts[1].m_Vec.x - pVerts[0].m_Vec.x) * t + pVerts[0].m_Vec.x;
+				pVerts[1].m_Vec.z = g_ViewParams.m_NearZ;
+				LerpClipVert(&pVerts[0], &pVerts[1], &pVerts[1], t);
+			}
+		}
+		else
+		{
+			if(g_ViewParams.m_NearZ > pVerts[1].m_Vec.z)
+				return(FALSE);
 
-	return TRUE;
+			t = (g_ViewParams.m_NearZ - pVerts[0].m_Vec.z) / (pVerts[1].m_Vec.z - pVerts[0].m_Vec.z);
+			pVerts[0].m_Vec.y = (pVerts[1].m_Vec.y - pVerts[0].m_Vec.y) * t + pVerts[0].m_Vec.y;
+			pVerts[0].m_Vec.x = (pVerts[1].m_Vec.x - pVerts[0].m_Vec.x) * t + pVerts[0].m_Vec.x;
+			pVerts[0].m_Vec.z = g_ViewParams.m_NearZ;
+			LerpClipVert(&pVerts[0], &pVerts[1], &pVerts[0], t);
+		}
+	}
+
+	if(flags & CLIP_LEFT)
+	{
+		if(-pVerts[0].m_Vec.z < pVerts[0].m_Vec.x)
+		{
+			if(-pVerts[1].m_Vec.z >= pVerts[1].m_Vec.x)
+			{
+				t = -(pVerts[0].m_Vec.z + pVerts[0].m_Vec.x) / (pVerts[1].m_Vec.x - pVerts[0].m_Vec.x + pVerts[1].m_Vec.z - pVerts[0].m_Vec.z);
+				pVerts[1].m_Vec.z = (pVerts[1].m_Vec.z - pVerts[0].m_Vec.z) * t + pVerts[0].m_Vec.z;
+				pVerts[1].m_Vec.x = -pVerts[1].m_Vec.z;
+				pVerts[1].m_Vec.y = (pVerts[1].m_Vec.y - pVerts[0].m_Vec.y) * t + pVerts[0].m_Vec.y;
+				LerpClipVert(&pVerts[0], &pVerts[1], &pVerts[1], t);
+			}
+		}
+		else
+		{
+			if(-pVerts[1].m_Vec.z >= pVerts[1].m_Vec.x)
+				return(FALSE);
+
+			t = -(pVerts[0].m_Vec.z + pVerts[0].m_Vec.x) / (pVerts[1].m_Vec.x - pVerts[0].m_Vec.x + pVerts[1].m_Vec.z - pVerts[0].m_Vec.z);
+			pVerts[0].m_Vec.z = (pVerts[1].m_Vec.z - pVerts[0].m_Vec.z) * t + pVerts[0].m_Vec.z;
+			pVerts[0].m_Vec.x = -pVerts[0].m_Vec.z;
+			pVerts[0].m_Vec.y = (pVerts[1].m_Vec.y - pVerts[0].m_Vec.y) * t + pVerts[0].m_Vec.y;
+			LerpClipVert(&pVerts[0], &pVerts[1], &pVerts[0], t);
+		}
+	}
+
+	if(flags & CLIP_TOP)
+	{
+		if(pVerts[0].m_Vec.z > pVerts[0].m_Vec.y)
+		{
+			if(pVerts[1].m_Vec.z <= pVerts[1].m_Vec.y)
+			{
+				t = -(pVerts[0].m_Vec.y - pVerts[0].m_Vec.z) / (pVerts[1].m_Vec.y - pVerts[0].m_Vec.y - pVerts[1].m_Vec.z + pVerts[0].m_Vec.z);
+				pVerts[1].m_Vec.y = pVerts[1].m_Vec.z = (pVerts[1].m_Vec.z - pVerts[0].m_Vec.z) * t + pVerts[0].m_Vec.z;
+				pVerts[1].m_Vec.x = (pVerts[1].m_Vec.x - pVerts[0].m_Vec.x) * t + pVerts[0].m_Vec.x;
+				LerpClipVert(&pVerts[0], &pVerts[1], &pVerts[1], t);
+			}
+		}
+		else
+		{
+			if(pVerts[1].m_Vec.z <= pVerts[1].m_Vec.y)
+				return(FALSE);
+
+			t = -(pVerts[0].m_Vec.y - pVerts[0].m_Vec.z) / (pVerts[1].m_Vec.y - pVerts[0].m_Vec.y - pVerts[1].m_Vec.z + pVerts[0].m_Vec.z);
+			pVerts[0].m_Vec.y = pVerts[0].m_Vec.z = (pVerts[1].m_Vec.z - pVerts[0].m_Vec.z) * t + pVerts[0].m_Vec.z;
+			pVerts[0].m_Vec.x = (pVerts[1].m_Vec.x - pVerts[0].m_Vec.x) * t + pVerts[0].m_Vec.x;
+			LerpClipVert(&pVerts[0], &pVerts[1], &pVerts[0], t);
+		}
+	}
+
+	if(flags & CLIP_RIGHT)
+	{
+		if(pVerts[0].m_Vec.z > pVerts[0].m_Vec.x)
+		{
+			if(pVerts[1].m_Vec.z <= pVerts[1].m_Vec.x)
+			{
+				t = -(pVerts[0].m_Vec.x - pVerts[0].m_Vec.z) / (pVerts[1].m_Vec.x - pVerts[0].m_Vec.x - pVerts[1].m_Vec.z + pVerts[0].m_Vec.z);
+				pVerts[1].m_Vec.x = pVerts[1].m_Vec.z = (pVerts[1].m_Vec.z - pVerts[0].m_Vec.z) * t + pVerts[0].m_Vec.z;
+				pVerts[1].m_Vec.y = (pVerts[1].m_Vec.y - pVerts[0].m_Vec.y) * t + pVerts[0].m_Vec.y;
+				LerpClipVert(&pVerts[0], &pVerts[1], &pVerts[1], t);
+			}
+		}
+		else
+		{
+			if(pVerts[1].m_Vec.z <= pVerts[1].m_Vec.x)
+				return(FALSE);
+
+			t = -(pVerts[0].m_Vec.x - pVerts[0].m_Vec.z) / (pVerts[1].m_Vec.x - pVerts[0].m_Vec.x - pVerts[1].m_Vec.z + pVerts[0].m_Vec.z);
+			pVerts[0].m_Vec.x = pVerts[0].m_Vec.z = (pVerts[1].m_Vec.z - pVerts[0].m_Vec.z) * t + pVerts[0].m_Vec.z;
+			pVerts[0].m_Vec.y = (pVerts[1].m_Vec.y - pVerts[0].m_Vec.y) * t + pVerts[0].m_Vec.y;
+			LerpClipVert(&pVerts[0], &pVerts[1], &pVerts[0], t);
+		}
+	}
+
+	if(flags & CLIP_BOTTOM)
+	{
+		if(-pVerts[0].m_Vec.z < pVerts[0].m_Vec.y)
+		{
+			if(-pVerts[1].m_Vec.z >= pVerts[1].m_Vec.y)
+			{
+				t = -(pVerts[0].m_Vec.z + pVerts[0].m_Vec.y) / (pVerts[1].m_Vec.y - pVerts[0].m_Vec.y + pVerts[1].m_Vec.z - pVerts[0].m_Vec.z);
+				pVerts[1].m_Vec.z = (pVerts[1].m_Vec.z - pVerts[0].m_Vec.z) * t + pVerts[0].m_Vec.z;
+				pVerts[1].m_Vec.y = -pVerts[1].m_Vec.z;
+				pVerts[1].m_Vec.x = (pVerts[1].m_Vec.x - pVerts[0].m_Vec.x) * t + pVerts[0].m_Vec.x;
+				LerpClipVert(&pVerts[0], &pVerts[1], &pVerts[1], t);
+			}
+		}
+		else
+		{
+			if(-pVerts[1].m_Vec.z >= pVerts[1].m_Vec.y)
+				return(FALSE);
+
+			t = -(pVerts[0].m_Vec.z + pVerts[0].m_Vec.y) / (pVerts[1].m_Vec.y - pVerts[0].m_Vec.y + pVerts[1].m_Vec.z - pVerts[0].m_Vec.z);
+			pVerts[0].m_Vec.z = (pVerts[1].m_Vec.z - pVerts[0].m_Vec.z) * t + pVerts[0].m_Vec.z;
+			pVerts[0].m_Vec.y = -pVerts[0].m_Vec.z;
+			pVerts[0].m_Vec.x = (pVerts[1].m_Vec.x - pVerts[0].m_Vec.x) * t + pVerts[0].m_Vec.x;
+			LerpClipVert(&pVerts[0], &pVerts[1], &pVerts[0], t);
+		}
+	}
+
+	if(flags & CLIP_FAR)
+	{
+		if(g_ViewParams.m_FarZ2 >= pVerts[0].m_Vec.z)
+		{
+			if(g_ViewParams.m_FarZ2 < pVerts[1].m_Vec.z)
+			{
+				t = (g_ViewParams.m_FarZ2 - pVerts[0].m_Vec.z) / (pVerts[1].m_Vec.z - pVerts[0].m_Vec.z);
+				pVerts[1].m_Vec.y = (pVerts[1].m_Vec.y - pVerts[0].m_Vec.y) * t + pVerts[0].m_Vec.y;
+				pVerts[1].m_Vec.x = (pVerts[1].m_Vec.x - pVerts[0].m_Vec.x) * t + pVerts[0].m_Vec.x;
+				pVerts[1].m_Vec.z = g_ViewParams.m_FarZ2;
+				LerpClipVert(&pVerts[0], &pVerts[1], &pVerts[1], t);
+			}
+		}
+		else
+		{
+			if(g_ViewParams.m_FarZ2 < pVerts[1].m_Vec.z)
+				return(FALSE);
+
+			t = (g_ViewParams.m_FarZ2 - pVerts[0].m_Vec.z) / (pVerts[1].m_Vec.z - pVerts[0].m_Vec.z);
+			pVerts[0].m_Vec.y = (pVerts[1].m_Vec.y - pVerts[0].m_Vec.y) * t + pVerts[0].m_Vec.y;
+			pVerts[0].m_Vec.x = (pVerts[1].m_Vec.x - pVerts[0].m_Vec.x) * t + pVerts[0].m_Vec.x;
+			pVerts[0].m_Vec.z = g_ViewParams.m_FarZ2;
+			LerpClipVert(&pVerts[0], &pVerts[1], &pVerts[0], t);
+		}
+	}
+
+	return(TRUE);
 }
 
 
@@ -418,9 +516,15 @@ void d3d_DrawLineSystems()
 //
 //	PURPOSE:	Draws all the lines of a line system.
 //
-//	NEAR:		6015 bytes in retail, 5472 here (/Qip /Ot). The clip code is
-//				scheduled differently: retail keeps more temporaries on the
-//				stack and tests the near plane in another order.
+//	NEAR:		6016 bytes in retail, 5680 here (/Qip /Ot). The clipper is
+//				inline (as in retail: only the 5 LerpClipVert calls stay).
+//				With the d3d_RoundFloatToLong form of LerpClipVert (which
+//				makes LerpClipVert identical) icl puts more of the lerp
+//				code inline here; the block form gave 6064 bytes.
+//				The float compares load the operands in the opposite
+//				order (retail "fld b; fld a; fcom st(1)", here "fld a;
+//				fld b; fxch; fcom [b]"), and the color lerps use other
+//				registers. No source change that was tried removes this.
 // ----------------------------------------------------------------------- //
 
 static void d3d_DrawLineSystem(LineSystem *pSystem)
@@ -449,7 +553,7 @@ static void d3d_DrawLineSystem(LineSystem *pSystem)
 		verts[1].m_Color[0] = (BYTE)RoundFloatToLong(pLine->m_Points[1].b * 255.0f);
 		verts[1].m_Color[3] = (BYTE)RoundFloatToLong(pLine->m_Points[1].a * alphaScale);
 
-		if(!d3d_ClipLine(verts))
+		if(!d3d_ClipLine(verts, CLIP_ALL))
 			continue;
 
 		d3d_ProjectLineVert(&verts[0]);

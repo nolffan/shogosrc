@@ -65,6 +65,10 @@ struct TLVec
 };
 
 // The 32-byte TL vertex (D3DTLVERTEX, FVF 0x1c4) as the clippers see it.
+// This file keeps its own copy of ClipVert (clipvert.h has the shared
+// one). With clipvert.h (the SDK DVector, which has a constructor)
+// d3d_DrawPolyFillInfo and d3d_DrawPolyFlat change. The layout is the
+// same.
 struct ClipVert
 {
 	TLVec			m_vPos;				// +0x00
@@ -290,14 +294,14 @@ int ClipFar(void *pUnused, ClipVert **ppVerts, int *pnVerts, ClipVert **ppOut);	
 void	d3d_QueueGouraudPoly(WorldPoly *pPoly);			// 0x1001a0c0 (drawgouraud.cpp)
 void	d3d_QueueTexturedPoly(WorldPoly *pPoly);		// 0x100217b0 (drawoverlays.cpp) (?)
 void	d3d_QueueLightmapPoly(WorldPoly *pPoly);		// 0x1002bc20 (lmsurfaces.cpp) (?)
-void	d3d_QueueLMPoly(struct LMWorldPoly *pPoly);		// 0x10030640 (lmworld.cpp)
+void	d3d_QueueLMPoly(struct LMWorldPoly *pPoly);		// 0x10030640 (drawlightmaps.cpp)
 
-void	d3d_SetLightmapTextureStages();					// 0x10030700 (lmworld.cpp)
-void	d3d_ResetTextureStages();						// 0x10030800 (lmworld.cpp)
+void	d3d_SetLightmapTextureStages();					// 0x10030700 (drawlightmaps.cpp)
+void	d3d_ResetTextureStages();						// 0x10030800 (drawlightmaps.cpp)
 void	Unknown58();									// 0x10032fa0 (worldtree.cpp, empty)
 void	d3d_DrawOverlays();								// 0x10020d10 (drawoverlays.cpp) (?)
 void	d3d_FlushLMTexGroups();							// 0x1002d440 (lmworld.cpp)
-void	d3d_DrawMultiPassPolies();						// 0x10030070 (lmworld.cpp) (?)
+void	d3d_DrawMultiPassPolies();						// 0x10030070 (drawlightmaps.cpp)
 void	d3d_SetGouraudBlend(int bAdditive);				// 0x1001ab70 (drawgouraud.cpp) (?)
 void	d3d_FlushGouraudPolies();						// 0x1001abf0 (drawgouraud.cpp) (?)
 void	d3d_UnsetGouraudBlend();						// 0x1001abc0 (drawgouraud.cpp) (?)
@@ -594,6 +598,11 @@ void d3d_SetTranslucentStates()
 
 // ----------------------------------------------------------------------- //
 //	ROUTINE:	d3d_UnsetTranslucentStates   [0x10010830]
+//
+// NEAR: retail gets the stack address for the call with "lea" before
+// "add esp,-N". Ours gets it after the add, with "mov reg,N; add reg,esp".
+// This is the same in all of d3d.ren (about 15 functions). No source form
+// or icl option changes it.
 // ----------------------------------------------------------------------- //
 
 void d3d_UnsetTranslucentStates(int bZWrite)
@@ -858,6 +867,23 @@ void d3d_DrawDeferredPolies()
 }
 
 
+// A D3DCOLOR as bit fields. d3d_DrawLightAddPoly sets the color one field
+// at a time: icl then masks and shifts each field into the DWORD.
+struct ColorFields
+{
+	DWORD	b : 8;
+	DWORD	g : 8;
+	DWORD	r : 8;
+	DWORD	a : 8;
+};
+
+union ColorValue
+{
+	DWORD		dwColor;
+	ColorFields	fields;
+};
+
+
 // ----------------------------------------------------------------------- //
 //	ROUTINE:	d3d_DrawLightAddPoly   [0x10011570]
 //
@@ -867,8 +893,7 @@ void d3d_DrawDeferredPolies()
 static void d3d_DrawLightAddPoly(float *pAdd)
 {
 	ClipVert verts[6];
-	DWORD color;
-	BYTE r, g, b;
+	ColorValue color;
 
 	if(!g_CV_LightAddPoly || !g_bLightAddPoly)
 		return;
@@ -876,10 +901,10 @@ static void d3d_DrawLightAddPoly(float *pAdd)
 	if(pAdd[0] < 0.001f && pAdd[1] < 0.001f && pAdd[2] < 0.001f)
 		return;
 
-	r = (BYTE)(int)(pAdd[0] * 255.0f);
-	g = (BYTE)(int)(pAdd[1] * 255.0f);
-	b = (BYTE)(int)(pAdd[2] * 255.0f);
-	color = RGBA_MAKE(r, g, b, 0);
+	color.dwColor = 0;
+	color.fields.r = (BYTE)(int)(pAdd[0] * 255.0f);
+	color.fields.g = (BYTE)(int)(pAdd[1] * 255.0f);
+	color.fields.b = (BYTE)(int)(pAdd[2] * 255.0f);
 
 	verts[0].m_vPos.x = (float)g_ViewParams.m_Left;
 	verts[0].m_vPos.y = (float)g_ViewParams.m_Top;
@@ -894,8 +919,8 @@ static void d3d_DrawLightAddPoly(float *pAdd)
 	verts[5].m_vPos.x = (float)g_ViewParams.m_Left;
 	verts[5].m_vPos.y = (float)g_ViewParams.m_Bottom;
 
-	verts[0].m_Diffuse = verts[1].m_Diffuse = verts[2].m_Diffuse =
-		verts[3].m_Diffuse = verts[4].m_Diffuse = verts[5].m_Diffuse = color;
+	verts[5].m_Diffuse = verts[4].m_Diffuse = verts[3].m_Diffuse =
+		verts[2].m_Diffuse = verts[1].m_Diffuse = verts[0].m_Diffuse = color.dwColor;
 
 	d3d_UnsetTexture();
 
@@ -921,6 +946,11 @@ static void d3d_DrawLightAddPoly(float *pAdd)
 
 // ----------------------------------------------------------------------- //
 //	ROUTINE:	d3d_Clear   [0x10011930]
+//
+// NEAR: retail gets the stack address for the call with "lea" before
+// "add esp,-N". Ours gets it after the add, with "mov reg,N; add reg,esp".
+// This is the same in all of d3d.ren (about 15 functions). No source form
+// or icl option changes it.
 // ----------------------------------------------------------------------- //
 
 void d3d_Clear(RECT *pRect, DWORD flags)
@@ -1051,6 +1081,11 @@ void d3d_SetD3DMat(TLMatrix *pSrc, D3DMATRIX *pDest)
 //	ROUTINE:	d3d_SetTransforms   [0x10011b80]
 //
 //	PURPOSE:	Gives the world, view and projection matrices to D3D.
+//
+// NEAR: retail gets the stack address for the call with "lea" before
+// "add esp,-N". Ours gets it after the add, with "mov reg,N; add reg,esp".
+// This is the same in all of d3d.ren (about 15 functions). No source form
+// or icl option changes it.
 // ----------------------------------------------------------------------- //
 
 void d3d_SetTransforms()

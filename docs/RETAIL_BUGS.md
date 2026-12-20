@@ -508,6 +508,8 @@ Fixed in the modern build: not yet (package 9).
 `d3d.ren` (`d3d_QueueLMPoly` 0x10030640, `d3d_DrawLMPoly` 0x1002d460, `src/engine/d3d/lmworld.cpp`).
 `d3d_QueueLMPoly` does not test the two `sb_Allocate` results for NULL. `d3d_DrawLMPoly` copies into a 64-entry local vertex array without a limit test, so a large polygon overruns the stack.
 
+The same overflow is in `src/engine/d3d/drawlightmaps.cpp`: `d3d_DrawLMOnlyPoly` (0x1002f3c0) and `d3d_DrawPanLMPoly` (0x1002f7b0) copy vertices into a 64-entry local array and do not check the count.
+
 Fixed in the modern build: not yet (package 9).
 
 ### Direct3D: world model light loop and texture state
@@ -828,6 +830,14 @@ so this has no effect. The out-of-memory message names
 "d3drender.dll". `soft_EnumDDrawCallback` copies 100 characters with
 `strncpy` into a 100-byte name, so there can be no terminating zero.
 `soft_InitFrame` resets the node frame codes twice (as `d3d.ren` does).
+
+Fixed in the modern build: not yet (package 9).
+
+### Direct3D: model shadows use the wrong animation
+
+`d3d.ren` 0x1001f134 (`d3d_DrawModelShadows`, `src/engine/d3d/drawmodelshadows.cpp`).
+The function gives the from-animation (tracker +0x20) as the
+to-animation too, so shadows do not blend between animations.
 
 Fixed in the modern build: not yet (package 9).
 

@@ -36,33 +36,17 @@
 
 #include "common_draw.h"
 
-struct TLVec
-{
-	float	x, y, z;
-};
-
 // The 32-byte TL vertex (D3DTLVERTEX, FVF 0x1c4) as the clippers see it.
-struct ClipVert
-{
-	DVector			m_vPos;				// +0x00
-	float			m_fRHW;				// +0x0c
-	DWORD			m_Diffuse;			// +0x10
-	DWORD			m_Specular;			// +0x14
-	float			m_fU;				// +0x18
-	float			m_fV;				// +0x1c
-};
+#include "clipvert.h"
 
-// The view box: the centre of projection and the view window around it
-// (common_draw.cpp).
+// The view box (the SDK's ViewBoxDef): the centre of projection and the
+// size of the view window around it (common_draw.cpp).
 struct ViewBox
 {
-	float		m_fOffX;			// +0x00 (the COP)
-	float		m_fOffY;			// +0x04
-	float		m_fFocal;			// +0x08
-	float		m_fHalfW;			// +0x0c (the window)
-	float		m_fHalfH;			// +0x10
-	float		m_fNear;			// +0x14
-	float		m_fFar;				// +0x18
+	DVector		m_COP;				// +0x00 (x, y, the focal distance)
+	float		m_WindowSize[2];	// +0x0c (the half width, the half height)
+	float		m_NearZ;			// +0x14
+	float		m_FarZ;				// +0x18
 };
 
 // The view of the frame (common_draw.cpp, 0x3cc bytes), as this file uses
@@ -210,8 +194,8 @@ inline BOOL ClipPoly(DWORD nClipFlags, ClipVert **ppVerts, int *pnVerts)
 	BYTE cNear, cLeft, cTop, cRight, cBottom, cFar;
 
 	pOut = (ClipVert*)g_pClipScratch;
-	pVerts = *ppVerts;
 	nVerts = *pnVerts;
+	pVerts = *ppVerts;
 
 	if(nClipFlags & CPLANE_NEAR)
 	{
@@ -241,8 +225,8 @@ inline BOOL ClipPoly(DWORD nClipFlags, ClipVert **ppVerts, int *pnVerts)
 	if(!(nClipFlags & CPLANE_FAR) ||
 		ClipFar(&cFar, &pVerts, &nVerts, &pOut))
 	{
-		*ppVerts = pVerts;
 		*pnVerts = nVerts;
+		*ppVerts = pVerts;
 		return(TRUE);
 	}
 
@@ -257,16 +241,15 @@ inline BOOL ClipPoly(DWORD nClipFlags, ClipVert **ppVerts, int *pnVerts)
 //
 //	PURPOSE:	Puts a sky portal polygon in the list of the frame.
 //
-//	NEAR:		96 bytes, retail 112. Retail sb_Allocate sets the result
-//				to 0 and tests it again.
+//	The assignment in the condition keeps the second test of the
+//	result (retail tests it after sb_Allocate merges its two results).
 // ----------------------------------------------------------------------- //
 
 void d3d_AddSkyPortal(WorldPoly *pPoly)
 {
 	DLink *pLink;
 
-	pLink = (DLink*)sb_Allocate(&g_WorldBank12);
-	if(pLink)
+	if(pLink = (DLink*)sb_Allocate(&g_WorldBank12))
 	{
 		pLink->m_pData = pPoly;
 		dl_Insert(&g_SkyPortals, pLink);
@@ -276,21 +259,18 @@ void d3d_AddSkyPortal(WorldPoly *pPoly)
 
 // ----------------------------------------------------------------------- //
 //	ROUTINE:	d3d_FreeSkyPortals   [0x10023cc0]
-//
-//	NEAR:		same size. Retail reads the free list head before it
-//				reads m_pNext (register order).
 // ----------------------------------------------------------------------- //
 
 void d3d_FreeSkyPortals()
 {
-	DLink *pCur, *pFree;
+	DLink *pCur, *pNext;
 
 	pCur = g_SkyPortals.m_pNext;
 	while(pCur != &g_SkyPortals)
 	{
-		pFree = pCur;
-		pCur = pCur->m_pNext;
-		sb_Free(&g_WorldBank12, pFree);
+		pNext = pCur->m_pNext;
+		sb_Free(&g_WorldBank12, pCur);
+		pCur = pNext;
 	}
 
 	dl_TieOff(&g_SkyPortals);
@@ -303,7 +283,10 @@ void d3d_FreeSkyPortals()
 //	PURPOSE:	Finds the screen box of all the sky portals of the frame,
 //				and frees the list. FALSE when the box is too small.
 //
-//	NEAR:		1328 bytes, retail 1295.
+//	NEAR:		1295 bytes, retail 1296. The compare of g_SkyPortalMaxX
+//				is different: retail loads g_SkyPortalMaxX again and
+//				compares it with st(2); ours keeps vScreen.x on the FPU
+//				stack and compares it with the global.
 // ----------------------------------------------------------------------- //
 
 BOOL d3d_GetSkyPortalBox()
@@ -311,14 +294,15 @@ BOOL d3d_GetSkyPortalBox()
 	ClipVert verts[MAX_SKYPORTAL_VERTS];
 	ClipVert *pVerts, *pVert, *pEnd;
 	int nVerts, i;
-	DLink *pCur;
+	DLink *pCur, *pNext;
 	WorldPoly *pPoly;
 	DVector vScreen;
 
 	g_SkyPortalMaxY = g_SkyPortalMaxX = -SKY_BOX_BIG;
 	g_SkyPortalMinY = g_SkyPortalMinX = SKY_BOX_BIG;
 
-	for(pCur=g_SkyPortals.m_pNext; pCur != &g_SkyPortals; pCur=pCur->m_pNext)
+	pCur = g_SkyPortals.m_pNext;
+	while(pCur != &g_SkyPortals)
 	{
 		pPoly = (WorldPoly*)pCur->m_pData;
 
@@ -327,8 +311,8 @@ BOOL d3d_GetSkyPortalBox()
 			MatVMul_H(&verts[i].m_vPos, &g_ViewParams.m_mWorldToCamera, pPoly->m_Vertices[i].m_pVert);
 		}
 
-		nVerts = pPoly->m_nVertices;
 		pVerts = verts;
+		nVerts = pPoly->m_nVertices;
 		if(ClipPoly(CPLANE_ALL, &pVerts, &nVerts))
 		{
 			pEnd = &pVerts[nVerts];
@@ -344,15 +328,14 @@ BOOL d3d_GetSkyPortalBox()
 			g_nSkyPortals++;
 		}
 
+		pNext = pCur->m_pNext;
 		sb_Free(&g_WorldBank12, pCur);
+		pCur = pNext;
 	}
 
 	dl_TieOff(&g_SkyPortals);
 
-	if(g_SkyPortalMaxX - g_SkyPortalMinX <= 0.9f || g_SkyPortalMaxY - g_SkyPortalMinY <= 0.9f)
-		return(FALSE);
-
-	return(TRUE);
+	return(g_SkyPortalMaxX - g_SkyPortalMinX > 0.9f && g_SkyPortalMaxY - g_SkyPortalMinY > 0.9f);
 }
 
 
@@ -362,17 +345,16 @@ BOOL d3d_GetSkyPortalBox()
 //	PURPOSE:	Draws the sky objects in the screen box of the sky portals,
 //				with the sky view.
 //
-//	NEAR:		480 bytes, retail 464. Retail keeps a pointer to
-//				box.m_fHalfW in ebx, and computes the box in another order.
+//	NEAR:		the same size (464 bytes). The FPU schedule of the box
+//				is different: retail loads g_SkyPortalMaxY first.
 // ----------------------------------------------------------------------- //
 
 void d3d_DrawSky()
 {
 	ViewBox box;
 	DVector vScale;
-	float ooWidth, ooHeight;
-	float viewLeft, viewTop, viewRight, viewBottom;
-	float x1, y1, x2, y2;
+	float xMinPrev, yMinPrev, xMaxPrev, yMaxPrev;
+	float xMin, yMin, xMax, yMax;
 
 	if(!g_CV_DrawSky || g_pSceneDesc->m_nSkyObjects <= 0)
 		return;
@@ -380,27 +362,30 @@ void d3d_DrawSky()
 	if(!d3d_GetSkyPortalBox())
 		return;
 
-	ooWidth = 1.0f / (float)(g_ViewParams.m_Right - g_ViewParams.m_Left);
-	ooHeight = 1.0f / (float)(g_ViewParams.m_Bottom - g_ViewParams.m_Top);
+	// The screen box of the sky portals, in the view window.
+	xMinPrev = g_ViewParams.m_ViewBox.m_COP.x - g_ViewParams.m_ViewBox.m_WindowSize[0];
+	yMinPrev = g_ViewParams.m_ViewBox.m_COP.y - g_ViewParams.m_ViewBox.m_WindowSize[1];
+	xMaxPrev = g_ViewParams.m_ViewBox.m_COP.x + g_ViewParams.m_ViewBox.m_WindowSize[0];
+	yMaxPrev = g_ViewParams.m_ViewBox.m_COP.y + g_ViewParams.m_ViewBox.m_WindowSize[1];
 
-	viewLeft = g_ViewParams.m_ViewBox.m_fOffX - g_ViewParams.m_ViewBox.m_fHalfW;
-	viewRight = g_ViewParams.m_ViewBox.m_fOffX + g_ViewParams.m_ViewBox.m_fHalfW;
-	viewTop = g_ViewParams.m_ViewBox.m_fOffY + g_ViewParams.m_ViewBox.m_fHalfH;
-	viewBottom = g_ViewParams.m_ViewBox.m_fOffY - g_ViewParams.m_ViewBox.m_fHalfH;
+	xMin = (g_SkyPortalMinX - (float)g_ViewParams.m_Left) / (float)(g_ViewParams.m_Right - g_ViewParams.m_Left);
+	yMin = (g_SkyPortalMinY - (float)g_ViewParams.m_Top) / (float)(g_ViewParams.m_Bottom - g_ViewParams.m_Top);
+	xMax = (g_SkyPortalMaxX - (float)g_ViewParams.m_Left) / (float)(g_ViewParams.m_Right - g_ViewParams.m_Left);
+	yMax = (g_SkyPortalMaxY - (float)g_ViewParams.m_Top) / (float)(g_ViewParams.m_Bottom - g_ViewParams.m_Top);
 
-	// The screen box in the view window.
-	x1 = viewLeft + (g_SkyPortalMinX - (float)g_ViewParams.m_Left) * ooWidth * (viewRight - viewLeft);
-	x2 = viewLeft + (g_SkyPortalMaxX - (float)g_ViewParams.m_Left) * ooWidth * (viewRight - viewLeft);
-	y1 = -(viewBottom + (g_SkyPortalMinY - (float)g_ViewParams.m_Top) * ooHeight * (viewTop - viewBottom));
-	y2 = -(viewBottom + (g_SkyPortalMaxY - (float)g_ViewParams.m_Top) * ooHeight * (viewTop - viewBottom));
+	xMin = xMinPrev + (xMaxPrev - xMinPrev) * xMin;
+	yMin = -(yMinPrev + (yMaxPrev - yMinPrev) * yMin);
+	xMax = xMinPrev + (xMaxPrev - xMinPrev) * xMax;
+	yMax = -(yMinPrev + (yMaxPrev - yMinPrev) * yMax);
 
-	box.m_fHalfW = (x2 - x1) * 0.5f;
-	box.m_fOffX = x1 + (x2 - x1) * 0.5f;
-	box.m_fHalfH = (y1 - y2) * 0.5f;
-	box.m_fOffY = y1 + (y2 - y1) * 0.5f;
-	box.m_fFocal = 1.0f;
-	box.m_fNear = SKY_NEARZ;
-	box.m_fFar = g_pSceneDesc->m_FarZ;
+	box.m_COP.z = 1.0f;
+	box.m_COP.x = xMin + (xMax - xMin) * 0.5f;
+	box.m_COP.y = yMin + (yMax - yMin) * 0.5f;
+	box.m_WindowSize[0] = (xMax - xMin) * 0.5f;
+	box.m_WindowSize[1] = -(yMax - yMin) * 0.5f;
+
+	box.m_NearZ = SKY_NEARZ;
+	box.m_FarZ = g_pSceneDesc->m_FarZ;
 
 	vScale.x = vScale.y = vScale.z = g_CV_SkyScale;
 

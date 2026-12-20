@@ -8,9 +8,17 @@
 // each visible object to the callbacks of a FindObjInfo.
 //
 // Evidence: These come after the initializer and the COMDAT members of
-// tagnodes.cpp: a new object. .bss 0x10047fe0 .. 0x10047fec (statics)
-// and 0x100485b4 .. 0x100485bc (common symbols: they come after the
-// .bss of all the objects).
+// tagnodes.cpp: a new object. .bss 0x10047fe0 .. 0x10047fec (globals set
+// to zero) and 0x100485b4 .. 0x100485bc (common symbols: they come after
+// the .bss of all the objects).
+//
+// FLAGS: This file needs /Qip (and /O1, the default). With /Qip the
+// compiler expands the __inline walk (wt_RecurseTree) one time in
+// wt_FindObjectsInVisibleArea, and it does not expand the walk in its
+// own copy ("not inlined due to direct recursion"). Without /Qip, the
+// copy of the walk expands itself one time (1728 bytes, not 912). With
+// /Qip, the globals of the walk must not be static: with static globals
+// /Qip gives different code (928 bytes, 25 differences in the walk).
 //
 // Related source: PH: FindObjectsInVisibleArea / world tree code (names
 // only)
@@ -21,8 +29,8 @@
 //   0x10032fb0   112  wt_AddNodeObjects (the default object list callback)
 //   0x10033020    16  wt_ReturnTrue (the default portal filter)
 //   0x10033030  1280  wt_FindObjectsInVisibleArea
-//   0x10033530   912  wt_RecurseTree (__inline: the walk inlines it once,
-//                     this is the copy that is not inlined)
+//   0x10033530   912  wt_RecurseTree (__inline: the walk expands it one
+//                     time, this is the copy that is not expanded)
 
 
 // Includes...
@@ -122,41 +130,8 @@ struct WorldBsp
 	WorldPortal		*m_Portals;		// +0x5c
 };
 
-typedef void	(*WTObjectFn)(LTObject *pObject, void *pUser);
-typedef void	(*WTLeafFn)(Leaf *pLeaf, void *pUser);
-typedef void	(*WTObjListFn)(ObjectTreeNode *pNode, LTObject ***pppList, int *pnObjects);
-typedef BOOL	(*WTPortalFn)(WorldPortal *pPortal);
+#include "worldtree.h"
 
-void	Unknown58();
-void	wt_DefaultObjectFn(LTObject *pObject, void *pUser);
-void	wt_DefaultLeafFn(Leaf *pLeaf, void *pUser);
-void	wt_AddNodeObjects(ObjectTreeNode *pNode, LTObject ***pppList, int *pnObjects);
-BOOL	wt_ReturnTrue(WorldPortal *pPortal);
-void wt_RecurseTree(ObjectTreeNode *pNode, LTObject **pList, int nObjects);
-
-// What the walk calls back (0x20 bytes). tagnodes.cpp makes them.
-struct FindObjInfo
-{
-				FindObjInfo()
-				{
-					m_pViewLeaf = NULL;
-					m_pWorld = NULL;
-					m_ObjectCB = wt_DefaultObjectFn;
-					m_LeafCB = wt_DefaultLeafFn;
-					m_ObjListCB = wt_AddNodeObjects;
-					m_PortalFilterCB = wt_ReturnTrue;
-					m_pUser = NULL;
-				}
-
-	Leaf		*m_pViewLeaf;		// +0x00 NULL: no PVS (the walk gives all the nodes)
-	WorldBsp	*m_pWorld;			// +0x04
-	WTObjectFn	m_ObjectCB;			// +0x08
-	WTLeafFn	m_LeafCB;			// +0x0c
-	WTObjListFn	m_ObjListCB;		// +0x10
-	WTPortalFn	m_PortalFilterCB;	// +0x14
-	void		*m_pUser;			// +0x18
-	WORD		m_FrameCode;		// +0x1c
-};
 
 
 // Defines...
@@ -165,11 +140,13 @@ struct FindObjInfo
 
 
 // Globals... (.bss is in the reverse order of definition)
+//
+// These are not static: see FLAGS above.
 
-static BYTE			*g_pVisBits;		// 0x10047fec
-static DWORD		g_iVisBit;			// 0x10047fe8
-static FindObjInfo	*g_pFindInfo;		// 0x10047fe4
-static LTObject		**g_pObjListEnd;	// 0x10047fe0
+BYTE				*g_pVisBits = NULL;		// 0x10047fec
+DWORD				g_iVisBit = 0;			// 0x10047fe8
+FindObjInfo			*g_pFindInfo = NULL;		// 0x10047fe4
+LTObject			**g_pObjListEnd = NULL;	// 0x10047fe0
 
 LTObject			**g_pNewObjList;	// 0x100485b4
 LTObject			**g_pCurObj;		// 0x100485b8
@@ -265,13 +242,55 @@ static __inline BYTE wt_NextVisBit()
 
 
 // ----------------------------------------------------------------------- //
+//	ROUTINE:	wt_FilterBackObjects
+//
+//	PURPOSE:	Copies the objects of pCur that touch the back side of
+//				pPlane to pNewList. nNewObjects gets their number. It
+//				returns pNewList. It does nothing if the list can go
+//				past the end of the object list.
+// ----------------------------------------------------------------------- //
+
+static __inline LTObject** wt_FilterBackObjects(DPlane *pPlane, LTObject **pCur, int i, LTObject **pNewList, int &nNewObjects)
+{
+	if (&pNewList[i] >= g_pObjListEnd)
+	{
+		nNewObjects = 0;
+		return(pNewList);
+	}
+
+	nNewObjects = 0;
+	while (i--)
+	{
+		if ((*pCur)->m_FrameCode != g_pFindInfo->m_FrameCode)
+		{
+			if (pPlane->m_Normal.x*(*pCur)->m_Pos.x + pPlane->m_Normal.y*(*pCur)->m_Pos.y + pPlane->m_Normal.z*(*pCur)->m_Pos.z - pPlane->m_Dist > -(*pCur)->m_Radius)
+				pNewList[nNewObjects++] = *pCur;
+		}
+
+		pCur++;
+	}
+
+	return(pNewList);
+}
+
+
+// ----------------------------------------------------------------------- //
 //	ROUTINE:	wt_RecurseTree   [0x10033530]
 //
 //	PURPOSE:	Walks a node of the object tree. pList has the objects
-//				that can be in the node.
+//				that can be in the node. The front side goes to a new
+//				list after the objects (if the back side is visible
+//				too) or in place.
+//
+//	NEAR: 912, the same size. Retail copies the new list pointer to a
+//		register on each path before it stores it (g_pNewObjList and
+//		pList), and keeps the plane pointer of the back side in esi
+//		(ours puts it in a stack slot). Tried: the list helpers for the
+//		two sides, four shapes of the bounds test, pNewList and pCur in
+//		other orders, g_pNewObjList set in each path.
 // ----------------------------------------------------------------------- //
 
-static __inline void wt_RecurseNode(ObjectTreeNode *pNode, LTObject **pList, int nObjects)
+static __inline void wt_RecurseTree(ObjectTreeNode *pNode, LTObject **pList, int nObjects)
 {
 	DWORD bBack;
 	DPlane *pPlane;
@@ -312,13 +331,14 @@ static __inline void wt_RecurseNode(ObjectTreeNode *pNode, LTObject **pList, int
 			{
 				pPlane = pNode->m_pNode->m_pPlane;
 				pCur = pList;
-
-				pNewList = bBack ? &pList[nObjects] : pList;
+				pNewList = pList;
+				i = nObjects;
+				if (bBack)
+					pNewList = &pCur[nObjects];
 
 				g_nNewObjects = 0;
-				if (&pNewList[nObjects] < g_pObjListEnd)
+				if (&pNewList[i] < g_pObjListEnd)
 				{
-					i = nObjects;
 					while (i--)
 					{
 						if ((*pCur)->m_FrameCode != g_pFindInfo->m_FrameCode)
@@ -351,24 +371,7 @@ static __inline void wt_RecurseNode(ObjectTreeNode *pNode, LTObject **pList, int
 			if (wt_NextVisBit())
 			{
 				pPlane = pNode->m_pNode->m_pPlane;
-				pCur = pList;
-
-				i = nObjects;
-				nObjects = 0;
-				if (&pList[i] < g_pObjListEnd)
-				{
-					while (i--)
-					{
-						if ((*pCur)->m_FrameCode != g_pFindInfo->m_FrameCode)
-						{
-							if (pPlane->m_Normal.x*(*pCur)->m_Pos.x + pPlane->m_Normal.y*(*pCur)->m_Pos.y + pPlane->m_Normal.z*(*pCur)->m_Pos.z - pPlane->m_Dist > -(*pCur)->m_Radius)
-								pList[nObjects++] = *pCur;
-						}
-
-						pCur++;
-					}
-				}
-
+				pList = wt_FilterBackObjects(pPlane, pList, nObjects, pList, nObjects);
 				pNode = pNode->m_Sides[1];
 				continue;
 			}
@@ -382,12 +385,14 @@ static __inline void wt_RecurseNode(ObjectTreeNode *pNode, LTObject **pList, int
 // ----------------------------------------------------------------------- //
 //	ROUTINE:	wt_FindObjectsInVisibleArea   [0x10033030]
 //
-//	NEAR: 1312 vs 1280. The portal test (retail: test ebx / je), the
-//		index*0x24 computation and some spills differ. Tried: the two
-//		tests as one (i==0 ||), i > 0, pNewList as an if.
-//
 //	PURPOSE:	Walks the object tree of the world. It uses the PVS of
 //				the viewer's leaf if there is one.
+//
+//	NEAR: 1312 vs 1280. The walk is the same as wt_RecurseTree (the same
+//		near). In the portal test, ours keeps i*8 in a register for the
+//		two uses of pLeafList[i] (retail uses [edi+ebx*8] two times), and
+//		this changes the registers of the test. Tried: i > 0, if (i),
+//		one test with ||, the portal by index, an index variable.
 // ----------------------------------------------------------------------- //
 
 void wt_FindObjectsInVisibleArea(FindObjInfo *pInfo)
@@ -400,8 +405,8 @@ void wt_FindObjectsInVisibleArea(FindObjInfo *pInfo)
 	LeafList *pLeafList;
 	WorldPortal *pPortal;
 
-	g_pFindInfo = pInfo;
 	g_pObjListEnd = &objectList[MAX_VISIBLE_OBJECTS];
+	g_pFindInfo = pInfo;
 
 	if (pInfo->m_pViewLeaf && pInfo->m_pViewLeaf->m_nLeafLists > 0)
 	{
@@ -421,7 +426,7 @@ void wt_FindObjectsInVisibleArea(FindObjInfo *pInfo)
 
 			g_iVisBit = 0;
 			g_pVisBits = pLeafList[i].m_pData;
-			wt_RecurseNode(pInfo->m_pWorld->m_ObjRootNode, objectList, 0);
+			wt_RecurseTree(pInfo->m_pWorld->m_ObjRootNode, objectList, 0);
 		}
 	}
 	else
@@ -436,19 +441,4 @@ void wt_FindObjectsInVisibleArea(FindObjInfo *pInfo)
 				pInfo->m_ObjectCB(pList[j], pInfo->m_pUser);
 		}
 	}
-}
-
-
-// ----------------------------------------------------------------------- //
-//	ROUTINE:	wt_RecurseTree   [0x10033530]
-//
-//	NEAR: 896 vs 912 (the inline body in this wrapper). The pNewList
-//		compare and the loop counter (retail: mov ecx,eax / dec eax; ours:
-//		lea) differ. Tried: __inline (it inlines into itself), static, a
-//		definition after the caller, a plain loop (912 bytes, 13 blocks).
-// ----------------------------------------------------------------------- //
-
-void wt_RecurseTree(ObjectTreeNode *pNode, LTObject **pList, int nObjects)
-{
-	wt_RecurseNode(pNode, pList, nObjects);
 }

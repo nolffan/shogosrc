@@ -78,6 +78,15 @@ __inline void MatMul(DMatrix *pDest, DMatrix *pMat1, DMatrix *pMat2)
 	pDest->m[3][3] = pMat1->m[3][0]*pMat2->m[0][3] + pMat1->m[3][1]*pMat2->m[1][3] + pMat1->m[3][2]*pMat2->m[2][3] + pMat1->m[3][3]*pMat2->m[3][3];
 }
 
+// The float overloads of acos and sin (retail 0x10030840, 0x10030860).
+// Without /Qip, icl makes out-of-line copies of these two functions that
+// are the same as retail. With /Qip, icl puts them inline in
+// d3d_TransformNode, thus our object does not have these copies. The
+// form through acosf and sinf (math.h) gives a TransformNode that is
+// nearer to retail than the form with (double) casts.
+__inline float acos(float x) {return acosf(x);}
+__inline float sin(float x) {return sinf(x);}
+
 // The model file data (model.h), as this file reads it.
 
 // A key frame of a node (0x1c bytes).
@@ -213,9 +222,14 @@ __inline void quat_ConvertToMatrix(float *pQuat, DMatrix *pMat)
 //
 //	NEAR: 1136 vs 1120. Retail calls acos(float) and sin(float) out of
 //		line here (0x10030840, 0x10030860); ours inlines them, so the
-//		out-of-line copies are not in our object. Tried: static, not
-//		static, __inline (__inline gives the retail shape: the root
-//		function gets the inline copy), float/double omega and sinom.
+//		out-of-line copies are not in our object. Retail also keeps
+//		g_pToKey in a register in the loops, and compares cosom with a
+//		0.0 that it loads early. Tried: static, not static, __inline
+//		(__inline gives the retail shape: the root function gets the
+//		inline copy), float/double omega, sinom and cosom, int loop
+//		counters, the NOLF quat_Slerp shape, acos/sin through
+//		acosf/sinf, the overloads before or after this function, and
+//		the flags /Oi-, /Ob2, /Op.
 // ----------------------------------------------------------------------- //
 
 static __inline DMatrix* d3d_TransformNode(AnimNode *pFrom, AnimNode *pTo, DMatrix *pParent, DMatrix *pOut)
@@ -229,7 +243,7 @@ static __inline DMatrix* d3d_TransformNode(AnimNode *pFrom, AnimNode *pTo, DMatr
 	float cosom;
 	double omega, sinom, scale0, scale1;
 	DMatrix *pNext;
-	DWORD i;
+	int i;
 
 	g_pFromKey = &pFrom->m_KeyFrames[g_iFromKey];
 	g_pToKey = &pTo->m_KeyFrames[g_iToKey];
@@ -309,24 +323,23 @@ static __inline DMatrix* d3d_TransformNode(AnimNode *pFrom, AnimNode *pTo, DMatr
 //				key frame iFromKey of pFromAnim and key frame iToKey of
 //				pToAnim.
 //
-//	The real types: ModelAnim *pFromAnim, ModelAnim *pToAnim,
-//	DWORD iFromKey, DWORD iToKey, float fPercent (the callers declare
-//	void*: to fix at integration).
+//	The callers (drawmodel.cpp, drawmodelshadows.cpp) give
+//	ModelInstance +0x20 (pFromAnim), +0x30 (pToAnim), +0x2c (iFromKey),
+//	+0x3c (iToKey) and +0x40 (fPercent).
 //
-//	NEAR: 2704 vs 2832. It has the inline copy of d3d_TransformNode (with
+//	NEAR: 2672 vs 2832. It has the inline copy of d3d_TransformNode (with
 //		acos, sin, quat_ConvertToMatrix and MatMul inline), as in retail;
 //		the FPU schedule and the stack slots differ.
 // ----------------------------------------------------------------------- //
 
-void d3d_SetupModelTransforms(Model *pModel, void *pFromAnim, void *pToAnim,
-	void *iFromKey, void *iToKey, void *fPercent, DMatrix *pMat, void *pNodes)
+void d3d_SetupModelTransforms(Model *pModel, ModelAnim *pFromAnim, ModelAnim *pToAnim,
+	DWORD iFromKey, DWORD iToKey, float fPercent, DMatrix *pMat, DMatrix *pNodes)
 {
-	g_iFromKey = (DWORD)iFromKey;
-	g_iToKey = (DWORD)iToKey;
-	g_fPercent = *(float*)&fPercent;
+	g_iFromKey = iFromKey;
+	g_iToKey = iToKey;
+	g_fPercent = fPercent;
 
-	d3d_TransformNode(&((ModelAnim*)pFromAnim)->m_RootNode, &((ModelAnim*)pToAnim)->m_RootNode,
-		pMat, (DMatrix*)pNodes);
+	d3d_TransformNode(&pFromAnim->m_RootNode, &pToAnim->m_RootNode, pMat, pNodes);
 }
 
 
@@ -337,17 +350,18 @@ void d3d_SetupModelTransforms(Model *pModel, void *pFromAnim, void *pToAnim,
 //				between frame iFromFrame of pFromAnim and frame iToFrame of
 //				pToAnim, into the model's vertices.
 //
-//	The real types: ModelAnim *pFromAnim, ModelAnim *pToAnim,
-//	DWORD iFromFrame, DWORD iToFrame, float fPercent (the callers declare
-//	void*: to fix at integration).
+//	The callers give the same ModelInstance fields as for
+//	d3d_SetupModelTransforms.
 //
-//	NEAR: 416 vs 400. Register choice for the pointers of the two
-//		frames. Tried: the percent in the loop (retail computes it
-//		after the loop test), the order of the frame pointers.
+//	NEAR: same size (400 bytes), 3 blocks of 5 instructions. Retail
+//		stores pos[2] (mov [esi+8], edx) before the fild of the
+//		temporary. Tried: the percent outside the loop, the order of
+//		the vertex stores, interleaved stores, other expression forms,
+//		the order of the declarations, a scale local.
 // ----------------------------------------------------------------------- //
 
-void d3d_SetupNodeTransforms(Model *pModel, void *pFromAnim, void *pToAnim,
-	void *iFromFrame, void *iToFrame, void *fPercent)
+void d3d_SetupNodeTransforms(Model *pModel, ModelAnim *pFromAnim, ModelAnim *pToAnim,
+	DWORD iFromFrame, DWORD iToFrame, float fPercent)
 {
 	NodeVertAnim *pFrom, *pTo;
 	BYTE *pFromPos, *pToPos;
@@ -360,21 +374,21 @@ void d3d_SetupNodeTransforms(Model *pModel, void *pFromAnim, void *pToAnim,
 
 	for (i=0; i < pModel->m_nVertAnimNodes; i++)
 	{
-		percent = (long)(*(float*)&fPercent * 16384.0f);
+		percent = (long)(fPercent * 16384.0f);
 
-		pFrom = ((ModelAnim*)pFromAnim)->m_VertAnims[i];
-		pTo = ((ModelAnim*)pToAnim)->m_VertAnims[i];
+		pFrom = pFromAnim->m_VertAnims[i];
+		pTo = pToAnim->m_VertAnims[i];
 
-		pFromPos = &pFrom->m_Positions[(DWORD)iFromFrame * pFrom->m_pVerts->m_nVerts * 3];
+		pFromPos = &pFrom->m_Positions[iFromFrame * pFrom->m_pVerts->m_nVerts * 3];
 		nVerts = pFrom->m_pVerts->m_nVerts;
 		pIndex = pFrom->m_pVerts->m_Indices;
-		pToPos = &pTo->m_Positions[(DWORD)iToFrame * pTo->m_pVerts->m_nVerts * 3];
+		pToPos = &pTo->m_Positions[iToFrame * pTo->m_pVerts->m_nVerts * 3];
 
 		while (nVerts--)
 		{
 			pos[0] = (pFromPos[0] << 14) + (pToPos[0] - pFromPos[0]) * percent;
-			pos[1] = (pFromPos[1] << 14) + (pToPos[1] - pFromPos[1]) * percent;
 			pos[2] = (pFromPos[2] << 14) + (pToPos[2] - pFromPos[2]) * percent;
+			pos[1] = (pFromPos[1] << 14) + (pToPos[1] - pFromPos[1]) * percent;
 
 			pVert = &pModel->m_Verts[*pIndex];
 			pVert->m_Vec.x = (float)pos[0] * (1.0f / 16384.0f);

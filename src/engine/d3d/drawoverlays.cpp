@@ -22,8 +22,9 @@
 //   0x10021810    80  d3d_SetupPanCoords
 
 //
-// Compiler flags: /Qip (not /Ot: retail pushes the arguments) (per-file flags in d3d.dsp). The status of
-// each function is in its ROUTINE comment (NEAR), or it is identical.
+// Compiler flags: /Qip (not /Ot: retail pushes the arguments; per-file
+// flags in d3d.dsp). The status of each function is in its ROUTINE
+// comment (NEAR), or it is identical.
 
 // Includes...
 
@@ -41,18 +42,9 @@
 #include "common_draw.h"
 
 // The vectors are the SDK's DVector (its assignment copies x, y, z).
-typedef DVector TLVec;
 
 // The 32-byte TL vertex (D3DTLVERTEX, FVF 0x1c4) as the clippers see it.
-struct ClipVert
-{
-	TLVec			m_vPos;				// +0x00
-	float			m_fRHW;				// +0x0c
-	BYTE			m_Color[4];			// +0x10 (b, g, r, a)
-	DWORD			m_Specular;			// +0x14
-	float			m_fU;				// +0x18
-	float			m_fV;				// +0x1c
-};
+#include "clipvert.h"
 
 struct TLMatrix
 {
@@ -78,7 +70,7 @@ struct ViewParams
 // The engine's world (src/engine/inc/de_world.h), as this file uses it.
 struct SPolyVertex
 {
-	TLVec			*m_pVert;			// +0x00
+	DVector			*m_pVert;			// +0x00
 	float			m_U;				// +0x04
 	float			m_V;				// +0x08
 	BYTE			m_Pad0C[8];			// +0x0c
@@ -374,9 +366,9 @@ inline BOOL ClipPoly(DWORD nClipFlags, ClipVert **ppVerts, int *pnVerts)
 }
 
 // Non-homogenous matrix multiply (matrix_ops.h MatVMul_InPlace).
-inline void TL_MatVMul_InPlace(TLMatrix *pMat, TLVec *pSrc)
+inline void TL_MatVMul_InPlace(TLMatrix *pMat, DVector *pSrc)
 {
-	TLVec temp;
+	DVector temp;
 
 	temp.x = pMat->m[0][0]*pSrc->x + pMat->m[0][1]*pSrc->y + pMat->m[0][2]*pSrc->z + pMat->m[0][3];
 	temp.y = pMat->m[1][0]*pSrc->x + pMat->m[1][1]*pSrc->y + pMat->m[1][2]*pSrc->z + pMat->m[1][3];
@@ -385,10 +377,10 @@ inline void TL_MatVMul_InPlace(TLMatrix *pMat, TLVec *pSrc)
 }
 
 // Matrix multiply with the homogenous divide (MatVMul_InPlace_H).
-inline float TL_MatVMul_InPlace_H(TLMatrix *pMat, TLVec *pSrc)
+inline float TL_MatVMul_InPlace_H(TLMatrix *pMat, DVector *pSrc)
 {
 	float one_over_w = 1.0f / (pMat->m[3][0]*pSrc->x + pMat->m[3][1]*pSrc->y + pMat->m[3][2]*pSrc->z + pMat->m[3][3]);
-	TLVec temp;
+	DVector temp;
 
 	temp.x = one_over_w * (pMat->m[0][0]*pSrc->x + pMat->m[0][1]*pSrc->y + pMat->m[0][2]*pSrc->z + pMat->m[0][3]);
 	temp.y = one_over_w * (pMat->m[1][0]*pSrc->x + pMat->m[1][1]*pSrc->y + pMat->m[1][2]*pSrc->z + pMat->m[1][3]);
@@ -449,62 +441,76 @@ inline BOOL d3d_XFormClip(ClipVert **ppVerts, int *pnVerts)
 	return(TRUE);
 }
 
-// Binds a texture to the current texture stage. It gives FALSE when the
-// texture cannot be loaded.
-inline BOOL d3d_SetPolyTexture(SharedTexture *pTexture)
+// The copy of a texture for a texture stage, or NULL.
+inline RTexture* d3d_FindStageTexture(RTexture *pTexture, DWORD iStage)
 {
-	DWORD stage;
-	RTexture *pData, *pFirst;
-
-	stage = g_CurTextureStage;
-	if(pTexture->m_pRenderData)
+	while(pTexture)
 	{
-		for(pData=pTexture->m_pRenderData; pData; pData=pData->m_pNext)
-		{
-			if(pData->m_Stage == (BYTE)stage)
-				break;
-		}
+		if(pTexture->m_Stage == (BYTE)iStage)
+			return pTexture;
 
-		if(pData)
-		{
-			if(pData == g_pCurTexture[stage])
-				return(TRUE);
-
-			goto Bind;
-		}
+		pTexture = pTexture->m_pNext;
 	}
 
-	pFirst = pTexture->m_pRenderData;
-	if(!pFirst)
+	return NULL;
+}
+
+// Puts a texture on its stage (as d3d_SetTextureDirect, texstage.cpp
+// 0x10007c60, but the scale is set through a pointer).
+inline void d3d_SetPolyTextureDirect(RTexture *pTexture)
+{
+	float *pScale;
+	float fInvWidth, fInvHeight;
+
+	g_pCurTexture[pTexture->m_Stage] = pTexture;
+	if(pTexture->m_FrameCode != g_CurFrameCode)
 	{
-		pData = (RTexture*)d3d_SetTexture(pTexture, stage, 0);
-		if(!pData)
+		dl_Remove(&pTexture->m_Link);
+		dl_Insert(g_TextureList.m_pPrev, &pTexture->m_Link);
+		g_pStruct->m_nTrisDrawn += pTexture->m_MemoryUse;
+		pTexture->m_FrameCode = g_CurFrameCode;
+	}
+
+	g_pD3DDevice->SetTexture(pTexture->m_Stage, pTexture->m_pD3DTexture);
+
+	fInvWidth = pTexture->m_fInvWidth;
+	pScale = g_TextureScale[pTexture->m_Stage];
+	fInvHeight = pTexture->m_fInvHeight;
+	pScale[0] = fInvWidth;
+	pScale[1] = fInvHeight;
+	g_nTextureBinds++;
+}
+
+// Binds a texture to a texture stage (as d3d_SetTextureStage, texstage.cpp
+// 0x10007d10). It gives FALSE when the texture cannot be loaded.
+inline BOOL d3d_SetPolyTexture(SharedTexture *pTexture, DWORD iStage)
+{
+	RTexture *pRenderData, *pCur, *pNew;
+
+	pRenderData = pTexture->m_pRenderData;
+	if(pRenderData && (pCur = d3d_FindStageTexture(pRenderData, iStage)))
+	{
+		if(pCur == g_pCurTexture[iStage])
+			return(TRUE);
+	}
+	else if(pRenderData = pTexture->m_pRenderData)
+	{
+		pNew = (RTexture*)d3d_SetTexture(pTexture, iStage, TRUE);
+		if(!pNew)
 			return(FALSE);
+
+		pNew->m_pNext = pRenderData->m_pNext;
+		pRenderData->m_pNext = pNew;
+		pCur = pNew;
 	}
 	else
 	{
-		pData = (RTexture*)d3d_SetTexture(pTexture, stage, 1);
-		if(!pData)
+		pCur = (RTexture*)d3d_SetTexture(pTexture, iStage, FALSE);
+		if(!pCur)
 			return(FALSE);
-
-		pData->m_pNext = pFirst->m_pNext;
-		pFirst->m_pNext = pData;
 	}
 
-Bind:
-	g_pCurTexture[pData->m_Stage] = pData;
-	if(pData->m_FrameCode != g_CurFrameCode)
-	{
-		dl_Remove(&pData->m_Link);
-		dl_Insert(g_TextureList.m_pPrev, &pData->m_Link);
-		g_pStruct->m_nTrisDrawn += pData->m_MemoryUse;
-		pData->m_FrameCode = g_CurFrameCode;
-	}
-
-	g_pD3DDevice->SetTexture(pData->m_Stage, pData->m_pD3DTexture);
-	g_nTextureBinds++;
-	g_TextureScale[pData->m_Stage][0] = pData->m_fInvWidth;
-	g_TextureScale[pData->m_Stage][1] = pData->m_fInvHeight;
+	d3d_SetPolyTextureDirect(pCur);
 	return(TRUE);
 }
 
@@ -532,29 +538,27 @@ static void d3d_DrawPanPoly(WorldPoly *pPoly);
 //	PURPOSE:	Draws the polygons that d3d_QueueTexturedPoly put in the
 //				list, with the global pan texture.
 //
-//	NEAR:		400 bytes, retail 384. The inline texture bind is in another
-//				form.
 // ----------------------------------------------------------------------- //
 
 void d3d_DrawOverlays()
 {
 	PolyRef *pRef, *pNext;
 
-	if(!g_pPanPolies)
-		return;
-
-	d3d_SetPolyTexture(g_pGlobalPan->m_pTexture);
-	d3d_SetupPanCoords();
-
-	for(pRef=g_pPanPolies; pRef; pRef=pNext)
+	if(g_pPanPolies)
 	{
-		g_ClipFlags = pRef->m_ClipFlags;
-		pNext = pRef->m_pNext;
-		d3d_DrawPanPoly(pRef->m_pPoly);
-		sb_Free(&g_DeferredPolyBank, pRef);
-	}
+		d3d_SetPolyTexture(g_pGlobalPan->m_pTexture, g_CurTextureStage);
+		d3d_SetupPanCoords();
 
-	g_pPanPolies = NULL;
+		for(pRef=g_pPanPolies; pRef; pRef=pNext)
+		{
+			pNext = pRef->m_pNext;
+			g_ClipFlags = pRef->m_ClipFlags;
+			d3d_DrawPanPoly(pRef->m_pPoly);
+			sb_Free(&g_DeferredPolyBank, pRef);
+		}
+
+		g_pPanPolies = NULL;
+	}
 }
 
 
@@ -564,36 +568,44 @@ void d3d_DrawOverlays()
 //	PURPOSE:	Draws one world polygon with the global pan texture, and
 //				queues it for the texture pass.
 //
-//	NEAR:		2352 bytes, retail 2432 (the same differences as
+//	NEAR:		2368 bytes, retail 2336. The vertex copy loop is near. The
+//				light part is different: retail keeps the temporaries as
+//				doubles, puts _ftol inline, and adds the distance terms in
+//				another order (the same differences as
 //				d3d_DrawGouraudPoly).
 // ----------------------------------------------------------------------- //
 
 static void d3d_DrawPanPoly(WorldPoly *pPoly)
 {
-	ClipVert verts[MAX_PANPOLY_VERTS], *pVerts, *pOut;
+	ClipVert verts[MAX_PANPOLY_VERTS], *pVerts, *pOut, *pStart;
 	SPolyVertex *pSrc;
+	DVector *pVec;
 	DWORD nPolyVerts;
 	int nVerts, i;
 	PolyRef *pRef;
 
+	pStart = verts;
 	d3d_GetPanPolyVertices(pPoly, &pSrc, &nPolyVerts);
 	nVerts = nPolyVerts;
 
 	pOut = verts;
 	for(i=nVerts; i > 0; i--)
 	{
-		pOut->m_vPos = *pSrc->m_pVert;
+		pVec = pSrc->m_pVert;
+		pOut->m_vPos.x = pVec->x;
+		pOut->m_vPos.y = pVec->y;
+		pOut->m_vPos.z = pVec->z;
 		pOut->m_Color[2] = g_LightTableR[pSrc->m_ColorR];
 		pOut->m_Color[1] = g_LightTableG[pSrc->m_ColorG];
 		pOut->m_Color[0] = g_LightTableB[pSrc->m_ColorB];
 		pOut->m_Color[3] = g_CurObjectAlpha;
-		pOut->m_fV = (g_fPanOffsetZ + pSrc->m_pVert->z) * g_fPanScaleZ;
-		pOut->m_fU = (g_fPanOffsetX + pSrc->m_pVert->x) * g_fPanScaleX;
+		pOut->m_fV = (g_fPanOffsetZ + pVec->z) * g_fPanScaleZ;
+		pOut->m_fU = (g_fPanOffsetX + pVec->x) * g_fPanScaleX;
 		pOut++;
 		pSrc++;
 	}
 
-	pVerts = verts;
+	pVerts = pStart;
 
 	d3d_LightPanPoly(pPoly, verts);
 
@@ -627,21 +639,20 @@ static void d3d_DrawPanPoly(WorldPoly *pPoly)
 //
 //	PURPOSE:	Puts a world polygon in the list of d3d_DrawOverlays.
 //
-//	NEAR:		the inline sb_Allocate is in another form (retail has
-//				a second test of the result).
 // ----------------------------------------------------------------------- //
 
 void d3d_QueueTexturedPoly(WorldPoly *pPoly)
 {
-	PolyRef *pRef;
+	PolyRef *pRef, *pOld;
 
 	pRef = (PolyRef*)sb_Allocate(&g_DeferredPolyBank);
 	if(pRef)
 	{
+		pOld = g_pPanPolies;
 		pRef->m_ClipFlags = g_ClipFlags;
-		pRef->m_pNext = g_pPanPolies;
 		g_pPanPolies = pRef;
 		pRef->m_pPoly = pPoly;
+		pRef->m_pNext = pOld;
 	}
 }
 

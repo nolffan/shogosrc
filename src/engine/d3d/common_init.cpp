@@ -277,6 +277,11 @@ void d3d_Term()
 //
 //	PURPOSE:	Finds the 16-bit format of a surface: 1 for 5-5-5, 0 for
 //				5-6-5. Returns FALSE for other formats.
+//
+// NEAR: retail gets the stack address for the call with "lea" before
+// "add esp,-N". Ours gets it after the add, with "mov reg,N; add reg,esp".
+// This is the same in about 15 functions of d3d.ren; see
+// GetSupportedModes. No source form or icl option changes it.
 // ----------------------------------------------------------------------- //
 
 BOOL d3d_GetSurfaceFormat(LPDIRECTDRAWSURFACE4 pSurface, DWORD *pFormat)

@@ -212,6 +212,13 @@ inline BOOL d3d_ClipSphere(DVector *pPos, float radius, DPlane *pPlanes, DWORD *
 //	ROUTINE:	d3d_ProcessParticles   [0x100218e0]
 //
 //	PURPOSE:	Puts a visible particle system in the queue.
+//
+// NEAR: the same size (336 bytes). In the second DMAX(y, z), retail
+// compares the two loaded values ("fcom st(1)"); ours compares with the
+// memory operand ("fxch; fcoms"). Then the branches are in a different
+// order. Tried: all the orders of the DMAX operands, the inverted
+// macro forms, an inline max function, a pointer to m_Scale, and the
+// flags /Ot, /Qip, /Qip /Ot and /Oi.
 // ----------------------------------------------------------------------- //
 
 void d3d_ProcessParticles(LTObject *pObject)
@@ -243,6 +250,9 @@ void d3d_ProcessParticles(LTObject *pObject)
 
 // ----------------------------------------------------------------------- //
 //	ROUTINE:	d3d_DrawParticleSystems   [0x10021a30]
+//
+// The code bytes are identical (79 bytes). The 80th byte in retail is
+// the alignment pad before the next function.
 // ----------------------------------------------------------------------- //
 
 void d3d_DrawParticleSystems()

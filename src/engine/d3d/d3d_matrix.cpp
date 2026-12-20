@@ -112,11 +112,12 @@ extern __inline void MatVMul_InPlace_3x3(DMatrix *pMat, DVector *pSrc)
 //				eight cells around it, blended along y, then x, then z.
 //				pColor gets b, g, r (3 bytes).
 //
-//	NEAR:		same size (2176 bytes). The start, the clamps and the floor
-//				calls are identical. The blend that follows has a different
-//				x87 schedule (operand order and spills of the v.y products).
-//				The term order, the order of vInv and four separate y blends
-//				do not change it.
+//	NEAR:		2192 bytes (retail 2176). The start, the clamps and the floor
+//				calls are identical. The vInv code and the blend that follows
+//				have a different x87 schedule (operand order and spills of the
+//				v.y products). The term order, the order of vInv and four
+//				separate y blends do not change it. The cell index order
+//				(z, y, x) makes the index code as retail.
 // ----------------------------------------------------------------------- //
 
 extern __inline void d3d_GetLightGridColor(LightGridInfo *pGrid, DVector *pPos, DVector *pColorOut)
@@ -155,7 +156,7 @@ extern __inline void d3d_GetLightGridColor(LightGridInfo *pGrid, DVector *pPos, 
 	vInv.x = 1.0f - v.x;
 	vInv.z = 1.0f - v.z;
 
-	pCell = pGrid->m_pData + (iCell[0] + pGrid->m_nYStride * iCell[1] + pGrid->m_nZStride * iCell[2]);
+	pCell = pGrid->m_pData + (pGrid->m_nZStride * iCell[2] + pGrid->m_nYStride * iCell[1] + iCell[0]);
 
 	vSample[0].x = pCell[pGrid->m_nYStride].m_r;
 	vSample[0].y = pCell[pGrid->m_nYStride].m_g;

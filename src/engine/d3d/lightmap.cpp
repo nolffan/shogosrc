@@ -104,23 +104,24 @@ __inline long lm_FixedMul(long a, long b)
 // ----------------------------------------------------------------------- //
 //	The squared distance of pPos and of the next two steps on pStep: it
 //	returns the first and gives the first and the second difference.
+//	Retail writes d[] and delta[] to the frame, thus they are arrays.
 // ----------------------------------------------------------------------- //
 
 __inline float lm_InitDeltas(DVector *pPos, DVector *pStep, float *pDelta, float *pDeltaDelta)
 {
 	DVector v1, v2;
-	float d0, d1, d2, delta0, delta1;
+	float d[3], delta[2];
 
 	VEC_ADD(v1, *pPos, *pStep);
-	VEC_ADD(v2, *pStep, v1);
-	d2 = VEC_MAGSQR(v2);
-	d1 = VEC_MAGSQR(v1);
-	d0 = VEC_MAGSQR(*pPos);
-	delta1 = d2 - d1;
-	delta0 = d1 - d0;
-	*pDelta = delta0;
-	*pDeltaDelta = delta1 - delta0;
-	return d0;
+	VEC_ADD(v2, v1, *pStep);
+	d[2] = VEC_MAGSQR(v2);
+	d[1] = VEC_MAGSQR(v1);
+	delta[1] = d[2] - d[1];
+	d[0] = VEC_MAGSQR(*pPos);
+	delta[0] = d[1] - d[0];
+	*pDelta = delta[0];
+	*pDeltaDelta = delta[1] - delta[0];
+	return d[0];
 }
 
 
@@ -131,6 +132,16 @@ __inline float lm_InitDeltas(DVector *pPos, DVector *pStep, float *pDelta, float
 //				adds its dynamic lights. Returns TRUE if a light changed
 //				a pixel.
 // ----------------------------------------------------------------------- //
+
+// NEAR: The frame (0x140) and the two pixel loops are the same as retail.
+// The x87 code of the setup is different: retail keeps the constants
+// 20.0 (the lightmap axes) and 1.0 (the inverse of the radius) in FPU
+// registers, and our build uses them as memory operands. Retail also
+// schedules the two expansions of lm_InitDeltas in a different order
+// (the arrays d[3] and delta[2] give the same frame slots). 1936 of
+// 1952 bytes. The flags /O1, /Ot, /Ox, /Op, /G5, /G6, /Qprec,
+// /Qprec_div, /Qpc32, /Qpc80, /Qmem, /Qxi and /Qrcd do not make it
+// better than /O2.
 
 BOOL lm_AddDynamicLights(LMPoly *pPoly, WORD *pSrc, long srcPitch,
 	DWORD width, DWORD height, WORD *pDest, long destPitch)
@@ -160,14 +171,12 @@ BOOL lm_AddDynamicLights(LMPoly *pPoly, WORD *pSrc, long srcPitch,
 		return(bChanged);
 	}
 
-	mag = pPoly->m_pSurface->P.Mag();
-	mag = LM_PIXELSIZE / mag / mag;
+	mag = LM_PIXELSIZE / pPoly->m_pSurface->P.Mag() / pPoly->m_pSurface->P.Mag();
 	vRight.x = pPoly->m_pSurface->P.x * mag;
 	vRight.y = pPoly->m_pSurface->P.y * mag;
 	vRight.z = pPoly->m_pSurface->P.z * mag;
 
-	mag = pPoly->m_pSurface->Q.Mag();
-	mag = LM_PIXELSIZE / mag / mag;
+	mag = LM_PIXELSIZE / pPoly->m_pSurface->Q.Mag() / pPoly->m_pSurface->Q.Mag();
 	vUp.x = pPoly->m_pSurface->Q.x * mag;
 	vUp.y = pPoly->m_pSurface->Q.y * mag;
 	vUp.z = pPoly->m_pSurface->Q.z * mag;
@@ -180,15 +189,15 @@ BOOL lm_AddDynamicLights(LMPoly *pPoly, WORD *pSrc, long srcPitch,
 		g = pLight->m_ColorG;
 		b = pLight->m_ColorB;
 
+		invRadiusSqr = 1.0f / (pLight->m_LightRadius * pLight->m_LightRadius);
 		radiusSqr = pLight->m_LightRadius * pLight->m_LightRadius;
-		invRadiusSqr = 1.0f / radiusSqr;
 
 		vDelta = pPoly->m_LMOrigin;
 		vDelta.x -= pLight->m_Pos.x;
 		vDelta.y -= pLight->m_Pos.y;
 		vDelta.z -= pLight->m_Pos.z;
 
-		color = ((((WORD)(r & 0xFF)) << 8) & 0xF800) | ((((WORD)(g & 0xFF)) << 3) & 0x7E0) | (((WORD)(b & 0xFF)) >> 3);
+		color = ((((WORD)(BYTE)r) << 8) & 0xF800) | ((((WORD)(BYTE)g) << 3) & 0x7E0) | (((WORD)(BYTE)b) >> 3);
 
 		subColor[0] = 0xFF0000 - (r << 16);
 		addColor[0] = (r << 16) - subColor[0];

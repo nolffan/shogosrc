@@ -169,15 +169,7 @@ struct LTPolyGrid : public LTObject
 };
 
 // The 32-byte TL vertex (D3DTLVERTEX, FVF 0x1c4).
-struct ClipVert
-{
-	DVector		m_vPos;				// +0x00
-	float		m_fRHW;				// +0x0c
-	BYTE		m_Diffuse[4];		// +0x10 (b, g, r, a)
-	DWORD		m_Specular;			// +0x14
-	float		m_fU;				// +0x18
-	float		m_fV;				// +0x1c
-};
+#include "clipvert.h"
 
 #define CPLANE_NEAR				0x01
 #define CPLANE_FAR				0x02
@@ -516,6 +508,15 @@ void d3d_DrawPolyGrids()
 // expands the texture bind of the environment map in full. Ours expands
 // Mat_Identity and d3d_UnsetTexture, calls all four MatMul, and calls
 // dl_Insert and d3d_SetTextureDirectInline out of line.
+//
+// Measured: the inliner has a size budget for the caller. When the three
+// MatVMul_InPlace_H expansions are removed (a test only), the compiler
+// expands the mFull MatMul, calls the other three MatMul and calls
+// Mat_Identity, as retail does. Then the Mat_Identity COMDAT is the first
+// code section of the object and is identical at 0x10021bf0. With two of
+// the three removed, nothing changes. Thus the retail source is smaller
+// in the inliner's measure, but the difference is not known. The flags
+// (/Oi, /O2, /Ob1, /Ob2, no /Ot) do not change it.
 // ----------------------------------------------------------------------- //
 
 void d3d_DrawPolyGrid(LTObject *pObject, ViewParams *pParams, DWORD bForceClip)
@@ -622,11 +623,11 @@ void d3d_DrawPolyGrid(LTObject *pObject, ViewParams *pParams, DWORD bForceClip)
 						pData++;
 						pVert->m_vPos.x = fU;
 						pVert->m_vPos.z = fV;
-						pVert->m_Diffuse[2] = g_LightTableR[(BYTE)pColor->x];
-						pVert->m_Diffuse[1] = g_LightTableG[(BYTE)pColor->y];
-						pVert->m_Diffuse[0] = g_LightTableB[(BYTE)pColor->z];
+						pVert->m_Color[2] = g_LightTableR[(BYTE)pColor->x];
+						pVert->m_Color[1] = g_LightTableG[(BYTE)pColor->y];
+						pVert->m_Color[0] = g_LightTableB[(BYTE)pColor->z];
 						pVert->m_fV = (fV + g_fPolyGridVOffset) * g_fPolyGridVScale;
-						pVert->m_Diffuse[3] = (BYTE)(pColor->a * g_fPolyGridAlphaScale);
+						pVert->m_Color[3] = (BYTE)(pColor->a * g_fPolyGridAlphaScale);
 						pVert->m_fU = (fU + g_fPolyGridUOffset) * g_fPolyGridUScale;
 						fU += 1.0f;
 						pVert++;
@@ -653,11 +654,11 @@ void d3d_DrawPolyGrid(LTObject *pObject, ViewParams *pParams, DWORD bForceClip)
 						pUData++;
 						pVert->m_vPos.x = fU;
 						pVert->m_vPos.z = fV;
-						pVert->m_Diffuse[2] = g_LightTableR[(BYTE)pColor->x];
-						pVert->m_Diffuse[1] = g_LightTableG[(BYTE)pColor->y];
-						pVert->m_Diffuse[0] = g_LightTableB[(BYTE)pColor->z];
+						pVert->m_Color[2] = g_LightTableR[(BYTE)pColor->x];
+						pVert->m_Color[1] = g_LightTableG[(BYTE)pColor->y];
+						pVert->m_Color[0] = g_LightTableB[(BYTE)pColor->z];
 						pVert->m_fV = (fV + g_fPolyGridVOffset) * g_fPolyGridVScale;
-						pVert->m_Diffuse[3] = (BYTE)(pColor->a * g_fPolyGridAlphaScale);
+						pVert->m_Color[3] = (BYTE)(pColor->a * g_fPolyGridAlphaScale);
 						pVert->m_fU = (fU + g_fPolyGridUOffset) * g_fPolyGridUScale;
 						fU += 1.0f;
 						pVert++;

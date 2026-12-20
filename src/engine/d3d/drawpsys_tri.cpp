@@ -1,30 +1,25 @@
-// drawpsys_tri.cpp -- texture stages and the particle system draw.
+// drawpsys_tri.cpp -- the particle system draw.
 //
-// d3d.ren 0x10007a20 .. 0x10009390: 7 functions, 6512 bytes.
+// d3d.ren 0x10007dc0 .. 0x10009390: 3 functions, 5584 bytes.
 //
-// The texture stage code (d3d_SetTextureDirect,
-// d3d_SetTextureStage), the object transform (quat_ConvertToMatrix,
-// d3d_SetupTransform) and the particle system draw (d3d_DrawParticleSystem
-// and its batch drawer d3d_DrawParticleBatch). The batch drawer is static:
-// it has only a register entry (eax, edx, ecx and st0).
+// The particle system draw (d3d_DrawParticleSystem) and its batch drawer
+// d3d_DrawParticleBatch. The batch drawer is static: it has only a
+// register entry (eax, edx, ecx and st0).
 //
-// Evidence: A new .data1 pool. The dynamic initializer 0x10009380 (only
-// ret) is the last function: icl puts the initializer after the functions
-// of its file. The initializer is the empty constructor of the global
-// DVector g_PSColorScale (0x100452f0).
+// Evidence: The register entry of 0x10008ce0 shows /Qip. The functions
+// before 0x10007dc0 are in another file (texstage.cpp: see the evidence
+// there). The .data1 pool of this file starts at 0x1004a090. The dynamic
+// initializer 0x10009380 (only ret) is the last function: icl puts the
+// initializer after the functions of its file. The initializer is the
+// empty constructor of the global DVector g_PSColorScale (0x100452f0).
 //
-// Related source: PH drawmodel_clip.cpp (d3d_SetTexture,
-// d3d_SetTextureDirect), NOLF ltquatbase.cpp (quat_ConvertToMatrix),
-// the SDK's dlink.h and matrix_ops.h.
+// Related source: the SDK's matrix_ops.h (MatMul).
 //
 // Functions (retail address, size, name):
-//   0x10007a20   256  quat_ConvertToMatrix
-//   0x10007b20   320  d3d_SetupTransform
-//   0x10007c60   176  d3d_SetTextureDirect
-//   0x10007d10   176  d3d_SetTextureStage
 //   0x10007dc0  3872  d3d_DrawParticleSystem
 //   0x10008ce0  1696  d3d_DrawParticleBatch (static)
 //   0x10009380    16  dynamic initializer (only ret)
+//   (0x10009380)       NullVertFn (empty; folded with the initializer)
 
 
 // Includes...
@@ -66,12 +61,6 @@ public:
 	DLink		*m_pPrev, *m_pNext;
 	void		*m_pData;
 };
-
-__inline void dl_Remove(DLink *pLink)
-{
-	pLink->m_pPrev->m_pNext = pLink->m_pNext;
-	pLink->m_pNext->m_pPrev = pLink->m_pPrev;
-}
 
 static __inline void MatMul(DMatrix *pDest, DMatrix *pMat1, DMatrix *pMat2)
 {
@@ -267,11 +256,10 @@ extern LPDIRECT3DDEVICE3	g_pD3DDevice;				// 0x100461f8 (d3d_init.cpp)
 extern DWORD				g_CurTextureStage;			// 0x1004603c (d3d_init.cpp)
 extern RTexture				*g_pCurTexture[2];			// 0x10046520 (d3d_texture.cpp)
 extern float				g_TextureScale[2][2];		// 0x10046510 (d3d_texture.cpp)
-extern DLink				g_TextureList;				// 0x10041958 (d3d_texture.cpp)
 extern CMoArray<WORD>		g_ParticleIndices;			// 0x100466c0 (drawparticles.cpp): the quad indices
 
-int		d3d_SetTexture(void *pTexture, DWORD stage, DWORD flags);	// 0x10019690 (d3d_texture.cpp):
-																	// makes the RTexture of a texture
+void	d3d_SetupTransform(DVector *pPos, float *pRot, DVector *pScale, DMatrix *pMat);	// 0x10007b20 (texstage.cpp)
+int		d3d_SetTextureStage(SharedTexture *pTexture, DWORD iStage);	// 0x10007d10 (texstage.cpp)
 Node*	i_IntersectLine(Node *pRoot, DVector *pPoint1, DVector *pPoint2,
 			DVector *pIPos, DPlane *pIPlane, void (*fn)(Node *pNode));	// 0x1002a0a0 (intersect_line.cpp)
 
@@ -305,8 +293,6 @@ inline long RoundFloatToLong(float val)
 }
 
 
-void dl_Insert(DLink *pAfter, DLink *pLink);		// 0x10007a00 (the SDK's dlink.h; the copy at the end of drawmodel_tri.obj)
-
 static PSParticle* d3d_DrawParticleBatch(LTParticleSystem *pSystem, PSParticle *pParticle,
 	int nParticles, DMatrix *pMat, int drawMode, float fParticleSize);
 
@@ -314,181 +300,19 @@ static PSParticle* d3d_DrawParticleBatch(LTParticleSystem *pSystem, PSParticle *
 // Functions...
 
 // ----------------------------------------------------------------------- //
-//	ROUTINE:	quat_ConvertToMatrix   [0x10007a20]
-// ----------------------------------------------------------------------- //
-
-void quat_ConvertToMatrix(float *pQuat, float mat[4][4])
-{
-	float s, xs, ys, zs, wx, wy, wz, xx, xy, xz, yy, yz, zz;
-
-	s = 2.0f / ((pQuat[0] * pQuat[0]) + (pQuat[1] * pQuat[1]) +
-		(pQuat[2] * pQuat[2]) + (pQuat[3] * pQuat[3]));
-
-	xs = pQuat[0] * s;
-	ys = pQuat[1] * s;
-	zs = pQuat[2] * s;
-
-	wx = pQuat[3] * xs;
-	wy = pQuat[3] * ys;
-	wz = pQuat[3] * zs;
-
-	xx = pQuat[0] * xs;
-	xy = pQuat[0] * ys;
-	xz = pQuat[0] * zs;
-
-	yy = pQuat[1] * ys;
-	yz = pQuat[1] * zs;
-
-	zz = pQuat[2] * zs;
-
-	mat[0][0] = 1.0f - (yy + zz);
-	mat[0][1] = xy - wz;
-	mat[0][2] = xz + wy;
-
-	mat[1][0] = xy + wz;
-	mat[1][1] = 1.0f - (xx + zz);
-	mat[1][2] = yz - wx;
-
-	mat[2][0] = xz - wy;
-	mat[2][1] = yz + wx;
-	mat[2][2] = 1.0f - (xx + yy);
-
-	mat[0][3] = mat[1][3] = mat[2][3] = mat[3][0] = mat[3][1] = mat[3][2] = 0.0f;
-	mat[3][3] = 1.0f;
-}
-
-
-// ----------------------------------------------------------------------- //
-//	ROUTINE:	d3d_SetupTransform   [0x10007b20]
-//
-//	PURPOSE:	Makes the transform of an object from its position, rotation
-//				and scale. A rotation value out of range becomes 0 (w: 1).
-// ----------------------------------------------------------------------- //
-
-void d3d_SetupTransform(DVector *pPos, float *pRot, DVector *pScale, DMatrix *pMat)
-{
-	if(pRot[0] > 100000.0f || pRot[0] < -100000.0f)
-		pRot[0] = 0.0f;
-
-	if(pRot[1] > 100000.0f || pRot[1] < -100000.0f)
-		pRot[1] = 0.0f;
-
-	if(pRot[2] > 100000.0f || pRot[2] < -100000.0f)
-		pRot[2] = 0.0f;
-
-	if(pRot[3] > 100000.0f || pRot[3] < -100000.0f)
-		pRot[3] = 1.0f;
-
-	quat_ConvertToMatrix(pRot, pMat->m);
-
-	pMat->m[0][0] *= pScale->x;
-	pMat->m[1][0] *= pScale->x;
-	pMat->m[2][0] *= pScale->x;
-
-	pMat->m[0][1] *= pScale->y;
-	pMat->m[1][1] *= pScale->y;
-	pMat->m[2][1] *= pScale->y;
-
-	pMat->m[0][2] *= pScale->z;
-	pMat->m[1][2] *= pScale->z;
-	pMat->m[2][2] *= pScale->z;
-
-	pMat->m[0][3] = pPos->x;
-	pMat->m[1][3] = pPos->y;
-	pMat->m[2][3] = pPos->z;
-}
-
-
-// ----------------------------------------------------------------------- //
-//	ROUTINE:	d3d_SetTextureDirect   [0x10007c60]
-//
-//	PURPOSE:	Puts a texture on its stage. The first use in a frame moves
-//				it to the end of the texture list (most recently used) and
-//				counts its memory.
-// ----------------------------------------------------------------------- //
-
-void d3d_SetTextureDirect(RTexture *pTexture)
-{
-	DWORD iStage;
-	float fInvWidth, fInvHeight;
-
-	g_pCurTexture[pTexture->m_Stage] = pTexture;
-
-	if(pTexture->m_FrameCode != g_CurFrameCode)
-	{
-		dl_Remove(&pTexture->m_Link);
-		dl_Insert(g_TextureList.m_pPrev, &pTexture->m_Link);
-		g_pStruct->m_nTrisDrawn += pTexture->m_MemoryUse;
-		pTexture->m_FrameCode = g_CurFrameCode;
-	}
-
-	g_pD3DDevice->SetTexture(pTexture->m_Stage, pTexture->m_pD3DTexture);
-
-	fInvWidth = pTexture->m_fInvWidth;
-	iStage = pTexture->m_Stage;
-	fInvHeight = pTexture->m_fInvHeight;
-	g_nTextureBinds++;
-	g_TextureScale[iStage][0] = fInvWidth;
-	g_TextureScale[iStage][1] = fInvHeight;
-}
-
-
-// A texture's copy for a stage.
-inline RTexture* d3d_FindStageTexture(RTexture *pTexture, DWORD iStage)
-{
-	while(pTexture)
-	{
-		if(pTexture->m_Stage == (BYTE)iStage)
-			return pTexture;
-
-		pTexture = pTexture->m_pNext;
-	}
-
-	return NULL;
-}
-
-
-// ----------------------------------------------------------------------- //
-//	ROUTINE:	d3d_SetTextureStage   [0x10007d10]
-//
-//	PURPOSE:	Binds a texture to a stage: its copy for that stage, made
-//				(and chained to the others) if there is none yet.
-// ----------------------------------------------------------------------- //
-
-int d3d_SetTextureStage(SharedTexture *pTexture, DWORD iStage)
-{
-	RTexture *pRenderData, *pCur;
-
-	pRenderData = pTexture->m_pRenderData;
-
-	if(pRenderData && (pCur = d3d_FindStageTexture(pRenderData, iStage)))
-	{
-		if(pCur == g_pCurTexture[iStage])
-			return(TRUE);
-	}
-	else if(pRenderData)
-	{
-		pCur = (RTexture*)d3d_SetTexture(pTexture, iStage, TRUE);
-		if(!pCur)
-			return(FALSE);
-
-		pCur->m_pNext = pRenderData->m_pNext;
-		pRenderData->m_pNext = pCur;
-	}
-	else
-	{
-		pCur = (RTexture*)d3d_SetTexture(pTexture, iStage, FALSE);
-		if(!pCur)
-			return(FALSE);
-	}
-
-	d3d_SetTextureDirect(pCur);
-	return(TRUE);
-}
-
-
-// ----------------------------------------------------------------------- //
 //	ROUTINE:	d3d_DrawParticleSystem   [0x10007dc0]
+//
+//	PURPOSE:	Draws a particle system, and its shadow on the world
+//				polygon under it (PS_SHADOWS).
+//
+//	NEAR: 2992 vs 3872 bytes. Retail inlines all three MatMul calls. icl
+//		inlines only the two in the shadow block here: the first call
+//		stays a call to a static copy of MatMul. icl has limits on the
+//		statements that it inlines into one function (mcpcom.exe:
+//		IPOPT_inline_max_total_stats); thus the retail source is smaller
+//		somewhere. Tried: a second copy of MatMul for the first call, no
+//		pShadow pointer, /O2 without /Qip, /Ob2. Without the two shadow
+//		calls the first call is inlined.
 // ----------------------------------------------------------------------- //
 
 void d3d_DrawParticleSystem(LTParticleSystem *pSystem)
@@ -608,6 +432,9 @@ void d3d_DrawParticleSystem(LTParticleSystem *pSystem)
 //
 //	RETAIL BUG:	only PSDRAW_NORMAL draws. The shadow pass (PSDRAW_SHADOW)
 //				walks no particle and draws nothing.
+//
+//	NEAR: 1680 vs 1696 bytes. The x87 order of the corner and UV math,
+//		and the order of the clamp compares (fcomp against fcom).
 // ----------------------------------------------------------------------- //
 
 static PSParticle* d3d_DrawParticleBatch(LTParticleSystem *pSystem, PSParticle *pParticle,
@@ -740,4 +567,29 @@ static PSParticle* d3d_DrawParticleBatch(LTParticleSystem *pSystem, PSParticle *
 	}
 
 	return(pParticle);
+}
+
+
+// ----------------------------------------------------------------------- //
+//	ROUTINE:	NullVertFn   [0x10009380]
+//
+//	PURPOSE:	The vertex callback that does nothing. d3d_DrawModelTris
+//				(drawmodel_tri.cpp) gives it to the draw functions.
+//
+//	In retail, the linker (ICF) folds it with the empty dynamic
+//	initializer of this file: both are at 0x10009380. Which file of retail
+//	has the source of this function is not certain.
+//
+//	LAYOUT: our link makes two groups of empty functions. The static ones
+//	(the initializer, d3d_NullPre, d3d_NullPost) fold into the
+//	initializer. The external ones (this function, Unknown58 and the
+//	wt_Default callbacks of worldtree.cpp) fold into the first of them in
+//	link order, this one. Retail keeps Unknown58 apart at 0x10032fa0 and
+//	this function with the initializer.
+// ----------------------------------------------------------------------- //
+
+struct ClipVert;
+
+void __fastcall NullVertFn(ClipVert *pDest, ClipVert *pSrc)
+{
 }

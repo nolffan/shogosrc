@@ -1,33 +1,29 @@
-// lmworld.cpp -- the world with lightmaps.
+// lmworld.cpp -- the world with lightmaps in one pass.
 //
-// d3d.ren 0x1002cb70 .. 0x10030840: 16 functions, 15568 bytes.
+// d3d.ren 0x1002cb70 .. 0x1002e000: 4 functions, 5264 bytes.
 //
-// The world with lightmaps: 0x1002cb70, 0x1002cf60, 0x1002d440,
-// 0x1002d460, six polygon clippers 0x1002e000 .. 0x1002f080, 0x1002f3c0,
-// 0x1002f7b0, 0x10030070, 0x10030640, 0x10030700, 0x10030800.
+// The world polygons with their lightmaps: the texture groups of the
+// one-pass lightmaps (0x1002cb70, 0x1002cf60, 0x1002d440), and one
+// polygon with its lightmap on the second texture stage (0x1002d460).
 //
-// Evidence: The call graph and the .bss order. The end (0x10030840) is
-// not certain.
+// Evidence: 0x1002cf60 has only a register entry (eax), and 0x1002cb70
+// calls it there: the file is /Qip and the two functions are in it. The
+// clippers that follow (lmclip.cpp) and 0x10030070 (drawlightmaps.cpp)
+// call 0x1002d460 through the stack, thus 0x1002d460 has no caller in a
+// /Qip file of its own. The pool (.data1 0x1004c130 ..) has the 0.05 and
+// 0.5 of 0x1002d460. The end (0x1002e000) is not certain from the pool
+// only; the call forms show it.
 //
-// Related source: PH drawlightmaps.cpp, drawworld.cpp
+// Related source: PH drawlightmaps.cpp (d3d_DrawLightmapPoly), PH
+// drawworld.cpp
 //
-// Functions (retail address, size, probable name):
-//   0x1002cb70  1008  ?
-//   0x1002cf60  1248  ?
-//   0x1002d440    32  ?
-//   0x1002d460  2976  ?
-//   0x1002e000   832  ClipLMNear
-//   0x1002e340   848  ?
-//   0x1002e690   848  ?
-//   0x1002e9e0   848  ?
-//   0x1002ed30   848  ?
-//   0x1002f080   832  ?
-//   0x1002f3c0  1008  ?
-//   0x1002f7b0  2240  ?
-//   0x10030070  1488  d3d_DrawMultiPassPolies (not written; stub)
-//   0x10030640   192  ?
-//   0x10030700   256  ?
-//   0x10030800    64  ?
+// Functions (retail address, size, name):
+//   0x1002cb70  1008  d3d_DrawLMTexGroups
+//   0x1002cf60  1248  d3d_DrawLMTexGroup (static: eax only)
+//   0x1002d440    32  d3d_FlushLMTexGroups
+//   0x1002d460  2976  d3d_DrawLMPoly
+//
+// Compiler flags: /Qip (per-file flags in d3d.dsp).
 
 
 // Includes...
@@ -175,7 +171,7 @@ struct LMWorldPoly
 	BYTE			m_Pad00[0x10];
 	LMSurface		*m_pSurface;			// +0x10
 	BYTE			m_Pad14[0x18 - 0x14];
-	void			*m_pLightmapData;		// +0x18
+	void			*m_pLights;				// +0x18: the dynamic lights that touch the polygon
 	BYTE			m_Pad1C[0x20 - 0x1c];
 	DVector			m_LMOrigin;				// +0x20 (?)
 	LMTexture		*m_pLMTexture;			// +0x2c
@@ -223,48 +219,57 @@ int		ClipBottom(void *pUnused, ClipVert **ppVerts, int *pnVerts, ClipVert **ppOu
 int		ClipFar(void *pUnused, ClipVert **ppVerts, int *pnVerts, ClipVert **ppOut);	// 0x10006d10
 
 
-// Binds a texture to the current texture stage. The same code is in
-// other files: it is an inline function of a header (d3d_texture.h (?)).
-inline BOOL d3d_BindTexture(SharedTexture *pTexture, DWORD stage)
+// Finds the render data of a texture for a texture stage. The same code
+// is in other files: these are inline functions of a header
+// (d3d_texture.h (?)). drawsprite.cpp has the same shape.
+inline TextureData* d3d_FindTextureData(TextureData *pData, DWORD stage)
 {
-	TextureData *pData, *pFirst;
-
-	if (pTexture->m_pRenderData)
+	while (pData)
 	{
-		for (pData=pTexture->m_pRenderData; pData; pData=pData->m_pNext)
-		{
-			if (pData->m_Stage == (BYTE)stage)
-				break;
-		}
+		if (pData->m_Stage == (BYTE)stage)
+			return(pData);
 
-		if (pData)
-		{
-			if (pData == (TextureData*)g_pCurTexture[stage])
-				return(TRUE);
-
-			goto Bind;
-		}
+		pData = pData->m_pNext;
 	}
 
-	pFirst = pTexture->m_pRenderData;
-	if (!pFirst)
+	return(NULL);
+}
+
+// Binds a texture to a texture stage (with d3d_FindTextureData). FALSE:
+// the texture cannot be loaded.
+inline BOOL d3d_BindTexture(SharedTexture *pTexture, DWORD stage)
+{
+	TextureData *pData, *pNew;
+	float *pScale;
+	float fUScale, fVScale;
+
+	pData = pTexture->m_pRenderData;
+	if (pData)
+		pData = d3d_FindTextureData(pData, stage);
+
+	if (pData)
+	{
+		if (pData == (TextureData*)g_pCurTexture[stage])
+			return(TRUE);
+	}
+	else if (pData = pTexture->m_pRenderData)
+	{
+		pNew = (TextureData*)d3d_SetTexture(pTexture, stage, TRUE);
+		if (!pNew)
+			return(FALSE);
+
+		pNew->m_pNext = pData->m_pNext;
+		pData->m_pNext = pNew;
+		pData = pNew;
+	}
+	else
 	{
 		pData = (TextureData*)d3d_SetTexture(pTexture, stage, FALSE);
 		if (!pData)
 			return(FALSE);
 	}
-	else
-	{
-		pData = (TextureData*)d3d_SetTexture(pTexture, stage, TRUE);
-		if (!pData)
-			return(FALSE);
 
-		pData->m_pNext = pFirst->m_pNext;
-		pFirst->m_pNext = pData;
-	}
-
-Bind:
-	g_pCurTexture[pData->m_Stage] = pData;
+	g_pCurTexture[pData->m_Stage] = (RTexture*)pData;
 	if (pData->m_FrameCode != g_CurFrameCode)
 	{
 		dl_Remove(&pData->m_Link);
@@ -274,16 +279,14 @@ Bind:
 	}
 
 	g_pD3DDevice->SetTexture(pData->m_Stage, pData->m_pD3DTexture);
-	g_TextureScale[pData->m_Stage][0] = pData->m_UScale;
-	g_TextureScale[pData->m_Stage][1] = pData->m_VScale;
+	fUScale = pData->m_UScale;
+	pScale = g_TextureScale[pData->m_Stage];
+	fVScale = pData->m_VScale;
+	pScale[0] = fUScale;
+	pScale[1] = fVScale;
 	++g_nTextureBinds;
 	return(TRUE);
 }
-
-
-// Globals...
-
-D3DTLVERTEX		*g_pLMClipBuffer;		// 0x10047f10: the clip output of the lightmapped polygons (?)
 
 
 // Types...
@@ -307,15 +310,33 @@ struct LMVert
 };
 
 
+// Globals...
+
+LMVert			*g_pLMClipBuffer;		// 0x10047f10: the clip output of the lightmapped polygons
+
+
+// Inline functions...
+
+// Sets the coordinates of the first texture of a vertex.
+inline void d3d_SetUV1(LMVert *pVert, float u, float v)
+{
+	pVert->v1 = v;
+	pVert->u1 = u;
+}
+
+
+// The clippers of the 0x24-byte vertices (lmclip.cpp).
+int ClipLMNear(void *pUnused, LMVert **ppVerts, int *pnVerts, LMVert **ppOut);		// 0x1002e000
+int ClipLMLeft(void *pUnused, LMVert **ppVerts, int *pnVerts, LMVert **ppOut);		// 0x1002e340
+int ClipLMTop(void *pUnused, LMVert **ppVerts, int *pnVerts, LMVert **ppOut);		// 0x1002e690
+int ClipLMRight(void *pUnused, LMVert **ppVerts, int *pnVerts, LMVert **ppOut);		// 0x1002e9e0
+int ClipLMBottom(void *pUnused, LMVert **ppVerts, int *pnVerts, LMVert **ppOut);	// 0x1002ed30
+int ClipLMFar(void *pUnused, LMVert **ppVerts, int *pnVerts, LMVert **ppOut);		// 0x1002f080
+
+
 // Functions...
 
 static void d3d_DrawLMTexGroup(PolyGroup *pGroup);
-int ClipLMNear(void *pUnused, LMVert **ppVerts, int *pnVerts, LMVert **ppOut);
-int ClipLMLeft(void *pUnused, LMVert **ppVerts, int *pnVerts, LMVert **ppOut);
-int ClipLMTop(void *pUnused, LMVert **ppVerts, int *pnVerts, LMVert **ppOut);
-int ClipLMRight(void *pUnused, LMVert **ppVerts, int *pnVerts, LMVert **ppOut);
-int ClipLMBottom(void *pUnused, LMVert **ppVerts, int *pnVerts, LMVert **ppOut);
-int ClipLMFar(void *pUnused, LMVert **ppVerts, int *pnVerts, LMVert **ppOut);
 
 
 // Gives the vertices of a polygon to draw: with g_CV_FixTJunc, the extra
@@ -340,6 +361,11 @@ inline void d3d_GetPolyVerts(LMWorldPoly *pPoly, LMPolyVert **ppVert, DWORD *pnV
 //
 //	PURPOSE:	Draws the queued polygons of one-pass lightmaps, one
 //				texture at a time. The translucent textures are drawn last.
+//
+//	NEAR:		1024 bytes, retail 1008 (the same instruction count).
+//				Retail puts a d3d_FreeDeferredPolies call after each
+//				d3d_BindTexture block. Ours merges these calls into one
+//				block. Some registers are different (esi and ebx).
 // ----------------------------------------------------------------------- //
 
 void d3d_DrawLMTexGroups()
@@ -356,7 +382,8 @@ void d3d_DrawLMTexGroups()
 	g_pD3DDevice->SetRenderState(D3DRENDERSTATE_DESTBLEND, D3DBLEND_SRCCOLOR);
 
 	pPass2 = NULL;
-	for (pGroup = g_pPolyGroups; pGroup; pGroup = pNext)
+	pGroup = g_pPolyGroups;
+	while (pGroup)
 	{
 		pNext = pGroup->m_pNext;
 
@@ -374,6 +401,7 @@ void d3d_DrawLMTexGroups()
 			{
 				pGroup->m_pNext = pPass2;
 				pPass2 = pGroup;
+				pGroup = pNext;
 				continue;
 			}
 			else
@@ -384,6 +412,7 @@ void d3d_DrawLMTexGroups()
 
 		pGroup->m_pTexture->m_pGroup = NULL;
 		sb_Free(&g_PolyGroupBank, pGroup);
+		pGroup = pNext;
 	}
 
 	g_pD3DDevice->SetRenderState(D3DRENDERSTATE_SRCBLEND, D3DBLEND_SRCALPHA);
@@ -406,17 +435,69 @@ void d3d_DrawLMTexGroups()
 	g_pPolyGroups = NULL;
 }
 
-// Transforms a polygon to the screen. With clip planes, it transforms it
-// to the view, clips it and projects it. FALSE: the polygon is clipped
-// away. The same code is in d3d_DrawLMPoly with the 0x24-byte vertices.
+// Clips a polygon (32-byte vertices) to the planes in flags, into the
+// clip scratch buffer. FALSE: nothing is left.
+inline BOOL d3d_ClipTL(DWORD flags, D3DTLVERTEX **ppVerts, DWORD *pnVerts)
+{
+	DWORD nVerts;
+	D3DTLVERTEX *pVerts, *pOut;
+
+	pOut = (D3DTLVERTEX*)g_pClipScratch;
+	pVerts = *ppVerts;
+	nVerts = *pnVerts;
+	if (flags & 1)
+	{
+		DWORD unused;
+		if (!ClipNear(&unused, (ClipVert**)&pVerts, (int*)&nVerts, (ClipVert**)&pOut))
+			return(FALSE);
+	}
+	if (flags & 4)
+	{
+		DWORD unused;
+		if (!ClipLeft(&unused, (ClipVert**)&pVerts, (int*)&nVerts, (ClipVert**)&pOut))
+			return(FALSE);
+	}
+	if (flags & 8)
+	{
+		DWORD unused;
+		if (!ClipTop(&unused, (ClipVert**)&pVerts, (int*)&nVerts, (ClipVert**)&pOut))
+			return(FALSE);
+	}
+	if (flags & 0x10)
+	{
+		DWORD unused;
+		if (!ClipRight(&unused, (ClipVert**)&pVerts, (int*)&nVerts, (ClipVert**)&pOut))
+			return(FALSE);
+	}
+	if (flags & 0x20)
+	{
+		DWORD unused;
+		if (!ClipBottom(&unused, (ClipVert**)&pVerts, (int*)&nVerts, (ClipVert**)&pOut))
+			return(FALSE);
+	}
+	if (flags & 2)
+	{
+		DWORD unused;
+		if (!ClipFar(&unused, (ClipVert**)&pVerts, (int*)&nVerts, (ClipVert**)&pOut))
+			return(FALSE);
+	}
+
+	*ppVerts = pVerts;
+	*pnVerts = nVerts;
+	return(TRUE);
+}
+
+// Transforms a polygon (32-byte vertices) to the screen. With clip
+// planes, it transforms it to the view, clips it and projects it. FALSE:
+// the polygon is clipped away.
 inline BOOL d3d_XFormClipTL(D3DTLVERTEX **ppVerts, DWORD *pnVerts)
 {
-	D3DTLVERTEX *pVert, *pClipVerts, *pClipBuf;
-	DWORD i, nClipVerts;
+	D3DTLVERTEX *pVert;
+	DWORD i;
 
-	pVert = *ppVerts;
 	if (!g_ClipFlags)
 	{
+		pVert = *ppVerts;
 		for (i=*pnVerts; i; i--)
 		{
 			pVert->rhw = MatVMul_InPlace_H(&g_ViewParams.m_FullTransform, (DVector*)&pVert->sx);
@@ -425,6 +506,7 @@ inline BOOL d3d_XFormClipTL(D3DTLVERTEX **ppVerts, DWORD *pnVerts)
 	}
 	else
 	{
+		pVert = *ppVerts;
 		for (i=*pnVerts; i; i--)
 		{
 			float tx, ty, tz;
@@ -438,48 +520,8 @@ inline BOOL d3d_XFormClipTL(D3DTLVERTEX **ppVerts, DWORD *pnVerts)
 			pVert++;
 		}
 
-		pClipVerts = *ppVerts;
-		nClipVerts = *pnVerts;
-		pClipBuf = (D3DTLVERTEX*)g_pClipScratch;
-		if (g_ClipFlags & 1)
-		{
-			DWORD unused;
-			if (!ClipNear(&unused, (ClipVert**)&pClipVerts, (int*)&nClipVerts, (ClipVert**)&pClipBuf))
-				return(FALSE);
-		}
-		if (g_ClipFlags & 4)
-		{
-			DWORD unused;
-			if (!ClipLeft(&unused, (ClipVert**)&pClipVerts, (int*)&nClipVerts, (ClipVert**)&pClipBuf))
-				return(FALSE);
-		}
-		if (g_ClipFlags & 8)
-		{
-			DWORD unused;
-			if (!ClipTop(&unused, (ClipVert**)&pClipVerts, (int*)&nClipVerts, (ClipVert**)&pClipBuf))
-				return(FALSE);
-		}
-		if (g_ClipFlags & 0x10)
-		{
-			DWORD unused;
-			if (!ClipRight(&unused, (ClipVert**)&pClipVerts, (int*)&nClipVerts, (ClipVert**)&pClipBuf))
-				return(FALSE);
-		}
-		if (g_ClipFlags & 0x20)
-		{
-			DWORD unused;
-			if (!ClipBottom(&unused, (ClipVert**)&pClipVerts, (int*)&nClipVerts, (ClipVert**)&pClipBuf))
-				return(FALSE);
-		}
-		if (g_ClipFlags & 2)
-		{
-			DWORD unused;
-			if (!ClipFar(&unused, (ClipVert**)&pClipVerts, (int*)&nClipVerts, (ClipVert**)&pClipBuf))
-				return(FALSE);
-		}
-
-		*pnVerts = nClipVerts;
-		*ppVerts = pClipVerts;
+		if (!d3d_ClipTL(g_ClipFlags, ppVerts, pnVerts))
+			return(FALSE);
 
 		pVert = *ppVerts;
 		for (i=*pnVerts; i; i--)
@@ -504,6 +546,10 @@ inline BOOL d3d_XFormClipTL(D3DTLVERTEX **ppVerts, DWORD *pnVerts)
 //
 //	PURPOSE:	Draws the polygons of one texture group and frees their
 //				references. The vertices get the lightmap coordinates.
+//
+//	NEAR:		1264 bytes, retail 1248. One instruction is different: in
+//				the first vertex loop, ours loads pVerts again between
+//				the stores of tv and tu. Retail loads it one time.
 // ----------------------------------------------------------------------- //
 
 static void d3d_DrawLMTexGroup(PolyGroup *pGroup)
@@ -514,6 +560,7 @@ static void d3d_DrawLMTexGroup(PolyGroup *pGroup)
 	LMWorldPoly *pPoly;
 	LMPolyVert *pVert;
 	DWORD nVerts, i;
+	float tu, tv;
 
 	pBase = verts;
 	for (pRef = pGroup->m_pPolies; pRef; pRef = pNext)
@@ -532,8 +579,10 @@ static void d3d_DrawLMTexGroup(PolyGroup *pGroup)
 				pVerts->sx = pVert->m_pVec[0];
 				pVerts->sy = pVert->m_pVec[1];
 				pVerts->sz = pVert->m_pVec[2];
-				pVerts->tv = g_TextureScale[0][1] * pVert->m_TexV;
-				pVerts->tu = pVert->m_TexU * g_TextureScale[0][0];
+				tv = g_TextureScale[0][1] * pVert->m_TexV;
+				tu = pVert->m_TexU * g_TextureScale[0][0];
+				pVerts->tv = tv;
+				pVerts->tu = tu;
 				pVerts->color = 0xFFFFFFFF;
 				pVert++;
 				pVerts++;
@@ -554,9 +603,11 @@ static void d3d_DrawLMTexGroup(PolyGroup *pGroup)
 			i = pRef->m_nVerts;
 			while (i--)
 			{
+				tv = g_TextureScale[0][1] * pVert->m_TexV;
+				tu = pVert->m_TexU * g_TextureScale[0][0];
 				pOut->color = 0xFFFFFFFF;
-				pOut->tv = g_TextureScale[0][1] * pVert->m_TexV;
-				pOut->tu = pVert->m_TexU * g_TextureScale[0][0];
+				pOut->tv = tv;
+				pOut->tu = tu;
 				pVert++;
 				pOut++;
 			}
@@ -579,15 +630,68 @@ void d3d_FlushLMTexGroups()
 		d3d_DrawLMTexGroups();
 }
 
-// The same as d3d_XFormClipTL, for the 0x24-byte vertices.
+// Clips a polygon (0x24-byte vertices) to the planes in flags, into
+// g_pLMClipBuffer. FALSE: nothing is left.
+inline BOOL d3d_ClipLM(DWORD flags, LMVert **ppVerts, DWORD *pnVerts)
+{
+	DWORD nVerts;
+	LMVert *pVerts, *pOut;
+
+	pOut = g_pLMClipBuffer;
+	pVerts = *ppVerts;
+	nVerts = *pnVerts;
+	if (flags & 1)
+	{
+		DWORD unused;
+		if (!ClipLMNear(&unused, &pVerts, (int*)&nVerts, &pOut))
+			return(FALSE);
+	}
+	if (flags & 4)
+	{
+		DWORD unused;
+		if (!ClipLMLeft(&unused, &pVerts, (int*)&nVerts, &pOut))
+			return(FALSE);
+	}
+	if (flags & 8)
+	{
+		DWORD unused;
+		if (!ClipLMTop(&unused, &pVerts, (int*)&nVerts, &pOut))
+			return(FALSE);
+	}
+	if (flags & 0x10)
+	{
+		DWORD unused;
+		if (!ClipLMRight(&unused, &pVerts, (int*)&nVerts, &pOut))
+			return(FALSE);
+	}
+	if (flags & 0x20)
+	{
+		DWORD unused;
+		if (!ClipLMBottom(&unused, &pVerts, (int*)&nVerts, &pOut))
+			return(FALSE);
+	}
+	if (flags & 2)
+	{
+		DWORD unused;
+		if (!ClipLMFar(&unused, &pVerts, (int*)&nVerts, &pOut))
+			return(FALSE);
+	}
+
+	*ppVerts = pVerts;
+	*pnVerts = nVerts;
+	return(TRUE);
+}
+
+// Transforms a polygon (0x24-byte vertices) to the screen, as
+// d3d_XFormClipTL does for the 32-byte vertices.
 inline BOOL d3d_XFormClipLM(LMVert **ppVerts, DWORD *pnVerts)
 {
-	LMVert *pVert, *pClipVerts, *pClipBuf;
-	DWORD i, nClipVerts, flags;
+	LMVert *pVert;
+	DWORD i;
 
-	pVert = *ppVerts;
 	if (!g_ClipFlags)
 	{
+		pVert = *ppVerts;
 		for (i=*pnVerts; i; i--)
 		{
 			pVert->rhw = MatVMul_InPlace_H(&g_ViewParams.m_FullTransform, (DVector*)&pVert->x);
@@ -596,6 +700,7 @@ inline BOOL d3d_XFormClipLM(LMVert **ppVerts, DWORD *pnVerts)
 	}
 	else
 	{
+		pVert = *ppVerts;
 		for (i=*pnVerts; i; i--)
 		{
 			float tx, ty, tz;
@@ -609,49 +714,8 @@ inline BOOL d3d_XFormClipLM(LMVert **ppVerts, DWORD *pnVerts)
 			pVert++;
 		}
 
-		flags = g_ClipFlags;
-		pClipBuf = g_pLMClipBuffer;
-		pClipVerts = *ppVerts;
-		nClipVerts = *pnVerts;
-		if (flags & 1)
-		{
-			DWORD unused;
-			if (!ClipLMNear(&unused, (ClipVert**)&pClipVerts, (int*)&nClipVerts, (ClipVert**)&pClipBuf))
-				return(FALSE);
-		}
-		if (flags & 4)
-		{
-			DWORD unused;
-			if (!ClipLMLeft(&unused, (ClipVert**)&pClipVerts, (int*)&nClipVerts, (ClipVert**)&pClipBuf))
-				return(FALSE);
-		}
-		if (flags & 8)
-		{
-			DWORD unused;
-			if (!ClipLMTop(&unused, (ClipVert**)&pClipVerts, (int*)&nClipVerts, (ClipVert**)&pClipBuf))
-				return(FALSE);
-		}
-		if (flags & 0x10)
-		{
-			DWORD unused;
-			if (!ClipLMRight(&unused, (ClipVert**)&pClipVerts, (int*)&nClipVerts, (ClipVert**)&pClipBuf))
-				return(FALSE);
-		}
-		if (flags & 0x20)
-		{
-			DWORD unused;
-			if (!ClipLMBottom(&unused, (ClipVert**)&pClipVerts, (int*)&nClipVerts, (ClipVert**)&pClipBuf))
-				return(FALSE);
-		}
-		if (flags & 2)
-		{
-			DWORD unused;
-			if (!ClipLMFar(&unused, (ClipVert**)&pClipVerts, (int*)&nClipVerts, (ClipVert**)&pClipBuf))
-				return(FALSE);
-		}
-
-		*pnVerts = nClipVerts;
-		*ppVerts = pClipVerts;
+		if (!d3d_ClipLM(g_ClipFlags, ppVerts, pnVerts))
+			return(FALSE);
 
 		pVert = *ppVerts;
 		for (i=*pnVerts; i; i--)
@@ -679,25 +743,25 @@ inline BOOL d3d_SetPolyLMTexture(LMWorldPoly *pPoly)
 	LMTexture *pTexture;
 
 	pTexture = pPoly->m_pLMTexture;
-	if (!pTexture)
+	if (pTexture)
 	{
-		d3d_DeferPoly((WorldPoly*)pPoly);
-		return(FALSE);
-	}
-
-	if (pTexture != (LMTexture*)g_pCurTexture[g_b1PassLightmaps])
-	{
-		if (pTexture->m_FrameCode != g_CurFrameCode)
+		if (pTexture != (LMTexture*)g_pCurTexture[g_b1PassLightmaps])
 		{
-			g_pStruct->m_nPolysDrawn += pTexture->m_MemoryUse;
-			pTexture->m_FrameCode = g_CurFrameCode;
+			if (pTexture->m_FrameCode != g_CurFrameCode)
+			{
+				g_pStruct->m_nPolysDrawn += pTexture->m_MemoryUse;
+				pTexture->m_FrameCode = g_CurFrameCode;
+			}
+
+			g_pD3DDevice->SetTexture(g_b1PassLightmaps, pTexture->m_pD3DTexture);
+			g_pCurTexture[g_b1PassLightmaps] = pTexture;
 		}
 
-		g_pD3DDevice->SetTexture(g_b1PassLightmaps, pTexture->m_pD3DTexture);
-		g_pCurTexture[g_b1PassLightmaps] = pTexture;
+		return(TRUE);
 	}
 
-	return(TRUE);
+	d3d_DeferPoly((WorldPoly*)pPoly);
+	return(FALSE);
 }
 
 
@@ -706,23 +770,30 @@ inline BOOL d3d_SetPolyLMTexture(LMWorldPoly *pPoly)
 //
 //	PURPOSE:	Draws a world polygon with its lightmap in one pass (two
 //				texture stages). FALSE: the polygon is not drawn.
+//
+//	RETAIL BUG:	The vertices go to a 64-entry local array without a test
+//				of the vertex count.
+//
+//	NEAR:		2960 bytes, retail 2976. The x87 order of the u2 dot
+//				product is different. In d3d_BindTexture, retail sets
+//				pData to NULL in a register when the search fails; ours
+//				does not. The order of the two stores in the last
+//				(texture scale) loop is different.
 // ----------------------------------------------------------------------- //
 
 BOOL d3d_DrawLMPoly(LMWorldPoly *pPoly)
 {
 	LMVert verts[64];
 	LMVert *pBase, *pOut;
-	LMPolyVert *pPolyVerts, *pVert;
-	DWORD nVerts;
+	LMPolyVert *pVert;
 	LMVert *pVerts;
+	DWORD nVerts;
 	DWORD i;
 	int j;
 
 	pBase = verts;
-	pPolyVerts = &pPoly->m_Vertices[0];
-
 	pOut = pBase;
-	pVert = pPolyVerts;
+	pVert = pPoly->m_Vertices;
 	for (i=pPoly->m_nVertices; i; i--)
 	{
 		float *pVec = pVert->m_pVec;
@@ -731,8 +802,7 @@ BOOL d3d_DrawLMPoly(LMWorldPoly *pPoly)
 		pOut->y = pVec[1];
 		pOut->z = pVec[2];
 		pOut->color = g_LMColor;
-		pOut->v1 = pVert->m_TexV;
-		pOut->u1 = pVert->m_TexU;
+		d3d_SetUV1(pOut, pVert->m_TexU, pVert->m_TexV);
 		pOut->u2 = pVert->m_LMU;
 		pOut->v2 = pVert->m_LMV;
 		pOut++;
@@ -744,63 +814,66 @@ BOOL d3d_DrawLMPoly(LMWorldPoly *pPoly)
 	if (!d3d_XFormClipLM(&pVerts, &nVerts))
 		return(FALSE);
 
-	if (!pPoly->m_pLightmapData)
+	if (pPoly->m_pLights)
 	{
-		if (!d3d_SetPolyLMTexture(pPoly))
-			return(FALSE);
-	}
-	else if (!d3d_UpdateLightmap(pPoly))
-	{
-		if (!d3d_SetPolyLMTexture(pPoly))
-			return(FALSE);
-	}
-	else if (pVerts == pBase)
-	{
-		// Not clipped: set the lightmap coordinates.
-		pOut = pVerts;
-		pVert = pPolyVerts;
-		for (j=nVerts; j > 0; j--)
+		if (d3d_UpdateLightmap(pPoly))
 		{
-			DVector d;
+			if (pVerts == pBase)
+			{
+				// Not clipped: set the lightmap coordinates.
+				pOut = pVerts;
+				pVert = pPoly->m_Vertices;
+				for (j=nVerts; j > 0; j--)
+				{
+					DVector d;
 
-			d.x = pVert->m_pVec[0] - pPoly->m_LMOrigin.x;
-			d.y = pVert->m_pVec[1] - pPoly->m_LMOrigin.y;
-			d.z = pVert->m_pVec[2] - pPoly->m_LMOrigin.z;
-			pOut->u2 = ((d.y*pPoly->m_pSurface->m_LMP.y + d.x*pPoly->m_pSurface->m_LMP.x + d.z*pPoly->m_pSurface->m_LMP.z) * 0.05f + 0.5f) * g_TextureScale[1][0];
-			pOut->v2 = g_TextureScale[1][1] * ((pPoly->m_pSurface->m_LMQ.z*d.z + pPoly->m_pSurface->m_LMQ.y*d.y + d.x*pPoly->m_pSurface->m_LMQ.x) * 0.05f + 0.5f);
-			pOut++;
-			pVert++;
+					d.x = pVert->m_pVec[0] - pPoly->m_LMOrigin.x;
+					d.y = pVert->m_pVec[1] - pPoly->m_LMOrigin.y;
+					d.z = pVert->m_pVec[2] - pPoly->m_LMOrigin.z;
+					pOut->u2 = ((d.y*pPoly->m_pSurface->m_LMP.y + d.x*pPoly->m_pSurface->m_LMP.x + d.z*pPoly->m_pSurface->m_LMP.z) * 0.05f + 0.5f) * g_TextureScale[1][0];
+					pOut->v2 = ((pPoly->m_pSurface->m_LMQ.z*d.z + pPoly->m_pSurface->m_LMQ.y*d.y + d.x*pPoly->m_pSurface->m_LMQ.x) * 0.05f + 0.5f) * g_TextureScale[1][1];
+					pOut++;
+					pVert++;
+				}
+			}
+			else
+			{
+				// Clipped: make the vertices again with the lightmap
+				// coordinates, and clip them again.
+				pVerts = pBase;
+				nVerts = pPoly->m_nVertices;
+				pOut = verts;
+				pVert = pPoly->m_Vertices;
+				for (j=nVerts; j > 0; j--)
+				{
+					DVector d;
+
+					pOut->x = pVert->m_pVec[0];
+					pOut->y = pVert->m_pVec[1];
+					pOut->z = pVert->m_pVec[2];
+					pOut->color = g_LMColor;
+					d3d_SetUV1(pOut, pVert->m_TexU, pVert->m_TexV);
+					d.x = pVert->m_pVec[0] - pPoly->m_LMOrigin.x;
+					d.y = pVert->m_pVec[1] - pPoly->m_LMOrigin.y;
+					d.z = pVert->m_pVec[2] - pPoly->m_LMOrigin.z;
+					pOut->u2 = ((d.y*pPoly->m_pSurface->m_LMP.y + d.x*pPoly->m_pSurface->m_LMP.x + d.z*pPoly->m_pSurface->m_LMP.z) * 0.05f + 0.5f) * g_TextureScale[1][0];
+					pOut->v2 = ((pPoly->m_pSurface->m_LMQ.z*d.z + pPoly->m_pSurface->m_LMQ.y*d.y + d.x*pPoly->m_pSurface->m_LMQ.x) * 0.05f + 0.5f) * g_TextureScale[1][1];
+					pOut++;
+					pVert++;
+				}
+
+				if (!d3d_XFormClipLM(&pVerts, &nVerts))
+					return(FALSE);
+			}
+		}
+		else if (!d3d_SetPolyLMTexture(pPoly))
+		{
+			return(FALSE);
 		}
 	}
-	else
+	else if (!d3d_SetPolyLMTexture(pPoly))
 	{
-		// Clipped: make the vertices again with the lightmap
-		// coordinates, and clip them again.
-		pVerts = pBase;
-		nVerts = pPoly->m_nVertices;
-		pOut = verts;
-		pVert = pPolyVerts;
-		for (j=nVerts; j > 0; j--)
-		{
-			DVector d;
-
-			pOut->x = pVert->m_pVec[0];
-			pOut->y = pVert->m_pVec[1];
-			pOut->z = pVert->m_pVec[2];
-			pOut->color = g_LMColor;
-			pOut->u1 = pVert->m_TexU;
-			pOut->v1 = pVert->m_TexV;
-			d.x = pVert->m_pVec[0] - pPoly->m_LMOrigin.x;
-			d.y = pVert->m_pVec[1] - pPoly->m_LMOrigin.y;
-			d.z = pVert->m_pVec[2] - pPoly->m_LMOrigin.z;
-			pOut->u2 = ((d.y*pPoly->m_pSurface->m_LMP.y + d.x*pPoly->m_pSurface->m_LMP.x + d.z*pPoly->m_pSurface->m_LMP.z) * 0.05f + 0.5f) * g_TextureScale[1][0];
-			pOut->v2 = g_TextureScale[1][1] * ((pPoly->m_pSurface->m_LMQ.z*d.z + pPoly->m_pSurface->m_LMQ.y*d.y + d.x*pPoly->m_pSurface->m_LMQ.x) * 0.05f + 0.5f);
-			pOut++;
-			pVert++;
-		}
-
-		if (!d3d_XFormClipLM(&pVerts, &nVerts))
-			return(FALSE);
+		return(FALSE);
 	}
 
 	d3d_BindTexture(pPoly->m_pSurface->m_pTexture, g_CurTextureStage);
@@ -818,571 +891,4 @@ BOOL d3d_DrawLMPoly(LMWorldPoly *pPoly)
 		pVerts, nVerts, D3DDP_DONOTCLIP|D3DDP_DONOTUPDATEEXTENTS|D3DDP_DONOTLIGHT);
 	++g_nWorldPoliesDrawn;
 	return(TRUE);
-}
-
-// ----------------------------------------------------------------------- //
-//	ROUTINE:	ClipLMNear   [0x1002e000]
-//
-//	PURPOSE:	Clips a polygon to the near plane.
-// ----------------------------------------------------------------------- //
-
-int ClipLMNear(void *pUnused, LMVert **ppVerts, int *pnVerts, LMVert **ppOut)
-{
-	unsigned long inside[50];
-	LMVert *pV, *pEnd, *pPrev, *pCur, *pOutStart;
-	unsigned long *pFlag;
-	long nInside, i, iPrev;
-	float t;
-
-	nInside = 0;
-	++g_nClipTests;
-
-	pV = *ppVerts;
-	pEnd = pV + *pnVerts;
-	pFlag = inside;
-	for (; pV != pEnd; ++pV)
-	{
-		unsigned long bIn = (pV->z >= g_ViewParams.m_NearZ);
-
-		*pFlag = bIn;
-		nInside += bIn;
-		pFlag++;
-	}
-
-	if (nInside == 0)
-		return(FALSE);
-
-	if (nInside != *pnVerts)
-	{
-		pOutStart = *ppOut;
-		iPrev = *pnVerts - 1;
-		pPrev = &(*ppVerts)[iPrev];
-		for (i = 0; i < *pnVerts; i++)
-		{
-			pCur = &(*ppVerts)[i];
-
-			if (inside[iPrev])
-			{
-				*(*ppOut)++ = *pPrev;
-			}
-
-			if (inside[iPrev] != inside[i])
-			{
-				LMVert *pDest;
-
-				t = (g_ViewParams.m_NearZ - pPrev->z) / (pCur->z - pPrev->z);
-				pDest = *ppOut;
-				pDest->x = (pCur->x - pPrev->x) * t + pPrev->x;
-				pDest->y = (pCur->y - pPrev->y) * t + pPrev->y;
-				pDest->z = g_ViewParams.m_NearZ;
-
-				pDest = *ppOut;
-				pDest->u1 = (pCur->u1 - pPrev->u1) * t + pPrev->u1;
-				pDest->v1 = (pCur->v1 - pPrev->v1) * t + pPrev->v1;
-				pDest->u2 = (pCur->u2 - pPrev->u2) * t + pPrev->u2;
-				pDest->v2 = (pCur->v2 - pPrev->v2) * t + pPrev->v2;
-				pDest->r = (unsigned char)(pPrev->r + (pCur->r - pPrev->r) * t);
-				pDest->g = (unsigned char)(pPrev->g + (pCur->g - pPrev->g) * t);
-				pDest->b = (unsigned char)(pPrev->b + (pCur->b - pPrev->b) * t);
-				pDest->a = (unsigned char)(pPrev->a + (pCur->a - pPrev->a) * t);
-				++(*ppOut);
-			}
-
-			iPrev = i;
-			pPrev = pCur;
-		}
-
-		*pnVerts = *ppOut - pOutStart;
-		*ppVerts = pOutStart;
-		*ppOut += *pnVerts;
-	}
-
-	return(TRUE);
-}
-
-
-// ----------------------------------------------------------------------- //
-//	ROUTINE:	ClipLMLeft   [0x1002e340]
-//
-//	PURPOSE:	Clips a polygon to the left plane (x = -z).
-// ----------------------------------------------------------------------- //
-
-int ClipLMLeft(void *pUnused, LMVert **ppVerts, int *pnVerts, LMVert **ppOut)
-{
-	unsigned long inside[50];
-	LMVert *pV, *pEnd, *pPrev, *pCur, *pOutStart;
-	unsigned long *pFlag;
-	long nInside, i, iPrev;
-	float t;
-
-	nInside = 0;
-	++g_nClipTests;
-
-	pV = *ppVerts;
-	pEnd = pV + *pnVerts;
-	pFlag = inside;
-	for (; pV != pEnd; ++pV)
-	{
-		unsigned long bIn = (-pV->z < pV->x);
-
-		*pFlag = bIn;
-		nInside += bIn;
-		pFlag++;
-	}
-
-	if (nInside == 0)
-		return(FALSE);
-
-	if (nInside != *pnVerts)
-	{
-		pOutStart = *ppOut;
-		iPrev = *pnVerts - 1;
-		pPrev = &(*ppVerts)[iPrev];
-		for (i = 0; i < *pnVerts; i++)
-		{
-			pCur = &(*ppVerts)[i];
-
-			if (inside[iPrev])
-			{
-				*(*ppOut)++ = *pPrev;
-			}
-
-			if (inside[iPrev] != inside[i])
-			{
-				LMVert *pDest;
-
-				t = -(pPrev->z + pPrev->x) / ((pCur->x - pPrev->x) + pCur->z - pPrev->z);
-				pDest = *ppOut;
-				pDest->y = (pCur->y - pPrev->y) * t + pPrev->y;
-				pDest->z = (pCur->z - pPrev->z) * t + pPrev->z;
-				pDest->x = -pDest->z;
-
-				pDest = *ppOut;
-				pDest->u1 = (pCur->u1 - pPrev->u1) * t + pPrev->u1;
-				pDest->v1 = (pCur->v1 - pPrev->v1) * t + pPrev->v1;
-				pDest->u2 = (pCur->u2 - pPrev->u2) * t + pPrev->u2;
-				pDest->v2 = (pCur->v2 - pPrev->v2) * t + pPrev->v2;
-				pDest->r = (unsigned char)(pPrev->r + (pCur->r - pPrev->r) * t);
-				pDest->g = (unsigned char)(pPrev->g + (pCur->g - pPrev->g) * t);
-				pDest->b = (unsigned char)(pPrev->b + (pCur->b - pPrev->b) * t);
-				pDest->a = (unsigned char)(pPrev->a + (pCur->a - pPrev->a) * t);
-				++(*ppOut);
-			}
-
-			iPrev = i;
-			pPrev = pCur;
-		}
-
-		*pnVerts = *ppOut - pOutStart;
-		*ppVerts = pOutStart;
-		*ppOut += *pnVerts;
-	}
-
-	return(TRUE);
-}
-
-
-// ----------------------------------------------------------------------- //
-//	ROUTINE:	ClipLMTop   [0x1002e690]
-//
-//	PURPOSE:	Clips a polygon to the plane y = z.
-// ----------------------------------------------------------------------- //
-
-int ClipLMTop(void *pUnused, LMVert **ppVerts, int *pnVerts, LMVert **ppOut)
-{
-	unsigned long inside[50];
-	LMVert *pV, *pEnd, *pPrev, *pCur, *pOutStart;
-	unsigned long *pFlag;
-	long nInside, i, iPrev;
-	float t;
-
-	nInside = 0;
-	++g_nClipTests;
-
-	pV = *ppVerts;
-	pEnd = pV + *pnVerts;
-	pFlag = inside;
-	for (; pV != pEnd; ++pV)
-	{
-		unsigned long bIn = (pV->y < pV->z);
-
-		*pFlag = bIn;
-		nInside += bIn;
-		pFlag++;
-	}
-
-	if (nInside == 0)
-		return(FALSE);
-
-	if (nInside != *pnVerts)
-	{
-		pOutStart = *ppOut;
-		iPrev = *pnVerts - 1;
-		pPrev = &(*ppVerts)[iPrev];
-		for (i = 0; i < *pnVerts; i++)
-		{
-			pCur = &(*ppVerts)[i];
-
-			if (inside[iPrev])
-			{
-				*(*ppOut)++ = *pPrev;
-			}
-
-			if (inside[iPrev] != inside[i])
-			{
-				LMVert *pDest;
-
-				t = -(pPrev->y - pPrev->z) / ((pCur->y - pPrev->y) - pCur->z + pPrev->z);
-				pDest = *ppOut;
-				pDest->x = (pCur->x - pPrev->x) * t + pPrev->x;
-				pDest->z = (pCur->z - pPrev->z) * t + pPrev->z;
-				pDest->y = pDest->z;
-
-				pDest = *ppOut;
-				pDest->u1 = (pCur->u1 - pPrev->u1) * t + pPrev->u1;
-				pDest->v1 = (pCur->v1 - pPrev->v1) * t + pPrev->v1;
-				pDest->u2 = (pCur->u2 - pPrev->u2) * t + pPrev->u2;
-				pDest->v2 = (pCur->v2 - pPrev->v2) * t + pPrev->v2;
-				pDest->r = (unsigned char)(pPrev->r + (pCur->r - pPrev->r) * t);
-				pDest->g = (unsigned char)(pPrev->g + (pCur->g - pPrev->g) * t);
-				pDest->b = (unsigned char)(pPrev->b + (pCur->b - pPrev->b) * t);
-				pDest->a = (unsigned char)(pPrev->a + (pCur->a - pPrev->a) * t);
-				++(*ppOut);
-			}
-
-			iPrev = i;
-			pPrev = pCur;
-		}
-
-		*pnVerts = *ppOut - pOutStart;
-		*ppVerts = pOutStart;
-		*ppOut += *pnVerts;
-	}
-
-	return(TRUE);
-}
-
-
-// ----------------------------------------------------------------------- //
-//	ROUTINE:	ClipLMRight   [0x1002e9e0]
-//
-//	PURPOSE:	Clips a polygon to the plane x = z.
-// ----------------------------------------------------------------------- //
-
-int ClipLMRight(void *pUnused, LMVert **ppVerts, int *pnVerts, LMVert **ppOut)
-{
-	unsigned long inside[50];
-	LMVert *pV, *pEnd, *pPrev, *pCur, *pOutStart;
-	unsigned long *pFlag;
-	long nInside, i, iPrev;
-	float t;
-
-	nInside = 0;
-	++g_nClipTests;
-
-	pV = *ppVerts;
-	pEnd = pV + *pnVerts;
-	pFlag = inside;
-	for (; pV != pEnd; ++pV)
-	{
-		unsigned long bIn = (pV->x < pV->z);
-
-		*pFlag = bIn;
-		nInside += bIn;
-		pFlag++;
-	}
-
-	if (nInside == 0)
-		return(FALSE);
-
-	if (nInside != *pnVerts)
-	{
-		pOutStart = *ppOut;
-		iPrev = *pnVerts - 1;
-		pPrev = &(*ppVerts)[iPrev];
-		for (i = 0; i < *pnVerts; i++)
-		{
-			pCur = &(*ppVerts)[i];
-
-			if (inside[iPrev])
-			{
-				*(*ppOut)++ = *pPrev;
-			}
-
-			if (inside[iPrev] != inside[i])
-			{
-				LMVert *pDest;
-
-				t = -(pPrev->x - pPrev->z) / ((pCur->x - pPrev->x) - pCur->z + pPrev->z);
-				pDest = *ppOut;
-				pDest->y = (pCur->y - pPrev->y) * t + pPrev->y;
-				pDest->z = (pCur->z - pPrev->z) * t + pPrev->z;
-				pDest->x = pDest->z;
-
-				pDest = *ppOut;
-				pDest->u1 = (pCur->u1 - pPrev->u1) * t + pPrev->u1;
-				pDest->v1 = (pCur->v1 - pPrev->v1) * t + pPrev->v1;
-				pDest->u2 = (pCur->u2 - pPrev->u2) * t + pPrev->u2;
-				pDest->v2 = (pCur->v2 - pPrev->v2) * t + pPrev->v2;
-				pDest->r = (unsigned char)(pPrev->r + (pCur->r - pPrev->r) * t);
-				pDest->g = (unsigned char)(pPrev->g + (pCur->g - pPrev->g) * t);
-				pDest->b = (unsigned char)(pPrev->b + (pCur->b - pPrev->b) * t);
-				pDest->a = (unsigned char)(pPrev->a + (pCur->a - pPrev->a) * t);
-				++(*ppOut);
-			}
-
-			iPrev = i;
-			pPrev = pCur;
-		}
-
-		*pnVerts = *ppOut - pOutStart;
-		*ppVerts = pOutStart;
-		*ppOut += *pnVerts;
-	}
-
-	return(TRUE);
-}
-
-
-// ----------------------------------------------------------------------- //
-//	ROUTINE:	ClipLMBottom   [0x1002ed30]
-//
-//	PURPOSE:	Clips a polygon to the plane y = -z.
-// ----------------------------------------------------------------------- //
-
-int ClipLMBottom(void *pUnused, LMVert **ppVerts, int *pnVerts, LMVert **ppOut)
-{
-	unsigned long inside[50];
-	LMVert *pV, *pEnd, *pPrev, *pCur, *pOutStart;
-	unsigned long *pFlag;
-	long nInside, i, iPrev;
-	float t;
-
-	nInside = 0;
-	++g_nClipTests;
-
-	pV = *ppVerts;
-	pEnd = pV + *pnVerts;
-	pFlag = inside;
-	for (; pV != pEnd; ++pV)
-	{
-		unsigned long bIn = (-pV->z < pV->y);
-
-		*pFlag = bIn;
-		nInside += bIn;
-		pFlag++;
-	}
-
-	if (nInside == 0)
-		return(FALSE);
-
-	if (nInside != *pnVerts)
-	{
-		pOutStart = *ppOut;
-		iPrev = *pnVerts - 1;
-		pPrev = &(*ppVerts)[iPrev];
-		for (i = 0; i < *pnVerts; i++)
-		{
-			pCur = &(*ppVerts)[i];
-
-			if (inside[iPrev])
-			{
-				*(*ppOut)++ = *pPrev;
-			}
-
-			if (inside[iPrev] != inside[i])
-			{
-				LMVert *pDest;
-
-				t = -(pPrev->z + pPrev->y) / ((pCur->y - pPrev->y) + pCur->z - pPrev->z);
-				pDest = *ppOut;
-				pDest->x = (pCur->x - pPrev->x) * t + pPrev->x;
-				pDest->z = (pCur->z - pPrev->z) * t + pPrev->z;
-				pDest->y = -pDest->z;
-
-				pDest = *ppOut;
-				pDest->u1 = (pCur->u1 - pPrev->u1) * t + pPrev->u1;
-				pDest->v1 = (pCur->v1 - pPrev->v1) * t + pPrev->v1;
-				pDest->u2 = (pCur->u2 - pPrev->u2) * t + pPrev->u2;
-				pDest->v2 = (pCur->v2 - pPrev->v2) * t + pPrev->v2;
-				pDest->r = (unsigned char)(pPrev->r + (pCur->r - pPrev->r) * t);
-				pDest->g = (unsigned char)(pPrev->g + (pCur->g - pPrev->g) * t);
-				pDest->b = (unsigned char)(pPrev->b + (pCur->b - pPrev->b) * t);
-				pDest->a = (unsigned char)(pPrev->a + (pCur->a - pPrev->a) * t);
-				++(*ppOut);
-			}
-
-			iPrev = i;
-			pPrev = pCur;
-		}
-
-		*pnVerts = *ppOut - pOutStart;
-		*ppVerts = pOutStart;
-		*ppOut += *pnVerts;
-	}
-
-	return(TRUE);
-}
-
-
-// ----------------------------------------------------------------------- //
-//	ROUTINE:	ClipLMFar   [0x1002f080]
-//
-//	PURPOSE:	Clips a polygon to the far plane.
-// ----------------------------------------------------------------------- //
-
-int ClipLMFar(void *pUnused, LMVert **ppVerts, int *pnVerts, LMVert **ppOut)
-{
-	unsigned long inside[50];
-	LMVert *pV, *pEnd, *pPrev, *pCur, *pOutStart;
-	unsigned long *pFlag;
-	long nInside, i, iPrev;
-	float t;
-
-	nInside = 0;
-	++g_nClipTests;
-
-	pV = *ppVerts;
-	pEnd = pV + *pnVerts;
-	pFlag = inside;
-	for (; pV != pEnd; ++pV)
-	{
-		unsigned long bIn = (pV->z <= g_ViewParams.m_FarZ);
-
-		*pFlag = bIn;
-		nInside += bIn;
-		pFlag++;
-	}
-
-	if (nInside == 0)
-		return(FALSE);
-
-	if (nInside != *pnVerts)
-	{
-		pOutStart = *ppOut;
-		iPrev = *pnVerts - 1;
-		pPrev = &(*ppVerts)[iPrev];
-		for (i = 0; i < *pnVerts; i++)
-		{
-			pCur = &(*ppVerts)[i];
-
-			if (inside[iPrev])
-			{
-				*(*ppOut)++ = *pPrev;
-			}
-
-			if (inside[iPrev] != inside[i])
-			{
-				LMVert *pDest;
-
-				t = (g_ViewParams.m_FarZ - pPrev->z) / (pCur->z - pPrev->z);
-				pDest = *ppOut;
-				pDest->x = (pCur->x - pPrev->x) * t + pPrev->x;
-				pDest->y = (pCur->y - pPrev->y) * t + pPrev->y;
-				pDest->z = g_ViewParams.m_FarZ;
-
-				pDest = *ppOut;
-				pDest->u1 = (pCur->u1 - pPrev->u1) * t + pPrev->u1;
-				pDest->v1 = (pCur->v1 - pPrev->v1) * t + pPrev->v1;
-				pDest->u2 = (pCur->u2 - pPrev->u2) * t + pPrev->u2;
-				pDest->v2 = (pCur->v2 - pPrev->v2) * t + pPrev->v2;
-				pDest->r = (unsigned char)(pPrev->r + (pCur->r - pPrev->r) * t);
-				pDest->g = (unsigned char)(pPrev->g + (pCur->g - pPrev->g) * t);
-				pDest->b = (unsigned char)(pPrev->b + (pCur->b - pPrev->b) * t);
-				pDest->a = (unsigned char)(pPrev->a + (pCur->a - pPrev->a) * t);
-				++(*ppOut);
-			}
-
-			iPrev = i;
-			pPrev = pCur;
-		}
-
-		*pnVerts = *ppOut - pOutStart;
-		*ppVerts = pOutStart;
-		*ppOut += *pnVerts;
-	}
-
-	return(TRUE);
-}
-
-
-// STUBS for the link test only. Remove each one when its function is
-// written. The multi-pass draw: 0x10030070 calls 0x1002f7b0, which calls
-// 0x1002f3c0. d3d_DrawWorldPolies (d3d_draw.cpp, 0x10011a5f) calls
-// 0x10030070.
-
-void d3d_DrawMultiPassPolies() {}		// 0x10030070
-
-// ----------------------------------------------------------------------- //
-//	ROUTINE:	d3d_SetLightmapTextureStages   [0x10030700]
-//
-//	PURPOSE:	Sets the texture stages for one-pass lightmaps: stage 0
-//				modulates the texture with the diffuse color, stage 1
-//				adds the lightmap (or shows only the lightmap).
-// ----------------------------------------------------------------------- //
-
-void d3d_SetLightmapTextureStages()
-{
-	g_pD3DDevice->SetTextureStageState(0, D3DTSS_COLOROP, D3DTOP_MODULATE);
-	g_pD3DDevice->SetTextureStageState(0, D3DTSS_COLORARG1, D3DTA_TEXTURE);
-	g_pD3DDevice->SetTextureStageState(0, D3DTSS_COLORARG2, D3DTA_DIFFUSE);
-
-	if (g_CV_LightmapsOnly)
-	{
-		g_pD3DDevice->SetTextureStageState(1, D3DTSS_COLOROP, D3DTOP_SELECTARG1);
-		g_pD3DDevice->SetTextureStageState(1, D3DTSS_COLORARG1, D3DTA_TEXTURE);
-		g_pD3DDevice->SetTextureStageState(1, D3DTSS_COLORARG2, D3DTA_CURRENT);
-	}
-	else
-	{
-		g_pD3DDevice->SetTextureStageState(1, D3DTSS_COLOROP, D3DTOP_MODULATE);
-		g_pD3DDevice->SetTextureStageState(1, D3DTSS_COLORARG1, D3DTA_TEXTURE);
-		g_pD3DDevice->SetTextureStageState(1, D3DTSS_COLORARG2, D3DTA_CURRENT);
-	}
-}
-
-
-// ----------------------------------------------------------------------- //
-//	ROUTINE:	d3d_ResetTextureStages   [0x10030800]
-//
-//	PURPOSE:	Turns off texture stage 1.
-// ----------------------------------------------------------------------- //
-
-void d3d_ResetTextureStages()
-{
-	g_pD3DDevice->SetTextureStageState(1, D3DTSS_COLOROP, D3DTOP_DISABLE);
-	g_pD3DDevice->SetTextureStageState(0, D3DTSS_COLOROP, D3DTOP_MODULATE);
-}
-
-
-// ----------------------------------------------------------------------- //
-//	ROUTINE:	d3d_QueueLMPoly   [0x10030640]
-//
-//	PURPOSE:	The world polygon callback for one-pass lightmaps: adds
-//				the polygon to the list of its texture.
-// ----------------------------------------------------------------------- //
-
-void d3d_QueueLMPoly(LMWorldPoly *pPoly)
-{
-	SharedTexture *pTexture;
-	PolyGroup *pGroup;
-	DeferredPoly *pRef;
-
-	pTexture = pPoly->m_pSurface->m_pTexture;
-	pGroup = pTexture->m_pGroup;
-	if (!pGroup)
-	{
-		pGroup = (PolyGroup*)sb_Allocate(&g_PolyGroupBank);
-		pGroup->m_pTexture = pTexture;
-		pTexture->m_pGroup = pGroup;
-		pGroup->m_pPolies = NULL;
-		pGroup->m_pNext = g_pPolyGroups;
-		g_pPolyGroups = pGroup;
-	}
-
-	pRef = (DeferredPoly*)sb_Allocate(&g_DeferredPolyBank);
-	pRef->m_pNext = pGroup->m_pPolies;
-	pGroup->m_pPolies = pRef;
-	pRef->m_pPoly = pPoly;
-	pRef->m_ClipFlags = g_ClipFlags;
 }

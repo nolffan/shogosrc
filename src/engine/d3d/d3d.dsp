@@ -100,7 +100,13 @@ SOURCE=.\drawmodel_tri.cpp
 # End Source File
 # Begin Source File
 
+SOURCE=.\texstage.cpp
+# ADD CPP /O2
+# End Source File
+# Begin Source File
+
 SOURCE=.\drawpsys_tri.cpp
+# ADD CPP /Qip /O2
 # End Source File
 # Begin Source File
 
@@ -110,6 +116,11 @@ SOURCE=.\d3d_matrix.cpp
 
 SOURCE=.\drawmodel.cpp
 # ADD CPP /Qip
+# End Source File
+# Begin Source File
+
+SOURCE=.\objlight.cpp
+# ADD CPP /Qip /O2
 # End Source File
 # Begin Source File
 
@@ -212,7 +223,7 @@ SOURCE=.\drawsky.cpp
 # Begin Source File
 
 SOURCE=.\drawsprite.cpp
-# ADD CPP /Qip /Ot
+# ADD CPP /Qip /Ot /Oi
 # End Source File
 # Begin Source File
 
@@ -245,6 +256,15 @@ SOURCE=.\lmsurfaces.cpp
 # Begin Source File
 
 SOURCE=.\lmworld.cpp
+# ADD CPP /Qip
+# End Source File
+# Begin Source File
+
+SOURCE=.\lmclip.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=.\drawlightmaps.cpp
 # End Source File
 # Begin Source File
 
@@ -259,6 +279,7 @@ SOURCE=.\tagnodes.cpp
 # Begin Source File
 
 SOURCE=.\worldtree.cpp
+# ADD CPP /Qip
 # End Source File
 # Begin Source File
 

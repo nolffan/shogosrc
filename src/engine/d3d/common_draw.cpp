@@ -1,9 +1,8 @@
 // common_draw.cpp -- the common frame code of d3d.ren.
 //
-// d3d.ren 0x1000c8f0 .. 0x1000f6c0: 14 functions, 11728 bytes.
+// d3d.ren 0x1000ce00 .. 0x1000f6c0: 12 functions, 10432 bytes.
 //
-// Common frame code: the model light from the dynamic lights
-// (0x1000c8f0), the fog value at a point (0x1000ca20), the world struct
+// Common frame code: the perspective and sky setup, the world struct
 // banks (0x1000d130 .. 0x1000d220), the frame init 0x1000d230 (calls
 // ReadConsoleVariables), the view setup 0x1000daf0 and the frustum setup
 // 0x1000f590.
@@ -17,8 +16,6 @@
 // Related source: PH common_draw.cpp
 //
 // Functions (retail address, size, name):
-//   0x1000c8f0   304  d3d_GetDynamicLightColor
-//   0x1000ca20   992  d3d_GetFogColor
 //   0x1000ce00   160  d3d_SetupPerspectiveMatrix (static, register arguments)
 //   0x1000cea0   224  d3d_SetupSkyStuff
 //   0x1000cf80   352  d3d_NodeFilter (?)
@@ -32,8 +29,8 @@
 //   0x1000daf0  6816  d3d_InitViewParams (no optimization: #pragma optimize)
 //   0x1000f590   304  d3d_InitFrustum
 //
-// Compiler flags: retail is /O1 with /Qip for most of this file. The
-// measurements are in the report. 0x1000c8f0 is the same only at /O2.
+// Compiler flags: /O1 /Qip. The two functions before this file
+// (0x1000c8f0, 0x1000ca20) are in objlight.cpp, which has /O2 /Qip.
 
 
 // Includes...
@@ -129,16 +126,14 @@ typedef struct DPlane_t
 } DPlane;
 
 
-// The view box: the centre of projection and the view window around it.
+// The view box: the centre of projection and the view window around it
+// (the SDK's ViewBoxDef).
 struct ViewBox
 {
-	float		m_fOffX;			// +0x00 (the COP)
-	float		m_fOffY;			// +0x04
-	float		m_fFocal;			// +0x08
-	float		m_fHalfW;			// +0x0c (the window)
-	float		m_fHalfH;			// +0x10
-	float		m_fNear;			// +0x14
-	float		m_fFar;				// +0x18
+	DVector		m_COP;				// +0x00 (the centre of projection)
+	float		m_WindowSize[2];	// +0x0c (the half width and height)
+	float		m_NearZ;			// +0x14
+	float		m_FarZ;				// +0x18
 };
 
 
@@ -245,13 +240,16 @@ struct VisNode
 	}
 #define VEC_DOT(v1, v2) ( (v1).x*(v2).x + (v1).y*(v2).y + (v1).z*(v2).z )
 
-__inline float ltsqrtf(float x) {return (float)sqrt(x);}
+// A float overload of sqrt (the engine headers; modelanim.cpp has the
+// same overloads of acos and sin). VEC_MAG with this overload gives the
+// two copies of the argument (two inline levels: this function and
+// sqrtf of math.h) in the unoptimized d3d_InitViewParams.
+__inline float sqrt(float x) {return sqrtf(x);}
 
 #define VEC_NORM(v) \
 	{\
 		float __temp_normalizer_____;\
-		__temp_normalizer_____ = VEC_MAGSQR(v);\
-		__temp_normalizer_____ = 1.0f / ltsqrtf(__temp_normalizer_____);\
+		__temp_normalizer_____ = 1.0f / VEC_MAG(v);\
 		(v).x *= __temp_normalizer_____;\
 		(v).y *= __temp_normalizer_____;\
 		(v).z *= __temp_normalizer_____;\
@@ -593,120 +591,6 @@ extern BYTE		g_10045510;				// 0x10045510: the fog value at the eye
 
 
 // Functions...
-
-
-// ----------------------------------------------------------------------- //
-//	ROUTINE:	d3d_GetDynamicLightColor   [0x1000c8f0]
-//
-//	PURPOSE:	Adds the light of the dynamic lights that touch an object.
-//
-//	NEAR:		At /O1 sqrt is a library call (320 bytes). At /O2 /Qip the
-//				function is identical (fsqrt in line).
-// ----------------------------------------------------------------------- //
-
-void d3d_GetDynamicLightColor(LTObject *pObj, DVector *pColor)
-{
-	DWORD i;
-	LTObject *pLight;
-	float dx, dy, dz, distSqr, scale;
-
-	pColor->x = 0.0f;
-	pColor->y = 0.0f;
-	pColor->z = 0.0f;
-
-	if(g_CV_LightModels)
-	{
-		for(i=0; i < g_nDynamicLights; i++)
-		{
-			pLight = g_DynamicLights[i];
-
-			dx = pLight->m_Pos.x - pObj->m_Pos.x;
-			dy = pLight->m_Pos.y - pObj->m_Pos.y;
-			dz = pLight->m_Pos.z - pObj->m_Pos.z;
-			distSqr = dx*dx + dy*dy + dz*dz;
-
-			if(distSqr < pLight->m_LightRadius*pLight->m_LightRadius)
-			{
-				scale = (1.0f - (float)sqrt(distSqr) / pLight->m_LightRadius) * 0.7f;
-				pColor->x += (float)(pLight->m_ColorR - (255 - pLight->m_ColorR)) * scale;
-				pColor->y += (float)(pLight->m_ColorG - (255 - pLight->m_ColorG)) * scale;
-				pColor->z += (float)(pLight->m_ColorB - (255 - pLight->m_ColorB)) * scale;
-				pLight->m_Flags2 = pLight->m_Flags2;
-			}
-		}
-	}
-}
-
-
-// ----------------------------------------------------------------------- //
-//	ROUTINE:	d3d_GetFogColor   [0x1000ca20]
-//
-//	PURPOSE:	Gets the fog value at a point from the light table of the
-//				world. It writes the value to pColor[3]. Without cool fog
-//				it writes 0xff.
-//
-//	NEAR:		The x87 order and the stack slots are different. The
-//				retail code keeps the fractions as doubles.
-// ----------------------------------------------------------------------- //
-
-void d3d_GetFogColor(DVector *pPos, unsigned char *pColor)
-{
-	RenderWorld *pTable;
-	DVector vLocal, vInv;
-	int iPos[3];
-	double fX, fY, fZ;
-	float c[8];
-	float lerpX[2], lerpY[2];
-	BYTE *pData;
-
-	if(g_CV_CoolFog)
-	{
-		pTable = g_pRenderWorld;
-
-		vLocal.x = pPos->x - pTable->m_Origin.x;
-		vLocal.y = pPos->y - pTable->m_Origin.y;
-		vLocal.z = pPos->z - pTable->m_Origin.z;
-		fX = vLocal.x * 0.0025f;
-		fY = vLocal.y * 0.0025f;
-		fZ = vLocal.z * 0.0025f;
-
-		iPos[0] = (int)fX;
-		iPos[1] = (int)fY;
-		iPos[2] = (int)fZ;
-
-		fX = fX - floor(fX);
-		fY = fY - floor(fY);
-		fZ = fZ - floor(fZ);
-		vLocal.x = (float)fX;
-		vLocal.y = (float)fY;
-		vLocal.z = (float)fZ;
-		vInv.x = (float)(1.0f - fX);
-		vInv.y = (float)(1.0f - fY);
-		vInv.z = (float)(1.0f - fZ);
-
-		pData = &pTable->m_pData[iPos[2]*pTable->m_ZStride + iPos[1]*pTable->m_YStride + iPos[0]];
-
-		c[0] = pData[0];
-		c[1] = pData[1];
-		c[2] = pData[pTable->m_YStride];
-		c[3] = pData[pTable->m_YStride + 1];
-		c[4] = pData[pTable->m_ZStride];
-		c[5] = pData[pTable->m_ZStride + 1];
-		c[6] = pData[pTable->m_ZStride + pTable->m_YStride];
-		c[7] = pData[pTable->m_ZStride + pTable->m_YStride + 1];
-
-		lerpX[0] = (float)((c[0]*vInv.x + c[1]*fX)*vInv.y + (c[2]*vInv.x + c[3]*fX)*fY);
-		lerpX[1] = (float)((c[4]*vInv.x + c[5]*fX)*vInv.y + (c[6]*vInv.x + c[7]*fX)*fY);
-		lerpY[0] = lerpX[0]*vInv.z;
-		lerpY[1] = (float)(lerpX[1]*fZ);
-
-		pColor[3] = (unsigned char)(int)(lerpY[0] + lerpY[1]);
-	}
-	else
-	{
-		pColor[3] = 0xff;
-	}
-}
 
 
 // ----------------------------------------------------------------------- //
@@ -1187,10 +1071,10 @@ int d3d_InitFrame(SceneDesc *pDesc, void *pClipScratch)
 //				not the far Z of the view in pParams. A view that is not
 //				g_ViewParams gets the far plane of the last frame.
 //
-//	NEAR:		Same size and instructions. The frame is 0x468, retail
-//				0x488 (the compiler temporaries are 0x20 lower), and four
-//				operand pairs load in the other order (FovXScale, FovYScale,
-//				xFarZ, yFarZ, rightX, topY).
+//	The view box uses the SDK names (m_COP, m_WindowSize): an operand
+//	with an array index changes the operand order of the unoptimized
+//	code. The order of the operands in FovXScale, xFarZ, rightX and
+//	topY is thus necessary.
 // ----------------------------------------------------------------------- //
 
 #pragma optimize("", off)
@@ -1211,12 +1095,12 @@ int d3d_InitViewParams(ViewParams *pParams, ViewBox *pViewBox,
 	pParams->m_Pos.y = pPos->y;
 	pParams->m_Pos.z = pPos->z;
 
-	pParams->m_FarZ = pViewBox->m_fFar;
+	pParams->m_FarZ = pViewBox->m_FarZ;
 	if(pParams->m_FarZ < 3.0f)
 		pParams->m_FarZ = 3.0f;
 	if(pParams->m_FarZ > MAX_FARZ)
 		pParams->m_FarZ = MAX_FARZ;
-	pParams->m_NearZ = pViewBox->m_fNear;
+	pParams->m_NearZ = pViewBox->m_NearZ;
 	pParams->m_FarZ2 = pParams->m_FarZ;
 
 	pParams->m_Left = RoundFloatToInt(screenMinX);
@@ -1255,14 +1139,14 @@ int d3d_InitViewParams(ViewParams *pParams, ViewBox *pViewBox,
 
 	// Shear so the centre of projection is on the z axis.
 	MAT_SET(mShear,
-		1.0f, 0.0f, -pViewBox->m_fOffX / pViewBox->m_fFocal, 0.0f,
-		0.0f, 1.0f, -pViewBox->m_fOffY / pViewBox->m_fFocal, 0.0f,
+		1.0f, 0.0f, -pViewBox->m_COP.x / pViewBox->m_COP.z, 0.0f,
+		0.0f, 1.0f, -pViewBox->m_COP.y / pViewBox->m_COP.z, 0.0f,
 		0.0f, 0.0f, 1.0f, 0.0f,
 		0.0f, 0.0f, 0.0f, 1.0f);
 
 	// The sides of the frustum to unit slopes.
-	pParams->m_fFovXScale = pViewBox->m_fFocal / pViewBox->m_fHalfW;
-	pParams->m_fFovYScale = pViewBox->m_fFocal / pViewBox->m_fHalfH;
+	pParams->m_fFovXScale = pViewBox->m_COP.z / pViewBox->m_WindowSize[0];
+	pParams->m_fFovYScale = pViewBox->m_COP.z / pViewBox->m_WindowSize[1];
 
 	MAT_SET(mFOVScale,
 		pParams->m_fFovXScale, 0.0f, 0.0f, 0.0f,
@@ -1273,7 +1157,7 @@ int d3d_InitViewParams(ViewParams *pParams, ViewBox *pViewBox,
 	MatMul(&mProjection, &mFOVScale, &mShear);
 	MatMul(&pParams->m_mWorldToCamera, &mProjection, &pParams->m_mView);
 
-	d3d_SetupPerspectiveMatrix(&pParams->m_mProjection, pViewBox->m_fNear, g_ViewParams.m_FarZ);
+	d3d_SetupPerspectiveMatrix(&pParams->m_mProjection, pViewBox->m_NearZ, g_ViewParams.m_FarZ);
 
 	// Projection space to the screen.
 	pParams->m_fScreenWidth = screenMaxX - screenMinX;
@@ -1301,8 +1185,8 @@ int d3d_InitViewParams(ViewParams *pParams, ViewBox *pViewBox,
 	d3d_SetupProjectionTerms(pParams);
 
 	// The far corners of the frustum in camera space, then in world space.
-	xFarZ = (pViewBox->m_fHalfW * pParams->m_FarZ) / pViewBox->m_fFocal;
-	yFarZ = (pViewBox->m_fHalfH * pParams->m_FarZ) / pViewBox->m_fFocal;
+	xFarZ = (pParams->m_FarZ * pViewBox->m_WindowSize[0]) / pViewBox->m_COP.z;
+	yFarZ = (pParams->m_FarZ * pViewBox->m_WindowSize[1]) / pViewBox->m_COP.z;
 
 	VEC_SET(pParams->m_ViewPoints[0], 0.0f, 0.0f, 0.0f);
 	VEC_SET(pParams->m_ViewPoints[1], -xFarZ, yFarZ, pParams->m_FarZ);
@@ -1317,11 +1201,11 @@ int d3d_InitViewParams(ViewParams *pParams, ViewBox *pViewBox,
 	}
 
 	// The clip planes in camera space.
-	leftX = pViewBox->m_fOffX - pViewBox->m_fHalfW;
-	rightX = pViewBox->m_fHalfW + pViewBox->m_fOffX;
-	topY = pViewBox->m_fHalfH + pViewBox->m_fOffY;
-	bottomY = pViewBox->m_fOffY - pViewBox->m_fHalfH;
-	normalZ = pViewBox->m_fFocal;
+	leftX = pViewBox->m_COP.x - pViewBox->m_WindowSize[0];
+	rightX = pViewBox->m_COP.x + pViewBox->m_WindowSize[0];
+	topY = pViewBox->m_COP.y + pViewBox->m_WindowSize[1];
+	bottomY = pViewBox->m_COP.y - pViewBox->m_WindowSize[1];
+	normalZ = pViewBox->m_COP.z;
 
 	VEC_SET(pParams->m_CSClipPlanes[CPLANE_NEAR_INDEX].m_Normal, 0.0f, 0.0f, 1.0f);
 	pParams->m_CSClipPlanes[CPLANE_NEAR_INDEX].m_Dist = 1.0f;
@@ -1359,9 +1243,9 @@ int d3d_InitViewParams(ViewParams *pParams, ViewBox *pViewBox,
 	forwardVec.y = mRotation.m[2][1];
 	forwardVec.z = mRotation.m[2][2];
 
-	zPlanePos.x = forwardVec.x * pViewBox->m_fNear;
-	zPlanePos.y = forwardVec.y * pViewBox->m_fNear;
-	zPlanePos.z = forwardVec.z * pViewBox->m_fNear;
+	zPlanePos.x = forwardVec.x * pViewBox->m_NearZ;
+	zPlanePos.y = forwardVec.y * pViewBox->m_NearZ;
+	zPlanePos.z = forwardVec.z * pViewBox->m_NearZ;
 	zPlanePos.x += pPos->x;
 	zPlanePos.y += pPos->y;
 	zPlanePos.z += pPos->z;
@@ -1404,8 +1288,9 @@ int d3d_InitViewParams(ViewParams *pParams, ViewBox *pViewBox,
 //	PURPOSE:	Makes a view box from the fields of view and sets up the
 //				view.
 //
-//	NEAR:		Same size and instructions; the order of the 1.0 stores
-//				is different, and we have fdivrl where retail has fdivrs.
+//	The constructor of vScale gives the order of the 1.0 stores. The
+//	cast to float before the division gives the float 1.0 constant
+//	(fdivrs).
 // ----------------------------------------------------------------------- //
 
 int d3d_InitFrustum(ViewParams *pParams, DVector vUnused,
@@ -1414,23 +1299,22 @@ int d3d_InitFrustum(ViewParams *pParams, DVector vUnused,
 	DVector *pPos, DRotation *pRot)
 {
 	ViewBox box;
-	DVector vScale;
+	DVector vScale(1.0f, 1.0f, 1.0f);
 	double xTemp, yTemp;
 
-	box.m_fNear = nearZ;
-	box.m_fFar = farZ;
+	box.m_NearZ = nearZ;
+	box.m_FarZ = farZ;
 
 	xTemp = 1.5707963f - xFov * 0.5f;
 	yTemp = 1.5707963f - yFov * 0.5f;
 
-	box.m_fHalfW = (float)(1.0f / (sin(xTemp) / cos(xTemp)));
-	box.m_fHalfH = (float)(1.0f / (sin(yTemp) / cos(yTemp)));
+	box.m_WindowSize[0] = 1.0f / (float)(sin(xTemp) / cos(xTemp));
+	box.m_WindowSize[1] = 1.0f / (float)(sin(yTemp) / cos(yTemp));
 
-	box.m_fOffX = 0.0f;
-	box.m_fOffY = 0.0f;
-	box.m_fFocal = 1.0f;
+	box.m_COP.x = 0.0f;
+	box.m_COP.y = 0.0f;
+	box.m_COP.z = 1.0f;
 
-	vScale.Init(1.0f, 1.0f, 1.0f);
 	d3d_InitViewParams(pParams, &box, screenMinX, screenMinY, screenMaxX, screenMaxY, pPos, pRot, &vScale);
 	return(1);
 }

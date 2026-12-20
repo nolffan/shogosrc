@@ -41,18 +41,9 @@
 #include "common_draw.h"
 
 // The vectors are the SDK's DVector (its assignment copies x, y, z).
-typedef DVector TLVec;
 
 // The 32-byte TL vertex (D3DTLVERTEX, FVF 0x1c4) as the clippers see it.
-struct ClipVert
-{
-	TLVec			m_vPos;				// +0x00
-	float			m_fRHW;				// +0x0c
-	BYTE			m_Color[4];			// +0x10 (b, g, r, a)
-	DWORD			m_Specular;			// +0x14
-	float			m_fU;				// +0x18
-	float			m_fV;				// +0x1c
-};
+#include "clipvert.h"
 
 struct TLMatrix
 {
@@ -78,7 +69,7 @@ struct ViewParams
 // The engine's world (src/engine/inc/de_world.h), as this file uses it.
 struct SPolyVertex
 {
-	TLVec			*m_pVert;			// +0x00
+	DVector			*m_pVert;			// +0x00
 	float			m_U;				// +0x04
 	float			m_V;				// +0x08
 	BYTE			m_Pad0C[8];			// +0x0c
@@ -328,9 +319,9 @@ inline BOOL ClipPoly(DWORD nClipFlags, ClipVert **ppVerts, int *pnVerts)
 }
 
 // Non-homogenous matrix multiply (matrix_ops.h MatVMul_InPlace).
-inline void TL_MatVMul_InPlace(TLMatrix *pMat, TLVec *pSrc)
+inline void TL_MatVMul_InPlace(TLMatrix *pMat, DVector *pSrc)
 {
-	TLVec temp;
+	DVector temp;
 
 	temp.x = pMat->m[0][0]*pSrc->x + pMat->m[0][1]*pSrc->y + pMat->m[0][2]*pSrc->z + pMat->m[0][3];
 	temp.y = pMat->m[1][0]*pSrc->x + pMat->m[1][1]*pSrc->y + pMat->m[1][2]*pSrc->z + pMat->m[1][3];
@@ -339,10 +330,10 @@ inline void TL_MatVMul_InPlace(TLMatrix *pMat, TLVec *pSrc)
 }
 
 // Matrix multiply with the homogenous divide (MatVMul_InPlace_H).
-inline float TL_MatVMul_InPlace_H(TLMatrix *pMat, TLVec *pSrc)
+inline float TL_MatVMul_InPlace_H(TLMatrix *pMat, DVector *pSrc)
 {
 	float one_over_w = 1.0f / (pMat->m[3][0]*pSrc->x + pMat->m[3][1]*pSrc->y + pMat->m[3][2]*pSrc->z + pMat->m[3][3]);
-	TLVec temp;
+	DVector temp;
 
 	temp.x = one_over_w * (pMat->m[0][0]*pSrc->x + pMat->m[0][1]*pSrc->y + pMat->m[0][2]*pSrc->z + pMat->m[0][3]);
 	temp.y = one_over_w * (pMat->m[1][0]*pSrc->x + pMat->m[1][1]*pSrc->y + pMat->m[1][2]*pSrc->z + pMat->m[1][3]);

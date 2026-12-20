@@ -92,18 +92,18 @@ struct Model
 	BYTE		m_Pad000[0xb0];
 	long		m_nLODs;				// 0x0b0
 	BYTE		m_Pad0b4[0xc8 - 0xb4];
-	void		*m_Nodes;				// 0x0c8
+	DMatrix		*m_Nodes;				// 0x0c8
 };
 
 struct ModelAnimTracker
 {
 	BYTE		m_Pad00[0x20];
-	void		*m_20;					// 0x20
+	ModelAnim	*m_pFromAnim;			// 0x20
 	BYTE		m_Pad24[0x2c - 0x24];
-	void		*m_2c;					// 0x2c
+	DWORD		m_iFromKey;				// 0x2c
 	BYTE		m_Pad30[0x3c - 0x30];
-	void		*m_3c;					// 0x3c
-	void		*m_40;					// 0x40
+	DWORD		m_iToKey;				// 0x3c
+	float		m_fPercent;				// 0x40
 };
 
 // The engine's texture (only the pointer to its RTexture).
@@ -133,8 +133,8 @@ void	d3d_DrawModelShadow(DWORD color);					// 0x10006fe0 (drawmodel_tri.cpp)
 void	d3d_TransformModelVertsDefault();					// 0x1000ae80 (drawmodel.cpp)
 int		d3d_ModelLineTest(DVector *pPos, DPlane *pPlane);	// 0x1000c2c0 (drawmodel.cpp)
 void	d3d_SetupShadowMatrix(DMatrix *pMat, DPlane *pPlane, DVector *pUnused, DVector *pDir);	// 0x1000c330 (drawmodel.cpp)
-void	d3d_SetupModelTransforms(Model *pModel, void *p1, void *p2, void *p3, void *p4,
-	void *p5, DMatrix *pMat, void *pNodes);					// 0x10030dd0 (modelanim.cpp, "?" there)
+void	d3d_SetupModelTransforms(Model *pModel, ModelAnim *pFromAnim, ModelAnim *pToAnim,
+	DWORD iFromKey, DWORD iToKey, float fPercent, DMatrix *pMat, DMatrix *pNodes);	// 0x10030dd0 (modelanim.cpp)
 
 // Retail gives these functions one argument more than drawmodel.cpp and
 // drawmodel_tri.cpp declare (the functions do not read it). The casts
@@ -171,201 +171,222 @@ struct TLVertex
 	float		tu, tv;					// 0x18
 };
 
-// A fixed array on the stack (0x1001b190: the constructor does nothing).
-template<class T, int N>
-class FixedArray
-{
-public:
-				FixedArray(int nElements);
-
-	T			m_Array[N];
-};
-
-template<class T, int N>
-FixedArray<T, N>::FixedArray(int nElements)
-{
-}
-
-inline long d3d_RoundFloatToLong(float val)
-{
-	long ret;
-
-	__asm
-	{
-		fld		val
-		fistp	ret
-	}
-
-	return(ret);
-}
-
-// 0x1001b120 (drawlinesystem.cpp: the linker keeps that copy).
-void d3d_ProjectTLVert(TLVertex *pVert, ViewParams *pParams);
+void	d3d_ProjectTLVert(TLVertex *pVert, ViewParams *pParams);	// 0x1001b120 (drawlinesystem.cpp)
 
 // 0x1001b1a0: the texture coordinates and the color of a clipped vertex.
+// The linker keeps the copy of drawlinesystem.cpp (identical there, with
+// d3d_RoundFloatToLong). This form keeps d3d_DrawModelBox nearer (6528
+// bytes against 6144 with the other form).
 inline void LerpClipVert(TLVertex *pA, TLVertex *pB, TLVertex *pDest, float t)
 {
 	pDest->tu = (pB->tu - pA->tu) * t + pA->tu;
 	pDest->tv = (pB->tv - pA->tv) * t + pA->tv;
 	{
 		DWORD a = pA->rgba[2], b = pB->rgba[2];
-		pDest->rgba[2] = (BYTE)d3d_RoundFloatToLong(a + (int)(b - a) * t);
+		float f = a + (int)(b - a) * t;
+		long n;
+		__asm
+		{
+			fld f
+			fistp n
+		}
+		pDest->rgba[2] = n;
 	}
 	{
 		DWORD a = pA->rgba[1], b = pB->rgba[1];
-		pDest->rgba[1] = (BYTE)d3d_RoundFloatToLong(a + (int)(b - a) * t);
+		float f = a + (int)(b - a) * t;
+		long n;
+		__asm
+		{
+			fld f
+			fistp n
+		}
+		pDest->rgba[1] = n;
 	}
 	{
 		DWORD a = pA->rgba[0], b = pB->rgba[0];
-		pDest->rgba[0] = (BYTE)d3d_RoundFloatToLong(a + (int)(b - a) * t);
+		float f = a + (int)(b - a) * t;
+		long n;
+		__asm
+		{
+			fld f
+			fistp n
+		}
+		pDest->rgba[0] = n;
 	}
 	{
 		DWORD a = pA->rgba[3], b = pB->rgba[3];
-		pDest->rgba[3] = (BYTE)d3d_RoundFloatToLong(a + (int)(b - a) * t);
+		float f = a + (int)(b - a) * t;
+		long n;
+		__asm
+		{
+			fld f
+			fistp n
+		}
+		pDest->rgba[3] = n;
 	}
 }
 
 // 0x1001cd10: clips a line (two vertices in camera space) against the
 // planes in flags. Returns FALSE if the line is outside.
+//
+// NEAR: 2304 bytes, retail 2272. The float compares load the operands in
+// the opposite order (retail "fld b; fld a; fcom st(1)", here "fld a;
+// fld b; fxch; fcom [b]"). This adds 5 to 9 bytes to the near, top and
+// right planes. The left and bottom planes have the retail size.
 inline BOOL d3d_ClipLine(TLVertex *pVerts, DWORD flags)
 {
-	TLVertex *p0, *p1;
 	float t;
-
-	p0 = &pVerts[0];
-	p1 = &pVerts[1];
 
 	if(flags & CLIP_NEAR)
 	{
-		if(p0->z < g_ViewParams.m_NearZ)
+		if(g_ViewParams.m_NearZ <= pVerts[0].z)
 		{
-			if(p1->z < g_ViewParams.m_NearZ)
+			if(g_ViewParams.m_NearZ > pVerts[1].z)
+			{
+				t = (g_ViewParams.m_NearZ - pVerts[0].z) / (pVerts[1].z - pVerts[0].z);
+				pVerts[1].y = (pVerts[1].y - pVerts[0].y) * t + pVerts[0].y;
+				pVerts[1].x = (pVerts[1].x - pVerts[0].x) * t + pVerts[0].x;
+				pVerts[1].z = g_ViewParams.m_NearZ;
+				LerpClipVert(&pVerts[0], &pVerts[1], &pVerts[1], t);
+			}
+		}
+		else
+		{
+			if(g_ViewParams.m_NearZ > pVerts[1].z)
 				return(FALSE);
 
-			t = (g_ViewParams.m_NearZ - p0->z) / (p1->z - p0->z);
-			p0->y = (p1->y - p0->y) * t + p0->y;
-			p0->x = (p1->x - p0->x) * t + p0->x;
-			p0->z = g_ViewParams.m_NearZ;
-			LerpClipVert(p0, p1, p0, t);
-		}
-		else if(p1->z < g_ViewParams.m_NearZ)
-		{
-			t = (g_ViewParams.m_NearZ - p0->z) / (p1->z - p0->z);
-			p1->y = (p1->y - p0->y) * t + p0->y;
-			p1->x = (p1->x - p0->x) * t + p0->x;
-			p1->z = g_ViewParams.m_NearZ;
-			LerpClipVert(p0, p1, p1, t);
+			t = (g_ViewParams.m_NearZ - pVerts[0].z) / (pVerts[1].z - pVerts[0].z);
+			pVerts[0].y = (pVerts[1].y - pVerts[0].y) * t + pVerts[0].y;
+			pVerts[0].x = (pVerts[1].x - pVerts[0].x) * t + pVerts[0].x;
+			pVerts[0].z = g_ViewParams.m_NearZ;
+			LerpClipVert(&pVerts[0], &pVerts[1], &pVerts[0], t);
 		}
 	}
 
 	if(flags & CLIP_LEFT)
 	{
-		if(p0->x < -p0->z)
+		if(-pVerts[0].z < pVerts[0].x)
 		{
-			if(p1->x < -p1->z)
+			if(-pVerts[1].z >= pVerts[1].x)
+			{
+				t = -(pVerts[0].z + pVerts[0].x) / (pVerts[1].x - pVerts[0].x + pVerts[1].z - pVerts[0].z);
+				pVerts[1].z = (pVerts[1].z - pVerts[0].z) * t + pVerts[0].z;
+				pVerts[1].x = -pVerts[1].z;
+				pVerts[1].y = (pVerts[1].y - pVerts[0].y) * t + pVerts[0].y;
+				LerpClipVert(&pVerts[0], &pVerts[1], &pVerts[1], t);
+			}
+		}
+		else
+		{
+			if(-pVerts[1].z >= pVerts[1].x)
 				return(FALSE);
 
-			t = -(p0->z + p0->x) / (p1->x - p0->x + p1->z - p0->z);
-			p0->z = (p1->z - p0->z) * t + p0->z;
-			p0->x = -p0->z;
-			p0->y = (p1->y - p0->y) * t + p0->y;
-			LerpClipVert(p0, p1, p0, t);
-		}
-		else if(p1->x < -p1->z)
-		{
-			t = -(p0->z + p0->x) / (p1->x - p0->x + p1->z - p0->z);
-			p1->z = (p1->z - p0->z) * t + p0->z;
-			p1->x = -p1->z;
-			p1->y = (p1->y - p0->y) * t + p0->y;
-			LerpClipVert(p0, p1, p1, t);
+			t = -(pVerts[0].z + pVerts[0].x) / (pVerts[1].x - pVerts[0].x + pVerts[1].z - pVerts[0].z);
+			pVerts[0].z = (pVerts[1].z - pVerts[0].z) * t + pVerts[0].z;
+			pVerts[0].x = -pVerts[0].z;
+			pVerts[0].y = (pVerts[1].y - pVerts[0].y) * t + pVerts[0].y;
+			LerpClipVert(&pVerts[0], &pVerts[1], &pVerts[0], t);
 		}
 	}
 
 	if(flags & CLIP_TOP)
 	{
-		if(p0->z <= p0->y)
+		if(pVerts[0].z > pVerts[0].y)
 		{
-			if(p1->z <= p1->y)
+			if(pVerts[1].z <= pVerts[1].y)
+			{
+				t = -(pVerts[0].y - pVerts[0].z) / (pVerts[1].y - pVerts[0].y - pVerts[1].z + pVerts[0].z);
+				pVerts[1].y = pVerts[1].z = (pVerts[1].z - pVerts[0].z) * t + pVerts[0].z;
+				pVerts[1].x = (pVerts[1].x - pVerts[0].x) * t + pVerts[0].x;
+				LerpClipVert(&pVerts[0], &pVerts[1], &pVerts[1], t);
+			}
+		}
+		else
+		{
+			if(pVerts[1].z <= pVerts[1].y)
 				return(FALSE);
 
-			t = -(p0->y - p0->z) / (p1->y - p0->y - p1->z + p0->z);
-			p0->y = p0->z = (p1->z - p0->z) * t + p0->z;
-			p0->x = (p1->x - p0->x) * t + p0->x;
-			LerpClipVert(p0, p1, p0, t);
-		}
-		else if(p1->z <= p1->y)
-		{
-			t = -(p0->y - p0->z) / (p1->y - p0->y - p1->z + p0->z);
-			p1->y = p1->z = (p1->z - p0->z) * t + p0->z;
-			p1->x = (p1->x - p0->x) * t + p0->x;
-			LerpClipVert(p0, p1, p1, t);
+			t = -(pVerts[0].y - pVerts[0].z) / (pVerts[1].y - pVerts[0].y - pVerts[1].z + pVerts[0].z);
+			pVerts[0].y = pVerts[0].z = (pVerts[1].z - pVerts[0].z) * t + pVerts[0].z;
+			pVerts[0].x = (pVerts[1].x - pVerts[0].x) * t + pVerts[0].x;
+			LerpClipVert(&pVerts[0], &pVerts[1], &pVerts[0], t);
 		}
 	}
 
 	if(flags & CLIP_RIGHT)
 	{
-		if(p0->z <= p0->x)
+		if(pVerts[0].z > pVerts[0].x)
 		{
-			if(p1->z <= p1->x)
+			if(pVerts[1].z <= pVerts[1].x)
+			{
+				t = -(pVerts[0].x - pVerts[0].z) / (pVerts[1].x - pVerts[0].x - pVerts[1].z + pVerts[0].z);
+				pVerts[1].x = pVerts[1].z = (pVerts[1].z - pVerts[0].z) * t + pVerts[0].z;
+				pVerts[1].y = (pVerts[1].y - pVerts[0].y) * t + pVerts[0].y;
+				LerpClipVert(&pVerts[0], &pVerts[1], &pVerts[1], t);
+			}
+		}
+		else
+		{
+			if(pVerts[1].z <= pVerts[1].x)
 				return(FALSE);
 
-			t = -(p0->x - p0->z) / (p1->x - p0->x - p1->z + p0->z);
-			p0->x = p0->z = (p1->z - p0->z) * t + p0->z;
-			p0->y = (p1->y - p0->y) * t + p0->y;
-			LerpClipVert(p0, p1, p0, t);
-		}
-		else if(p1->z <= p1->x)
-		{
-			t = -(p0->x - p0->z) / (p1->x - p0->x - p1->z + p0->z);
-			p1->x = p1->z = (p1->z - p0->z) * t + p0->z;
-			p1->y = (p1->y - p0->y) * t + p0->y;
-			LerpClipVert(p0, p1, p1, t);
+			t = -(pVerts[0].x - pVerts[0].z) / (pVerts[1].x - pVerts[0].x - pVerts[1].z + pVerts[0].z);
+			pVerts[0].x = pVerts[0].z = (pVerts[1].z - pVerts[0].z) * t + pVerts[0].z;
+			pVerts[0].y = (pVerts[1].y - pVerts[0].y) * t + pVerts[0].y;
+			LerpClipVert(&pVerts[0], &pVerts[1], &pVerts[0], t);
 		}
 	}
 
 	if(flags & CLIP_BOTTOM)
 	{
-		if(p0->y < -p0->z)
+		if(-pVerts[0].z < pVerts[0].y)
 		{
-			if(p1->y < -p1->z)
+			if(-pVerts[1].z >= pVerts[1].y)
+			{
+				t = -(pVerts[0].z + pVerts[0].y) / (pVerts[1].y - pVerts[0].y + pVerts[1].z - pVerts[0].z);
+				pVerts[1].z = (pVerts[1].z - pVerts[0].z) * t + pVerts[0].z;
+				pVerts[1].y = -pVerts[1].z;
+				pVerts[1].x = (pVerts[1].x - pVerts[0].x) * t + pVerts[0].x;
+				LerpClipVert(&pVerts[0], &pVerts[1], &pVerts[1], t);
+			}
+		}
+		else
+		{
+			if(-pVerts[1].z >= pVerts[1].y)
 				return(FALSE);
 
-			t = -(p0->z + p0->y) / (p1->y - p0->y + p1->z - p0->z);
-			p0->z = (p1->z - p0->z) * t + p0->z;
-			p0->y = -p0->z;
-			p0->x = (p1->x - p0->x) * t + p0->x;
-			LerpClipVert(p0, p1, p0, t);
-		}
-		else if(p1->y < -p1->z)
-		{
-			t = -(p0->z + p0->y) / (p1->y - p0->y + p1->z - p0->z);
-			p1->z = (p1->z - p0->z) * t + p0->z;
-			p1->y = -p1->z;
-			p1->x = (p1->x - p0->x) * t + p0->x;
-			LerpClipVert(p0, p1, p1, t);
+			t = -(pVerts[0].z + pVerts[0].y) / (pVerts[1].y - pVerts[0].y + pVerts[1].z - pVerts[0].z);
+			pVerts[0].z = (pVerts[1].z - pVerts[0].z) * t + pVerts[0].z;
+			pVerts[0].y = -pVerts[0].z;
+			pVerts[0].x = (pVerts[1].x - pVerts[0].x) * t + pVerts[0].x;
+			LerpClipVert(&pVerts[0], &pVerts[1], &pVerts[0], t);
 		}
 	}
 
 	if(flags & CLIP_FAR)
 	{
-		if(p0->z > g_ViewParams.m_FarZ)
+		if(g_ViewParams.m_FarZ >= pVerts[0].z)
 		{
-			if(p1->z > g_ViewParams.m_FarZ)
+			if(g_ViewParams.m_FarZ < pVerts[1].z)
+			{
+				t = (g_ViewParams.m_FarZ - pVerts[0].z) / (pVerts[1].z - pVerts[0].z);
+				pVerts[1].y = (pVerts[1].y - pVerts[0].y) * t + pVerts[0].y;
+				pVerts[1].x = (pVerts[1].x - pVerts[0].x) * t + pVerts[0].x;
+				pVerts[1].z = g_ViewParams.m_FarZ;
+				LerpClipVert(&pVerts[0], &pVerts[1], &pVerts[1], t);
+			}
+		}
+		else
+		{
+			if(g_ViewParams.m_FarZ < pVerts[1].z)
 				return(FALSE);
 
-			t = (g_ViewParams.m_FarZ - p0->z) / (p1->z - p0->z);
-			p0->y = (p1->y - p0->y) * t + p0->y;
-			p0->x = (p1->x - p0->x) * t + p0->x;
-			p0->z = g_ViewParams.m_FarZ;
-			LerpClipVert(p0, p1, p0, t);
-		}
-		else if(p1->z > g_ViewParams.m_FarZ)
-		{
-			t = (g_ViewParams.m_FarZ - p0->z) / (p1->z - p0->z);
-			p1->y = (p1->y - p0->y) * t + p0->y;
-			p1->x = (p1->x - p0->x) * t + p0->x;
-			p1->z = g_ViewParams.m_FarZ;
-			LerpClipVert(p0, p1, p1, t);
+			t = (g_ViewParams.m_FarZ - pVerts[0].z) / (pVerts[1].z - pVerts[0].z);
+			pVerts[0].y = (pVerts[1].y - pVerts[0].y) * t + pVerts[0].y;
+			pVerts[0].x = (pVerts[1].x - pVerts[0].x) * t + pVerts[0].x;
+			pVerts[0].z = g_ViewParams.m_FarZ;
+			LerpClipVert(&pVerts[0], &pVerts[1], &pVerts[0], t);
 		}
 	}
 
@@ -396,29 +417,53 @@ inline RTexture* d3d_FindStageTexture(RTexture *pTexture, DWORD iStage)
 	return NULL;
 }
 
-// The same as d3d_SetTextureStage (0x10007d10, drawpsys_tri.cpp): puts the
+// The same as d3d_SetTextureDirect (0x10007c60, texstage.cpp): puts the
+// texture on its stage.
+inline void d3d_SetStageTextureDirect(RTexture *pTexture)
+{
+	float *pScale;
+	float fInvWidth, fInvHeight;
+
+	g_pCurTexture[pTexture->m_Stage] = pTexture;
+	if(pTexture->m_FrameCode != g_CurFrameCode)
+	{
+		dl_Remove(&pTexture->m_Link);
+		dl_Insert(g_TextureList.m_pPrev, &pTexture->m_Link);
+		g_pStruct->m_nTrisDrawn += pTexture->m_MemoryUse;
+		pTexture->m_FrameCode = g_CurFrameCode;
+	}
+
+	g_pD3DDevice->SetTexture(pTexture->m_Stage, pTexture->m_pD3DTexture);
+
+	fInvWidth = pTexture->m_fInvWidth;
+	pScale = g_TextureScale[pTexture->m_Stage];
+	fInvHeight = pTexture->m_fInvHeight;
+	pScale[0] = fInvWidth;
+	pScale[1] = fInvHeight;
+	g_nTextureBinds++;
+}
+
+// The same as d3d_SetTextureStage (0x10007d10, texstage.cpp): puts the
 // texture on the stage. Returns FALSE if it cannot make the RTexture.
 inline BOOL d3d_SetStageTexture(SharedTexture *pTexture, DWORD iStage)
 {
-	RTexture *pRenderData, *pCur;
-	DWORD iCurStage;
-	float fInvWidth, fInvHeight;
+	RTexture *pRenderData, *pCur, *pNew;
 
 	pRenderData = pTexture->m_pRenderData;
-
 	if(pRenderData && (pCur = d3d_FindStageTexture(pRenderData, iStage)))
 	{
 		if(pCur == g_pCurTexture[iStage])
 			return(TRUE);
 	}
-	else if(pRenderData)
+	else if(pRenderData = pTexture->m_pRenderData)
 	{
-		pCur = (RTexture*)d3d_SetTexture(pTexture, iStage, TRUE);
-		if(!pCur)
+		pNew = (RTexture*)d3d_SetTexture(pTexture, iStage, TRUE);
+		if(!pNew)
 			return(FALSE);
 
-		pCur->m_pNext = pRenderData->m_pNext;
-		pRenderData->m_pNext = pCur;
+		pNew->m_pNext = pRenderData->m_pNext;
+		pRenderData->m_pNext = pNew;
+		pCur = pNew;
 	}
 	else
 	{
@@ -427,24 +472,7 @@ inline BOOL d3d_SetStageTexture(SharedTexture *pTexture, DWORD iStage)
 			return(FALSE);
 	}
 
-	g_pCurTexture[pCur->m_Stage] = pCur;
-
-	if(pCur->m_FrameCode != g_CurFrameCode)
-	{
-		dl_Remove(&pCur->m_Link);
-		dl_Insert(g_TextureList.m_pPrev, &pCur->m_Link);
-		g_pStruct->m_nTrisDrawn += pCur->m_MemoryUse;
-		pCur->m_FrameCode = g_CurFrameCode;
-	}
-
-	g_pD3DDevice->SetTexture(pCur->m_Stage, pCur->m_pD3DTexture);
-
-	fInvWidth = pCur->m_fInvWidth;
-	iCurStage = pCur->m_Stage;
-	fInvHeight = pCur->m_fInvHeight;
-	g_nTextureBinds++;
-	g_TextureScale[iCurStage][0] = fInvWidth;
-	g_TextureScale[iCurStage][1] = fInvHeight;
+	d3d_SetStageTextureDirect(pCur);
 	return(TRUE);
 }
 
@@ -460,11 +488,18 @@ DWORD d3d_GetAlphaBlendEnable();
 //	ROUTINE:	d3d_DrawModelBox   [0x1001d640]
 //
 //	PURPOSE:	Draws the box of the current model (ModelBoxes).
+//
+//	NEAR:		6528 bytes, retail 6688. The third d3d_DrawLine of the loop
+//				is inline, as in retail, with 7 inline LerpClipVert and 5
+//				calls. But retail also puts the two d3d_ProjectTLVert of
+//				that line inline; here the inline limit of icl keeps them
+//				as calls. The float compares have the operand order of
+//				d3d_ClipLine.
 // ----------------------------------------------------------------------- //
 
 void d3d_DrawModelBox()
 {
-	FixedArray<DVector, 8> corners(8);
+	DVector corners[8];
 	DVector *pPos, *pDims;
 	int i;
 
@@ -476,46 +511,46 @@ void d3d_DrawModelBox()
 	pPos = &g_100453d8->m_Pos;
 	pDims = &g_100453d8->m_pCurAnim->m_vDims;
 
-	corners.m_Array[0].x = pPos->x - pDims->x;
-	corners.m_Array[0].y = pPos->y + pDims->y;
-	corners.m_Array[0].z = pPos->z - pDims->z;
+	corners[0].x = pPos->x - pDims->x;
+	corners[0].y = pPos->y + pDims->y;
+	corners[0].z = pPos->z - pDims->z;
 
-	corners.m_Array[1].x = pPos->x + pDims->x;
-	corners.m_Array[1].y = pPos->y + pDims->y;
-	corners.m_Array[1].z = pPos->z - pDims->z;
+	corners[1].x = pPos->x + pDims->x;
+	corners[1].y = pPos->y + pDims->y;
+	corners[1].z = pPos->z - pDims->z;
 
-	corners.m_Array[2].x = pPos->x + pDims->x;
-	corners.m_Array[2].y = pPos->y + pDims->y;
-	corners.m_Array[2].z = pPos->z + pDims->z;
+	corners[2].x = pPos->x + pDims->x;
+	corners[2].y = pPos->y + pDims->y;
+	corners[2].z = pPos->z + pDims->z;
 
-	corners.m_Array[3].x = pPos->x - pDims->x;
-	corners.m_Array[3].y = pPos->y + pDims->y;
-	corners.m_Array[3].z = pPos->z + pDims->z;
+	corners[3].x = pPos->x - pDims->x;
+	corners[3].y = pPos->y + pDims->y;
+	corners[3].z = pPos->z + pDims->z;
 
-	corners.m_Array[4].x = pPos->x - pDims->x;
-	corners.m_Array[4].y = pPos->y - pDims->y;
-	corners.m_Array[4].z = pPos->z - pDims->z;
+	corners[4].x = pPos->x - pDims->x;
+	corners[4].y = pPos->y - pDims->y;
+	corners[4].z = pPos->z - pDims->z;
 
-	corners.m_Array[5].x = pPos->x + pDims->x;
-	corners.m_Array[5].y = pPos->y - pDims->y;
-	corners.m_Array[5].z = pPos->z - pDims->z;
+	corners[5].x = pPos->x + pDims->x;
+	corners[5].y = pPos->y - pDims->y;
+	corners[5].z = pPos->z - pDims->z;
 
-	corners.m_Array[6].x = pPos->x + pDims->x;
-	corners.m_Array[6].y = pPos->y - pDims->y;
-	corners.m_Array[6].z = pPos->z + pDims->z;
+	corners[6].x = pPos->x + pDims->x;
+	corners[6].y = pPos->y - pDims->y;
+	corners[6].z = pPos->z + pDims->z;
 
-	corners.m_Array[7].x = pPos->x - pDims->x;
-	corners.m_Array[7].y = pPos->y - pDims->y;
-	corners.m_Array[7].z = pPos->z + pDims->z;
+	corners[7].x = pPos->x - pDims->x;
+	corners[7].y = pPos->y - pDims->y;
+	corners[7].z = pPos->z + pDims->z;
 
 	g_pD3DDevice->SetRenderState(D3DRENDERSTATE_ZWRITEENABLE, FALSE);
 	g_pD3DDevice->SetRenderState(D3DRENDERSTATE_ZENABLE, FALSE);
 
 	for(i=0; i < 4; i++)
 	{
-		d3d_DrawLine(&corners.m_Array[i+4], &corners.m_Array[((i+1)%4)+4], 0xFFFFFFFF);
-		d3d_DrawLine(&corners.m_Array[i], &corners.m_Array[(i+1)%4], 0xFFFFFFFF);
-		d3d_DrawLine(&corners.m_Array[i], &corners.m_Array[i+4], 0xFFFFFFFF);
+		d3d_DrawLine(&corners[i+4], &corners[((i+1)%4)+4], 0xFFFFFFFF);
+		d3d_DrawLine(&corners[i], &corners[(i+1)%4], 0xFFFFFFFF);
+		d3d_DrawLine(&corners[i], &corners[i+4], 0xFFFFFFFF);
 	}
 
 	g_pD3DDevice->SetRenderState(D3DRENDERSTATE_ZWRITEENABLE, TRUE);
@@ -532,30 +567,28 @@ void d3d_DrawModelBox()
 
 static void d3d_DrawLine(DVector *pPt1, DVector *pPt2, DWORD color)
 {
-	FixedArray<TLVertex, 2> verts(2);
-	TLVertex *pVerts;
+	TLVertex verts[2];
 
-	pVerts = verts.m_Array;
+	verts[1].color = color;
+	verts[0].color = color;
 
-	pVerts[0].x = pPt1->x;
-	pVerts[0].y = pPt1->y;
-	pVerts[0].z = pPt1->z;
-	pVerts[0].color = color;
+	verts[0].x = pPt1->x;
+	verts[0].y = pPt1->y;
+	verts[0].z = pPt1->z;
 
-	pVerts[1].x = pPt2->x;
-	pVerts[1].y = pPt2->y;
-	pVerts[1].z = pPt2->z;
-	pVerts[1].color = color;
+	verts[1].x = pPt2->x;
+	verts[1].y = pPt2->y;
+	verts[1].z = pPt2->z;
 
-	MatVMul_InPlace_H(&g_ViewParams.m_FullTransform, (DVector*)&pVerts[0]);
-	MatVMul_InPlace_H(&g_ViewParams.m_FullTransform, (DVector*)&pVerts[1]);
+	MatVMul_InPlace_H(&g_ViewParams.m_FullTransform, (DVector*)&verts[0]);
+	MatVMul_InPlace_H(&g_ViewParams.m_FullTransform, (DVector*)&verts[1]);
 
-	if(d3d_ClipLine(pVerts, CLIP_ALL))
+	if(d3d_ClipLine(verts, CLIP_ALL))
 	{
-		d3d_ProjectTLVert(&pVerts[0], &g_ViewParams);
-		d3d_ProjectTLVert(&pVerts[1], &g_ViewParams);
+		d3d_ProjectTLVert(&verts[0], &g_ViewParams);
+		d3d_ProjectTLVert(&verts[1], &g_ViewParams);
 
-		g_pD3DDevice->DrawPrimitive(D3DPT_LINELIST, D3DFVF_TLVERTEX, pVerts, 2, D3DDP_DONOTUPDATEEXTENTS);
+		g_pD3DDevice->DrawPrimitive(D3DPT_LINELIST, D3DFVF_TLVERTEX, verts, 2, D3DDP_DONOTCLIP);
 	}
 }
 
@@ -571,6 +604,13 @@ static void d3d_DrawLine(DVector *pPt1, DVector *pPt2, DWORD color)
 //
 //				The compiler gives pMat in eax at the register entry
 //				0x1001f134 (d3d_DrawModelPart calls it).
+//
+//	NEAR:		3676 bytes from the register entry, retail 3740. The retail
+//				stack frame is 0x60 bytes larger (0x23c, here 0x1dc): retail
+//				has more locals (unknown). The clamp of MaxModelShadows has
+//				another branch shape (7 source forms were tried). The
+//				arguments of GetRenderState: retail "lea edx,[esp+N]"
+//				before "add esp,-12", here "mov edx,N; add edx,esp" after.
 //
 //	RETAIL BUG:	the light loop writes the light position nLights but
 //				reads the position i. The draw loop uses the light
@@ -664,8 +704,12 @@ void d3d_DrawModelShadows(DMatrix *pMat)
 		MatMul(&mTemp, &g_ViewParams.m_FullTransform, &mShadow);
 		MatMul(&mFinal, &mTemp, pMat);
 
-		d3d_SetupModelTransforms(g_100453dc, g_100453d4->m_20, g_100453d4->m_20,
-			g_100453d4->m_2c, g_100453d4->m_3c, g_100453d4->m_40, &mFinal, g_100453dc->m_Nodes);
+		// RETAIL BUG: the from animation is also given as the to
+		// animation (tracker +0x20 twice, not +0x20 and +0x30). The
+		// shadow thus does not blend into the next animation as the
+		// model does.
+		d3d_SetupModelTransforms(g_100453dc, g_100453d4->m_pFromAnim, g_100453d4->m_pFromAnim,
+			g_100453d4->m_iFromKey, g_100453d4->m_iToKey, g_100453d4->m_fPercent, &mFinal, g_100453dc->m_Nodes);
 
 		// Clip the shadow sphere against the view planes.
 		MatVMul_H(&vCenter, &mShadow, &g_100453d8->m_Pos);
@@ -758,6 +802,14 @@ inline void d3d_SetupModelTexture(BOOL *pbFullbrite)
 //				the shadows and the box.
 //
 //	NOTE:		SPLIT.md lists 0x1001ffd0 (1584) and 0x10020600 (976).
+//
+//	NEAR:		2544 bytes, retail 2560. Retail puts the address of pMat in
+//				edi at the start ("lea edi,[esp+0x14]") and keeps it for
+//				the d3d_DrawModelShadows call at the end. Thus retail has
+//				one register less, and it reads pRenderData again from
+//				memory in the inline d3d_SetStageTexture. The arguments of
+//				GetRenderState have the lea residual of
+//				d3d_DrawModelShadows.
 //				It is one function of 2560 bytes: 0x10020600 is in an
 //				instruction and has no caller.
 // ----------------------------------------------------------------------- //
@@ -813,6 +865,10 @@ void d3d_DrawModelPart(DMatrix *pMat)
 
 // ----------------------------------------------------------------------- //
 //	ROUTINE:	d3d_GetAlphaBlendEnable   [0x100209d0]
+//
+//	NEAR:		48 bytes, the same size. Retail "lea edx,[esp+0xc]" before
+//				"add esp,-12", here "mov edx,N; add edx,esp" after. Other
+//				compiler flags and source forms do not change this.
 // ----------------------------------------------------------------------- //
 
 DWORD d3d_GetAlphaBlendEnable()

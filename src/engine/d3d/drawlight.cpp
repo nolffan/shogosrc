@@ -181,6 +181,13 @@ extern long			g_CV_DynamicLight;			// 0x10041164 (common_stuff.cpp)
 //
 //	PURPOSE:	Adds a visible light to the dynamic light list (for the
 //				models), and finds the world polygons that it lights.
+//
+//	NEAR:		1216 bytes, the same size. The retail stack frame is 8 bytes
+//				larger (0x100c, here 0x1004): the inline sb_Allocate has a
+//				second temporary, and pPoly is on the stack. Retail reads
+//				pObject from the stack each time; here it is in ebp. Thus
+//				the registers of the box loop are different. The counter
+//				address: retail "lea ebx,[esp+8]", here "mov ebx,esp; add".
 // ----------------------------------------------------------------------- //
 
 void d3d_ProcessLight(LTObject *pObject)
@@ -270,8 +277,7 @@ void d3d_ProcessLight(LTObject *pObject)
 			// Put the polygon in the lit polygon list (once).
 			if(!pPoly->m_pLights)
 			{
-				pPolyLink = (LitPolyLink*)sb_Allocate(&g_LitPolyBank);
-				if(pPolyLink)
+				if(pPolyLink = (LitPolyLink*)sb_Allocate(&g_LitPolyBank))
 				{
 					pPolyLink->m_pPoly = pPoly;
 					pPolyLink->m_pNext = g_LitPolys;
@@ -279,8 +285,7 @@ void d3d_ProcessLight(LTObject *pObject)
 				}
 			}
 
-			pLightLink = (LightLink*)sb_Allocate(&g_LightLinkBank);
-			if(pLightLink)
+			if(pLightLink = (LightLink*)sb_Allocate(&g_LightLinkBank))
 			{
 				pLightLink->m_pLight = pObject;
 				pLightLink->m_pNext = pPoly->m_pLights;

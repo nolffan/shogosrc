@@ -74,9 +74,17 @@ struct IntersectStackEntry
 // ----------------------------------------------------------------------- //
 //	ROUTINE:	i_IntersectLine   [0x1002a0a0]
 //
-//	NEAR: 832 vs 816. Retail keeps pRoot in esi; ours puts it in a stack
-//		slot ([ebp-4]). Tried: pRoot as a local copy (two places), no
-//		pPlane local.
+//	NEAR: 816, the same size. The FPU order of the two plane distances
+//		and the tests: retail starts with the x product, loads the test
+//		constants to the FPU stack and tests dot1 before dot2 is
+//		complete; ours starts with the y product and tests against the
+//		constants in memory. Tried: the operand orders of the products,
+//		the tests with the constant first, dot2 first, no pPlane local,
+//		t = dot1 / (dot1 - dot2).
+//
+//		The vector copies to the stack entry, to point2 and to *pIPos
+//		are member by member (as VEC_COPY): with a struct copy, the
+//		compiler uses rep movs and keeps pRoot in a stack slot.
 //
 //	PURPOSE:	Finds the first solid node that the segment from pPoint1
 //				to pPoint2 touches. It returns the node whose plane the
@@ -147,10 +155,14 @@ Node* i_IntersectLine(Node *pRoot, DVector *pPoint1, DVector *pPoint2,
 			pStackPos->m_Point1.y = point1.y + (point2.y - point1.y) * t;
 			pStackPos->m_Point1.z = point1.z + (point2.z - point1.z) * t;
 			pStackPos->m_pNode = pRoot->m_Sides[!side];
-			pStackPos->m_Point2 = point2;
+			pStackPos->m_Point2.x = point2.x;
+			pStackPos->m_Point2.y = point2.y;
+			pStackPos->m_Point2.z = point2.z;
 			pStackPos->m_pCrossNode = pRoot;
 
-			point2 = pStackPos->m_Point1;
+			point2.x = pStackPos->m_Point1.x;
+			point2.y = pStackPos->m_Point1.y;
+			point2.z = pStackPos->m_Point1.z;
 			pRoot = pRoot->m_Sides[side];
 			pStackPos++;
 		}
@@ -158,7 +170,9 @@ Node* i_IntersectLine(Node *pRoot, DVector *pPoint1, DVector *pPoint2,
 
 	if (pHit)
 	{
-		*pIPos = point1;
+		pIPos->x = point1.x;
+		pIPos->y = point1.y;
+		pIPos->z = point1.z;
 
 		pPlane = pHit->m_pPlane;
 		if (pPlane->m_Normal.x*pPoint1->x + pPlane->m_Normal.y*pPoint1->y + pPlane->m_Normal.z*pPoint1->z - pPlane->m_Dist <= 0.0f)

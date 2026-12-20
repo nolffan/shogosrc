@@ -42,6 +42,9 @@ struct TLVec
 
 // The 32-byte TL vertex (D3DTLVERTEX, FVF 0x1c4) as the clippers see it
 // (d3d_draw.cpp).
+// This file keeps its own copy of ClipVert (clipvert.h has the shared
+// one). With clipvert.h (the SDK DVector, which has a constructor)
+// d3d_XFormClipView is not identical. The layout is the same.
 struct ClipVert
 {
 	TLVec			m_vPos;				// +0x00
@@ -199,11 +202,13 @@ inline void TL_MatVMul_InPlace(TLMatrix *pMat, TLVec *pSrc)
 	pSrc->x = temp.x; pSrc->y = temp.y; pSrc->z = temp.z;
 }
 
-// Matrix multiply with the homogenous divide (MatVMul_InPlace_H).
+// Matrix multiply with the homogenous divide (MatVMul_InPlace_H). The
+// temp is a DVector (a class): icl keeps it in the frame, and copies y
+// and z with integer moves, as the retail code does.
 inline float TL_MatVMul_InPlace_H(TLMatrix *pMat, TLVec *pSrc)
 {
 	float one_over_w = 1.0f / (pMat->m[3][0]*pSrc->x + pMat->m[3][1]*pSrc->y + pMat->m[3][2]*pSrc->z + pMat->m[3][3]);
-	TLVec temp;
+	DVector temp;
 
 	temp.x = one_over_w * (pMat->m[0][0]*pSrc->x + pMat->m[0][1]*pSrc->y + pMat->m[0][2]*pSrc->z + pMat->m[0][3]);
 	temp.y = one_over_w * (pMat->m[1][0]*pSrc->x + pMat->m[1][1]*pSrc->y + pMat->m[1][2]*pSrc->z + pMat->m[1][3]);
@@ -355,13 +360,31 @@ inline void d3d_SetLMCoords(WorldPoly *pPoly, SPolyVertex *pVert, ClipVert *pOut
 	d.z = pVert->m_pVec[2] - pPoly->m_LMOrigin.z;
 	u = pPoly->m_pSurface->m_LMP.x*d.x + pPoly->m_pSurface->m_LMP.y*d.y + pPoly->m_pSurface->m_LMP.z*d.z;
 	v = pPoly->m_pSurface->m_LMQ.x*d.x + pPoly->m_pSurface->m_LMQ.y*d.y + pPoly->m_pSurface->m_LMQ.z*d.z;
-	pOut->m_fU = (u * 0.05f + 0.5f) * g_TextureScale[0][0];
-	pOut->m_fV = (v * 0.05f + 0.5f) * g_TextureScale[0][1];
+	// Calculate u and v before the stores: the retail code reads both
+	// texture scales before it writes pOut.
+	u = (u * 0.05f + 0.5f) * g_TextureScale[0][0];
+	v = (v * 0.05f + 0.5f) * g_TextureScale[0][1];
+	pOut->m_fU = u;
+	pOut->m_fV = v;
+}
+
+// Copies nCount DWORDs from pSrc to pDest. The retail code has the
+// inline assembly (with the "repnz" prefix, as d3d_FillDWords in
+// drawmodel.cpp). It is not memcpy: icl calls memcpy at /O1.
+__inline void d3d_CopyDWords(void *pDest, void *pSrc, DWORD nCount)
+{
+	__asm
+	{
+		mov		ecx, nCount
+		mov		edi, pDest
+		mov		esi, pSrc
+		repnz movsd
+	}
 }
 
 // Puts a polygon on the texture group of its texture, for the texture
 // pass.
-inline DeferredPoly* d3d_QueueTexturePass(WorldPoly *pPoly, int nVerts)
+inline DeferredPoly* d3d_QueueTexturePass(WorldPoly *pPoly)
 {
 	SharedTexture *pTexture;
 	PolyGroup *pGroup;
@@ -384,7 +407,6 @@ inline DeferredPoly* d3d_QueueTexturePass(WorldPoly *pPoly, int nVerts)
 	pGroup->m_pPolies = pRef;
 	pRef->m_pPoly = pPoly;
 	pRef->m_iVert = g_nTLVertPool14;
-	pRef->m_nVerts = nVerts;
 	return(pRef);
 }
 
@@ -443,18 +465,26 @@ BOOL d3d_XFormClipView(ClipVert **ppVerts, int *pnVerts, ViewParams *pParams, DW
 //	PURPOSE:	Draws the lightmap pass of a world polygon, and queues the
 //				polygon for the texture pass. The vertices of the texture
 //				pass go into the TL vertex pool.
+//
+//	NEAR:		3872 bytes, retail 3920. Register allocation only: retail
+//				keeps pBase in esi (it saves esi to the frame in the first
+//				copy loop, and keeps the texture of the texture pass in the
+//				frame). Our build keeps pBase in the frame. Because of this,
+//				the two lightmap coordinate loops of the clip path have a
+//				different FPU schedule. The statements and the frame size
+//				(0xac0) are the same.
 // ----------------------------------------------------------------------- //
 
 void d3d_QueueLightmapPoly(WorldPoly *pPoly)
 {
 	ClipVert verts[MAX_LMPOLY_VERTS];
 	ClipVert *pBase, *pVerts, *pOut;
-	SPolyVertex *pPolyVerts, *pVert;
 	DWORD nPolyVerts;
+	SPolyVertex *pPolyVerts, *pVert;
 	int nVerts, i;
+	float u, v;
 	DeferredPoly *pRef;
 
-	pBase = verts;
 	d3d_GetPolyVertices(pPoly, &pPolyVerts, &nPolyVerts);
 	nVerts = nPolyVerts;
 
@@ -462,8 +492,9 @@ void d3d_QueueLightmapPoly(WorldPoly *pPoly)
 	{
 		// Clipped: the vertices are made here. The texture pass uses
 		// them again only when the clip did not change them.
+		pBase = verts;
 		pVerts = pBase;
-		pOut = pBase;
+		pOut = verts;
 		pVert = pPolyVerts;
 		for (i=nVerts; i > 0; i--)
 		{
@@ -471,8 +502,10 @@ void d3d_QueueLightmapPoly(WorldPoly *pPoly)
 			pOut->m_vPos.y = pVert->m_pVec[1];
 			pOut->m_vPos.z = pVert->m_pVec[2];
 			pOut->m_Diffuse = g_LMColor;
-			pOut->m_fU = pVert->m_LMU;
-			pOut->m_fV = pVert->m_LMV;
+			u = pVert->m_LMU;
+			v = pVert->m_LMV;
+			pOut->m_fU = u;
+			pOut->m_fV = v;
 			pVert++;
 			pOut++;
 		}
@@ -501,7 +534,7 @@ void d3d_QueueLightmapPoly(WorldPoly *pPoly)
 			// coordinates, and clip them again.
 			nVerts = nPolyVerts;
 			pVerts = pBase;
-			pOut = pBase;
+			pOut = verts;
 			pVert = pPolyVerts;
 			for (i=nVerts; i > 0; i--)
 			{
@@ -533,7 +566,8 @@ void d3d_QueueLightmapPoly(WorldPoly *pPoly)
 		g_pD3DDevice->DrawPrimitive(D3DPT_TRIANGLEFAN, D3DFVF_TLVERTEX, pVerts, nVerts,
 			D3DDP_DONOTCLIP|D3DDP_DONOTUPDATEEXTENTS|D3DDP_DONOTLIGHT);
 
-		pRef = d3d_QueueTexturePass(pPoly, nVerts);
+		pRef = d3d_QueueTexturePass(pPoly);
+		pRef->m_nVerts = nVerts;
 		if (pVerts == pBase)
 			pRef->m_bTransform = FALSE;
 		else
@@ -546,7 +580,7 @@ void d3d_QueueLightmapPoly(WorldPoly *pPoly)
 				return;
 		}
 
-		memcpy(&g_TLVertPool[g_nTLVertPool14], pVerts, nVerts * sizeof(ClipVert));
+		d3d_CopyDWords(&g_TLVertPool[g_nTLVertPool14], pVerts, nVerts * (sizeof(ClipVert) / 4));
 		g_nTLVertPool14 += nVerts;
 		g_nWorldPoliesDrawn += 1;
 	}
@@ -569,8 +603,10 @@ void d3d_QueueLightmapPoly(WorldPoly *pPoly)
 			pOut->m_vPos.y = pVert->m_pVec[1];
 			pOut->m_vPos.z = pVert->m_pVec[2];
 			pOut->m_Diffuse = g_LMColor;
-			pOut->m_fU = pVert->m_LMU;
-			pOut->m_fV = pVert->m_LMV;
+			u = pVert->m_LMU;
+			v = pVert->m_LMV;
+			pOut->m_fU = u;
+			pOut->m_fV = v;
 			pVert++;
 			pOut++;
 		}
@@ -605,7 +641,8 @@ void d3d_QueueLightmapPoly(WorldPoly *pPoly)
 		g_pD3DDevice->DrawPrimitive(D3DPT_TRIANGLEFAN, D3DFVF_TLVERTEX, pVerts, nVerts,
 			D3DDP_DONOTCLIP|D3DDP_DONOTUPDATEEXTENTS|D3DDP_DONOTLIGHT);
 
-		pRef = d3d_QueueTexturePass(pPoly, nVerts);
+		pRef = d3d_QueueTexturePass(pPoly);
+		pRef->m_nVerts = nVerts;
 		pRef->m_bTransform = FALSE;
 		pRef->m_ClipFlags = g_ClipFlags;
 

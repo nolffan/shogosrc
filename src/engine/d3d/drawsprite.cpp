@@ -37,9 +37,12 @@
 
 // The SDK types (basetypes_de.h, dlink.h, matrix_ops.h), as d3d.ren uses them.
 
+// The SDK class has an empty constructor. With it, the compiler keeps
+// the vector locals in memory (retail stores them with "fsts").
 template<class T> class _CVector
 {
 public:
+	_CVector() {}
 	float x, y, z;
 };
 
@@ -50,7 +53,10 @@ typedef struct
 	float m[4][4];
 } DMatrix;
 
-typedef struct DPlane_t
+// The tag is not the SDK's DPlane_t: with the empty constructor of
+// DVector, icl makes an unused DPlane_t constructor here, and the one of
+// drawmodel.cpp (0x1000a810) is not a COMDAT. The layout is the SDK's.
+typedef struct DPlaneSprite_t
 {
 	DVector		m_Normal;
 	float		m_Dist;
@@ -232,6 +238,9 @@ struct SpriteInstance : public LTObject
 };
 
 // The 32-byte TL vertex (D3DTLVERTEX, FVF 0x1c4) as the clippers see it.
+// This file keeps its own copy of ClipVert (clipvert.h has the shared
+// one). With clipvert.h (its color union) d3d_DrawRotatableSprite and
+// d3d_DrawSprite change. The layout is the same.
 struct ClipVert
 {
 	DVector			m_vPos;				// +0x00
@@ -927,6 +936,11 @@ inline BOOL d3d_ClipSprite(DWORD hPoly, ClipVert **ppPoints, int *pnPoints, Clip
 //
 //	NOTE:		scaleX and scaleY are not used. vCamPos is calculated but
 //				not used.
+//
+// NEAR: the same size (6672 bytes). Retail has an inline fsqrt in the
+// normal of the clip plane; ours calls _sqrt (this file needs /Oi for
+// fsqrt). The FPU schedule of the light grid and the clip is different.
+// Tried: one exit label for some or all of the returns.
 // ----------------------------------------------------------------------- //
 
 static void d3d_DrawRotatableSprite(ViewParams *pParams, LTObject *pObject, DVector *pPos,
@@ -1136,6 +1150,12 @@ inline void d3d_DrawSpriteList(DLink *pList)
 //
 //	PURPOSE:	Draws the two sprite queues. The FLAG_SPRITE_NOZ sprites
 //				are drawn last, with the Z buffer off.
+//
+// NEAR: the same size. Retail gets the address of each counter with
+// "lea edi,[esp+X]" before the argument push; ours uses "mov edi,esp;
+// add edi,X" after it. Tried: a pointer to the counter, a ticks local,
+// the member types of the counter, the code written out in this
+// function, static and not inline list functions.
 // ----------------------------------------------------------------------- //
 
 void d3d_DrawSprites()
@@ -1158,6 +1178,13 @@ void d3d_DrawSprites()
 //
 //	PURPOSE:	Draws one sprite: a flat quad that faces the view, or (with
 //				FLAG_ROTATEABLESPRITE) d3d_DrawRotatableSprite.
+//
+//	All the exits go to one label: retail has one epilogue only.
+//
+// NEAR: 5816 of 5528 bytes. The flow is the same. The FPU schedule and
+// the spills (doubles) of the inline light grid code are different, and
+// retail compares the constants of the clamps with "fld; fcomp st(1)".
+// Tried: float or double sizes, the clamp forms of the glow factor.
 // ----------------------------------------------------------------------- //
 
 void d3d_DrawSprite(ViewParams *pParams, LTObject *pObject)
@@ -1181,7 +1208,7 @@ void d3d_DrawSprite(ViewParams *pParams, LTObject *pObject)
 
 	pFrame = pSprite->m_pCurFrame;
 	if(!pSprite->m_pCurAnim || !pFrame || !pFrame->m_pTex)
-		return;
+		goto Done;
 
 	// Is it in the view frustum?
 	fRadius = ((pObject->m_Scale.y < pObject->m_Scale.x) ? pObject->m_Scale.x : pObject->m_Scale.y) * SPRITE_RADIUS_SCALE;
@@ -1193,7 +1220,7 @@ void d3d_DrawSprite(ViewParams *pParams, LTObject *pObject)
 	{
 		fDist = VEC_DOT(pPlane->m_Normal, pObject->m_Pos) - pPlane->m_Dist;
 		if(fDist < -fRadius)
-			return;
+			goto Done;
 
 		if(fDist > fRadius)
 			g_ClipFlags &= ~(1 << i);
@@ -1204,7 +1231,7 @@ void d3d_DrawSprite(ViewParams *pParams, LTObject *pObject)
 	if(pObject->m_Flags & FLAG_ROTATEABLESPRITE)
 	{
 		d3d_DrawRotatableSprite(pParams, pObject, pPos, pObject->m_Scale.x, pObject->m_Scale.y, pFrame->m_pTex);
-		return;
+		goto Done;
 	}
 
 	pTex = pFrame->m_pTex;
@@ -1215,10 +1242,10 @@ void d3d_DrawSprite(ViewParams *pParams, LTObject *pObject)
 	d3d_GetFogColor(pPos, (BYTE*)&specular);
 
 	if(vCamPos.z <= SPRITE_MINZ)
-		return;
+		goto Done;
 
 	if(!d3d_SetTextureStageInline(pTex, g_CurTextureStage))
-		return;
+		goto Done;
 
 	pTexture = g_pCurTexture[g_CurTextureStage];
 	fWidth = (float)pTexture->m_pSelf->m_Width;
@@ -1281,7 +1308,7 @@ void d3d_DrawSprite(ViewParams *pParams, LTObject *pObject)
 
 	nVerts = 4;
 	if(!d3d_ClipPoly(g_ClipFlags, &pVerts, &nVerts))
-		return;
+		goto Done;
 
 	if(pObject->m_Flags & FLAG_SPRITEBIAS)
 	{
@@ -1305,6 +1332,8 @@ void d3d_DrawSprite(ViewParams *pParams, LTObject *pObject)
 
 	g_pD3DDevice->DrawPrimitive(D3DPT_TRIANGLEFAN, D3DFVF_TLVERTEX, pVerts, nVerts,
 		D3DDP_DONOTCLIP | D3DDP_DONOTUPDATEEXTENTS | D3DDP_DONOTLIGHT);
+Done:
+	;
 }
 
 

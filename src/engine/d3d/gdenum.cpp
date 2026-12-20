@@ -21,33 +21,11 @@
 
 // Includes...
 
-#include <windows.h>
-#include <ddraw.h>
 #include <string.h>
-#include "common_stuff.h"
+#include "d3d_state.h"
 
 
-// Defined in other files (to headers at integration)
-
-// One DirectDraw device (0xec bytes).
-struct D3DDeviceInfo
-{
-	struct D3DDeviceInfo	*m_pPrev;		// 0x00 (a DLink)
-	struct D3DDeviceInfo	*m_pNext;		// 0x04
-	void					*m_pData;		// 0x08
-	BOOL					m_bHardware;	// 0x0c
-	GUID					m_DriverGUID;	// 0x10
-	GUID					*m_pDriverGUID;	// 0x20
-	char					m_Name[100];	// 0x24
-	char					m_Desc[100];	// 0x88
-};
-
-// The head of the device list: a DLink (dlink.h, a class) in common_init.cpp.
-// Its layout is the first three members of D3DDeviceInfo.
-class DLink;
-extern DLink			g_Devices;								// 0x100410f0 (common_init.cpp)
-#define g_DeviceHead	(*(D3DDeviceInfo*)&g_Devices)
-void	d3d_FreeDeviceList();									// 0x1000f6c0 (common_init.cpp)
+// Declarations...
 
 static BOOL WINAPI d3d_EnumDDrawCallback(GUID *pGUID, LPSTR pDesc, LPSTR pName, LPVOID pContext);
 static BOOL WINAPI d3d_EnumDDrawCallbackEx(GUID *pGUID, LPSTR pDesc, LPSTR pName, LPVOID pContext, HMONITOR hMonitor);
@@ -87,7 +65,7 @@ static BOOL WINAPI d3d_EnumDDrawCallback(GUID *pGUID, LPSTR pDesc, LPSTR pName, 
 	if (pDevice)
 	{
 		pDevice->m_bHardware = !!(hwCaps.dwCaps & DDCAPS_3D);
-		pDevice->m_pData = pDevice;
+		pDevice->m_Link.m_pData = pDevice;
 
 		if (pGUID)
 		{
@@ -102,9 +80,7 @@ static BOOL WINAPI d3d_EnumDDrawCallback(GUID *pGUID, LPSTR pDesc, LPSTR pName, 
 		strncpy(pDevice->m_Name, pName, sizeof(pDevice->m_Name));
 		strncpy(pDevice->m_Desc, pDesc, sizeof(pDevice->m_Desc));
 
-		pDevice->m_pPrev = &g_DeviceHead;
-		pDevice->m_pNext = g_DeviceHead.m_pNext;
-		pDevice->m_pPrev->m_pNext = pDevice->m_pNext->m_pPrev = pDevice;
+		dl_Insert(&g_Devices, &pDevice->m_Link);
 	}
 
 	pDD->Release();

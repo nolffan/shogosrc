@@ -30,11 +30,10 @@
 	// ------------------------------------------------------------------ //
 
 	// One DirectDraw device (0xec bytes). gdenum.cpp makes the list.
+	// common_init.cpp, d3d_init.cpp and gdenum.cpp use this definition.
 	struct D3DDeviceInfo
 	{
-		struct D3DDeviceInfo	*m_pPrev;		// 0x00 (a DLink)
-		struct D3DDeviceInfo	*m_pNext;		// 0x04
-		void					*m_pData;		// 0x08 (points to itself)
+		DLink					m_Link;			// 0x00 (in g_Devices; m_pData points to the device)
 		BOOL					m_bHardware;	// 0x0c
 		GUID					m_DriverGUID;	// 0x10
 		GUID					*m_pDriverGUID;	// 0x20
@@ -43,8 +42,8 @@
 	};
 
 	// The head of the circular device list (.data 0x100410f0, a DLink:
-	// {&g_Devices, &g_Devices, NULL}). The m_pData of each link points to
-	// its D3DDeviceInfo.
+	// {&g_Devices, &g_Devices, NULL}). Each link is the m_Link of a
+	// D3DDeviceInfo. Its m_pData points to that D3DDeviceInfo.
 	extern DLink					g_Devices;				// 0x100410f0 (common_init)
 
 	extern D3DDeviceInfo			*g_pEnumDevice;			// 0x10045a90 (GetSupportedModes)

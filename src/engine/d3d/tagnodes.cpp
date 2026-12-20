@@ -232,43 +232,14 @@ void	d3d_DrawGouraudPoly(WorldPoly *pPoly);		// 0x1001a180 (drawgouraud.cpp)
 struct VisNode;
 int		d3d_NodeFilter(VisNode *pNode);				// 0x1000cf80 (common_draw.cpp)
 
-// worldtree.cpp
-typedef void	(*WTObjectFn)(LTObject *pObject, void *pUser);
-typedef void	(*WTLeafFn)(Leaf *pLeaf, void *pUser);
-typedef void	(*WTObjListFn)(DLink *pNode, LTObject ***pppList, int *pnObjects);
-typedef BOOL	(*WTPortalFn)(void *pPortal);
+// The world tree walk (worldtree.cpp).
+#include "worldtree.h"
 
-void	wt_DefaultObjectFn(LTObject *pObject, void *pUser);		// 0x10032fa0 (ICF)
-void	wt_DefaultLeafFn(Leaf *pLeaf, void *pUser);				// 0x10032fa0 (ICF)
-struct ObjectTreeNode;
-struct WorldPortal;
-void	wt_AddNodeObjects(ObjectTreeNode *pNode, LTObject ***pppList, int *pnObjects);	// 0x10032fb0
-BOOL	wt_ReturnTrue(WorldPortal *pPortal);						// 0x10033020
-
-struct FindObjInfo
+// A node of the object tree (worldtree.cpp): only its object list here.
+struct ObjectTreeNode
 {
-				FindObjInfo()
-				{
-					m_pViewLeaf = NULL;
-					m_pWorld = NULL;
-					m_ObjectCB = wt_DefaultObjectFn;
-					m_LeafCB = wt_DefaultLeafFn;
-					m_ObjListCB = (WTObjListFn)wt_AddNodeObjects;
-					m_PortalFilterCB = (WTPortalFn)wt_ReturnTrue;
-					m_pUser = NULL;
-				}
-
-	Leaf		*m_pViewLeaf;		// +0x00
-	WorldBsp	*m_pWorld;			// +0x04
-	WTObjectFn	m_ObjectCB;			// +0x08
-	WTLeafFn	m_LeafCB;			// +0x0c
-	WTObjListFn	m_ObjListCB;		// +0x10
-	WTPortalFn	m_PortalFilterCB;	// +0x14
-	void		*m_pUser;			// +0x18
-	WORD		m_FrameCode;		// +0x1c
+	DLink		m_Objects;			// +0x00
 };
-
-void	wt_FindObjectsInVisibleArea(FindObjInfo *pInfo);			// 0x10033030
 
 
 // Globals... (.bss is in the reverse order of definition)
@@ -360,12 +331,12 @@ void d3d_ProcessObjectCB(LTObject *pObject, void *pUser)
 //	PURPOSE:	Adds the objects of a node that an object module draws.
 // ----------------------------------------------------------------------- //
 
-void d3d_AddNodeObjects(DLink *pHead, LTObject ***pppList, int *pnObjects)
+void d3d_AddNodeObjects(ObjectTreeNode *pNode, LTObject ***pppList, int *pnObjects)
 {
 	DLink *pCur;
 	LTObject *pObject;
 
-	for (pCur=pHead->m_pPrev; pCur != pHead; pCur=pCur->m_pPrev)
+	for (pCur=pNode->m_Objects.m_pPrev; pCur != &pNode->m_Objects; pCur=pCur->m_pPrev)
 	{
 		pObject = (LTObject*)pCur->m_pData;
 		if (pObject->sd)
@@ -492,17 +463,41 @@ static __inline BOOL d3d_BackVisible(DPlane *pPlane)
 
 
 // ----------------------------------------------------------------------- //
+//	ROUTINE:	d3d_TagNodeObject
+//
+//	PURPOSE:	Gives an object of a BSP node to its object module (if
+//				the module draws it and it is not tagged in this frame).
+//				Evidence: retail uses the type index of the test again for
+//				the call. This occurs only if the object is a parameter.
+// ----------------------------------------------------------------------- //
+
+static __inline void d3d_TagNodeObject(LTObject *pObject)
+{
+	if ((pObject->m_Flags & FLAG_VISIBLE) &&
+		pObject->m_FrameCode != g_CurObjectFrameCode &&
+		g_ObjectHandlers[pObject->m_ObjectType].m_ProcessObjectFn &&
+		pObject->m_ObjectType != OT_LEAFOBJECT &&
+		!(pObject->m_Flags & FLAG_UNKNOWN1000))
+	{
+		pObject->m_FrameCode = g_CurObjectFrameCode;
+		d3d_ProcessObjectCB(pObject, NULL);
+	}
+}
+
+
+// ----------------------------------------------------------------------- //
 //	ROUTINE:	d3d_TagNodes   [0x10031e00]
 //
 //	PURPOSE:	Walks the BSP without a PVS: it gives the objects of each
 //				node to the object modules and queues the polygons in
 //				the view frustum.
-//	NEAR: 1312 vs 1280. The object loop: retail keeps the handler index in ecx
-//		and loads g_CurObjectFrameCode first. Tried: the operands of the frame-code
-//		compare in the two orders, the frame code set after the handler.
+//
+//				It is not static: retail has a stack entry (0x10031e00)
+//				and a register entry (0x10031e04). Only a function with
+//				external linkage gets the two entries with /Qip.
 // ----------------------------------------------------------------------- //
 
-static void d3d_TagNodes(Node *pNode)
+void d3d_TagNodes(Node *pNode)
 {
 	if (pNode->m_pObjects)
 	{
@@ -513,15 +508,7 @@ static void d3d_TagNodes(Node *pNode)
 			if (g_pTagObject->sd)
 				break;
 
-			if ((g_pTagObject->m_Flags & FLAG_VISIBLE) &&
-				g_pTagObject->m_FrameCode != g_CurObjectFrameCode &&
-				g_ObjectHandlers[g_pTagObject->m_ObjectType].m_ProcessObjectFn &&
-				g_pTagObject->m_ObjectType != OT_LEAFOBJECT &&
-				!(g_pTagObject->m_Flags & FLAG_UNKNOWN1000))
-			{
-				g_pTagObject->m_FrameCode = g_CurObjectFrameCode;
-				d3d_ProcessObjectCB(g_pTagObject, NULL);
-			}
+			d3d_TagNodeObject(g_pTagObject);
 		}
 	}
 
@@ -557,26 +544,25 @@ static void d3d_TagNodes(Node *pNode)
 //
 //	PURPOSE:	Draws the polygons of the BSP from back to front (the
 //				polygons that d3d_TagNodes tagged in this frame).
-//	NEAR: 1568 vs 1536. Retail shares the plane loads of the eye test with the
-//		first point of d3d_FrontVisible. Control flow is the same.
+//
+//				It is not static: retail has a stack entry (0x10032300)
+//				and a register entry (0x10032304).
+//
+//	NEAR: 1536, the same size. The FPU order of the eye test and the
+//		first point of d3d_FrontVisible / d3d_BackVisible (they share
+//		the plane values) is different: retail loads the 0.0f of the
+//		first point to the FPU stack. Tried: the 8 operand orders of the
+//		eye test, the two orders of the arms.
 // ----------------------------------------------------------------------- //
 
-static void d3d_DrawNodes(Node *pNode)
+void d3d_DrawNodes(Node *pNode)
 {
 	WorldPoly *pPoly;
 
 	if (pNode->m_Flags & (NF_IN|NF_OUT))
 		return;
 
-	if (d3d_PlaneDist(pNode->m_pPlane, g_ViewPos) <= 0.001f)
-	{
-		if (d3d_FrontVisible(pNode->m_pPlane))
-			d3d_DrawNodes(pNode->m_Sides[0]);
-
-		if (d3d_BackVisible(pNode->m_pPlane))
-			d3d_DrawNodes(pNode->m_Sides[1]);
-	}
-	else
+	if (d3d_PlaneDist(pNode->m_pPlane, g_ViewPos) > 0.001f)
 	{
 		if (d3d_BackVisible(pNode->m_pPlane))
 			d3d_DrawNodes(pNode->m_Sides[1]);
@@ -585,7 +571,11 @@ static void d3d_DrawNodes(Node *pNode)
 		if (pPoly && pPoly->m_FrameCode == g_CurFrameCode &&
 			!(pPoly->m_pSurface->m_Flags & (SURF_INVISIBLE|SURF_SKY)))
 		{
-			if (!pPoly->m_pSurface->m_pTexture)
+			if (pPoly->m_pSurface->m_pTexture)
+			{
+				d3d_DrawGouraudPoly(pPoly);
+			}
+			else
 			{
 				if (g_pCurTexture[g_CurTextureStage])
 				{
@@ -595,14 +585,18 @@ static void d3d_DrawNodes(Node *pNode)
 
 				d3d_DrawPolyFlat(pPoly);
 			}
-			else
-			{
-				d3d_DrawGouraudPoly(pPoly);
-			}
 		}
 
 		if (d3d_FrontVisible(pNode->m_pPlane))
 			d3d_DrawNodes(pNode->m_Sides[0]);
+	}
+	else
+	{
+		if (d3d_FrontVisible(pNode->m_pPlane))
+			d3d_DrawNodes(pNode->m_Sides[0]);
+
+		if (d3d_BackVisible(pNode->m_pPlane))
+			d3d_DrawNodes(pNode->m_Sides[1]);
 	}
 }
 
@@ -612,9 +606,11 @@ static void d3d_DrawNodes(Node *pNode)
 //
 //	PURPOSE:	Finds the visible leaves, objects and polygons, then draws
 //				the polygons.
-//	NEAR: 1040 vs 1024. Retail stores each FindObjInfo default as an
-//		immediate (ours puts Unknown58 in ecx); register choice in the
-//		draw loop. Tried: the order of the info fields.
+//	NEAR: 1024, the same size. Register choice in the draw loop: retail
+//		keeps ppPoly in esi (and saves it in the clip loop) and keeps
+//		the surface flags in eax for the draw tests; ours keeps ppPoly in
+//		edi and loads the flags again. Tried: a cast of the texture
+//		test, a DWORD texture field.
 // ----------------------------------------------------------------------- //
 
 static void d3d_TagAndDrawWorld(BOOL bNoPVS)
@@ -643,8 +639,8 @@ static void d3d_TagAndDrawWorld(BOOL bNoPVS)
 	else
 	{
 		info.m_pViewLeaf = g_pViewLeaf;
-		info.m_FrameCode = g_CurObjectFrameCode;
 		info.m_pWorld = g_pRenderWorld->m_pWorldBsp;
+		info.m_FrameCode = g_CurObjectFrameCode;
 		info.m_ObjectCB = d3d_ProcessObjectCB;
 		info.m_LeafCB = d3d_ProcessLeafCB;
 		info.m_ObjListCB = d3d_AddNodeObjects;
@@ -678,17 +674,20 @@ static void d3d_TagAndDrawWorld(BOOL bNoPVS)
 		g_ClipFlags = pPoly->m_ClipFlags;
 		if (g_ClipFlags)
 		{
+			pPlane = g_ClipPlanes2;
 			for (j=0; j < 6; j++)
 			{
 				if ((1 << j) & g_ClipFlags)
 				{
-					dist = g_ClipPlanes2[j].m_Normal.x*pPoly->m_Center.x + g_ClipPlanes2[j].m_Normal.y*pPoly->m_Center.y + g_ClipPlanes2[j].m_Normal.z*pPoly->m_Center.z - g_ClipPlanes2[j].m_Dist;
+					dist = pPlane->m_Normal.x*pPoly->m_Center.x + pPlane->m_Normal.y*pPoly->m_Center.y + pPlane->m_Normal.z*pPoly->m_Center.z - pPlane->m_Dist;
 					if (dist < -pPoly->m_Radius)
 						goto NextPoly;
 
 					if (dist > pPoly->m_Radius)
 						g_ClipFlags &= ~(1 << j);
 				}
+
+				pPlane++;
 			}
 		}
 
@@ -697,14 +696,19 @@ static void d3d_TagAndDrawWorld(BOOL bNoPVS)
 		if (pPoly->m_pSurface->m_Flags & SURF_INVISIBLE)
 			continue;
 
-		if (!pPoly->m_pSurface->m_pTexture)
-			g_pfnDrawDeferredPoly(pPoly);
-		else if (pPoly->m_pSurface->m_Flags & 0x80)
-			g_pfnDrawLightmapPoly(pPoly);
-		else if (pPoly->m_pSurface->m_Flags & 0x8000)
-			g_pfnDrawTexturedPoly(pPoly);
+		if (pPoly->m_pSurface->m_pTexture)
+		{
+			if (pPoly->m_pSurface->m_Flags & 0x80)
+				g_pfnDrawLightmapPoly(pPoly);
+			else if (pPoly->m_pSurface->m_Flags & 0x8000)
+				g_pfnDrawTexturedPoly(pPoly);
+			else
+				g_pfnDrawGouraudPoly(pPoly);
+		}
 		else
-			g_pfnDrawGouraudPoly(pPoly);
+		{
+			g_pfnDrawDeferredPoly(pPoly);
+		}
 
 NextPoly:;
 	}

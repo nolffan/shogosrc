@@ -22,7 +22,11 @@
 //   0x1002ade0    80  d3d_PageLeafPolies (a callback of the tree walk; not
 //                     in the csv)
 //   0x1002ae30  1104  d3d_CreateLightmapPages
-//   0x1002b280  1664  d3d_PageInPolyLM (register entry 0x1002b28c)
+//   0x1002b280  1664  d3d_PageInPolyLM (register entry 0x1002b28c; it
+//                     has the inline d3d_FindLMSpace: retail keeps x, y
+//                     and the page in frame slots next to the surface
+//                     description, because their addresses go to the
+//                     inline)
 //   0x1002b900   240  d3d_FreeContextLightmaps
 
 
@@ -60,46 +64,7 @@ struct TextureFormat
 
 
 // The world tree walk (worldtree.cpp).
-struct LMLeaf;
-struct LMWorldBsp;
-
-typedef void (*WalkFn)();
-typedef void (*WalkLeafFn)(LMLeaf *pLeaf);
-
-struct Leaf;
-struct LTObject;
-struct ObjectTreeNode;
-struct WorldPortal;
-void	Unknown58();										// 0x10032fa0 (worldtree.cpp)
-void	wt_DefaultLeafFn(Leaf *pLeaf, void *pUser);			// 0x10032fa0 (worldtree.cpp: empty, the link folds it with Unknown58)
-void	wt_AddNodeObjects(ObjectTreeNode *pNode, LTObject ***pppList, int *pnObjects);	// 0x10032fb0 (worldtree.cpp)
-BOOL	wt_ReturnTrue(WorldPortal *pPortal);				// 0x10033020 (worldtree.cpp)
-
-struct FindObjInfo
-{
-	FindObjInfo()
-	{
-		m_LeafFn = (WalkLeafFn)wt_DefaultLeafFn;
-		m_StartFn = Unknown58;
-		m_pBsp = NULL;
-		m_NodeFn = (WalkFn)wt_AddNodeObjects;
-		m_TestFn = (WalkFn)wt_ReturnTrue;
-		m_Unknown18 = 0;
-		m_pLeaf = NULL;
-	}
-
-	LMLeaf			*m_pLeaf;			// 0x00
-	LMWorldBsp		*m_pBsp;			// 0x04
-	WalkFn			m_StartFn;			// 0x08
-	WalkLeafFn		m_LeafFn;			// 0x0c
-	WalkFn			m_NodeFn;			// 0x10
-	WalkFn			m_TestFn;			// 0x14
-	DWORD			m_Unknown18;		// 0x18
-	DWORD			m_Unknown1C;		// 0x1c (not set here)
-	DWORD			m_Unknown20;		// 0x20 (not set here)
-};
-
-void	wt_FindObjectsInVisibleArea(FindObjInfo *pInfo);	// 0x10033030 (worldtree.cpp)
+#include "worldtree.h"
 
 
 // The world as the lightmap code sees it.
@@ -145,7 +110,7 @@ struct LMPoly
 	LMPolyVertex	m_Vertices[1];		// 0x44
 };
 
-struct LMLeaf
+struct Leaf
 {
 	BYTE			m_Unknown0[0x20];
 	LMPoly			**m_Polies;			// 0x20
@@ -154,11 +119,11 @@ struct LMLeaf
 	BYTE			m_Unknown28[8];
 };
 
-struct LMWorldBsp
+struct WorldBsp
 {
 	BYTE			m_Unknown0[0x2c];
 	DWORD			m_nLeafLists;		// 0x2c
-	LMLeaf			*m_Leafs;			// 0x30
+	Leaf			*m_Leafs;			// 0x30
 	DWORD			m_nLeafs;			// 0x34
 	BYTE			m_Unknown38[0x4c-0x38];
 	LMPoly			**m_Polies;			// 0x4c
@@ -167,14 +132,14 @@ struct LMWorldBsp
 
 struct LMWorldData
 {
-	LMWorldBsp		*m_pOriginalBsp;	// 0x00
-	LMWorldBsp		*m_pWorldBsp;		// 0x04
+	WorldBsp		*m_pOriginalBsp;	// 0x00
+	WorldBsp		*m_pWorldBsp;		// 0x04
 };
 
 struct LMMainWorld
 {
 	BYTE			m_Unknown0[4];
-	LMWorldBsp		*m_pWorldBsp;		// 0x04
+	WorldBsp		*m_pWorldBsp;		// 0x04
 	BYTE			m_Unknown8[0xac-0x8];
 	DLink			m_WorldModels;		// 0xac (the m_pData of a link is a LMWorldData)
 };
@@ -301,7 +266,7 @@ LMPage* d3d_AddLMPage(LMContext *pContext)
 //				of a leaf.
 // ----------------------------------------------------------------------- //
 
-void d3d_PageLeafPolies(LMLeaf *pLeaf)
+void d3d_PageLeafPolies(Leaf *pLeaf, void *pUser)
 {
 	DWORD i;
 
@@ -336,7 +301,7 @@ __inline void d3d_FreeLMPageBits(LMContext *pContext)
 //	Forgets the pages of the polygons of a BSP.
 // ----------------------------------------------------------------------- //
 
-__inline void d3d_ResetLMPaging(LMWorldBsp *pBsp)
+__inline void d3d_ResetLMPaging(WorldBsp *pBsp)
 {
 	DWORD i;
 
@@ -352,14 +317,25 @@ __inline void d3d_ResetLMPaging(LMWorldBsp *pBsp)
 //	ROUTINE:	d3d_CreateLightmapPages   [0x1002ae30]
 //
 //	PURPOSE:	Pages in the lightmaps of all the world polygons.
+//
+//	NEAR:		The size is the same (1104 bytes). Only the schedule of the
+//				FindObjInfo stores in the leaf loop is different. Retail
+//				keeps the stores of m_pWorld and m_ObjListCB after the
+//				stores of g_pPageContext and g_pPageDummy (source order),
+//				and gives the two frame slots of &info and &dummy in the
+//				opposite order. Tried: all orders of the six statements,
+//				the leaf pointer in a local (kept: it puts the leaf load
+//				first, as retail), an inline helper for the loop body,
+//				the declaration order of dummy, volatile globals.
 // ----------------------------------------------------------------------- //
 
 int d3d_CreateLightmapPages(void *pContextIn)
 {
 	DWORD dummy;
 	LMContext *pContext = (LMContext*)pContextIn;
-	LMWorldBsp *pBsp;
+	WorldBsp *pBsp;
 	DLink *pCur, *pHead;
+	LMWorldData *pData;
 	DWORD i, startTime;
 
 	dummy = 0;
@@ -376,14 +352,15 @@ int d3d_CreateLightmapPages(void *pContextIn)
 	{
 		for (i=0; i < pBsp->m_nLeafs; i++)
 		{
+			Leaf *pLeaf = &pBsp->m_Leafs[i];
 			FindObjInfo info;
 
-			info.m_pLeaf = &pBsp->m_Leafs[i];
+			info.m_pViewLeaf = pLeaf;
 			g_pPageContext = pContext;
-			info.m_pBsp = pBsp;
+			info.m_pWorld = pBsp;
 			g_pPageDummy = &dummy;
-			info.m_NodeFn = (WalkFn)wt_AddNodeObjects;
-			info.m_LeafFn = d3d_PageLeafPolies;
+			info.m_ObjListCB = wt_AddNodeObjects;
+			info.m_LeafCB = d3d_PageLeafPolies;
 			wt_FindObjectsInVisibleArea(&info);
 		}
 	}
@@ -402,13 +379,13 @@ int d3d_CreateLightmapPages(void *pContextIn)
 	pHead = &pContext->m_pWorld->m_WorldModels;
 	for (pCur=pHead->m_pNext; pCur != pHead; pCur=pCur->m_pNext)
 	{
-		pBsp = ((LMWorldData*)pCur->m_pData)->m_pWorldBsp;
+		pData = (LMWorldData*)pCur->m_pData;
 
-		d3d_ResetLMPaging(pBsp);
+		d3d_ResetLMPaging(pData->m_pWorldBsp);
 
-		for (i=0; i < pBsp->m_nPolies; i++)
+		for (i=0; i < pData->m_pWorldBsp->m_nPolies; i++)
 		{
-			if (!d3d_PageInPolyLM(pContext, &dummy, pBsp->m_Polies[i]))
+			if (!d3d_PageInPolyLM(pContext, &dummy, pData->m_pWorldBsp->m_Polies[i]))
 			{
 				d3d_FreeContextLightmaps(pContext);
 				return(FALSE);
@@ -442,10 +419,77 @@ __inline DWORD d3d_GetLMTextureSize(DWORD size)
 
 
 // ----------------------------------------------------------------------- //
+//	Finds room for a width x height lightmap on one of the pages, in steps
+//	of 4 pixels.
+// ----------------------------------------------------------------------- //
+
+__inline BOOL d3d_FindLMSpace(LMPage **ppPages, DWORD width, DWORD height,
+	int *pX, int *pY, LMPage **ppPage)
+{
+	LMPage *pPage;
+	DWORD x, y, testX, testY, size;
+	char bFits;
+
+	size = width * height;
+	for (pPage=*ppPages; pPage; pPage=pPage->m_pNext)
+	{
+		// RETAIL BUG: this skips a page when its USED pixel count is
+		// less than the size of the lightmap. Thus it does not look at a
+		// new page until something else is on it.
+		if (size > pPage->m_nUsed)
+			continue;
+
+		for (y=0; y < (LMPAGE_SIZE+1) - height; y += 4)
+		{
+			for (x=0; x < (LMPAGE_SIZE+1) - width; x += 4)
+			{
+				if (!LMPAGE_TEST(pPage->m_pBits, x, y))
+				{
+					bFits = TRUE;
+					for (testX=0; testX < width; testX += 4)
+					{
+						for (testY=0; testY < height; testY += 4)
+						{
+							if (LMPAGE_TEST(pPage->m_pBits, x+testX, y+testY))
+							{
+								bFits = FALSE;
+								break;
+							}
+						}
+
+						if (!bFits)
+							break;
+					}
+
+					if (bFits)
+					{
+						*pX = x;
+						*pY = y;
+						*ppPage = pPage;
+						return(TRUE);
+					}
+				}
+			}
+		}
+	}
+
+	return(FALSE);
+}
+
+
+// ----------------------------------------------------------------------- //
 //	ROUTINE:	d3d_PageInPolyLM   [0x1002b280]
 //
 //	PURPOSE:	Finds room for the lightmap of a polygon, copies it to the
 //				page and maps the vertices of the polygon into the page.
+//
+//	NEAR:		The size is the same (1652 bytes, register entry
+//				0x1002b28c). Two small differences: retail calculates pEnd
+//				as nVertices*24 with shl/sub and then adds the polygon
+//				(ours folds nVertices*3 into one lea), and one register
+//				load before the format conversion loop is in a different
+//				position. Tried: pEnd as one sum, in two steps, and as an
+//				index loop.
 // ----------------------------------------------------------------------- //
 
 BOOL d3d_PageInPolyLM(LMContext *pContext, DWORD *pDummy, LMPoly *pPoly)
@@ -453,9 +497,8 @@ BOOL d3d_PageInPolyLM(LMContext *pContext, DWORD *pDummy, LMPoly *pPoly)
 	TextureFormat *pFormat;
 	BYTE *pData;
 	LMPage *pPage;
-	DWORD x, y, testX, testY, size, width, height;
+	int y, x;
 	DWORD i, j, count;
-	BOOL bFits;
 	DDSURFACEDESC2 ddsd;
 	WORD *pDest, *pSrc, *pSrcEnd, *pLine;
 	WORD pixel;
@@ -480,65 +523,26 @@ BOOL d3d_PageInPolyLM(LMContext *pContext, DWORD *pDummy, LMPoly *pPoly)
 		return(TRUE);
 	}
 
-	// Find room on a page.
-	width = pData[0];
-	height = pData[1];
-	size = width * height;
-	for (pPage=pContext->m_pPages; pPage; pPage=pPage->m_pNext)
+	if (!d3d_FindLMSpace(&pContext->m_pPages, pData[0], pData[1], &x, &y, &pPage))
 	{
-		// RETAIL BUG: this skips a page when its USED pixel count is
-		// less than the size of the lightmap. Thus it does not look at a
-		// new page until something else is on it.
-		if (size > pPage->m_nUsed)
-			continue;
+		pPage = d3d_AddLMPage(pContext);
+		if (!pPage)
+			return(FALSE);
 
-		for (y=0; y < (LMPAGE_SIZE+1) - height; y += 4)
-		{
-			for (x=0; x < (LMPAGE_SIZE+1) - width; x += 4)
-			{
-				if (LMPAGE_TEST(pPage->m_pBits, x, y))
-					continue;
-
-				bFits = TRUE;
-				for (testX=0; testX < width; testX += 4)
-				{
-					for (testY=0; testY < height; testY += 4)
-					{
-						if (LMPAGE_TEST(pPage->m_pBits, x+testX, y+testY))
-						{
-							bFits = FALSE;
-							break;
-						}
-					}
-
-					if (!bFits)
-						break;
-				}
-
-				if (bFits)
-					goto FoundSpace;
-			}
-		}
+		x = 0;
+		y = 0;
 	}
 
-	pPage = d3d_AddLMPage(pContext);
-	if (!pPage)
-		return(FALSE);
-
-	x = 0;
-	y = 0;
-
-FoundSpace:;
 	memset(&ddsd, 0, sizeof(ddsd));
 	ddsd.dwSize = sizeof(ddsd);
 	if (pPage->m_pSurface->Lock(NULL, &ddsd, DDLOCK_WAIT | DDLOCK_WRITEONLY, NULL) != DD_OK)
 		return(FALSE);
 
-	pLine = (WORD*)ddsd.lpSurface + (ddsd.lPitch >> 1) * y + x;
+	pLine = (WORD*)ddsd.lpSurface + ((ddsd.lPitch >> 1) * y + x);
 	pSrc = (WORD*)&pData[2];
-	pSrcEnd = (WORD*)&pData[2 + pData[0] * pData[1] * 2];
+	pSrcEnd = (WORD*)&pData[2] + pData[0] * pData[1];
 
-	if (!pFormat->m_bIs565)
+	if (pFormat->m_bIs565)
 	{
 		while (pSrc < pSrcEnd)
 		{
@@ -546,12 +550,7 @@ FoundSpace:;
 			count = pData[0];
 			while (count--)
 			{
-				pixel = *pSrc;
-				*pDest = (WORD)(((pixel >> pFormat->m_RShiftR) << pFormat->m_RShiftL) & pFormat->m_RMask) |
-					(WORD)(((pixel >> pFormat->m_GShiftR) << pFormat->m_GShiftL) & pFormat->m_GMask) |
-					(WORD)(((pixel >> pFormat->m_BShiftR) << pFormat->m_BShiftL) & pFormat->m_BMask);
-				pDest++;
-				pSrc++;
+				*pDest++ = *pSrc++;
 			}
 
 			pLine += ddsd.lPitch >> 1;
@@ -565,7 +564,12 @@ FoundSpace:;
 			count = pData[0];
 			while (count--)
 			{
-				*pDest++ = *pSrc++;
+				pixel = *pSrc;
+				*pDest = (WORD)(((pixel >> pFormat->m_RShiftR) << pFormat->m_RShiftL) & pFormat->m_RMask) |
+					(WORD)(((pixel >> pFormat->m_GShiftR) << pFormat->m_GShiftL) & pFormat->m_GMask) |
+					(WORD)(((pixel >> pFormat->m_BShiftR) << pFormat->m_BShiftL) & pFormat->m_BMask);
+				pDest++;
+				pSrc++;
 			}
 
 			pLine += ddsd.lPitch >> 1;
@@ -585,15 +589,17 @@ FoundSpace:;
 	}
 
 	// Map the vertices into the page.
-	pEnd = &pPoly->m_Vertices[pPoly->m_nVertices + pPoly->m_nExtraVertices];
+	pEnd = &pPoly->m_Vertices[pPoly->m_nVertices] + pPoly->m_nExtraVertices;
 	for (pVert=pPoly->m_Vertices; pVert != pEnd; pVert++)
 	{
-		vec = *pVert->m_Vec - pPoly->m_LMOrigin;
+		VEC_SUB(vec, *pVert->m_Vec, pPoly->m_LMOrigin);
 
-		pVert->m_LMU = pPoly->m_pSurface->P.Dot(vec) * (1.0f / 20.0f) + 0.5f;
-		pVert->m_LMV = pPoly->m_pSurface->Q.Dot(vec) * (1.0f / 20.0f) + 0.5f;
-		pVert->m_LMU = (pVert->m_LMU + (float)(long)x) * (1.0f / LMPAGE_SIZE);
-		pVert->m_LMV = (pVert->m_LMV + (float)(long)y) * (1.0f / LMPAGE_SIZE);
+		pVert->m_LMU = VEC_DOT(pPoly->m_pSurface->P, vec) * (1.0f / 20.0f) + 0.5f;
+		pVert->m_LMV = VEC_DOT(pPoly->m_pSurface->Q, vec) * (1.0f / 20.0f) + 0.5f;
+		pVert->m_LMU += x;
+		pVert->m_LMV += y;
+		pVert->m_LMU *= (1.0f / LMPAGE_SIZE);
+		pVert->m_LMV *= (1.0f / LMPAGE_SIZE);
 	}
 
 	pPoly->m_LMPageX = (BYTE)x;
@@ -613,7 +619,7 @@ FoundSpace:;
 //	Forgets the pages of the polygons of a BSP.
 // ----------------------------------------------------------------------- //
 
-__inline void d3d_ClearLMPages(LMWorldBsp *pBsp)
+__inline void d3d_ClearLMPages(WorldBsp *pBsp)
 {
 	DWORD i;
 
