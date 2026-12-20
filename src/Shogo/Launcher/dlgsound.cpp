@@ -20,6 +20,8 @@
 #include "mmsystem.h"
 #include "mbstring.h"
 #include "dlgsound.h"
+#include "launcher.h"
+#include "libstubs.h"
 
 
 // The Miles Sound System entry points we use (mss32.dll). We have no
@@ -38,21 +40,6 @@ extern "C"
 	void	__declspec(dllimport) __stdcall AIL_close_3D_provider(int nProvider);
 	void	__declspec(dllimport) __stdcall AIL_3D_provider_attribute(int nProvider, const char* sName, void* pValue);
 }
-
-
-// Defined in other files (to headers at integration)...
-
-class CRegMgr
-{
-public:
-	BOOL	Set(const char* sKey, const char* sValue);			// 0x416390
-	BOOL	Set(const char* sKey, DWORD nValue);				// 0x4163f0
-	char*	Get(const char* sKey, char* sBuf, UINT& nBufSize, const char* sDef = NULL);	// 0x416430
-	DWORD	Get(const char* sKey, DWORD nDef = 0);				// 0x4164d0
-};
-
-extern	CRegMgr*	g_pRegMgr;										// 0x436d8c
-int		ErrorMsg(HWND hWnd, int nStringID, UINT nType);			// 0x406140
 
 
 // Globals...

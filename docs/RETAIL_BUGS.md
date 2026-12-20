@@ -64,7 +64,7 @@ Fixed in the modern build: not yet (package 9).
 
 ### Cancel in the DETAIL dialog does not stop the game from starting
 
-`Shogo.exe` 0x406160 (`LaunchGame`, `src/Shogo/Launcher/gamedlg.cpp`).
+`Shogo.exe` 0x406160 (`LaunchGame`, `src/Shogo/Launcher/launcher.cpp`).
 On the first run, the launcher shows the DETAIL dialog. It does not
 look at the result of `DoDetailDialog`. When the player clicks Cancel,
 the game starts all the same. NOLF's launcher returns FALSE here.
@@ -73,7 +73,7 @@ Fixed in the modern build: not yet (package 9).
 
 ### PlayMusic plays "SHOGO", whatever its argument is
 
-`Shogo.exe` 0x405df0 (`PlayMusic`, `src/Shogo/Launcher/gamedlg.cpp`).
+`Shogo.exe` 0x405df0 (`PlayMusic`, `src/Shogo/Launcher/launcher.cpp`).
 The function checks its argument, but then plays the resource
 "SHOGO". The only caller gives "SHOGO", so the player sees no
 difference.
@@ -105,7 +105,7 @@ Fixed in the modern build: not yet (package 9).
 
 ### UseDx6Commands in autoexec.cfg is read and then ignored
 
-`Shogo.exe` 0x406f70 (`ParseAutoexec`, `src/Shogo/Launcher/dlgconfig.cpp`).
+`Shogo.exe` 0x406f70 (`ParseAutoexec`, `src/Shogo/Launcher/launcher.cpp`).
 The launcher reads the value UseDx6Commands from autoexec.cfg into a
 buffer, but it does not use the value. It keeps only NumRuns.
 

@@ -123,14 +123,6 @@ SOURCE=.\launcher.cpp
 # End Source File
 # Begin Source File
 
-SOURCE=.\gamedlg.cpp
-# End Source File
-# Begin Source File
-
-SOURCE=.\dlgconfig.cpp
-# End Source File
-# Begin Source File
-
 SOURCE=.\dlgsound.cpp
 # End Source File
 # Begin Source File

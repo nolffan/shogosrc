@@ -23,37 +23,8 @@
 #include "StdAfx.h"
 #include "direct.h"
 #include "io.h"
-
-
-// Defined in other files (to headers at integration)...
-
-extern HINSTANCE	g_hInst;						// 0x436d78 (bss)
-
-int		ErrorMsg(HWND hWnd, int nStringID, UINT nType);	// 0x406140
-
-class CRegMgr										// library code (RegMgr)
-{
-public:
-	CRegMgr() { m_bInitialized = FALSE; };
-	~CRegMgr() { Term(); };
-	BOOL	Init(const char* sCompany, const char* sApp, const char* sVersion, const char* sSubKey = NULL, HANDLE hRootKey = HKEY_LOCAL_MACHINE, char* sRoot2 = NULL);	// 0x4161f0
-	void	Term();																													// 0x416310
-	BOOL	Set(const char* sKey, const char* sValue);																				// 0x416390
-	BOOL	Set(const char* sKey, DWORD nValue);																					// 0x4163f0
-	char*	Get(const char* sKey, char* sBuf, UINT& nBufSize, const char* sDef = NULL);												// 0x416430
-	DWORD	Get(const char* sKey, DWORD nDef = 0);																					// 0x4164d0
-
-private:
-	BOOL	m_bInitialized;
-	HKEY	m_hRootKey;
-	HKEY	m_hSoftwareKey;
-	HKEY	m_hCompanyKey;
-	HKEY	m_hAppKey;
-	HKEY	m_hVersionKey;
-	HKEY	m_hSubKey;
-	char	m_sApp[256];
-	char	m_sSubKey[256];
-};
+#include "launcher.h"
+#include "libstubs.h"
 
 
 // Globals...
@@ -74,7 +45,6 @@ BOOL	CanRemoveRez(HWND hAvail, HWND hSel);
 void	UpdateRezButtons(HWND hWnd);
 int		SaveRezList(HWND hList);
 void	SaveRezFiles(HWND hWnd);
-void	LoadRezFiles();
 
 
 // Functions...

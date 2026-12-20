@@ -22,32 +22,8 @@
 // Includes...
 
 #include "StdAfx.h"
-
-
-// Defined in other files (to headers at integration)...
-
-extern HINSTANCE	g_hInst;						// 0x436d78 (bss)
-
-class CRegMgr										// library code (RegMgr)
-{
-public:
-	CRegMgr() { m_bInitialized = FALSE; };
-	~CRegMgr() { Term(); };
-	BOOL	Init(const char* sCompany, const char* sApp, const char* sVersion, const char* sSubKey = NULL, HANDLE hRootKey = HKEY_LOCAL_MACHINE, char* sRoot2 = NULL);	// 0x4161f0
-	void	Term();																													// 0x416310
-	char*	Get(const char* sKey, char* sBuf, UINT& nBufSize, const char* sDef = NULL);											// 0x416430
-
-private:
-	BOOL	m_bInitialized;
-	HKEY	m_hRootKey;
-	HKEY	m_hSoftwareKey;
-	HKEY	m_hCompanyKey;
-	HKEY	m_hAppKey;
-	HKEY	m_hVersionKey;
-	HKEY	m_hSubKey;
-	char	m_sApp[256];
-	char	m_sSubKey[256];
-};
+#include "launcher.h"
+#include "libstubs.h"
 
 
 // Globals...
@@ -58,8 +34,6 @@ char	g_chCdRom;									// 0x431bf8 (bss)
 // Prototypes...
 
 BOOL	FindCd();
-BOOL	ExistFile(const char* sFile);
-char	FindCdRom();
 
 
 // Functions...

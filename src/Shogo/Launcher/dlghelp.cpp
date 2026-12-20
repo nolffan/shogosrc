@@ -19,19 +19,8 @@
 // Includes...
 
 #include "StdAfx.h"
-
-
-// Defined in other files (to headers at integration)
-
-class CRegMgr
-{
-public:
-	BOOL		Set(const char* sKey, DWORD nValue);	// 0x4163f0
-	DWORD		Get(const char* sKey, DWORD nDef);		// 0x4164d0
-};
-
-extern	HINSTANCE	g_hInst;							// 0x436d78
-extern	CRegMgr*	g_pRegMgr;							// 0x436d8c
+#include "launcher.h"
+#include "libstubs.h"
 
 
 // Defines...

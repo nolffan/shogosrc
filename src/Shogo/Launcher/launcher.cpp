@@ -8,10 +8,47 @@
 ;
 ****************************************************************************/
 
-// Shogo.exe 0x404a10 .. 0x405340. The static objects of this file are at
-// 0x404a10 (theApp) and 0x404a50 (g_csCommands). WinMain is at 0x404a90.
-// RunProgram is at 0x405270. This file is the earlier form of NOLF's
-// launcher.cpp. Differences from NOLF:
+// Shogo.exe 0x404a10 .. 0x407b30. This file is the earlier form of NOLF's
+// launcher.cpp. The order of the functions is the retail order:
+//
+//	0x404a10	the static objects (theApp, g_csCommands)
+//	0x404a90	WinMain
+//	0x405270	RunProgram
+//	0x405340	GameDlgProc (InitGameDlg is in its WM_INITDIALOG case)
+//	0x405b10	RunUninstall
+//	0x405c90	RunSetup
+//	0x405cc0	ExistFileInDir
+//	0x405df0	PlayMusic
+//	0x405e20	DoDisplayDialog
+//	0x405f60	DoCustomizeDialog
+//	0x405f80	PaintSplash
+//	0x4060c0	ErrorMsg (with a caption)
+//	0x406140	ErrorMsg (without a caption)
+//	0x406160	LaunchGame
+//	0x4066b0	DoPreviewDialog
+//	0x406bb0	PreviewDlgProc
+//	0x406d40	DisplayDlgProc
+//	0x406ea0	HitTest
+//	0x406f70	ParseAutoexec
+//	0x4071c0	DoDetailDialog
+//	0x4071e0	DoAdvancedDialog
+//	0x407250	LoadCommands
+//	0x4072c0	InitCommandControls
+//	0x407350	SaveCommandControls
+//	0x4073e0	DetailDlgProc
+//	0x4074c0	AdvancedDlgProc
+//	0x407900	GetAdvancedCommands
+//	0x407ae0	CRegistry::~CRegistry (the compiler writes it, see below)
+//
+// The retail object is one file. This is the evidence:
+//  - The compiler writes the out-of-line destructor of CRegistry
+//    (0x407ae0) at the end of the object. Only RunUninstall (0x405b10)
+//    uses it, but it is after GetAdvancedCommands.
+//  - The uninitialised globals of this file make one contiguous .bss
+//    block (0x436b50 .. 0x436e08).
+//  - NOLF's launcher has these functions together in launcher.cpp too.
+//
+// Differences from NOLF:
 //  - The caption, the game name and the rez names are literals. There are
 //    no string-table globals.
 //  - The launcher writes "Version" = "2.2" to the registry.
@@ -23,144 +60,100 @@
 // Includes...
 
 #include "StdAfx.h"
+#include "stdio.h"
+#include "mmsystem.h"
+#include "shellapi.h"
+#include "launcher.h"
+#include "libstubs.h"
 #include "RezFind.h"
 #include "Utils.h"
-
-
-// Defined in other files (to headers at integration)...
-
-class CRegMgr										// library code (RegMgr)
-{
-public:
-	CRegMgr() { m_bInitialized = FALSE; };
-	~CRegMgr() { Term(); };
-	BOOL	Init(const char* sCompany, const char* sApp, const char* sVersion, const char* sSubKey = NULL, HANDLE hRootKey = HKEY_LOCAL_MACHINE, char* sRoot2 = NULL);	// 0x4161f0
-	void	Term();																													// 0x416310
-	BOOL	Set(const char* sKey, const char* sValue);																				// 0x416390
-	BOOL	Set(const char* sKey, DWORD nValue);																					// 0x4163f0
-	DWORD	Get(const char* sKey, DWORD nDef = 0);																					// 0x4164d0
-
-private:
-	BOOL	m_bInitialized;
-	HKEY	m_hRootKey;
-	HKEY	m_hSoftwareKey;
-	HKEY	m_hCompanyKey;
-	HKEY	m_hAppKey;
-	HKEY	m_hVersionKey;
-	HKEY	m_hSubKey;
-	char	m_sApp[256];
-	char	m_sSubKey[256];
-};
-
-class CDibMgr										// library code (DibMgr)
-{
-public:
-	~CDibMgr() { Term(); }
-	void		Term();								// 0x4168d0
-
-	HINSTANCE	m_hInst;							// +0x00
-	HWND		m_hWnd;								// +0x04
-	DWORD		m_dwFlags;							// +0x08
-	HPALETTE	m_hOldPal;							// +0x0c
-	CPtrList	m_collDibs;							// +0x10
-	CPtrList	m_collPals;							// +0x2c
-	void*		m_pCurPal;							// +0x48
-};
-
-class CDib;
-class CDibPal;
-
-class CMusicMgr										// library code (MIDI music, 0x417f40 ..)
-{
-public:
-	~CMusicMgr() { Term(); }
-	void		Term();								// 0x417f90
-
-	CObArray	m_aSongs;							// +0x00
-	CMapPtrToPtr	m_map;							// +0x14
-	int			m_n30;								// +0x30
-	int			m_n34;								// +0x34
-	int			m_n38;								// +0x38
-	int			m_n3c;								// +0x3c
-};
-
-class CPreviewList									// preview.cpp
-{
-public:
-	~CPreviewList() { Term(); }
-	void		Term();								// 0x404460
-
-	CString		m_csName;							// +0
-	CString		m_csDir;							// +4
-	CPtrList	m_list;								// +8
-};
-
-class CDisplayModes									// dlgdisplay.cpp
-{
-public:
-	~CDisplayModes() { Term(); }
-	void		Term();								// 0x402a70
-
-	CString		m_csRenderDll;						// +0x00
-	CPtrList	m_renderers;						// +0x04
-	void*		m_pCurRenderer;						// +0x20
-	POSITION	m_pos;								// +0x24
-};
-
-BOOL	CheckCd(HWND hWnd);							// 0x401000 cdcheck.cpp
-char	FindCdRom();								// 0x4011f0 cdcheck.cpp
-BOOL	LoadRezFiles();								// 0x401cd0 dlgcustom.cpp
-BOOL	CALLBACK GameDlgProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam);	// 0x405340 gamedlg.cpp
-BOOL	RunUninstall();								// 0x405b10 gamedlg.cpp
-BOOL	RunSetup();									// 0x405c90 gamedlg.cpp
-int		ErrorMsg(HWND hWnd, int nStringID, const char* sCaption, UINT nType);	// 0x4060c0 gamedlg.cpp
-BOOL	LaunchGame(char* sCmdLine, BOOL bMultiplayer);	// 0x406160 gamedlg.cpp
-BOOL	ParseAutoexec(const char* sFile);			// 0x406f70 dlgconfig.cpp
-BOOL	LoadCommands();								// 0x407250 dlgconfig.cpp
-void	LoadSoundSettings(CRegMgr* pRegMgr);		// 0x407d80 dlgsound.cpp
+#include "preview.h"
+#include "dlgdisplay.h"
+#include "dlgsound.h"
 
 
 // Globals...
 
-CWinApp		theApp("Shogo");					// 0x436b50
+// The order of the definitions gives the retail .bss addresses. VC5 puts
+// the variables without an initialiser first in .bss, and the variables
+// with one after them, in the order of the definitions. Thus the zero
+// initialisers are necessary.
 
-CString		g_csCommands;						// 0x436c10
+CWinApp			theApp("Shogo");					// 0x436b50
+CString			g_csCommands;						// 0x436c10
 
-char		g_sDir[256];						// 0x436c18
-char		g_sCdRomPath[64];					// 0x436d28
+char			g_sDir[256] = { "" };				// 0x436c18
+RECT			g_rcWebShogo = { 0, 0, 0, 0 };		// 0x436d18 - www.shogo-mad.com
+char			g_sCdRomPath[64] = { "" };			// 0x436d28
+RECT			g_rcWebLith = { 0, 0, 0, 0 };		// 0x436d68 - www.lith.com
 
-HINSTANCE	g_hInst;							// 0x436d78
+HINSTANCE		g_hInst = NULL;						// 0x436d78
 
-CDibMgr*	g_pDibMgr;							// 0x436d7c
-CDibPal*	g_pPal;								// 0x436d80
-CDib*		g_pDib;								// 0x436d84
-CMusicMgr*	g_pMusicMgr;						// 0x436d88
-CRegMgr*	g_pRegMgr;							// 0x436d8c
-CPreviewList*	g_pMovies;						// 0x436d90
-CPreviewList*	g_pDemos;						// 0x436d94
-CDisplayModes*	g_pDisplayModes;				// 0x436d98
+CDibMgr*		g_pDibMgr = NULL;					// 0x436d7c
+CDibPal*		g_pPal = NULL;						// 0x436d80
+CDib*			g_pDib = NULL;						// 0x436d84
+CMusicMgr*		g_pMusicMgr = NULL;					// 0x436d88
+CRegMgr*		g_pRegMgr = NULL;					// 0x436d8c
+CPreviewList*	g_pMovies = NULL;					// 0x436d90
+CPreviewList*	g_pDemos = NULL;					// 0x436d94
+CDisplayModes*	g_pDisplayModes = NULL;				// 0x436d98
 
-HCURSOR		g_hCursorHand;						// 0x436d9c
-HCURSOR		g_hCursorClick;						// 0x436da0
-HCURSOR		g_hCursorArrow;						// 0x436da4
+HCURSOR			g_hCursorHand = NULL;				// 0x436d9c
+HCURSOR			g_hCursorClick = NULL;				// 0x436da0
+HCURSOR			g_hCursorArrow = NULL;				// 0x436da4
 
-int			g_bDisplayWarned;					// 0x436db4
-int			g_nNumRuns;							// 0x436db8
-int			g_bDisableSound;					// 0x436dc4
-int			g_bDisableMusic;					// 0x436dc8
-int			g_bDisableMovies;					// 0x436dcc
-int			g_bDisableLightMap;					// 0x436dd0
-int			g_bDisableDx6Cmds;					// 0x436dd4
-int			g_bDisableFog;						// 0x436dd8
-int			g_bDisableLines;					// 0x436ddc
-int			g_bDisableModelFB;					// 0x436de0
-int			g_bDisableJoystick;					// 0x436de4
-int			g_bEnableOptSurf;					// 0x436de8
-int			g_bEnableTjuncs;					// 0x436dec
-int			g_bEnableTripBuf;					// 0x436df0
-int			g_bEnableMipSharp;					// 0x436df4
-int			g_bEnablePixDub;					// 0x436df8
-int			g_bEnableMultiTex;					// 0x436dfc
+int				g_bDisplaySet = 0;					// 0x436da8
+int				g_bPerformanceSet = 0;				// 0x436dac
+int				g_bSaveCommands = 0;				// 0x436db0
+int				g_bDisplayWarned = 0;				// 0x436db4
+int				g_nNumRuns = 0;						// 0x436db8
+int				g_nNumRunsCfg = 0;					// 0x436dbc - NumRuns of autoexec.cfg
+int				g_nPerformanceLevel = 0;			// 0x436dc0
+
+int				g_bDisableSound = 0;				// 0x436dc4
+int				g_bDisableMusic = 0;				// 0x436dc8
+int				g_bDisableMovies = 0;				// 0x436dcc
+int				g_bDisableLightMap = 0;				// 0x436dd0
+int				g_bDisableDx6Cmds = 0;				// 0x436dd4
+int				g_bDisableFog = 0;					// 0x436dd8
+int				g_bDisableLines = 0;				// 0x436ddc
+int				g_bDisableModelFB = 0;				// 0x436de0
+int				g_bDisableJoystick = 0;				// 0x436de4
+int				g_bEnableOptSurf = 0;				// 0x436de8
+int				g_bEnableTjuncs = 0;				// 0x436dec
+int				g_bEnableTripBuf = 0;				// 0x436df0
+int				g_bEnableMipSharp = 0;				// 0x436df4
+int				g_bEnablePixDub = 0;				// 0x436df8
+int				g_bEnableMultiTex = 0;				// 0x436dfc
+int				g_bRestoreDefaults = 0;				// 0x436e00
+
+int				g_bActive = 0;						// 0x436e04
+
+
+// Prototypes...
+
+BOOL	CALLBACK GameDlgProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam);
+BOOL	RunUninstall();
+BOOL	RunSetup();
+BOOL	ExistFileInDir(const char* sDir, const char* sFile);
+BOOL	PlayMusic(const char* sSound);
+int		DoDisplayDialog(HWND hWnd);
+int		DoCustomizeDialog(HWND hWnd);
+void	PaintSplash(HWND hWnd, BOOL bBackPal);
+BOOL	LaunchGame(char* sCmdLine, BOOL bMultiplayer);
+BOOL	DoPreviewDialog(HINSTANCE hInst, HWND hWnd);
+BOOL	CALLBACK PreviewDlgProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam);
+BOOL	CALLBACK DisplayDlgProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam);
+int		HitTest(HWND hWnd, UINT nFlags, int x, int y);
+BOOL	ParseAutoexec(const char* sFile);
+int		DoDetailDialog(HWND hWnd);
+int		DoAdvancedDialog(HWND hWnd);
+void	LoadCommands();
+void	InitCommandControls(HWND hWnd);
+void	SaveCommandControls(HWND hWnd);
+BOOL	CALLBACK DetailDlgProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam);
+BOOL	CALLBACK AdvancedDlgProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam);
+CString	GetAdvancedCommands();
 
 
 // Functions...
@@ -451,6 +444,1469 @@ BOOL RunProgram(const char* sDir, const char* sFile)
 	}
 
 	return(CreateProcess(NULL, sCmd, NULL, NULL, FALSE, 0, NULL, sDir, &si, &pi));
+}
+
+
+// ----------------------------------------------------------------------- //
+//
+//	ROUTINE:	GameDlgProc   [0x405340]
+//
+//	PURPOSE:	Dialog procedure for the main SHOGO dialog
+//
+// ----------------------------------------------------------------------- //
+
+BOOL CALLBACK GameDlgProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam)
+{
+	switch (uMsg)
+	{
+		case WM_ACTIVATEAPP:
+		{
+			g_bActive = wParam;
+			PaintSplash(hWnd, wParam == 0);
+			return(FALSE);
+		}
+
+		case WM_PAINT:
+		{
+			PaintSplash(hWnd, g_bActive == 0);
+			return(FALSE);
+		}
+
+		case WM_INITDIALOG:
+		{
+			HICON hIcon = LoadIcon(g_hInst, "ICON");
+			if (hIcon)
+			{
+				SendMessage(hWnd, WM_SETICON, ICON_BIG, (LPARAM)hIcon);
+			}
+
+
+			// Load the splash screen...
+
+			if (g_pDibMgr)
+			{
+				delete g_pDibMgr;
+			}
+
+			g_pDibMgr = new CDibMgr;
+
+			if (g_pDibMgr)
+			{
+				if (g_pDibMgr->Init(g_hInst, hWnd, 0))
+				{
+					g_pPal = g_pDibMgr->AddPal("SHOGO", 1);
+					g_pDibMgr->SetCurPal(g_pPal);
+
+					g_pDib = g_pDibMgr->AddDib("SHOGO", 0);
+				}
+			}
+
+
+			// Start the music...
+
+			if (g_pMusicMgr)
+			{
+				delete g_pMusicMgr;
+			}
+
+			g_pMusicMgr = new CMusicMgr;
+
+			if (!g_pMusicMgr->Init(g_hInst, hWnd, 0))
+			{
+				delete g_pMusicMgr;
+				g_pMusicMgr = NULL;
+			}
+
+			PlayMusic("SHOGO");
+
+
+			// Get the rectangles of the web links...
+
+			HWND hCtrl = GetDlgItem(hWnd, 1011);
+			if (hCtrl)
+			{
+				POINT pt;
+
+				GetWindowRect(hCtrl, &g_rcWebLith);
+
+				pt.x = g_rcWebLith.left;
+				pt.y = g_rcWebLith.top;
+				ScreenToClient(hWnd, &pt);
+				g_rcWebLith.left = pt.x;
+				g_rcWebLith.top  = pt.y;
+
+				pt.x = g_rcWebLith.right;
+				pt.y = g_rcWebLith.bottom;
+				ScreenToClient(hWnd, &pt);
+				g_rcWebLith.right  = pt.x;
+				g_rcWebLith.bottom = pt.y;
+			}
+			else
+			{
+				g_rcWebLith.left = -999;
+			}
+
+			hCtrl = GetDlgItem(hWnd, 1013);
+			if (hCtrl)
+			{
+				POINT pt;
+
+				GetWindowRect(hCtrl, &g_rcWebShogo);
+
+				pt.x = g_rcWebShogo.left;
+				pt.y = g_rcWebShogo.top;
+				ScreenToClient(hWnd, &pt);
+				g_rcWebShogo.left = pt.x;
+				g_rcWebShogo.top  = pt.y;
+
+				pt.x = g_rcWebShogo.right;
+				pt.y = g_rcWebShogo.bottom;
+				ScreenToClient(hWnd, &pt);
+				g_rcWebShogo.right  = pt.x;
+				g_rcWebShogo.bottom = pt.y;
+			}
+			else
+			{
+				g_rcWebShogo.left = -999;
+			}
+
+			return(TRUE);
+		}
+
+		case WM_COMMAND:
+		{
+			if (wParam == 1 || wParam == 1000)
+			{
+				EndDialog(hWnd, 1);
+				return(TRUE);
+			}
+			else if (wParam == 8)
+			{
+				EndDialog(hWnd, 5);
+				return(TRUE);
+			}
+			else if (wParam == 2)
+			{
+				EndDialog(hWnd, 0);
+				return(TRUE);
+			}
+			else if (wParam == 1001)
+			{
+				EndDialog(hWnd, 3);
+				return(TRUE);
+			}
+			else if (wParam == 1005 || wParam == 3)
+			{
+				EndDialog(hWnd, 2);
+				return(TRUE);
+			}
+			else if (wParam == 1007)
+			{
+				DoAdvancedDialog(hWnd);
+				return(TRUE);
+			}
+			else if (wParam == 9)
+			{
+				DoDisplayDialog(hWnd);
+				InvalidateRect(hWnd, NULL, FALSE);
+				return(TRUE);
+			}
+			else if (wParam == 4)
+			{
+				DoCustomizeDialog(hWnd);
+				InvalidateRect(hWnd, NULL, FALSE);
+				return(TRUE);
+			}
+			else if (wParam == 10)
+			{
+				if (ShellExecute(hWnd, NULL, "Shogo.hlp", NULL, NULL, SW_SHOWNORMAL) <= (HINSTANCE)32)
+				{
+					ErrorMsg(hWnd, 12, "Shogo", MB_ICONEXCLAMATION);
+				}
+				return(TRUE);
+			}
+			else if (wParam == 6)
+			{
+				if (ShellExecute(hWnd, NULL, "http://www.shogo-mad.com", NULL, NULL, SW_SHOWNORMAL) <= (HINSTANCE)32)
+				{
+					ErrorMsg(hWnd, 13, "Shogo", MB_ICONEXCLAMATION);
+				}
+				return(TRUE);
+			}
+			else if (wParam == 5)
+			{
+				DoPreviewDialog(g_hInst, hWnd);
+				return(TRUE);
+			}
+
+			return(FALSE);
+		}
+
+		// WM_MOUSEMOVE and WM_LBUTTONDOWN are two cases with the same body
+		// (the compiler merges the bodies). With the two labels on one
+		// body, the compiler makes a range test (cmp 0x201; ja; cmp 0x200;
+		// jae), which retail does not have. WM_LBUTTONDBLCLK and
+		// WM_SETCURSOR are also two cases for the same reason (0x4053cf).
+
+		case WM_MOUSEMOVE:
+		{
+			HitTest(hWnd, wParam, LOWORD(lParam), HIWORD(lParam));
+			return(TRUE);
+		}
+
+		case WM_LBUTTONDOWN:
+		{
+			HitTest(hWnd, wParam, LOWORD(lParam), HIWORD(lParam));
+			return(TRUE);
+		}
+
+		case WM_LBUTTONUP:
+		{
+			int nHit = HitTest(hWnd, wParam, LOWORD(lParam), HIWORD(lParam));
+
+			if (nHit == 1)
+			{
+				char sUrl[256];
+
+				if (!LoadString(g_hInst, 19, sUrl, 250))
+				{
+					strcpy(sUrl, "http://www.lith.com");
+				}
+
+				if (ShellExecute(hWnd, NULL, sUrl, NULL, NULL, SW_SHOWNORMAL) <= (HINSTANCE)32)
+				{
+					ErrorMsg(hWnd, 14, "Shogo", MB_ICONEXCLAMATION);
+				}
+			}
+			else if (nHit == 2)
+			{
+				char sUrl[256];
+
+				if (!LoadString(g_hInst, 20, sUrl, 250))
+				{
+					strcpy(sUrl, "http://www.shogo-mad.com");
+				}
+
+				if (ShellExecute(hWnd, NULL, sUrl, NULL, NULL, SW_SHOWNORMAL) <= (HINSTANCE)32)
+				{
+					ErrorMsg(hWnd, 15, "Shogo", MB_ICONEXCLAMATION);
+				}
+			}
+
+			return(TRUE);
+		}
+
+		case WM_LBUTTONDBLCLK:
+		{
+			return(TRUE);
+		}
+
+		case WM_SETCURSOR:
+		{
+			return(TRUE);
+		}
+
+		case WM_PALETTECHANGED:
+		{
+			if ((HWND)wParam != hWnd)
+			{
+				PaintSplash(hWnd, g_bActive == 0);
+			}
+			return(FALSE);
+		}
+
+		case MM_MCINOTIFY:
+		{
+			if (g_pMusicMgr)
+			{
+				g_pMusicMgr->OnNotify(wParam, lParam);
+			}
+			return(TRUE);
+		}
+	}
+
+	return(FALSE);
+}
+
+
+// ----------------------------------------------------------------------- //
+//
+//	ROUTINE:	RunUninstall   [0x405b10]
+//
+//	PURPOSE:	Runs the uninstall program that the installer put in the
+//				registry
+//
+// ----------------------------------------------------------------------- //
+
+BOOL RunUninstall()
+{
+	char sCmd[255];
+	memset(sCmd, 0, 255);
+
+	DWORD dwSize = 250;
+
+	CRegistry reg;
+
+	if (!reg.Init())
+	{
+		return(FALSE);
+	}
+
+	if (!reg.OpenKey(HKEY_LOCAL_MACHINE, "SOFTWARE", "Microsoft", "Windows", "CurrentVersion", "Uninstall", "Shogo", NULL, NULL, NULL))
+	{
+		return(FALSE);
+	}
+
+	if (!reg.GetString("UninstallString", sCmd, &dwSize))
+	{
+		return(FALSE);
+	}
+
+	if (sCmd[0] != '\0')
+	{
+		if (RunProgram("", sCmd))
+		{
+			return(TRUE);
+		}
+	}
+
+	return(FALSE);
+}
+
+
+// ----------------------------------------------------------------------- //
+//
+//	ROUTINE:	RunSetup   [0x405c90]
+//
+//	PURPOSE:	Runs SETUP.EXE from the CD-ROM
+//
+// ----------------------------------------------------------------------- //
+
+BOOL RunSetup()
+{
+	if (!ExistFileInDir(g_sCdRomPath, "SETUP.EXE"))
+	{
+		return(FALSE);
+	}
+
+	return(RunProgram(g_sCdRomPath, "SETUP.EXE"));
+}
+
+
+// ----------------------------------------------------------------------- //
+//
+//	ROUTINE:	ExistFileInDir   [0x405cc0]
+//
+//	PURPOSE:	Determines if sFile exists in sDir
+//
+// ----------------------------------------------------------------------- //
+
+BOOL ExistFileInDir(const char* sDir, const char* sFile)
+{
+	if (!sDir) return(FALSE);
+	if (!sFile) return(FALSE);
+	if (!sFile[0]) return(FALSE);
+
+	if (!sDir[0])
+	{
+		return(ExistFile(sFile));
+	}
+
+	char sPath[256];
+	strcpy(sPath, sDir);
+
+	int nLen = strlen(sPath);
+	if (nLen > 0 && sPath[nLen - 1] == '\\')
+	{
+		sPath[nLen - 1] = '\0';
+	}
+
+	strcat(sPath, "\\");
+	strcat(sPath, sFile);
+
+	OFSTRUCT of;
+	return(OpenFile(sPath, &of, OF_EXIST) != HFILE_ERROR);
+}
+
+
+// ----------------------------------------------------------------------- //
+//
+//	ROUTINE:	PlayMusic   [0x405df0]
+//
+//	PURPOSE:	Plays the SHOGO wave resource
+//
+// ----------------------------------------------------------------------- //
+
+BOOL PlayMusic(const char* sSound)
+{
+	if (!sSound) return(FALSE);
+
+	HMODULE hMod = GetModuleHandle(NULL);
+	if (!hMod) return(FALSE);
+
+	// RETAIL BUG: The function tests sSound, but it always plays the
+	// "SHOGO" resource. It ignores the name that it gets. The only caller
+	// (GameDlgProc) gives "SHOGO", thus the result is the same.
+
+	return(PlaySound("SHOGO", hMod, SND_RESOURCE | SND_ASYNC | SND_NODEFAULT));
+}
+
+
+// ----------------------------------------------------------------------- //
+//
+//	ROUTINE:	DoDisplayDialog   [0x405e20]
+//
+//	PURPOSE:	Warns one time, makes the display modes, and runs the
+//				DISPLAY dialog
+//
+// ----------------------------------------------------------------------- //
+
+int DoDisplayDialog(HWND hWnd)
+{
+	if (!g_bDisplayWarned)
+	{
+		if (ErrorMsg(hWnd, 18, "Shogo", MB_OKCANCEL) != IDOK)
+		{
+			return(FALSE);
+		}
+
+		g_bDisplayWarned = 1;
+	}
+
+	if (!g_pDisplayModes)
+	{
+		g_pDisplayModes = new CDisplayModes;
+
+		if (!g_pDisplayModes->Init("", "autoexec.cfg"))
+		{
+			return(FALSE);
+		}
+	}
+
+	if (g_pDisplayModes->m_renderers.GetCount() <= 0)
+	{
+		ErrorMsg(hWnd, 55, "Shogo", MB_ICONEXCLAMATION);
+		return(FALSE);
+	}
+
+	g_bDisplaySet = DialogBoxParam(g_hInst, "DISPLAY", hWnd, (DLGPROC)DisplayDlgProc, 0);
+
+	return(g_bDisplaySet);
+}
+
+
+// ----------------------------------------------------------------------- //
+//
+//	ROUTINE:	DoCustomizeDialog   [0x405f60]
+//
+//	PURPOSE:	Runs the CUSTOMIZE dialog
+//
+// ----------------------------------------------------------------------- //
+
+int DoCustomizeDialog(HWND hWnd)
+{
+	return(DialogBoxParam(g_hInst, "CUSTOMIZE", hWnd, (DLGPROC)CustomizeDlgProc, 0));
+}
+
+
+// ----------------------------------------------------------------------- //
+//
+//	ROUTINE:	PaintSplash   [0x405f80]
+//
+//	PURPOSE:	Stretches the splash DIB over the placeholder control
+//
+// ----------------------------------------------------------------------- //
+
+void PaintSplash(HWND hWnd, BOOL bBackPal)
+{
+	HWND hCtrl = GetDlgItem(hWnd, 1003);
+
+	if (!g_pDibMgr || !g_pDib || !hCtrl) return;
+
+	RECT rc;
+	GetWindowRect(hCtrl, &rc);
+
+	POINT pt;
+	pt.x = rc.left;
+	pt.y = rc.top;
+	ScreenToClient(hWnd, &pt);
+
+	int nX = pt.x;
+	int nY = pt.y;
+	int nWidth  = rc.right - rc.left - 1;
+	int nHeight = rc.bottom - rc.top - 1;
+
+	HDC hDC = g_pDibMgr->GetDC(TRUE, bBackPal);
+
+	SetStretchBltMode(hDC, COLORONCOLOR);
+
+	g_pDib->Blt(hDC, nX, nY, nWidth, nHeight);
+
+	g_pDibMgr->ReleaseDC(hDC);
+}
+
+
+// ----------------------------------------------------------------------- //
+//
+//	ROUTINE:	ErrorMsg   [0x4060c0]
+//
+//	PURPOSE:	Displays an error message from the string table
+//
+// ----------------------------------------------------------------------- //
+
+int ErrorMsg(HWND hWnd, int nStringID, const char* sCaption, UINT nType)
+{
+	char sText[256];
+	strcpy(sText, "Error.");
+
+	LoadString(g_hInst, nStringID, sText, 250);
+
+	return(MessageBox(hWnd, sText, sCaption, nType));
+}
+
+
+// ----------------------------------------------------------------------- //
+//
+//	ROUTINE:	ErrorMsg   [0x406140]
+//
+// ----------------------------------------------------------------------- //
+
+int ErrorMsg(HWND hWnd, int nStringID, UINT nType)
+{
+	return(ErrorMsg(hWnd, nStringID, "Shogo", nType));
+}
+
+
+// ----------------------------------------------------------------------- //
+//
+//	ROUTINE:	LaunchGame   [0x406160]
+//
+//	PURPOSE:	Builds the command line and starts CLIENT.EXE
+//
+// ----------------------------------------------------------------------- //
+
+BOOL LaunchGame(char* sCmdLine, BOOL bMultiplayer)
+{
+	// Make sure the performance settings have been chosen...
+
+	// RETAIL BUG: The result of the DETAIL dialog is not used. If the
+	// user cancels the dialog, the game starts all the same. (NOLF
+	// returns FALSE here.)
+
+	if (g_nNumRunsCfg <= 0 || g_nNumRuns <= 0 || g_bRestoreDefaults)
+	{
+		DoDetailDialog(NULL);
+	}
+
+
+	// Make sure we have the game rez file...
+
+	char* sGameRez  = GetGameRezFile();
+	char* sSoundRez = GetSoundRezFile();
+
+	if (!sGameRez || sGameRez[0] == '\0')
+	{
+		ErrorMsg(NULL, 17, "Shogo", MB_ICONEXCLAMATION);
+		return(FALSE);
+	}
+
+
+	// Build the command line...
+
+	CString csCmd;
+	csCmd = "CLIENT.EXE";
+	csCmd += " -windowtitle Shogo";
+	csCmd += " -rez ";
+	csCmd += sGameRez;
+
+	if (sSoundRez && sSoundRez[0] != '\0')
+	{
+		csCmd += " -rez ";
+		csCmd += sSoundRez;
+	}
+
+	csCmd += " -rez Custom";
+
+
+	// Add the patch rez files...
+
+	if (ExistFile("shogop.rez"))  csCmd += " -rez ShogoP.rez";
+	if (ExistFile("shogop2.rez")) csCmd += " -rez ShogoP2.rez";
+	if (ExistFile("shogop3.rez")) csCmd += " -rez ShogoP3.rez";
+	if (ExistFile("shogop4.rez")) csCmd += " -rez ShogoP4.rez";
+	if (ExistFile("shogop5.rez")) csCmd += " -rez ShogoP5.rez";
+	if (ExistFile("shogop6.rez")) csCmd += " -rez ShogoP6.rez";
+	if (ExistFile("shogop7.rez")) csCmd += " -rez ShogoP7.rez";
+	if (ExistFile("shogop8.rez")) csCmd += " -rez ShogoP8.rez";
+	if (ExistFile("shogop9.rez")) csCmd += " -rez ShogoP9.rez";
+	if (ExistFile("shogot.rez"))  csCmd += " -rez ShogoT.rez";
+	if (ExistFile("shogol.rez"))  csCmd += " -rez ShogoL.rez";
+
+	if (bMultiplayer)
+	{
+		csCmd += " +multiplayer 1";
+	}
+	else
+	{
+		csCmd += " +multiplayer 0";
+	}
+
+	CString csAdv = GetAdvancedCommands();
+	if (csAdv.GetLength() != 0)
+	{
+		csCmd += " ";
+		csCmd += csAdv;
+	}
+
+	if (g_bDisplaySet && g_pDisplayModes)
+	{
+		CString csDisplay = g_pDisplayModes->GetCommands();
+		if (csDisplay.GetLength() != 0)
+		{
+			csCmd += " ";
+			csCmd += csDisplay;
+		}
+	}
+
+	CString csSound = Get3DSoundCommands();
+	if (csSound.GetLength() != 0)
+	{
+		csCmd += " ";
+		csCmd += csSound;
+	}
+
+	CString csRez = GetCustomRezCommands();
+	if (csRez.GetLength() != 0)
+	{
+		csCmd += csRez;
+	}
+
+	if (g_bPerformanceSet)
+	{
+		CString csPerf;
+		csPerf.Format(" ++globaldetail %i", g_nPerformanceLevel);
+		csCmd += csPerf;
+
+		if (g_nPerformanceLevel == 0)
+		{
+			csPerf = " ++Sound16Bit 0";
+		}
+		else
+		{
+			csPerf = " ++Sound16Bit 1";
+		}
+		csCmd += csPerf;
+	}
+
+	csCmd += " ";
+	csCmd += sCmdLine;
+	csCmd += " ";
+	csCmd += g_csCommands;
+
+
+	// Holding SHIFT shows the command line...
+
+	if (GetAsyncKeyState(VK_SHIFT) & 0x80000000)
+	{
+		if (MessageBox(NULL, csCmd, "Command Line String", MB_OKCANCEL) == IDCANCEL)
+		{
+			return(FALSE);
+		}
+	}
+
+
+	// Start the game...
+
+	STARTUPINFO si;
+	GetStartupInfo(&si);
+
+	char sCmds[1024];
+	strcpy(sCmds, csCmd);
+
+	PROCESS_INFORMATION pi;
+
+	if (!CreateProcess(NULL, sCmds, NULL, NULL, FALSE, CREATE_DEFAULT_ERROR_MODE | CREATE_NEW_PROCESS_GROUP, NULL, NULL, &si, &pi))
+	{
+		ErrorMsg(NULL, 6, "Shogo", MB_ICONEXCLAMATION);
+		return(FALSE);
+	}
+
+	return(TRUE);
+}
+
+
+// ----------------------------------------------------------------------- //
+//
+//	ROUTINE:	DoPreviewDialog   [0x4066b0]
+//
+//	PURPOSE:	Makes the movie and demo lists from the CD-ROM and runs
+//				the applicable preview dialog
+//
+// ----------------------------------------------------------------------- //
+
+BOOL DoPreviewDialog(HINSTANCE hInst, HWND hWnd)
+{
+	if (!hInst) return(FALSE);
+
+	char chCdRom;
+
+	{
+		CWaitCursor wait;
+
+		chCdRom = FindCdRom();
+
+		if (!chCdRom)
+		{
+			ErrorMsg(hWnd, 10, "Shogo", MB_ICONEXCLAMATION);
+			return(FALSE);
+		}
+	}
+
+	CString csMovies;
+	csMovies += chCdRom;
+	csMovies += ":\\Previews\\Movies";
+
+	CString csDemos;
+	csDemos += chCdRom;
+	csDemos += ":\\Previews\\Demos";
+
+	{
+		CWaitCursor wait;
+
+		if (g_pMovies)
+		{
+			delete g_pMovies;
+			g_pMovies = NULL;
+		}
+
+		g_pMovies = new CPreviewList;
+
+		if (!g_pMovies->Init("Movies.ini", csMovies))
+		{
+			if (g_pMovies)
+			{
+				delete g_pMovies;
+				g_pMovies = NULL;
+			}
+		}
+
+		if (g_pDemos)
+		{
+			delete g_pDemos;
+			g_pDemos = NULL;
+		}
+
+		g_pDemos = new CPreviewList;
+
+		if (!g_pDemos->Init("Demos.ini", csDemos))
+		{
+			if (g_pDemos)
+			{
+				delete g_pDemos;
+				g_pDemos = NULL;
+			}
+		}
+	}
+
+	if (!g_pDemos && !g_pMovies)
+	{
+		ErrorMsg(hWnd, 11, "Shogo", MB_ICONINFORMATION);
+		return(FALSE);
+	}
+
+	CString csDialog = "PREVIEWS";
+
+	// Two tests in each condition: retail loads both pointers first, and
+	// the "MOVIES" test is reached from the "DEMOS" test (0x406a83).
+
+	if (g_pDemos && !g_pMovies)
+	{
+		csDialog = "DEMOS";
+	}
+	else if (g_pMovies && !g_pDemos)
+	{
+		csDialog = "MOVIES";
+	}
+
+	DialogBoxParam(hInst, csDialog, hWnd, (DLGPROC)PreviewDlgProc, 0);
+
+	if (g_pMovies)
+	{
+		delete g_pMovies;
+		g_pMovies = NULL;
+	}
+
+	if (g_pDemos)
+	{
+		delete g_pDemos;
+		g_pDemos = NULL;
+	}
+
+	return(TRUE);
+}
+
+
+// ----------------------------------------------------------------------- //
+//
+//	ROUTINE:	PreviewDlgProc   [0x406bb0]
+//
+//	PURPOSE:	Dialog procedure for the PREVIEWS, MOVIES and DEMOS dialogs
+//
+// ----------------------------------------------------------------------- //
+
+BOOL CALLBACK PreviewDlgProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam)
+{
+	switch (uMsg)
+	{
+		case WM_INITDIALOG:
+		{
+			HICON hIcon = LoadIcon(g_hInst, "ICON");
+			if (hIcon)
+			{
+				SendMessage(hWnd, WM_SETICON, ICON_BIG, (LPARAM)hIcon);
+			}
+
+			HWND hList = GetDlgItem(hWnd, 1006);
+			if (hList && g_pMovies)
+			{
+				g_pMovies->FillListBox(hList);
+			}
+
+			hList = GetDlgItem(hWnd, 1008);
+			if (hList && g_pDemos)
+			{
+				g_pDemos->FillListBox(hList);
+			}
+
+			return(TRUE);
+		}
+
+		case WM_COMMAND:
+		{
+			if (wParam == 1)
+			{
+				EndDialog(hWnd, 0);
+				return(TRUE);
+			}
+
+			if (wParam == 2)
+			{
+				EndDialog(hWnd, 0);
+				return(TRUE);
+			}
+
+			if (wParam == 1002)
+			{
+				if (!g_pMovies) break;
+
+				g_pMovies->RunSelected(GetDlgItem(hWnd, 1006));
+				break;
+			}
+
+			if (wParam == 1004)
+			{
+				if (!g_pDemos) break;
+
+				g_pDemos->RunSelected(GetDlgItem(hWnd, 1008));
+				break;
+			}
+
+			UINT nCode = HIWORD(wParam);
+			if (nCode == LBN_DBLCLK)
+			{
+				if ((wParam & 0xffff) == 1006)
+				{
+					SendMessage(hWnd, WM_COMMAND, 1002, 0);
+				}
+				else if ((wParam & 0xffff) == 1008)
+				{
+					SendMessage(hWnd, WM_COMMAND, 1004, 0);
+				}
+			}
+
+			break;
+		}
+	}
+
+	return(FALSE);
+}
+
+
+// ----------------------------------------------------------------------- //
+//
+//	ROUTINE:	DisplayDlgProc   [0x406d40]
+//
+//	PURPOSE:	Dialog procedure for the DISPLAY dialog
+//
+// ----------------------------------------------------------------------- //
+
+BOOL CALLBACK DisplayDlgProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam)
+{
+	switch (uMsg)
+	{
+		case WM_INITDIALOG:
+		{
+			HICON hIcon = LoadIcon(g_hInst, "ICON");
+			if (hIcon)
+			{
+				SendMessage(hWnd, WM_SETICON, ICON_BIG, (LPARAM)hIcon);
+			}
+
+			if (g_pDisplayModes)
+			{
+				g_pDisplayModes->FillLists(GetDlgItem(hWnd, 1034),
+					GetDlgItem(hWnd, 1032), GetDlgItem(hWnd, 1033));
+
+				g_pDisplayModes->UpdateLists(GetDlgItem(hWnd, 1034),
+					GetDlgItem(hWnd, 1032), GetDlgItem(hWnd, 1033));
+			}
+
+			return(TRUE);
+		}
+
+		case WM_COMMAND:
+		{
+			if (wParam == 1)
+			{
+				if (g_pDisplayModes)
+				{
+					g_pDisplayModes->UpdateLists(GetDlgItem(hWnd, 1034),
+						GetDlgItem(hWnd, 1032), GetDlgItem(hWnd, 1033));
+				}
+
+				EndDialog(hWnd, 1);
+				return(TRUE);
+			}
+
+			if (wParam == 2)
+			{
+				if (g_pDisplayModes)
+				{
+					g_pDisplayModes->m_pCurRenderer = NULL;
+				}
+
+				EndDialog(hWnd, 0);
+				return(TRUE);
+			}
+
+			if (HIWORD(wParam) == LBN_SELCHANGE)
+			{
+				if (g_pDisplayModes)
+				{
+					g_pDisplayModes->UpdateLists(GetDlgItem(hWnd, 1034),
+						GetDlgItem(hWnd, 1032), GetDlgItem(hWnd, 1033));
+				}
+			}
+
+			return(TRUE);
+		}
+	}
+
+	return(FALSE);
+}
+
+
+// ----------------------------------------------------------------------- //
+//
+//	ROUTINE:	HitTest   [0x406ea0]
+//
+//	PURPOSE:	Finds the web link under the mouse, and sets the cursor
+//
+// ----------------------------------------------------------------------- //
+
+int HitTest(HWND hWnd, UINT nFlags, int x, int y)
+{
+	if (!hWnd) return(0);
+
+	if (x >= g_rcWebLith.left && x <= g_rcWebLith.right &&
+		y >= g_rcWebLith.top && y <= g_rcWebLith.bottom)
+	{
+		if (nFlags & 1)
+		{
+			if (g_hCursorClick) SetCursor(g_hCursorClick);
+		}
+		else
+		{
+			if (g_hCursorHand) SetCursor(g_hCursorHand);
+		}
+
+		return(1);
+	}
+
+	if (x >= g_rcWebShogo.left && x <= g_rcWebShogo.right &&
+		y >= g_rcWebShogo.top && y <= g_rcWebShogo.bottom)
+	{
+		if (nFlags & 1)
+		{
+			if (g_hCursorClick) SetCursor(g_hCursorClick);
+		}
+		else
+		{
+			if (g_hCursorHand) SetCursor(g_hCursorHand);
+		}
+
+		return(2);
+	}
+
+	SetCursor(g_hCursorArrow);
+
+	return(0);
+}
+
+
+// ----------------------------------------------------------------------- //
+//
+//	ROUTINE:	ParseAutoexec   [0x406f70]
+//
+//	PURPOSE:	Pulls the UseDx6Commands and NumRuns settings back out of
+//				autoexec.cfg
+//
+// ----------------------------------------------------------------------- //
+
+BOOL ParseAutoexec(const char* sFile)
+{
+	if (!sFile) return(FALSE);
+
+	OFSTRUCT of;
+	if (OpenFile(sFile, &of, OF_EXIST) == HFILE_ERROR) return(FALSE);
+
+	FILE* pFile = fopen(sFile, "r");
+	if (!pFile) return(FALSE);
+
+	char sLine[512];
+	char sDx6[64];
+	char sNumRuns[64];
+
+	BOOL bDx6     = FALSE;
+	BOOL bNumRuns = FALSE;
+
+	strcpy(sDx6, "1");
+	strcpy(sNumRuns, "0");
+
+	while (fgets(sLine, 512, pFile))
+	{
+		char* pPos = sLine;
+		if (sLine[0] == '"')
+		{
+			pPos = &sLine[1];
+		}
+
+		if (strnicmp(pPos, "UseDx6Commands", 14) == 0)
+		{
+			pPos += 14;
+			while (*pPos == '"' || *pPos == ' ')
+			{
+				pPos++;
+			}
+
+			strcpy(sDx6, pPos);
+
+			char* pEnd = &sDx6[strlen(sDx6) - 1];
+			while ((*pEnd == '"' || *pEnd == '\n') && pEnd > sDx6)
+			{
+				pEnd--;
+			}
+
+			pEnd[1] = '\0';
+
+			bDx6 = TRUE;
+		}
+		else if (strnicmp(pPos, "NumRuns", 7) == 0)
+		{
+			pPos += 7;
+			while (*pPos == '"' || *pPos == ' ')
+			{
+				pPos++;
+			}
+
+			strcpy(sNumRuns, pPos);
+
+			char* pEnd = &sNumRuns[strlen(sNumRuns) - 1];
+			while ((*pEnd == '"' || *pEnd == '\n') && pEnd > sNumRuns)
+			{
+				pEnd--;
+			}
+
+			pEnd[1] = '\0';
+
+			bNumRuns = TRUE;
+		}
+
+		if (bDx6 && bNumRuns) break;
+	}
+
+	// RETAIL BUG: the UseDx6Commands value (sDx6) is read but not used.
+
+	g_nNumRunsCfg = atoi(sNumRuns);
+
+	fclose(pFile);
+
+	return(TRUE);
+}
+
+
+// ----------------------------------------------------------------------- //
+//
+//	ROUTINE:	DoDetailDialog   [0x4071c0]
+//
+//	PURPOSE:	Runs the performance/detail settings dialog
+//
+// ----------------------------------------------------------------------- //
+
+int DoDetailDialog(HWND hWnd)
+{
+	return(DialogBoxParam(g_hInst, "DETAIL", hWnd, (DLGPROC)DetailDlgProc, 0));
+}
+
+
+// ----------------------------------------------------------------------- //
+//
+//	ROUTINE:	DoAdvancedDialog   [0x4071e0]
+//
+//	PURPOSE:	Runs the advanced options dialog, warning the user the
+//				first time
+//
+// ----------------------------------------------------------------------- //
+
+int DoAdvancedDialog(HWND hWnd)
+{
+	if (!g_pRegMgr->Get("AdvWarning", 0))
+	{
+		if (ErrorMsg(hWnd, 54, "Advanced Options", MB_OKCANCEL) != IDOK)
+		{
+			return(0);
+		}
+	}
+
+	int nResult = DialogBoxParam(g_hInst, "ADVANCED", hWnd, (DLGPROC)AdvancedDlgProc, 0);
+
+	g_pRegMgr->Set("AdvWarning", 1);
+
+	return(nResult);
+}
+
+
+// ----------------------------------------------------------------------- //
+//
+//	ROUTINE:	LoadCommands   [0x407250]
+//
+//	PURPOSE:	Loads the persisted extra command-line string
+//
+// ----------------------------------------------------------------------- //
+
+void LoadCommands()
+{
+	if (!g_pRegMgr) return;
+
+	g_bSaveCommands = g_pRegMgr->Get("Save Commands", 0);
+	if (!g_bSaveCommands) return;
+
+	char sBuf[254];
+	UINT dwSize = 254;
+	sBuf[0] = '\0';
+
+	g_pRegMgr->Get("Commands", sBuf, dwSize, NULL);
+
+	g_csCommands = sBuf;
+}
+
+
+// ----------------------------------------------------------------------- //
+//
+//	ROUTINE:	InitCommandControls   [0x4072c0]
+//
+//	PURPOSE:	Seeds the advanced dialog's command-line controls from the
+//				registry
+//
+// ----------------------------------------------------------------------- //
+
+void InitCommandControls(HWND hWnd)
+{
+	if (!hWnd) return;
+	if (!g_pRegMgr) return;
+
+	g_bSaveCommands = g_pRegMgr->Get("Save Commands", 0);
+
+	CheckDlgButton(hWnd, 1043, g_bSaveCommands != 0);
+
+	if (!g_bSaveCommands) return;
+
+	char sBuf[254];
+	UINT dwSize = 254;
+	sBuf[0] = '\0';
+
+	g_pRegMgr->Get("Commands", sBuf, dwSize, NULL);
+
+	g_csCommands = sBuf;
+}
+
+
+// ----------------------------------------------------------------------- //
+//
+//	ROUTINE:	SaveCommandControls   [0x407350]
+//
+//	PURPOSE:	Persists the advanced dialog's command-line settings
+//
+// ----------------------------------------------------------------------- //
+
+void SaveCommandControls(HWND hWnd)
+{
+	if (!hWnd) return;
+	if (!g_pRegMgr) return;
+
+	g_bSaveCommands = (IsDlgButtonChecked(hWnd, 1043) == BST_CHECKED);
+	g_pRegMgr->Set("Save Commands", g_bSaveCommands);
+
+	if (!g_bSaveCommands) return;
+
+	char sBuf[256];
+	strcpy(sBuf, g_csCommands);
+
+	g_pRegMgr->Set("Commands", sBuf);
+}
+
+
+// ----------------------------------------------------------------------- //
+//
+//	ROUTINE:	DetailDlgProc   [0x4073e0]
+//
+//	PURPOSE:	Dialog procedure for the performance/detail settings dialog
+//
+// ----------------------------------------------------------------------- //
+
+BOOL CALLBACK DetailDlgProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam)
+{
+	switch (uMsg)
+	{
+		case WM_INITDIALOG:
+		{
+			HICON hIcon = LoadIcon(g_hInst, "ICON");
+			if (hIcon)
+			{
+				SendMessage(hWnd, WM_SETICON, ICON_BIG, (LPARAM)hIcon);
+			}
+			return(TRUE);
+		}
+
+		case WM_COMMAND:
+		{
+			if (wParam == 1045)
+			{
+				g_bPerformanceSet = 1;
+				g_nPerformanceLevel = 0;
+				EndDialog(hWnd, 1);
+				return(TRUE);
+			}
+			else if (wParam == 1047)
+			{
+				g_bPerformanceSet = 1;
+				g_nPerformanceLevel = 1;
+				EndDialog(hWnd, 1);
+				return(TRUE);
+			}
+			else if (wParam == 1048)
+			{
+				g_bPerformanceSet = 1;
+				g_nPerformanceLevel = 2;
+				EndDialog(hWnd, 1);
+				return(TRUE);
+			}
+
+			return(TRUE);
+		}
+	}
+
+	return(FALSE);
+}
+
+
+// ----------------------------------------------------------------------- //
+//
+//	ROUTINE:	AdvancedDlgProc   [0x4074c0]
+//
+//	PURPOSE:	Dialog procedure for the advanced options dialog
+//
+// ----------------------------------------------------------------------- //
+
+BOOL CALLBACK AdvancedDlgProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam)
+{
+	switch (uMsg)
+	{
+		case WM_INITDIALOG:
+		{
+			HICON hIcon = LoadIcon(g_hInst, "ICON");
+			if (hIcon)
+			{
+				SendMessage(hWnd, WM_SETICON, ICON_BIG, (LPARAM)hIcon);
+			}
+
+			InitCommandControls(hWnd);
+
+			CheckDlgButton(hWnd, 1051, g_bDisableMusic != 0);
+			CheckDlgButton(hWnd, 1050, g_bDisableSound != 0);
+			CheckDlgButton(hWnd, 1055, g_bDisableMovies != 0);
+			CheckDlgButton(hWnd, 1056, g_bDisableLightMap != 0);
+			CheckDlgButton(hWnd, 1059, g_bDisableDx6Cmds != 0);
+			CheckDlgButton(hWnd, 1057, g_bDisableFog != 0);
+			CheckDlgButton(hWnd, 1061, g_bDisableLines != 0);
+			CheckDlgButton(hWnd, 1063, g_bDisableModelFB != 0);
+			CheckDlgButton(hWnd, 1065, g_bDisableJoystick != 0);
+			CheckDlgButton(hWnd, 1052, g_bEnableOptSurf != 0);
+			CheckDlgButton(hWnd, 1054, g_bRestoreDefaults != 0);
+			CheckDlgButton(hWnd, 1058, g_bEnableTripBuf != 0);
+			CheckDlgButton(hWnd, 1060, g_bEnableTjuncs != 0);
+			CheckDlgButton(hWnd, 1062, g_bEnableMipSharp != 0);
+			CheckDlgButton(hWnd, 1064, g_bEnablePixDub != 0);
+			CheckDlgButton(hWnd, 1068, g_bEnableMultiTex != 0);
+
+			SetDlgItemText(hWnd, 1042, g_csCommands);
+
+			return(TRUE);
+		}
+
+		case WM_COMMAND:
+		{
+			if (wParam == 1)
+			{
+				char sBuf[255];
+				GetDlgItemText(hWnd, 1042, sBuf, 255);
+				g_csCommands = sBuf;
+
+				SaveCommandControls(hWnd);
+
+				g_bDisableMusic     = IsDlgButtonChecked(hWnd, 1051) == 1;
+				g_bDisableSound     = IsDlgButtonChecked(hWnd, 1050) == 1;
+				g_bDisableMovies    = IsDlgButtonChecked(hWnd, 1055) == 1;
+				g_bDisableLightMap  = IsDlgButtonChecked(hWnd, 1056) == 1;
+				g_bDisableDx6Cmds   = IsDlgButtonChecked(hWnd, 1059) == 1;
+				g_bDisableFog       = IsDlgButtonChecked(hWnd, 1057) == 1;
+				g_bDisableLines     = IsDlgButtonChecked(hWnd, 1061) == 1;
+				g_bDisableModelFB   = IsDlgButtonChecked(hWnd, 1063) == 1;
+				g_bDisableJoystick  = IsDlgButtonChecked(hWnd, 1065) == 1;
+				g_bEnableOptSurf    = IsDlgButtonChecked(hWnd, 1052) == 1;
+				g_bRestoreDefaults  = IsDlgButtonChecked(hWnd, 1054) == 1;
+				g_bEnableTripBuf    = IsDlgButtonChecked(hWnd, 1058) == 1;
+				g_bEnableMipSharp   = IsDlgButtonChecked(hWnd, 1062) == 1;
+				g_bEnableTjuncs     = IsDlgButtonChecked(hWnd, 1060) == 1;
+				g_bEnablePixDub     = IsDlgButtonChecked(hWnd, 1064) == 1;
+				g_bEnableMultiTex   = IsDlgButtonChecked(hWnd, 1068) == 1;
+
+				EndDialog(hWnd, 1);
+				return(TRUE);
+			}
+			else if (wParam == 2)
+			{
+				EndDialog(hWnd, 0);
+				return(TRUE);
+			}
+			else if (wParam == 1069)
+			{
+				DialogBoxParam(g_hInst, "ADV_HELP", hWnd, (DLGPROC)AdvHelpDlgProc, 0);
+				return(TRUE);
+			}
+			else if (wParam == 1066)
+			{
+				DialogBoxParam(g_hInst, "ADV_3D", hWnd, (DLGPROC)Adv3DDlgProc, 0);
+				return(TRUE);
+			}
+			else if (wParam == 1067)
+			{
+				Do3DSoundSetup(g_hInst, hWnd, 1);
+				return(TRUE);
+			}
+
+			return(TRUE);
+		}
+	}
+
+	return(FALSE);
+}
+
+
+// ----------------------------------------------------------------------- //
+//
+//	ROUTINE:	GetAdvancedCommands   [0x407900]
+//
+//	PURPOSE:	Builds the console-variable command line implied by the
+//				advanced options check boxes
+//
+// ----------------------------------------------------------------------- //
+
+CString GetAdvancedCommands()
+{
+	CString csCommands;
+
+	if (g_bDisableMusic)
+		csCommands += " +DisableMusic 1";
+
+	if (g_bDisableSound)
+		csCommands += " +DisableSound 1";
+
+	if (g_bDisableMovies)
+		csCommands += " +DisableMovies 1";
+
+	if (g_bDisableLightMap)
+		csCommands += " +DisableLightMap 1";
+
+	if (g_bDisableModelFB)
+		csCommands += " +DisableModelFB 1";
+
+	if (g_bDisableJoystick)
+		csCommands += " +DisableJoystick 1";
+
+	if (g_bDisableDx6Cmds)
+		csCommands += " +DisableDx6Cmds 1";
+
+	if (g_bDisableFog)
+		csCommands += " +DisableFog 1";
+
+	if (g_bDisableLines)
+		csCommands += " +DisableLines 1";
+
+	if (g_bEnableOptSurf)
+		csCommands += " +EnableOptSurf 1";
+
+	if (g_bEnableTripBuf)
+		csCommands += " +EnableTripBuf 1";
+
+	if (g_bEnableTjuncs)
+		csCommands += " +EnableTjuncs 1";
+
+	if (g_bEnableMipSharp)
+		csCommands += " +EnableMipSharp 1";
+
+	if (g_bEnablePixDub)
+		csCommands += " +EnablePixDub 1";
+
+	if (g_bEnableMultiTex)
+		csCommands += " +EnableMultiTex 1";
+
+	if (g_bRestoreDefaults)
+		csCommands += " -config defaults.cfg";
+
+	return csCommands;
+}
+
+
+
+// ----------------------------------------------------------------------- //
+//
+//	ROUTINE:	CRegistry::~CRegistry   [0x407ae0]
+//
+//	PURPOSE:	The inline destructor of the library class CRegistry
+//
+//	COMMENT:	The definition must be the last item of this file. The
+//				compiler inlines it in RunUninstall (0x405b10), but it
+//				writes the out-of-line copy where the definition is. Only
+//				the unwind code of RunUninstall calls this copy. In the
+//				retail object it is the last function. If the definition
+//				is before RunUninstall, the copy is after RunUninstall.
+//
+// ----------------------------------------------------------------------- //
+
+inline CRegistry::~CRegistry()
+{
+	Term();
 }
 
 
