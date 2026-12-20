@@ -634,6 +634,41 @@ Fixed in the modern build: not yet (package 9).
 
 Fixed in the modern build: not yet (package 9).
 
+### File transfer: files larger than 984 bytes never finish
+
+`Client.exe` and `server.dll` (`fts_MaybeSendDataBlock`, `src/engine/shared/ftserv.cpp`).
+The function never decreases `m_nBytesLeft`. Also `fts_Init` sets `m_ServerFlags` to 0 after it stores the caller's flags, so the flags have no effect, and `fts_Update` with TODO_REMOVEFILE does not decrement `m_nTotalFiles` and `m_nNeededFiles`.
+
+Fixed in the modern build: not yet (package 9).
+
+### Intersection: the bounding box test uses the X axis for every face
+
+`Client.exe` and `server.dll` (`i_BoundingBoxTest`, `src/engine/shared/fullintersectline.cpp`).
+Every face plane normal is set to the X axis.
+
+Fixed in the modern build: not yet (package 9).
+
+### Save games: the animation time is written where it must be read
+
+`Client.exe` and `server.dll` (`sm_CreateNextObject`, `src/engine/shared/game_serialize.cpp`).
+On restore the function writes the uninitialized animation time to the stream instead of reading it. The time is never set, and the stream data after it is read from the wrong place.
+
+Fixed in the modern build: not yet (package 9).
+
+### Common interface: model node 0 cannot be named; compression scale errors
+
+`Client.exe` and `server.dll` (`src/engine/shared/impl_common.cpp`).
+`ci_GetModelNodeName` tests `hNode`, not `pName`, so node 0 can never be named; its error message says "GetNextModelNode". `ic_ReadCompVector` divides by 2^18, but the writer scales by 2^18-1. `ic_CompressPos` scales by 65536, so a position on the maximum side of the world box becomes 0; the overflow bit is only in `m_Extra`, which is never sent. `SetForceIgnoreLimit` and `SetObjectMass` report their errors with the Get names.
+
+Fixed in the modern build: not yet (package 9).
+
+### Render modes: _findclose is never called
+
+`Client.exe` and `server.dll` (`dsi_GetRenderModes`, `src/engine/shared/dsys_interface.cpp`).
+The function never calls `_findclose` after `_findfirst("*.ren")`.
+
+Fixed in the modern build: not yet (package 9).
+
 ## Known from the 2.2 release notes
 
 Monolith's notes (`READTHIS.txt` in the patch) name known problems of

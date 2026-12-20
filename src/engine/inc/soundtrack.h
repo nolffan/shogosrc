@@ -47,11 +47,13 @@
 	{
 	public:
 
-		// Server 0x10028d67 (soundtrack.cpp): 0 on an error
-		// (CServerMgr::PlaySound 0x10027b9f tests eax).
-		BOOL			Init(struct PlaySoundInfo_t *pPlaySoundInfo, UsedFile *pFile, float fStartTime, CSoundData *pSoundData);
+		// Client 0x45feb0, server 0x10028d67 (soundtrack.cpp): 0 on
+		// an error (CServerMgr::PlaySound 0x10027b9f tests eax). The
+		// start time is the second argument (the pushes at server
+		// 0x10027b87..0x10027b99).
+		BOOL			Init(struct PlaySoundInfo_t *pPlaySoundInfo, float fStartTime, UsedFile *pFile, CSoundData *pSoundData);
 
-		// Server 0x10028f5f (soundtrack.cpp).
+		// Client 0x4600a0, server 0x10028f5f (soundtrack.cpp).
 		void			Update(float fDeltaTime);
 
 		// The object of an attached sound. Inline: server.dll calls

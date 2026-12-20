@@ -331,6 +331,10 @@ SOURCE=.\polygrid.cpp
 # End Source File
 # Begin Source File
 
+SOURCE=.\predict.cpp
+# End Source File
+# Begin Source File
+
 SOURCE=.\ratetracker.cpp
 # End Source File
 # Begin Source File

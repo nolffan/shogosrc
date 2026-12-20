@@ -378,7 +378,7 @@
 						CNetMgr();									// Client 0x43c0f0, server 0x1001840b
 						~CNetMgr();									// Client 0x43c1a0, server 0x10018463
 
-		DBOOL			Init(char *pName);							// Client 0x43c200, server 0x100184a2
+		BOOL			Init(char *pName);							// Client 0x43c200, server 0x100184a2
 		void			Term();										// Client 0x43c270, server 0x100184fa
 
 		// TermDrivers, then AddDriver("dplay2") and
@@ -396,7 +396,7 @@
 		DRESULT			GetTcpIpAddress(char *pAddress, DDWORD bufferSize, D_WORD &hostPort);	// Client 0x43c490, server 0x10018647
 
 		// pTraceName goes to m_pTraceName (Client 0x43c4c0).
-		void			Update(char *pTraceName, float curTime, DBOOL bAllowTimeout);	// Client 0x43c4c0, server 0x10018670
+		void			Update(char *pTraceName, float curTime, BOOL bAllowTimeout);	// Client 0x43c4c0, server 0x10018670
 
 		CBaseDriver*	AddDriver(char *pDriverName);				// Client 0x43cbe0, server 0x10018ae4 ("local", "internet", "dplay2")
 		CBaseDriver*	GetDriver(char *pDriverName);				// Client 0x43ebe0 (name from 3.x; the driver with this name, or NULL)
@@ -406,8 +406,8 @@
 		// Sends a packet with the MESSAGE_ flags (the flags go into the
 		// top 2 bits of the id byte). FALSE if pConn is NULL; TRUE without
 		// a send if the connection is in trouble (ConnTroubleCount2).
-		DBOOL			SendPacket(CPacket *pPacket, CBaseConn *pConn, DDWORD flags);	// Client 0x43cf10, server 0x10018bfd
-		DBOOL			SendPacketFlags(CPacket *pPacket, CBaseConn *pConn, DDWORD flags)	// the old name of SendPacket (c_net.cpp)
+		BOOL			SendPacket(CPacket *pPacket, CBaseConn *pConn, DDWORD flags);	// Client 0x43cf10, server 0x10018bfd
+		BOOL			SendPacketFlags(CPacket *pPacket, CBaseConn *pConn, DDWORD flags)	// the old name of SendPacket (c_net.cpp)
 						{
 							return SendPacket(pPacket, pConn, flags);
 						}
@@ -426,14 +426,14 @@
 
 		// The internal functions (names ours, or from LithTech 3.x).
 		void			ResendQueue(CBaseConn *pConn);				// Client 0x43d1e0, server 0x10018ddc
-		DBOOL			LagOrSend(CPacket *pPacket, CBaseConn *pConn, DBYTE packetID);	// Client 0x43d230, server 0x10018e21
+		BOOL			LagOrSend(CPacket *pPacket, CBaseConn *pConn, DBYTE packetID);	// Client 0x43d230, server 0x10018e21
 		void			IncRecvCounter(CBaseConn *pConn, DDWORD packetLen);	// Client 0x43d4b0, server 0x10018ed2
 		void			IncSendCounter(CBaseConn *pConn, DDWORD packetLen);	// Client 0x43d4f0, server 0x10018f01
 		void			NextRecvID(CBaseConn *pConn);				// Client 0x43d530, server 0x10018f2e
-		DBOOL			ReallySendPacket(CPacket *pPacket, CBaseConn *pConn);	// Client 0x43d8a0, server 0x1001906b
-		DBOOL			HandleReceivedPacket(CPacket *pPacket, CBaseConn *pConn, DBOOL bMaybeDrop);	// Client 0x43dd20, server 0x100193f2
-		DBOOL			HandleInternalPacket(CBaseConn *pConn, CPacket *pPacket);	// Client 0x43e050, server 0x1001968f
-		DBOOL			HandleSpecialPacket(CBaseConn *pConn, CPacket *pPacket);	// Client 0x43e600, server 0x10019aac (returns FALSE)
+		BOOL			ReallySendPacket(CPacket *pPacket, CBaseConn *pConn);	// Client 0x43d8a0, server 0x1001906b
+		BOOL			HandleReceivedPacket(CPacket *pPacket, CBaseConn *pConn, BOOL bMaybeDrop);	// Client 0x43dd20, server 0x100193f2
+		BOOL			HandleInternalPacket(CBaseConn *pConn, CPacket *pPacket);	// Client 0x43e050, server 0x1001968f
+		BOOL			HandleSpecialPacket(CBaseConn *pConn, CPacket *pPacket);	// Client 0x43e600, server 0x10019aac (returns FALSE)
 		void			WriteAck(CBaseConn *pConn, CPacket *pPacket);	// Client 0x43c910, server 0x100189b4
 		void			RemoveQueueUpTo(CNetQueue *pQueue, DDWORD packetID);	// Client 0x43e610, server 0x10019ab1
 		void			InsertQueueSorted(CNetQueue *pQueue, CNetQueueNode *pNode);	// Client 0x43e690, server 0x10019af7
@@ -443,7 +443,7 @@
 		void			TermQueue(CNetQueue *pQueue);				// Client 0x43e8d0, server 0x10019c53
 		void			MakeGroupPacket(CPacketRef &groupPacket);	// Client 0x43e940, server 0x10019caa
 		void			AddToGroup(CPacket *pGroup, CPacket *pPacket);	// Client 0x43eac0, server 0x10019ce6
-		void			AddRawToGroup(CPacket *pGroup, void *pData, D_WORD dataLen);	// Client 0x43eae0, server 0x10019cfe
+		void			AddRawToGroup(CPacket *pGroup, void *pData, DDWORD dataLen);	// Client 0x43eae0, server 0x10019cfe
 		void			SetGuid(DGUID *pGuid);						// Client 0x43eba0, server 0x10019d1e
 		void			NetDebugOut(int debugLevel, char *pMsg, ...);	// Client 0x43ec30, server 0x10019d4d
 		void			NetDebugOut2(CBaseConn *pConn, int debugLevel, char *pMsg, ...);	// Client 0x43eca0, server 0x10019da1
