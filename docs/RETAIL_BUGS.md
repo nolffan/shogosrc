@@ -336,6 +336,27 @@ arrays on the stack.
 
 Fixed in the modern build: not yet (package 9).
 
+### Direct3D: the projection uses the old far Z
+
+`d3d.ren` 0x1000daf0 (`d3d_InitViewParams`, `src/engine/d3d/common_draw.cpp`).
+The projection uses `g_ViewParams.m_FarZ`, the value of the last frame, not the far Z of the `pParams` argument.
+
+Fixed in the modern build: not yet (package 9).
+
+### Direct3D: the particle shadow pass draws nothing
+
+`d3d.ren` 0x10008ce0 (`d3d_DrawParticleBatch`, `src/engine/d3d/drawpsys_tri.cpp`).
+The function returns at once when `drawMode` is not 1, but the shadow pass gives mode 2. Particle systems thus have no shadows.
+
+Fixed in the modern build: not yet (package 9).
+
+### Direct3D: the warble table mixes clamped and unclamped scales
+
+`d3d.ren` 0x1000c610 (`d3d_InitWarbleTable`, `src/engine/d3d/drawmodel.cpp`).
+The wave size uses the clamped warble scale, but the base value uses the unclamped scale.
+
+Fixed in the modern build: not yet (package 9).
+
 ## Known from the 2.2 release notes
 
 Monolith's notes (`READTHIS.txt` in the patch) name known problems of
