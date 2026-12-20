@@ -799,6 +799,22 @@ normal that it never uses.
 
 Fixed in the modern build: not yet (package 9).
 
+### Software renderer: texture, world model, sky and sprite errors
+
+`soft.ren` (`src/engine/soft/`). `MakePaletteLookup` (0x10025900) takes
+green from the blue byte when BrightRamps is on. `BindTexture`
+(0x10024fd0) swaps pitch and width in the small-mip copy.
+`SetModelTexture` reads `m_nMips` before its NULL check.
+`soft_LightWMPoly` ignores its `nVerts` argument, and the clip in
+`DrawWMPoly` advances the scratch pointer twice for each plane.
+`DrawPolyGrid` leaks the old index buffer when it grows. `DrawSkyBox`
+always uses the view position's x as the plane distance, and the
+fallback path of `DrawSkyObjects` draws nothing. Rotatable sprites
+ignore scaleX and scaleY. `g_bChromakeySprites` is written but never
+read.
+
+Fixed in the modern build: not yet (package 9).
+
 ## Known from the 2.2 release notes
 
 Monolith's notes (`READTHIS.txt` in the patch) name known problems of

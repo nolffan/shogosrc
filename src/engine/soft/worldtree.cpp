@@ -162,7 +162,7 @@ struct FindObjInfo
 
 static BYTE			*g_pVisBits;		// 0x10060f9c
 static DWORD		g_iVisBit;			// 0x10060f98
-static FindObjInfo	*g_pFindInfo;		// 0x10060f94
+FindObjInfo			*g_pFindInfo;		// 0x10060f94 (soft_display.cpp uses it)
 static LTObject		**g_pObjListEnd;	// 0x10060f90
 
 LTObject			**g_pNewObjList;	// 0x10061564
