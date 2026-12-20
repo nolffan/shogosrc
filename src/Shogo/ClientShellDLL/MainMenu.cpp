@@ -10,7 +10,9 @@ extern void ExitGame (DBOOL, DDWORD);
 
 #define DEMO_VERSION	"DEMO VERSION 2.1"
 
-#define PATCH_VERSION	"v 2.2.15"
+// RETAIL: 0x1000a450 (CMainMenu::LoadSurfaces) shows "v 2.2.14", the
+// build of the 2.2 patch; the source release says "v 2.2.15".
+#define PATCH_VERSION	"v 2.2.14"
 
 void EndGameAndDoMultiplayer (DBOOL bYes, DDWORD nUserData)
 {
