@@ -1706,9 +1706,15 @@ static void CollideWorldModelTree(MoveState *pState, ObjectTreeNode *pNode)
 	int nObjects, i;
 	DDWORD bServer;
 	float dist;
+	DDWORD bTest;
 
-	while (pNode->m_pNode->m_Flags & NF_UNKNOWN8)
+	while (TRUE)
 	{
+		// The named test keeps one test block at the top (as retail).
+		bTest = pNode->m_pNode->m_Flags & NF_UNKNOWN8;
+		if (!bTest)
+			break;
+
 		// Copy the objects of the node first: the collisions can change
 		// the list.
 		bServer = pState->m_bServer;
