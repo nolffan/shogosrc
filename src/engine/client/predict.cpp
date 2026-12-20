@@ -43,7 +43,11 @@ struct ShellTimeView
 	DBYTE		m_Unknown_0x0[0x34];
 	float		m_ServerPeriod;			// +0x34
 };
-#define SHELL_SERVERPERIOD(pShell)		(((ShellTimeView*)(pShell))->m_ServerPeriod)	// +0x34
+// No parentheses around the macro: the source had pShell->m_ServerPeriod.
+// In g_fServerPeriodMultiplier * (pShell->m_ServerPeriod), our compiler
+// loads the period first; without the parentheses it loads the
+// multiplier first, as retail does.
+#define SHELL_SERVERPERIOD(pShell)		((ShellTimeView*)(pShell))->m_ServerPeriod	// +0x34
 #define SHELL_CLIENTGAMETIME(pShell)	(*(float*)&(pShell)->m_Unknown_0x30[2])	// +0x38 (Client 0x44128e)
 #define SHELL_GAMETIMERSYNC(pShell)		(*(float*)&(pShell)->m_Unknown_0x30[3])	// +0x3c (Client 0x44129a)
 #define SHELL_MOVINGOBJECTS(pShell)		((DLink*)&(pShell)->m_List_0x64)		// +0x64
@@ -121,9 +125,6 @@ void pd_InitialServerUpdate(CClientShell *pShell, float gameTime)
 
 
 // Client 0x4412b0.
-// NEAR: same size; retail loads g_fServerPeriodMultiplier first and
-// multiplies by the server period (fmul [ebx+0x34]); our compiler loads
-// the period first. Both operand orders give the same result.
 void pd_OnObjectMove(CClientShell *pShell, LTObject *pObject, DVector *pNewPos, BOOL bNew, BOOL bTeleport)
 {
 	ClientShellDE_t *pClientShell;
@@ -168,8 +169,6 @@ void pd_OnObjectMove(CClientShell *pShell, LTObject *pObject, DVector *pNewPos, 
 
 
 // Client 0x441420.
-// NEAR: same size; the operand order of g_fServerPeriodMultiplier *
-// period is different (see pd_OnObjectMove).
 void pd_OnObjectRotate(CClientShell *pShell, LTObject *pObject, DRotation *pNewRot, BOOL bNew, BOOL bSnap)
 {
 	ClientShellDE_t *pClientShell;
