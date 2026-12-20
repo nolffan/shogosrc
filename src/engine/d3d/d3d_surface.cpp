@@ -224,7 +224,10 @@ void d3d_UnlockScreen()
 // NEAR: only the stack places of the locals differ. Retail has srcRect at
 // -0x2c, colorKey at -0x1c and destRect at -0x14; ours has destRect at
 // -0x1c and colorKey at -0xc. Tried: other declaration orders, colorKey
-// in the inner block.
+// in the inner block, colorKey at function scope (first, last, between
+// the two RECTs), the color key code in an inline function, struct
+// copies of the RECTs. The declaration order has no effect on the
+// stack places.
 // ----------------------------------------------------------------------- //
 
 void d3d_BlitNormal(BlitRequest *pRequest)
