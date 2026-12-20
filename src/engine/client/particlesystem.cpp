@@ -28,7 +28,7 @@
 // ------------------------------------------------------------------ //
 
 // dutil.cpp. Client 0x421820: TRUE if the strings are the same (no case).
-BOOL			du_UpperStrcmp(char *pStr1, char *pStr2);
+BOOL			str_UpperCompare(char *pStr1, char *pStr2);
 
 // c_util.cpp. Client 0x401fa0.
 SharedTexture*	cm_GetSharedTexture(CClientMgr *pClientMgr, FileRef *pRef);
@@ -148,11 +148,11 @@ DRESULT ps_SetTexture(LTParticleSystem *pSystem, CClientMgr *pClientMgr, char *p
 		endChars[2] = pName[len-1];
 		endChars[3] = 0;
 
-		if (du_UpperStrcmp(endChars, "DTX"))
+		if (str_UpperCompare(endChars, "DTX"))
 		{
 			pSystem->m_pCurTexture = cm_GetSharedTexture(pClientMgr, &ref);
 		}
-		else if (du_UpperStrcmp(endChars, "SPR"))
+		else if (str_UpperCompare(endChars, "SPR"))
 		{
 			dResult = spr_Load(pClientMgr, &ref, &pSystem->m_pSprite);
 			if (dResult != DE_OK)
@@ -311,7 +311,7 @@ void ps_StartUpdatingPositions(LTParticleSystem *pSystem)
 
 
 // Client 0x440f40.
-DBOOL ps_EndUpdatingPositions(LTParticleSystem *pSystem)
+BOOL ps_EndUpdatingPositions(LTParticleSystem *pSystem)
 {
 	ps_UpdateParticleBoundingBox(pSystem);
 
@@ -330,12 +330,9 @@ DBOOL ps_EndUpdatingPositions(LTParticleSystem *pSystem)
 // Client 0x440fb0 (3.x: ps_OptimizeParticles).
 void ps_CalcExtents(LTParticleSystem *pSystem)
 {
-	PSParticle *pParticle, *pEnd;
+	PSParticle *pParticle;
 
-	pParticle = pSystem->m_ParticleHead.m_pNext;
-	pEnd = &pSystem->m_ParticleHead;
-
-	if (pParticle == pEnd)
+	if (pSystem->m_ParticleHead.m_pNext == &pSystem->m_ParticleHead)
 	{
 		VEC_INIT(pSystem->m_MinPos);
 		VEC_INIT(pSystem->m_MaxPos);
@@ -347,10 +344,9 @@ void ps_CalcExtents(LTParticleSystem *pSystem)
 	VEC_SET(pSystem->m_MinPos, 100000.0f, 100000.0f, 100000.0f);
 	VEC_SET(pSystem->m_MaxPos, -100000.0f, -100000.0f, -100000.0f);
 
-	while (pParticle != pEnd)
+	for (pParticle=pSystem->m_ParticleHead.m_pNext; pParticle != &pSystem->m_ParticleHead; pParticle=pParticle->m_pNext)
 	{
 		PS_UPDATEBOX(pSystem, pParticle->m_Pos);
-		pParticle = pParticle->m_pNext;
 	}
 
 	ps_UpdateParticleBoundingBox(pSystem);

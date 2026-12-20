@@ -760,6 +760,34 @@ Each table that the function saves leaks its tree.
 
 Fixed in the modern build: not yet (package 9).
 
+### Net manager: freed small nodes break the free list order
+
+`Client.exe` and `server.dll` (`FreeQueueNode`, `src/engine/shared/netmgr.cpp`).
+A small node goes to the tail of the free list, so the list loses its size order.
+
+Fixed in the modern build: not yet (package 9).
+
+### Packets: ReadRaw can read data that nobody wrote
+
+`Client.exe` and `server.dll` (`CPacket::ReadRaw`, `src/engine/shared/packet.cpp`).
+The read is clipped at `m_MaxDataLen`, not `m_DataLen`. Also `ct_UncompressPacket` ignores the result of `Uncompress`.
+
+Fixed in the modern build: not yet (package 9).
+
+### Render: the palette count does not decrease
+
+`Client.exe` and `server.dll` (`r_RemovePalette`, `src/engine/client/render.cpp`).
+The palette count at +0x168 is not decremented.
+
+Fixed in the modern build: not yet (package 9).
+
+### Movement: standing-object overflow and a wrong radius
+
+`Client.exe` and `server.dll` (`src/engine/shared/moveobject.cpp`).
+`MoveObject` and `RotateWorldModel` write a 33rd standing object past the end of `StartPosInfo[32]`. `ChangeObjectDimensions` sets `m_RadiusSqr` to `Dims·Dims`, not to the square of `m_Radius`. The push loop of `MaybeCollideWorldModel` has no upper limit.
+
+Fixed in the modern build: not yet (package 9).
+
 ## Known from the 2.2 release notes
 
 Monolith's notes (`READTHIS.txt` in the patch) name known problems of

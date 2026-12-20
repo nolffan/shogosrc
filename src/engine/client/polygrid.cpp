@@ -30,7 +30,7 @@ void pg_Term(LTPolyGrid *pGrid);
 
 // Client 0x4410f0 (3.x: pg_Init). With bHalfTriangles, each square of
 // the grid has one triangle, not two.
-DBOOL pg_Setup(LTPolyGrid *pGrid, DDWORD width, DDWORD height, BOOL bHalfTriangles)
+BOOL pg_Setup(LTPolyGrid *pGrid, DDWORD width, DDWORD height, BOOL bHalfTriangles)
 {
 	DDWORD xSize, ySize, x, y;
 	DDWORD nTrisPerSquare;
