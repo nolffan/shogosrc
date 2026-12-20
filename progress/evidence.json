@@ -1,9 +1,45 @@
 {
- "build": {},
+ "build": {
+  "CRes.dll": {
+   "cmd": "fc42c11662d1fffb2c007a43a556b1b429b1484cd4271ef1140016c5a32c4f59",
+   "image": "6cba580724eaec40bba6e2e7c73ea9b44ff75c5baaebf6e036992be31545b0b8",
+   "link_command": "cd src/Shogo/ClientRes && { printf '%s\\n' 'kernel32.lib' 'user32.lib' 'gdi32.lib' 'winspool.lib' 'comdlg32.lib' 'advapi32.lib' 'shell32.lib' 'ole32.lib' 'oleaut32.lib' 'uuid.lib' 'odbc32.lib' 'odbccp32.lib' '/nologo' '/subsystem:windows' '/dll' '/machine:I386' '/out:..\\Shogo\\CRes.dll' '/map:s:\\Shogo\\Shogo\\CRes.map' 'Release\\main.obj' 'Release\\ClientRes.res' > /repo/src/Shogo/Shogo/CRes.dll.rsp; } && WINEPREFIX=/repo/out/wine-build WINEPATH='t:\\msvc-6.00-8168-c1xx7307\\BIN' INCLUDE='t:\\dxsdk-6.0\\include;t:\\msvc-5.00-7303\\INCLUDE;t:\\msvc-5.00-7303\\MFC\\INCLUDE' LIB='t:\\dxsdk-6.0\\lib;t:\\msvc-5.00-7303\\LIB;t:\\msvc-5.00-7303\\MFC\\LIB' wine /repo/ext/toolchains/msvc-5.00-7303/BIN/link.exe '@s:\\Shogo\\Shogo\\CRes.dll.rsp'",
+   "map": "10ca3fe18fed228b6c4b719fe6e57e0998a08e5dacaa202ff15770fcaffd91e7",
+   "rsp": "e5d8c1ea4d7bd32d7233d888ef128f3af21a587bd76abadcf52911cb7de388cd"
+  },
+  "CShell.dll": {
+   "cmd": "86d027d0e0320556cdd966b2456efefe8789295147f6e964e9ebd48b6153fd1c",
+   "image": "8fc1705767439f9f6ae43841ddfbf487c44bf1b4069d5a56912e5fb60282d921",
+   "link_command": "cd src/Shogo/ClientShellDLL && { printf '%s\\n' 'kernel32.lib' 'user32.lib' 'gdi32.lib' 'winspool.lib' 'comdlg32.lib' 'advapi32.lib' 'shell32.lib' 'ole32.lib' 'oleaut32.lib' 'uuid.lib' 'odbc32.lib' 'odbccp32.lib' '/nologo' '/subsystem:windows' '/dll' '/machine:I386' '/out:..\\Shogo\\CShell.dll' '/map:s:\\Shogo\\Shogo\\CShell.map' 'Release\\BaseMenu.obj' 'Release\\DetailSettingsMenu.obj' 'Release\\DisplayModeMenu.obj' 'Release\\DisplayOptionsMenu.obj' 'Release\\JoystickMenu.obj' 'Release\\KeyboardMenu.obj' 'Release\\LoadLevelMenu.obj' 'Release\\LoadSavedLevelMenu.obj' 'Release\\MainMenu.obj' 'Release\\MouseMenu.obj' 'Release\\NewGameMenu.obj' 'Release\\OptionsMenu.obj' 'Release\\SaveLevelMenu.obj' 'Release\\SinglePlayerMenu.obj' 'Release\\SoundOptionsMenu.obj' 'Release\\AnimeLineFX.obj' 'Release\\BaseLineSystemFX.obj' 'Release\\BaseParticleSystemFX.obj' 'Release\\BaseScaleFX.obj' 'Release\\BitmapFont.obj' 'Release\\BulletTrailFX.obj' 'Release\\CastLineFX.obj' 'Release\\client_physics.obj' 'Release\\ClientInfoMgr.obj' 'Release\\ClientUtilities.obj' 'Release\\ClientWeaponUtils.obj' 'Release\\CMoveMgr.obj' 'Release\\Credits.obj' 'Release\\CreditsWin.obj' 'Release\\CriticalHitFX.obj' 'Release\\DeathFX.obj' 'Release\\DebrisFX.obj' 'Release\\DebrisTypes.obj' 'Release\\DynamicLightFX.obj' 'Release\\ExplosionFX.obj' 'Release\\GibFX.obj' 'Release\\InfoDisplay.obj' 'Release\\IpMgr.obj' 'Release\\JuggernautFX.obj' 'Release\\KeyFixes.obj' 'Release\\LaserCannonFX.obj' 'Release\\LightFX.obj' 'Release\\LightScaleMgr.obj' 'Release\\LineBallFX.obj' 'Release\\MarkSFX.obj' 'Release\\MessageBox.obj' 'Release\\MessageMgr.obj' 'Release\\MissionObjectives.obj' 'Release\\ModelFuncs.obj' 'Release\\Music.obj' 'Release\\NetInfo.obj' 'Release\\NetStart.obj' 'Release\\ParticleExplosionFX.obj' 'Release\\ParticleSystemFX.obj' 'Release\\ParticleTrailFX.obj' 'Release\\ParticleTrailSegmentFX.obj' 'Release\\PickupItemFX.obj' 'Release\\plasma1.obj' 'Release\\PlayerCamera.obj' 'Release\\PlayerFX.obj' 'Release\\PlayerInventory.obj' 'Release\\PlayerStats.obj' 'Release\\PolyGridFX.obj' 'Release\\PopupMenu.obj' 'Release\\ProjectileFX.obj' 'Release\\RiotClientShell.obj' 'Release\\RiotCommonUtilities.obj' 'Release\\RiotMenu.obj' 'Release\\RiotSettings.obj' 'Release\\RocketFlareFX.obj' 'Release\\SFXMgr.obj' 'Release\\SFXReg.obj' 'Release\\ShellCasingFX.obj' 'Release\\Slider.obj' 'Release\\SmokeFX.obj' 'Release\\SmokeSphereFX.obj' 'Release\\Sparam.obj' 'Release\\SparksFX.obj' 'Release\\SpriteFX.obj' 'Release\\TextHelper.obj' 'Release\\TracerFX.obj' 'Release\\VKDefs.obj' 'Release\\WeaponDefs.obj' 'Release\\WeaponFX.obj' 'Release\\WeaponFXLow.obj' 'Release\\WeaponFXMed.obj' 'Release\\WeaponModel.obj' 'Release\\WeaponSoundFX.obj' 'Release\\WinUtil.obj' 'Release\\ClientShellDLL.res' > /repo/src/Shogo/Shogo/CShell.dll.rsp; } && WINEPREFIX=/repo/out/wine-build WINEPATH='t:\\msvc-6.00-8168-c1xx7307\\BIN' INCLUDE='t:\\dxsdk-6.0\\include;t:\\msvc-5.00-7303\\INCLUDE;t:\\msvc-5.00-7303\\MFC\\INCLUDE' LIB='t:\\dxsdk-6.0\\lib;t:\\msvc-5.00-7303\\LIB;t:\\msvc-5.00-7303\\MFC\\LIB' wine /repo/ext/toolchains/msvc-5.00-7303/BIN/link.exe '@s:\\Shogo\\Shogo\\CShell.dll.rsp'",
+   "map": "461842e68ca45b432a302afd18a818aa11cd7b9a5d11c03125da4c3fbb6a52c4",
+   "rsp": "6c64c0d2a67f072251131436d0f9b7a26e9b3114b641fa5226d80ad1dac7f910"
+  },
+  "Object.lto": {
+   "cmd": "6c880cdc45292ff91e319d0ea94cae8c61b66aeec92bdd3e5f1f434f1e2c50d2",
+   "image": "bffd3bf11a5c56111345c2cb32c1b48d05863708437f6f8ecac484c9f79cfce6",
+   "link_command": "cd src/Shogo/ObjectDLL && { printf '%s\\n' 'kernel32.lib' 'user32.lib' 'gdi32.lib' 'winspool.lib' 'comdlg32.lib' 'advapi32.lib' 'shell32.lib' 'ole32.lib' 'oleaut32.lib' 'uuid.lib' 'odbc32.lib' 'odbccp32.lib' '/nologo' '/subsystem:windows' '/dll' '/machine:I386' '/out:..\\Shogo\\Object.lto' '/map:s:\\Shogo\\Shogo\\Object.map' 'Release\\Activation.obj' 'Release\\Admiral.obj' 'Release\\AdvSound.obj' 'Release\\AIKey.obj' 'Release\\AIKeyData.obj' 'Release\\AIPathMgr.obj' 'Release\\AISounds.obj' 'Release\\Akuma.obj' 'Release\\Andra10.obj' 'Release\\Andra5.obj' 'Release\\ArmorBase.obj' 'Release\\ArmorRepair.obj' 'Release\\Assassin.obj' 'Release\\AVC.obj' 'Release\\Baku.obj' 'Release\\BaseAI.obj' 'Release\\BaseCharacter.obj' 'Release\\BodyArmor.obj' 'Release\\BodyProp.obj' 'Release\\Bouncer.obj' 'Release\\CachedFiles.obj' 'Release\\Camera.obj' 'Release\\Cat.obj' 'Release\\CharacterAttributes.obj' 'Release\\CharacterMgr.obj' 'Release\\Civilian1.obj' 'Release\\Civilian2.obj' 'Release\\ClientCastLineSFX.obj' 'Release\\ClientDeathSFX.obj' 'Release\\ClientLightFX.obj' 'Release\\ClientSFX.obj' 'Release\\ClientWeaponSFX.obj' 'Release\\Cothineal.obj' 'Release\\cpp_engineobjects_de.obj' 'Release\\DebrisFuncs.obj' 'Release\\DebrisTypes.obj' 'Release\\Destructable.obj' 'Release\\DestructableDoor.obj' 'Release\\DestructableRotatingDoor.obj' 'Release\\DestructableWorldModel.obj' 'Release\\DialogTrigger.obj' 'Release\\Door.obj' 'Release\\Dropship.obj' 'Release\\EliteShockTrooper.obj' 'Release\\EliteTrooper.obj' 'Release\\Enforcer.obj' 'Release\\EnhancementItem.obj' 'Release\\Enhancements.obj' 'Release\\ExitTrigger.obj' 'Release\\Explosion.obj' 'Release\\FirstAid.obj' 'Release\\FirstAidBase.obj' 'Release\\Gabriel.obj' 'Release\\GameStartPoint.obj' 'Release\\GlassProp.obj' 'Release\\Hammerhead.obj' 'Release\\Hank.obj' 'Release\\Inventory.obj' 'Release\\InventoryItem.obj' 'Release\\Kathryn.obj' 'Release\\Key.obj' 'Release\\KeyData.obj' 'Release\\KeyFramer.obj' 'Release\\Kura.obj' 'Release\\LaserTrigger.obj' 'Release\\Lift.obj' 'Release\\LittleKid.obj' 'Release\\MajorCharacter.obj' 'Release\\ModelFuncs.obj' 'Release\\Music.obj' 'Release\\object_list.obj' 'Release\\ObjectiveTrigger.obj' 'Release\\Officer.obj' 'Release\\Ordog.obj' 'Release\\ParticleSystem.obj' 'Release\\PickupItem.obj' 'Release\\PlayerMode.obj' 'Release\\PlayerObj.obj' 'Release\\PolyGrid.obj' 'Release\\PowerSurge.obj' 'Release\\Powerup.obj' 'Release\\Predator.obj' 'Release\\Projectile.obj' 'Release\\Prop.obj' 'Release\\PVWeaponModel.obj' 'Release\\Raksha.obj' 'Release\\Rascal.obj' 'Release\\RiotCommonUtilities.obj' 'Release\\RiotObjectUtilities.obj' 'Release\\RiotProjectiles.obj' 'Release\\RiotServerShell.obj' 'Release\\RiotWeapons.obj' 'Release\\RotatingDoor.obj' 'Release\\RotatingWorldModel.obj' 'Release\\Ruin150.obj' 'Release\\Ryo.obj' 'Release\\Samantha.obj' 'Release\\Sanjuro.obj' 'Release\\ScaleSprite.obj' 'Release\\ShockTrooper.obj' 'Release\\ShogoSecret.obj' 'Release\\Sparam.obj' 'Release\\Sparrowhawk.obj' 'Release\\Spawner.obj' 'Release\\SSFXReg.obj' 'Release\\StoryTrigger.obj' 'Release\\Tenma.obj' 'Release\\Toshiro.obj' 'Release\\TractorBeam.obj' 'Release\\TransmissionTrigger.obj' 'Release\\Trigger.obj' 'Release\\TriggerSound.obj' 'Release\\Trooper.obj' 'Release\\UhlanA3.obj' 'Release\\UltraPowerupItem.obj' 'Release\\UltraPowerups.obj' 'Release\\UpgradeItem.obj' 'Release\\Upgrades.obj' 'Release\\Vandal.obj' 'Release\\Vehicle.obj' 'Release\\Vigilance.obj' 'Release\\VolumeBrush.obj' 'Release\\VolumeBrushTypes.obj' 'Release\\Weapon.obj' 'Release\\WeaponDefs.obj' 'Release\\WeaponPowerups.obj' 'Release\\Weapons.obj' 'Release\\WorldModelDebris.obj' 'Release\\WorldProperties.obj' > /repo/src/Shogo/Shogo/Object.lto.rsp; } && WINEPREFIX=/repo/out/wine-build WINEPATH='t:\\msvc-6.00-8168-c1xx7307\\BIN' INCLUDE='t:\\dxsdk-6.0\\include;t:\\msvc-5.00-7303\\INCLUDE;t:\\msvc-5.00-7303\\MFC\\INCLUDE' LIB='t:\\dxsdk-6.0\\lib;t:\\msvc-5.00-7303\\LIB;t:\\msvc-5.00-7303\\MFC\\LIB' wine /repo/ext/toolchains/msvc-5.00-7303/BIN/link.exe '@s:\\Shogo\\Shogo\\Object.lto.rsp'",
+   "map": "13799eac58c8de7de5d3b9a5c48256c92f2df5e85f164e73846103d20bd8af9a",
+   "rsp": "50d60ef9f87c8ba47aa8bd51bef149cd616bb18a4b6e8d3d5c5d1f64af2a60ab"
+  },
+  "SRes.dll": {
+   "cmd": "84330e700b5ac2f609274e0b7eb4ed7a270e429ccfc070f9ef7488a68e2d9b2c",
+   "image": "9d31a491746d64876a25b7becd45c1bf60ff04f113321f1c1afb59dce6a21d60",
+   "link_command": "cd src/Shogo/ServerRes && { printf '%s\\n' 'kernel32.lib' 'user32.lib' 'gdi32.lib' 'winspool.lib' 'comdlg32.lib' 'advapi32.lib' 'shell32.lib' 'ole32.lib' 'oleaut32.lib' 'uuid.lib' 'odbc32.lib' 'odbccp32.lib' '/nologo' '/subsystem:windows' '/dll' '/machine:I386' '/out:../Shogo/SRes.dll' '/map:s:\\Shogo\\Shogo\\SRes.map' 'Release\\Main.obj' 'Release\\ServerRes.res' > /repo/src/Shogo/Shogo/SRes.dll.rsp; } && WINEPREFIX=/repo/out/wine-build WINEPATH='t:\\msvc-6.00-8168-c1xx7307\\BIN' INCLUDE='t:\\dxsdk-6.0\\include;t:\\msvc-5.00-7303\\INCLUDE;t:\\msvc-5.00-7303\\MFC\\INCLUDE' LIB='t:\\dxsdk-6.0\\lib;t:\\msvc-5.00-7303\\LIB;t:\\msvc-5.00-7303\\MFC\\LIB' wine /repo/ext/toolchains/msvc-5.00-7303/BIN/link.exe '@s:\\Shogo\\Shogo\\SRes.dll.rsp'",
+   "map": "b341943d10efcd2809d046096f431f15cb1c60ae7e9511037dbe603ba7655516",
+   "rsp": "821f6ef76275702dcf695423fa6b67639dc53b6ac32fc1e7f28db1ec931ef256"
+  },
+  "ShogoSrv.exe": {
+   "cmd": "3992434ea6985eaf6ffb3fe14f4ead1a259551a1240bb909f02d3e2310dc485e",
+   "image": "3f928cb65eb37f74b1b0df5af2f3e5c54ead5a776220e493b5e91352d87eea2e",
+   "link_command": "cd src/Shogo/ShogoServ && { printf '%s\\n' 'winmm.lib' '/nologo' '/subsystem:windows' '/machine:I386' '/out:Release/ShogoSrv.exe' '/map:s:\\Shogo\\ShogoServ\\Release\\ShogoSrv.map' 'Release\\CoolServ.obj' 'Release\\GameServDlg.obj' 'Release\\MyGameSpyMgr.obj' 'Release\\NetStart.obj' 'Release\\RezFind.obj' 'Release\\ServerUtils.obj' 'Release\\Sparam.obj' 'Release\\StdAfx.obj' 'Release\\Utils.obj' 'Release\\CoolServ.res' > /repo/src/Shogo/ShogoServ/Release/ShogoSrv.exe.rsp; } && WINEPREFIX=/repo/out/wine-build WINEPATH='t:\\msvc-5.00-7303\\BIN' INCLUDE='t:\\dxsdk-6.0\\include;t:\\msvc-5.00-7303\\INCLUDE;t:\\msvc-5.00-7303\\MFC\\INCLUDE;s:\\Shogo\\AppHeaders;s:\\Shogo\\Misc' LIB='t:\\dxsdk-6.0\\lib;t:\\msvc-5.00-7303\\LIB;t:\\msvc-5.00-7303\\MFC\\LIB;s:\\Shogo\\Misc' wine /repo/ext/toolchains/msvc-5.00-7303/BIN/link.exe '@s:\\Shogo\\ShogoServ\\Release\\ShogoSrv.exe.rsp'",
+   "map": "cd7053288fbb17e5db3ae5894dcf29dad62220a9a1f8313cd30ee8e0140ba019",
+   "rsp": "78a9bb1b379d341868a7b9d361bffb0a95f22e8dfb3bdd3fa656e76d898ec6f5"
+  }
+ },
  "config": {
-  "progress/COMPILERS.md": "f9b4de9f2de3389a171b0955b01f9a139e9dd062480e6fff8cefcebaba01f800",
+  "progress/COMPILERS.md": "a3f4c81424fad60e6a713f689ed9a7d5c70ea849d48a3fff964875f634ddbb20",
   "progress/reference.sha256": "9b067908a9770371efee18cc93830fbb350f30f42cb8f5ee7d8ed05b9aa63945",
-  "progress/targets.py": "5b6ff93ac90d1c47f2f3c77583dc2266c1a4be95cec73d09475336020ef9bf7b"
+  "progress/targets.py": "44f263453ef2eef85568e82c1d05b7ee80e44cd4c5bd250c0a59fafe28d57c49"
  },
  "reference": {
   "out/reference/CRes.dll": "20218210d4af2528efb734470df44e5b2a3bd6c758aa8398cfd9491b5ebfd211",
@@ -23,11 +59,22 @@
   "out/reference/soft.ren": "4a4d5c2bc070ea6cb38213c269c3a89d87a565bb1065229c3b09a81a49cf7e3e"
  },
  "result": {
-  "out/progress/functions.csv": "ad73fb91d66fa462df4e920bc5ac3878a73ba63a0e9dc14ac8f9a7c0e53e1fcc",
-  "out/progress/summary.json": "15630e8c38ae9c3ea33ea655eb92f2acb1c7c288b75e433079e6b6f8c5f3db21"
+  "out/progress/functions.csv": "8c60801fd2507c74b42b426d4ea988eb652670c1a48661259f2e93cc7d7ad1a5",
+  "out/progress/summary.json": "c53087542b534a7c8c8bc8e01225c5b77a56a240a1374503d4272fb1f482b1c2"
  },
  "source": {
   "revision": null
  },
- "toolchains": {}
+ "toolchains": {
+  "msvc-5.00-7303": {
+   "computed": "014e63a6a287053e299e3caef6af19b3ca320428f1dd6b44bd001d2bdf0f9e6a",
+   "matches": true,
+   "pinned": "014e63a6a287053e299e3caef6af19b3ca320428f1dd6b44bd001d2bdf0f9e6a"
+  },
+  "msvc-6.00-9782": {
+   "computed": "78ff2ccc2c2c5f9e38cb0155811672b0a4de56f1e673ef779442ce4e89d93edb",
+   "matches": true,
+   "pinned": "78ff2ccc2c2c5f9e38cb0155811672b0a4de56f1e673ef779442ce4e89d93edb"
+  }
+ }
 }

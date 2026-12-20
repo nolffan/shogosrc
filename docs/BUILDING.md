@@ -1,6 +1,7 @@
 # Building
 
-This file tells what the build needs and what `make retail` does.
+This file tells what the build needs, what `make` compiles and what `make
+retail` does.
 
 ## What you need
 
@@ -45,6 +46,41 @@ This file tells what the build needs and what `make retail` does.
   disc image in `isos/` (none if it is a hard link), 0.5 GB for the
   installed game in `out/retail/`, and 0.6 GB for the Wine prefix
   (`out/wineprefix`, made by the first step that runs in the container).
+
+## `make`: the compile
+
+`make` (`make compile`) compiles and links what has source: the five
+projects of the source release, through the workspace `build/Shogo.dsw`.
+`build/compile.sh` runs `build/build.mk` in the container.
+`ext/tools/dsp2mk.py` reads each project's "Release" configuration and
+writes the rules. Each project builds as Developer Studio builds it: the
+same flags, one source for each compile, the same outputs.
+
+| Project | Output | Compiler |
+|---|---|---|
+| `RiotClientShell` | `src/Shogo/Shogo/CShell.dll` | the hybrid |
+| `Object` | `src/Shogo/Shogo/Object.lto` | the hybrid |
+| `ClientRes` | `src/Shogo/Shogo/CRes.dll` | the hybrid |
+| `ServerRes` | `src/Shogo/Shogo/SRes.dll` | the hybrid |
+| `CoolServ` | `src/Shogo/ShogoServ/Release/ShogoSrv.exe` | VC5 SP3, with its MFC |
+
+"The hybrid" is `ext/toolchains/msvc-6.00-8168-c1xx7307`: the compiler of
+VC6 RTM with the C++ front end of VC5. It runs with `/D_MSC_VER=1100`.
+All the links use VC5 SP3's `link.exe`. All the compiles use VC5 SP3's
+headers and libraries, with the DirectX 6.0 SDK first
+(`progress/COMPILERS.md`).
+
+The objects go into the `Release/` directory of each project. Beside each
+output, there is a `.cmd` file (the command line) and, for each image, a
+`.rsp` file (the link's response file) and a `.map` file. The scoreboard
+reads these files. Only what changed is built again: a changed source, a
+changed header, or a changed command line. `make TARGETS=Object` builds one
+project. The jobs run in parallel (`SHOGOSRC_JOBS`, default: one for each
+CPU).
+
+To run a tool by hand (for example, to compile one object again), source
+`build/env.sh` in `make shell`. It gives `run_cl`, `run_link`, `run_lib`
+and `run_rc` in the same environment as the build.
 
 ## `make retail`
 

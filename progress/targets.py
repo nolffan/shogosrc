@@ -21,8 +21,8 @@ TARGETS, one dict per shipped binary, in the README's order:
              while it has no source. Its link is read from the response
              file beside it (<built>.rsp): every object and library of ours
              it names is scored, and its .map places our functions. A
-             target without a build scores as all unwritten. The paths are
-             placeholders until package 3 (the build) sets them
+             target without a build scores as all unwritten. The engine's and
+             the launcher's paths are placeholders until they have source
   optional   True: a missing build is expected (no source yet)
   app        [(lo, hi)]: the image's own code -- everything the scoreboard
              counts. Above it is the runtime (the static C runtime
@@ -141,7 +141,7 @@ TARGETS = [
          app=[(0x00401000, 0x004089b1)]),
     dict(label="ShogoSrv.exe", what="the dedicated server", kind="image",
          shipped=REFERENCE + "/ShogoSrv.exe", stem="ShogoSrv",
-         built="src/built/Release/ShogoSrv/ShogoSrv.exe", optional=True,
+         built="src/Shogo/ShogoServ/Release/ShogoSrv.exe", optional=True,
          # MFC 4.2, static. provisional: nafxcw.lib (VC6's) from occmgr.obj
          # (0x4085db) to 0x40de37, libcmt.lib from onexit.obj (0x40de40) to
          # 0x41b0ff, nafxcw.lib again from 0x41fed9
@@ -149,14 +149,14 @@ TARGETS = [
     # ---- the game ------------------------------------------------------
     dict(label="CShell.dll", what="the game: client", kind="image",
          shipped=REFERENCE + "/CShell.dll", stem="CShell",
-         built="src/built/Release/CShell/CShell.dll", optional=True,
+         built="src/Shogo/Shogo/CShell.dll", optional=True,
          # provisional: libcmt.lib from ftol.obj (0x10059020). Four hits of
          # VC5's libcpmt.lib (locale facets' destructors, 0x100305e0) are
          # template code inside the game's own
          app=[(0x10001000, 0x10059020)]),
     dict(label="Object.lto", what="the game: server objects", kind="image",
          shipped=REFERENCE + "/Object.lto", stem="Object",
-         built="src/built/Release/Object/Object.lto", optional=True,
+         built="src/Shogo/Shogo/Object.lto", optional=True,
          # provisional: libcmt.lib from trnsctrl.obj (0x1006dca0)
          app=[(0x10001000, 0x1006dca0)]),
     # ---- resources -----------------------------------------------------
@@ -165,8 +165,8 @@ TARGETS = [
          built="src/built/Release/DE_Msg/DE_Msg.dll", optional=True),
     dict(label="CRes.dll", what="the game's client resources", kind="resources",
          shipped=REFERENCE + "/CRes.dll", stem="CRes",
-         built="src/built/Release/CRes/CRes.dll", optional=True),
+         built="src/Shogo/Shogo/CRes.dll", optional=True),
     dict(label="SRes.dll", what="the game's server resources", kind="resources",
          shipped=REFERENCE + "/SRes.dll", stem="SRes",
-         built="src/built/Release/SRes/SRes.dll", optional=True),
+         built="src/Shogo/Shogo/SRes.dll", optional=True),
 ]

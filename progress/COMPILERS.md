@@ -26,10 +26,10 @@ row "id 0x00, build 0".
 | `DE_Msg.dll` | 1999-01-06 22:21 | no `@comp.id` ×92 | 5.10 (no row) | `msvc-5.00-7303` | Provisional |
 | `Shogo.exe` | 1999-02-24 19:04 | no `@comp.id` ×681 (with MFC 4.2) | 5.10 (no row) | `msvc-5.00-7303` with its MFC | Provisional |
 | `ShogoSrv.exe` | 1999-02-06 23:29 | no `@comp.id` ×889 (with MFC 4.2) | 5.10 (no row) | `msvc-5.00-7303` with its MFC | Provisional |
-| `CShell.dll` | 1999-03-09 16:54 | no `@comp.id` ×326; cl 12.00.8168 "C" ×89 | 5.10; `.exp` row 7287 | the hybrid (`msvc-6.00-8168` with VC5's `c1xx.dll`), `msvc-5.00-7303`'s runtime | Shown (`exematch.py`, below) |
-| `Object.lto` | 1999-03-09 17:34 | no `@comp.id` ×219; cl 12.00.8168 "C" ×129 | 5.10; `.exp` row 7287 | the hybrid (`msvc-6.00-8168` with VC5's `c1xx.dll`), `msvc-5.00-7303`'s runtime | Shown (`exematch.py`, below) |
-| `CRes.dll` | 1999-03-05 15:13 | no `@comp.id` ×90; cl 12.00.8168 "C" ×1 | 5.10 (no row) | the hybrid (`msvc-6.00-8168` with VC5's `c1xx.dll`), `msvc-5.00-7303`'s runtime | Provisional |
-| `SRes.dll` | 1999-03-05 15:20 | no `@comp.id` ×90; cl 12.00.8168 "C" ×1 | 5.10 (no row) | the hybrid (`msvc-6.00-8168` with VC5's `c1xx.dll`), `msvc-5.00-7303`'s runtime | Provisional |
+| `CShell.dll` | 1999-03-09 16:54 | no `@comp.id` ×326; cl 12.00.8168 "C" ×89 | 5.10; `.exp` row 7287 | the hybrid (`msvc-6.00-8168-c1xx7307`), `msvc-5.00-7303`'s headers and runtime | Shown (`exematch.py`, below) |
+| `Object.lto` | 1999-03-09 17:34 | no `@comp.id` ×219; cl 12.00.8168 "C" ×129 | 5.10; `.exp` row 7287 | the hybrid (`msvc-6.00-8168-c1xx7307`), `msvc-5.00-7303`'s headers and runtime | Shown (`exematch.py`, below) |
+| `CRes.dll` | 1999-03-05 15:13 | no `@comp.id` ×90; cl 12.00.8168 "C" ×1 | 5.10 (no row) | the hybrid (`msvc-6.00-8168-c1xx7307`), `msvc-5.00-7303`'s headers and runtime | Provisional |
+| `SRes.dll` | 1999-03-05 15:20 | no `@comp.id` ×90; cl 12.00.8168 "C" ×1 | 5.10 (no row) | the hybrid (`msvc-6.00-8168-c1xx7307`), `msvc-5.00-7303`'s headers and runtime | Provisional |
 
 "Provisional" means that the evidence names the toolchain, and no
 function has been compiled with it yet. "Shown" means that objects
@@ -100,10 +100,11 @@ Shared has 4; `CShell.dll` has 89, and ClientShellDLL has 88 `.cpp` files.
 
 **The compiler is a hybrid: VC6 RTM's driver and back end
 (`msvc-6.00-8168`'s `cl.exe` and `c2.dll`) with VC5's C++ front end
-(`msvc-5.00-7303`'s `c1xx.dll`, 11.00.7307).** The back end writes the
+(`msvc-5.00-7303`'s `c1xx.dll`, 11.00.7307).** `ext/toolchains/` has it as
+the tree `msvc-6.00-8168-c1xx7307`. The back end writes the
 `@comp.id`. VC6's own front end makes it write 0x0b1fe8 (C++) for a
 `.cpp`. VC5's front end makes it write 0x0a1fe8, the "C" row of the retail
-images (tested here). How to make the hybrid:
+images (tested here). How it is made, and run:
 
 * a copy of `msvc-6.00-8168/BIN` with `c1xx.dll` replaced by
   `msvc-5.00-7303`'s, and `msvc-5.00-7303`'s `mspdb50.dll` beside it. In a
@@ -140,8 +141,6 @@ The engine images' 8168 objects (130 in `Client.exe`, 88 in `server.dll`,
 
 * **link 5.10.7287**: not held, not identified (above). `msvc-5.00-7303`'s
   linker stands in for it.
-* **The hybrid compiler** is not a tree of `ext/toolchains/`. The build
-  assembles it from `msvc-6.00-8168` and `msvc-5.00-7303` (package 3).
 
 ## Third-party binaries (not scored)
 

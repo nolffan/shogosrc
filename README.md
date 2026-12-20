@@ -23,6 +23,7 @@ patch (`docs/BUILDING.md`).
 git submodule update --init
 ln <your disc image> <the patch> isos/   # the redump .zip and shogo_2214_full.zip (isos/SHA256SUMS)
 make retail                               # install the retail game into out/retail/
+make                                      # compile the game DLLs and the dedicated server from src/
 make progress                             # score our build against the retail binaries
 make help                                 # everything else
 ```
@@ -31,11 +32,13 @@ make help                                 # everything else
 
 Started. `make retail` installs the retail game from the disc and the
 patch, `make reference` extracts the 15 retail binaries (the game DLLs out
-of `SHOGOP3.REZ`), and the scoreboard scores every one of them against our
-build, which does not exist yet. Monolith's source release is in
-`src/Shogo/`, as it came. The compilers are Visual C++ 5.0's
-(`ext/toolchains/msvc-5.00-7303`), with gaps: `progress/COMPILERS.md`.
-`docs/PLAN.md` is the plan, package by package.
+of `SHOGOP3.REZ`), and `make` compiles Monolith's source release
+(`src/Shogo/`, as it came) into the game DLLs, their resources and the
+dedicated server. The 2.2 game code was compiled with a hybrid of VC6's
+compiler and VC5's C++ front end (`progress/COMPILERS.md`). With it, the
+release with no change gives most of the retail code byte for byte. The
+engine and the launcher have no source yet. `docs/PLAN.md` is the plan,
+package by package.
 
 ## Progress
 
@@ -59,13 +62,13 @@ binary's code, by size, those functions make up.
 | `ima.dll` | the Interactive Music driver | 0 / 88 | 0 / 6,751 bytes | `░░░░░░░░░░░░░░░░░░░░` 0.0% | 88 | 0 |
 | `Launch.dll` | the engine's command-line helper | 0 / 19 | 0 / 3,902 bytes | `░░░░░░░░░░░░░░░░░░░░` 0.0% | 19 | 0 |
 | `Shogo.exe` | the launcher | 0 / 164 | 0 / 30,172 bytes | `░░░░░░░░░░░░░░░░░░░░` 0.0% | 164 | 0 |
-| `ShogoSrv.exe` | the dedicated server | 0 / 230 | 0 / 28,873 bytes | `░░░░░░░░░░░░░░░░░░░░` 0.0% | 230 | 0 |
-| `CShell.dll` | the game: client | 0 / 1,299 | 0 / 351,212 bytes | `░░░░░░░░░░░░░░░░░░░░` 0.0% | 1,299 | 0 |
-| `Object.lto` | the game: server objects | 0 / 3,397 | 0 / 422,421 bytes | `░░░░░░░░░░░░░░░░░░░░` 0.0% | 3,397 | 0 |
+| `ShogoSrv.exe` | the dedicated server | 165 / 207 | 28,256 / 28,873 bytes | `███████████████████░` 97.8% | 14 | 0 |
+| `CShell.dll` | the game: client | 1,221 / 1,234 | 350,354 / 351,206 bytes | `███████████████████░` 99.7% | 2 | 0 |
+| `Object.lto` | the game: server objects | 2,512 / 3,359 | 408,076 / 422,389 bytes | `███████████████████░` 96.6% | 2 | 0 |
 | `DE_Msg.dll` | the engine's messages, not in the total | 0 / 8 resources | 0 / 3,322 bytes | `░░░░░░░░░░░░░░░░░░░░` 0.0% | 8 | -- |
-| `CRes.dll` | the game's client resources, not in the total | 0 / 149 resources | 0 / 141,738 bytes | `░░░░░░░░░░░░░░░░░░░░` 0.0% | 149 | -- |
-| `SRes.dll` | the game's server resources, not in the total | 0 / 21 resources | 0 / 8,974 bytes | `░░░░░░░░░░░░░░░░░░░░` 0.0% | 21 | -- |
-| **All** | | **0 / 9,621** | **0 / 1,799,580 bytes** | `░░░░░░░░░░░░░░░░░░░░` **0.0%** | **9,621** | **0** |
+| `CRes.dll` | the game's client resources, not in the total | 149 / 149 resources | 141,738 / 141,738 bytes | `████████████████████` 100.0% | 0 | -- |
+| `SRes.dll` | the game's server resources, not in the total | 21 / 21 resources | 8,974 / 8,974 bytes | `████████████████████` 100.0% | 0 | -- |
+| **All** | | **3,898 / 9,495** | **786,686 / 1,799,542 bytes** | `████████░░░░░░░░░░░░` **43.7%** | **4,713** | **0** |
 <!-- progress:end -->
 
 Every function in that table is recorded in `progress/identical.txt`, and
@@ -77,8 +80,9 @@ again and fails if any of them stops matching.
 * `src/Shogo/` -- Monolith's *Shogo Source Code v 2.2*, as it came, and
   `src/MONOLITH-README.txt`, `src/MONOLITH-EULA.txt`, its readme and its
   licence (`docs/LICENSE_NOTES.md` says what is whose).
-* `build/` -- the build scripts (`build/discs.py`: the retail install;
-  `build/reference.sh`, `build/progress.sh`: the scoreboard).
+* `build/` -- the build scripts (`build/build.mk`, `build/compile.sh`: the
+  compile; `build/discs.py`: the retail install; `build/reference.sh`,
+  `build/progress.sh`: the scoreboard).
 * `progress/` -- the scoreboard's baseline and evidence
   (`progress/targets.py`: what is scored; `progress/COMPILERS.md`: what
   built each binary).

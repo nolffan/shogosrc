@@ -1,0 +1,81 @@
+Microsoft Developer Studio Workspace File, Format Version 5.00
+# WARNING: DO NOT EDIT OR DELETE THIS WORKSPACE FILE!
+
+# The workspace of the Shogo source release's five projects. The release
+# has no workspace of its own; this one is ours (build/build.mk reads it
+# with ext/tools/dsp2mk.py). The projects do not depend on each other.
+
+###############################################################################
+
+Project: "ClientRes"=..\src\Shogo\ClientRes\ClientRes.dsp - Package Owner=<4>
+
+Package=<5>
+{{{
+}}}
+
+Package=<4>
+{{{
+}}}
+
+###############################################################################
+
+Project: "RiotClientShell"=..\src\Shogo\ClientShellDLL\RiotClientShell.dsp - Package Owner=<4>
+
+Package=<5>
+{{{
+}}}
+
+Package=<4>
+{{{
+}}}
+
+###############################################################################
+
+Project: "Object"=..\src\Shogo\ObjectDLL\Object.dsp - Package Owner=<4>
+
+Package=<5>
+{{{
+}}}
+
+Package=<4>
+{{{
+}}}
+
+###############################################################################
+
+Project: "ServerRes"=..\src\Shogo\ServerRes\ServerRes.dsp - Package Owner=<4>
+
+Package=<5>
+{{{
+}}}
+
+Package=<4>
+{{{
+}}}
+
+###############################################################################
+
+Project: "CoolServ"=..\src\Shogo\ShogoServ\CoolServ.dsp - Package Owner=<4>
+
+Package=<5>
+{{{
+}}}
+
+Package=<4>
+{{{
+}}}
+
+###############################################################################
+
+Global:
+
+Package=<5>
+{{{
+}}}
+
+Package=<3>
+{{{
+}}}
+
+###############################################################################
+

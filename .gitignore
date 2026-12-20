@@ -8,3 +8,7 @@ __pycache__/
 *.log
 # agents' worktrees (ext/tools/agentwt.sh)
 /.worktrees/
+# The build's outputs inside the source tree, where the release's project
+# files put them (build/build.mk)
+/src/Shogo/*/Release/
+/src/Shogo/Shogo/

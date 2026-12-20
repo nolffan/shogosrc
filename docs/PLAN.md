@@ -120,7 +120,7 @@ Architecture (`IMUSIC25.DLL`, `IMRT*.DLL`, `MSynth25.dll`, `AM18.dll`).
 |---|---|---|---|
 | 1 | `scaffold`: submodules (`ext/tools`, `ext/toolchains`), `make retail` from the disc and the 2.2 patch, the build image, `make reference`/`progress`, `targets.py`, `COMPILERS.md` | -- | done (below) |
 | 2 | `import`: the source release into `src/`, as it is, with its EULA, and `docs/LICENSE_NOTES.md`, as nolfsrc's | 1 | done (below) |
-| 3 | `build`: `build/env.sh`, `build/build.mk` and `build/compile.sh` for `msvc-5.00-7303` under Wine, `build/all.sh` assembling a game directory, `build/variant.sh` (debug, modern); the hybrid compiler assembled from `msvc-6.00-8168` and `msvc-5.00-7303` | 2 | |
+| 3 | `build`: `build/env.sh`, `build/build.mk` and `build/compile.sh` for `msvc-5.00-7303` under Wine, `build/all.sh` assembling a game directory, `build/variant.sh` (debug, modern); the hybrid compiler (`msvc-6.00-8168-c1xx7307`) for the 2.2 objects | 2 | the compile done; `all.sh`, `variant.sh` to do (below) |
 | 4 | `game`: `CShell.dll`, `Object.lto`, `CRes.dll`, `SRes.dll` and `ShogoSrv.exe` from the release; the 2.2 objects' compiler (found: the hybrid); `GameSpyMgr.lib` placed | 3 | |
 | 5 | `engine`: `Client.exe`, `server.dll`, `d3d.ren`, `soft.ren`, `SoftSnd.dll`, `cdaudio.dll`, `ima.dll`, `DE_Msg.dll`, `Launch.dll` from the retail disassembly, with the SDK headers, `ltsdk242`'s and the 1.0 binaries as witnesses, Blood II's engine beside it, and nolfsrc's engine for what stayed the same | 3 | |
 | 6 | `launcher`: `Shogo.exe` (MFC) from the retail disassembly | 3 | |
@@ -165,6 +165,32 @@ Done.
   its five projects (and VC6 ones for the two game DLLs); `CoolServ.rc`
   names `res\CoolServ.ico`, which is `Res/coolserv.ico` in the release (the
   file names are not in one case).
+
+### 3. build
+
+The compile is done; `build/all.sh` and `build/variant.sh` are not.
+
+- `build/Shogo.dsw` (ours: the release has no workspace) names the five
+  projects. `build/build.mk` (avp2src's, reduced) builds their "Release"
+  configurations through `ext/tools/dsp2mk.py` (`docs/BUILDING.md`).
+  `make` runs it.
+- The 2.2 game code compiles with the hybrid (`msvc-6.00-8168-c1xx7307`,
+  `/D_MSC_VER=1100`), and the dedicated server with VC5 SP3 and its MFC.
+  All the links use VC5 SP3's link 5.10.7303. The resource scripts use
+  VC6 SP6's rc, because VC5 SP3 has none.
+- The dedicated server's project names Monolith's own paths
+  (`\proj\de\...`). `AppHeaders` and `Misc` take their place on
+  `INCLUDE`, and `Misc` (`GameSpyMgr.lib`) on `LIB`.
+- The first build, from the release with no change: all five images have
+  the size of the retail images. `CRes.dll` and `SRes.dll` are identical,
+  resource by resource. `CShell.dll` has 1,221 identical functions (99.7 %
+  of its code), `Object.lto` 2,512 (96.6 %), `ShogoSrv.exe` 165 (97.8 %).
+- To do: `build/all.sh`, which assembles a game directory from the retail
+  install and our binaries, and `build/variant.sh` (the debug and modern
+  builds). With them comes the release tree of avp2src
+  (`ext/tools/releasesrc.py`), so that the legacy build compiles `src/`
+  without its `SHOGOSRC_MODERN` blocks. These are needed only when the
+  first such block is written.
 
 ### 9. modern
 

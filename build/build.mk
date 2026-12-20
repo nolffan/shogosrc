@@ -1,0 +1,237 @@
+# build/build.mk -- every compile and link of the game, as one Makefile.
+#
+# The five projects of Monolith's Shogo source release (src/Shogo/, the
+# workspace build/Shogo.dsw), as Developer Studio would build their
+# "Release" configurations: ext/tools/dsp2mk.py reads the workspace and its
+# project files and writes the rules (out/build/*.mk) -- every compile with
+# the flags its project gives it, one source per compile, every link. `make
+# -j` then runs the projects at once, and a rebuild redoes only what
+# changed: an object is rebuilt when its source, a header it includes
+# (ext/tools/mkdeps.py finds them), or its command line changes (the line is
+# kept in <object>.cmd), a binary when any of its inputs does.
+#
+# Run it from the root of the tree, as build/compile.sh does:
+#
+#   make -f build/build.mk -j<N> [target...]
+#
+# Targets: all (the default); a project by its workspace name
+# (RiotClientShell, Object, ClientRes, ServerRes, CoolServ); any single
+# output.
+#
+# The compilers see the tree's src/ as drive S: and ext/toolchains/ as T:,
+# so they see the same paths wherever the tree is.
+#
+# From the environment (empty for the legacy build, whose command lines are
+# then exactly the project files' ones):
+#   SHOGOSRC_CFLAGS   appended to every compile
+#   SHOGOSRC_LDFLAGS  put first on every link
+#   SHOGOSRC_RCFLAGS  put first on every resource compile
+
+ROOT := $(CURDIR)
+SHELL := /bin/bash
+.SUFFIXES:
+.DELETE_ON_ERROR:
+MAKEFLAGS += --no-builtin-rules --no-builtin-variables
+.DEFAULT_GOAL := all
+
+ifeq ($(wildcard $(ROOT)/build/Shogo.dsw),)
+$(error run build/build.mk from the root of a tree, as build/compile.sh does)
+endif
+
+empty :=
+space := $(empty) $(empty)
+comma := ,
+tab := $(empty)	$(empty)
+define nl
+
+
+endef
+# one shell word per make word, quoted: Windows paths keep their backslashes
+q = $(foreach w,$(1),'$(subst ','\'',$(w))')
+
+SHOGOSRC_CFLAGS  ?=
+SHOGOSRC_LDFLAGS ?=
+SHOGOSRC_RCFLAGS ?=
+
+# ---------------------------------------------------------------------------
+# Wine and the toolchains
+export WINEDEBUG := -all
+export WINEDLLOVERRIDES := mscoree,mshtml=
+WINE := wine
+PFX := $(ROOT)/out/wine-build
+
+# The toolchains (progress/COMPILERS.md):
+#  - the 2.2 game code (CShell.dll, Object.lto, CRes.dll, SRes.dll): the
+#    hybrid of VC6 RTM's driver and back end with VC5's C++ front end
+#    (msvc-6.00-8168-c1xx7307), with VC5 SP3's headers and libraries. The
+#    driver gives the front end _MSC_VER 1200; VC5's front end needs 1100
+#    (AppHeaders/serverobj_de.h), and a /D overrides the driver's value.
+#  - the dedicated server (ShogoSrv.exe): VC5 SP3 (msvc-5.00-7303) and its
+#    MFC 4.2; its Rich header has no 8168 objects.
+#  - every link: VC5 SP3's link 5.10.7303, standing in for link 5.10.7287,
+#    which we do not hold.
+#  - the resource scripts: VC6 SP6's rc.exe (msvc-6.00-9782): VC5 SP3 has
+#    none. The resources are scored by their bytes, which rc does not
+#    change from version to version for these scripts.
+# The DirectX 6.0 SDK comes first on the paths, as the release's readme
+# asks (the client shell's DirectPlay lobby code needs dplobby.h).
+TC      := $(ROOT)/ext/toolchains
+VC5     := $(TC)/msvc-5.00-7303
+HYBRID  := $(TC)/msvc-6.00-8168-c1xx7307
+DXSDK   := $(TC)/dxsdk-6.0
+CL      := $(HYBRID)/BIN/cl.exe /D_MSC_VER=1100
+LINK    := $(VC5)/BIN/link.exe
+LIBEXE  := $(VC5)/BIN/lib.exe
+RC      := $(TC)/msvc-6.00-9782/Common/MSDev98/Bin/RC.EXE
+
+# Windows paths: src/ is S:, ext/toolchains/ T:, the rest Z:
+wz = z:$(subst /,\,$(1))
+ws = $(if $(filter $(ROOT)/src $(ROOT)/src/%,$(1)),s:$(subst /,\,$(patsubst $(ROOT)/src%,%,$(1))),$(if $(filter $(TC) $(TC)/%,$(1)),t:$(subst /,\,$(patsubst $(TC)%,%,$(1))),$(call wz,$(1))))
+
+# The environment of a tool run: the driver's directory on WINEPATH, VC5
+# SP3's headers and libraries (with its MFC), the DirectX 6.0 SDK's first.
+# $(call vc_env,<the tree of the tool>,<more INCLUDE>,<more LIB>)
+vc_env = WINEPREFIX=$(PFX) WINEPATH='$(call ws,$(1))\BIN' \
+    INCLUDE='$(call ws,$(DXSDK))\include;$(call ws,$(VC5))\INCLUDE;$(call ws,$(VC5))\MFC\INCLUDE$(2)' \
+    LIB='$(call ws,$(DXSDK))\lib;$(call ws,$(VC5))\LIB;$(call ws,$(VC5))\MFC\LIB$(3)'
+ENV_GAME := $(call vc_env,$(HYBRID))
+
+# The dedicated server. Its project names the SDK headers by the paths of
+# Monolith's machines (\proj\de\dist\inc, \proj\de\api, \proj\de\shared),
+# which do not exist here: the release's AppHeaders and Misc (GameSpyMgr.h,
+# server_interface.h) take their place on INCLUDE, and Misc (the prebuilt
+# GameSpyMgr.lib, which GameSpyMgr.h names with #pragma comment) on LIB.
+CL_CoolServ   := $(VC5)/BIN/cl.exe
+ENV_CoolServ  := $(call vc_env,$(VC5),;$(call ws,$(ROOT)/src/Shogo/AppHeaders);$(call ws,$(ROOT)/src/Shogo/Misc),;$(call ws,$(ROOT)/src/Shogo/Misc))
+
+# The prefix: made the first time, then only checked; every tool run waits
+# for it (an order-only prerequisite, so it causes no rebuild).
+$(PFX)/.ready:
+	@echo "   WINE prefix $(@D)"
+	@mkdir -p $(@D) && export WINEPREFIX=$(@D) && { $(WINE) wineboot -i >/dev/null 2>&1; \
+	  for v in TEMP TMP; do $(WINE) reg add 'HKCU\Environment' /v $$v /t REG_SZ /d 'C:\windows\temp' /f >/dev/null 2>&1; done; \
+	  wineserver -w; } && test -f $(@D)/system.reg && touch $@
+.PHONY: wine-drives FORCE
+wine-drives: $(PFX)/.ready
+	@ln -sfn $(ROOT)/src $(PFX)/dosdevices/s:
+	@ln -sfn $(TC) $(PFX)/dosdevices/t:
+
+# ---------------------------------------------------------------------------
+# The machinery
+#
+# Every output's command is a variable, cmd_<output>, that the rule runs and
+# keeps in <output>.cmd. An output whose command differs from the kept one
+# is rebuilt (FORCE): a changed flag, a file added to a link.
+cmd_changed = $(call str_ne,$(strip $(cmd_$(1))),$(strip $(file <$(1).cmd)),FORCE)
+str_ne = $(if $(subst x$(1),,x$(2))$(subst x$(2),,x$(1)),$(3))
+
+OBJECTS :=
+DEPSPEC :=
+TOOLS :=
+
+# $(call compile,<object>,<working dir>,<source as spelled>,<env>,<exe>,<flags>,<prefix>)
+# One compile: `<exe> <flags> <source> $(SHOGOSRC_CFLAGS)` in <working dir>.
+define compile
+OBJECTS += $(1)
+cmd_$(1) := cd $(2) && $(4) $(WINE) $(5) $(call q,$(6) $(3) $(SHOGOSRC_CFLAGS))
+DEPSPEC += $(subst $(space),|,$(1)$(tab)$(2)$(tab)$(3)$(tab)$(strip $(6)))
+$(1): $$(call cmd_changed,$(1)) | $(7)
+endef
+
+# $(call tool,<output>,<prerequisites>,<command>): any other build step
+define tool
+cmd_$(1) := $(3)
+$(1): $$(call cmd_changed,$(1)) $(2)
+TOOLS += $(1)
+endef
+
+# $(call rcfile,<res>,<project dir>,<rc as spelled>,<rc in the tree>,<flags>)
+define rcfile
+DEPSPEC += $(subst $(space),|,$(1)$(tab)$(2)$(tab)$(3)$(tab)$(strip $(SHOGOSRC_RCFLAGS) $(5)))
+$(call tool,$(1),$(4) | wine-drives,\
+    cd $(2) && $(ENV_GAME) $(WINE) $(RC) $(SHOGOSRC_RCFLAGS) $(call q,$(5) $(3)))
+endef
+
+# $(call library,<lib>,<project dir>,<flags>,<objects>,<objects as the project dir sees them>,<env>,<lib.exe>)
+define library
+$(call tool,$(1),$(4) | wine-drives,\
+    cd $(2) && { printf '%s\n' $(call q,$(3) $(subst /,\,$(5))) > $(1:%=$(ROOT)/%).rsp; } && \
+    $(6) $(WINE) $(7) '@$(call ws,$(ROOT)/$(1)).rsp')
+endef
+
+# $(call binary,<dll or exe>,<project dir>,<flags>,<prerequisites>,<inputs as the project dir sees them>,
+#   <the libraries' precompiled-header objects>,<env>,<link.exe>)
+# Through a response file, as Developer Studio links; with a map beside it
+# (the scoreboard reads both: progress/README.md).
+define binary
+$(call tool,$(1),$(4) | wine-drives,\
+    cd $(2) && { printf '%s\n' $(call q,$(SHOGOSRC_LDFLAGS) $(3) /map:$(call ws,$(ROOT)/$(basename $(1))).map $(subst /,\,$(5))) > $(1:%=$(ROOT)/%).rsp; } && \
+    $(7) $(WINE) $(8) '@$(call ws,$(ROOT)/$(1)).rsp')
+endef
+
+# $(call custom,<outputs>,<input>,<project dir>,<commands>): a source's
+# custom build step, its commands run by cmd.exe (none in this release)
+define custom
+$(1) &: $(2) | wine-drives
+	@echo "   GEN  $(1)"
+	@cd $(3) && $(ENV_GAME) $(WINE) cmd /c $(call q,$(4)) >/dev/null
+endef
+
+# ---------------------------------------------------------------------------
+# The projects (ext/tools/dsp2mk.py)
+
+DEPDIR := $(ROOT)/out/build
+$(shell mkdir -p $(DEPDIR))
+PROJECTS :=
+WANTED := RiotClientShell Object ClientRes ServerRes CoolServ
+DSP_OK := $(shell python3 ext/tools/dsp2mk.py --drive s=src build/Shogo.dsw Release $(DEPDIR)/Shogo.mk $(WANTED) 2>$(DEPDIR)/dsp2mk.log && echo ok)
+ifneq ($(DSP_OK),ok)
+$(error ext/tools/dsp2mk.py failed: $(file <$(DEPDIR)/dsp2mk.log))
+endif
+include $(DEPDIR)/Shogo.mk
+
+.PHONY: all game
+all: game
+game: $(WANTED)
+
+# ---------------------------------------------------------------------------
+# The rules all compiles and tools share
+
+dups := $(strip $(foreach o,$(sort $(OBJECTS)),$(if $(word 2,$(filter $(o),$(OBJECTS))),$(o))))
+ifneq ($(dups),)
+$(error two sources compile to one object: $(dups))
+endif
+
+# Under Wine, a compile that uses a precompiled header now and then dies
+# with C1001 (an internal compiler error) or C1060 ("out of heap space")
+# while other compiles run (nolfsrc, avp2src); the same compile run again
+# succeeds, and gives the same object. Those two are retried, up to three
+# tries in all (said so in the log); any other error fails the build.
+$(OBJECTS):
+	@echo "   CC   $@"
+	@mkdir -p $(@D) && rm -f $@
+	@for try in 1 2 3; do \
+	  out=$$( { $(cmd_$@); } 2>&1 ); rc=$$?; \
+	  if [ $$rc = 0 ] || [ $$try = 3 ] || ! grep -qE 'error C10(01|60)' <<< "$$out"; then printf '%s\n' "$$out"; break; fi; \
+	  echo "   CC   $@: $$(grep -oE 'error C10(01|60)' <<< "$$out" | head -1), compiling it again"; rm -f $@; \
+	done; exit $$rc
+	@test -f $@ || { echo "error: $@ was not built" >&2; exit 1; }
+	@printf '%s\n' '$(subst ','\'',$(cmd_$@))' > $@.cmd
+
+$(TOOLS):
+	@echo "   GEN  $@"
+	@mkdir -p $(@D) && rm -f $@
+	@$(cmd_$@)
+	@test -f $@ || { echo "error: $@ was not built" >&2; exit 1; }
+	@printf '%s\n' '$(subst ','\'',$(cmd_$@))' > $@.cmd
+
+FORCE:
+
+# Header dependencies (ext/tools/mkdeps.py), brought up to date on every run
+$(file >$(DEPDIR)/deps.spec,$(subst |, ,$(subst $(space),$(nl),$(DEPSPEC))))
+DEPS_OK := $(shell MKDEPS_PROJECT_INCLUDE=src/Shogo/AppHeaders MKDEPS_DRIVES="s=src t=ext/toolchains" \
+    python3 ext/tools/mkdeps.py $(DEPDIR)/deps.spec $(DEPDIR)/deps.mk && echo ok)
+ifneq ($(DEPS_OK),ok)
+$(error ext/tools/mkdeps.py failed)
+endif
+include $(DEPDIR)/deps.mk

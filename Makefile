@@ -1,5 +1,6 @@
 # Shogo: Mobile Armor Division, built from source.
 #
+#   make          compile and link what has source (build/compile.sh)
 #   make retail   install the retail game from your disc image and the 2.2
 #                 patch (once), and check it
 #   make help     everything else
@@ -28,12 +29,16 @@ DOCKER_RUN = docker run --rm --init --name $(CONTAINER) \
 	$(if $(SHOGOSRC_SKIP_RETAIL_CHECK),-e SHOGOSRC_SKIP_RETAIL_CHECK=$(SHOGOSRC_SKIP_RETAIL_CHECK)) \
 	-v $(CURDIR):/repo -w /repo $(ISO_MOUNT) $(IMAGE)
 
-.PHONY: all image retail retail-list reference progress progress-update progress-ci \
+.PHONY: all compile image retail retail-list reference progress progress-update progress-ci \
 	check-tools shell clean distclean help
 
-all: retail
+all: compile
 
 help:
+	@echo "make            compile and link the game DLLs, their resources and the"
+	@echo "                dedicated server from src/ (build/compile.sh; outputs where"
+	@echo "                the release's project files put them: src/Shogo/Shogo/, ...)"
+	@echo "                TARGETS=\"<project or output>...\" builds only those"
 	@echo "make retail     install the retail game, Shogo (Europe) with the 2.2 patch,"
 	@echo "                from your disc image and the patch in isos/ into"
 	@echo "                out/retail/shogo-eu-2.2/ (once), and check it against"
@@ -74,6 +79,12 @@ endif
 # from your disc image and the 2.2 patch (isos/, or SHOGOSRC_ISOS) by
 # build/discs.py the first time, checked against build/retail-files.txt
 # every time.
+# The build (build/compile.sh, build/build.mk). TARGETS: build/build.mk's
+# targets (a project by its workspace name, or an output); all by default.
+TARGETS ?=
+compile: check-tools image
+	$(DOCKER_RUN) bash build/compile.sh $(TARGETS)
+
 retail: image
 	@$(DOCKER_RUN) bash -c 'source build/retail.sh && retail_install && retail_verify'
 
