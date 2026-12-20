@@ -182,8 +182,8 @@ BOOL CalcMotion(MotionInfo *pInfo)
 			// Try to disable its physics.
 			if (velocityMagSqr < 0.1f && accelMagSqr < 0.1f)
 			{
-				pObj->m_Velocity.Init();
-				pObj->m_Acceleration.Init();
+				VEC_SET(pObj->m_Velocity, 0.0f, 0.0f, 0.0f);
+				VEC_SET(pObj->m_Acceleration, 0.0f, 0.0f, 0.0f);
 				pObj->m_InternalFlags &= ~IFLAG_APPLYPHYSICS;
 				return FALSE;
 			}
@@ -386,6 +386,9 @@ void RetransformWorldModel(LTObject *pWorldModel)
 }
 
 
+// NEAR (Client): same size. In the expanded MatVMul_InPlace_H, the
+// compiler adds the three products of a row in another order. The
+// server copy is identical.
 // Client 0x4376c0, server 0x10015a72. The dims of a world model for its
 // rotation.
 static void SetupWorldModelDims(LTObject *pObj, DMatrix *pTransform)
@@ -396,8 +399,9 @@ static void SetupWorldModelDims(LTObject *pObj, DMatrix *pTransform)
 	int i;
 
 	pWorldModel = (WorldModelInstance*)pObj;
-	VEC_SUB(pObj->m_Dims, pWorldModel->m_pWorldData->m_pOriginalBsp->m_MaxBox,
-		pWorldModel->m_pWorldData->m_pOriginalBsp->m_MinBox);
+	pObj->m_Dims[0] = pWorldModel->m_pWorldData->m_pOriginalBsp->m_MaxBox.x - pWorldModel->m_pWorldData->m_pOriginalBsp->m_MinBox.x;
+	pObj->m_Dims[1] = pWorldModel->m_pWorldData->m_pOriginalBsp->m_MaxBox.y - pWorldModel->m_pWorldData->m_pOriginalBsp->m_MinBox.y;
+	pObj->m_Dims[2] = pWorldModel->m_pWorldData->m_pOriginalBsp->m_MaxBox.z - pWorldModel->m_pWorldData->m_pOriginalBsp->m_MinBox.z;
 	VEC_MULSCALAR(pObj->m_Dims, pObj->m_Dims, 0.5f);
 
 	pPos = &pObj->m_Pos;
@@ -581,8 +585,11 @@ inline BOOL DoObjectsIntersect(LTObject *pObj1, LTObject *pObj2,
 	if (pWorldModel)
 	{
 		*bWorldModel = TRUE;
-		return DoesSegmentIntersectBSP(((WorldModelInstance*)pWorldModel)->m_pWorldData->m_pOriginalBsp->m_RootNode,
-			pOtherMinBox, pOtherMaxBox) != 0;
+		if (DoesSegmentIntersectBSP(((WorldModelInstance*)pWorldModel)->m_pWorldData->m_pOriginalBsp->m_RootNode,
+			pOtherMinBox, pOtherMaxBox))
+			return TRUE;
+		else
+			return FALSE;
 	}
 
 	*bWorldModel = FALSE;
@@ -1303,6 +1310,10 @@ static void DetectAndProcessCollisions(MoveState *pState, DVector *pStartPos, DV
 // MoveObject.
 // ------------------------------------------------------------------ //
 
+// NEAR (Client): same size. In the expanded SetObjectBoundingBox, four
+// fadd instructions have the operands in the other order (Pos + Dims
+// against Dims + Pos), and one store moves. The server copy is
+// identical.
 // Client 0x437a80, server 0x10015d53. THE function to move an object.
 // It moves MAX_CARRIED_OBJECTS objects that stand on it.
 void MoveObject(MoveState *pState, DVector P1, DDWORD flags)
@@ -1316,7 +1327,6 @@ void MoveObject(MoveState *pState, DVector P1, DDWORD flags)
 	BOOL bWorldModel;
 	MoveState moveState;
 	CollisionInfo collisionInfo, *pOldCollisionInfo;
-	DDWORD bTeleport, bMoveStandingOns;
 
 	pState->SetupCall();
 
@@ -1352,8 +1362,7 @@ void MoveObject(MoveState *pState, DVector P1, DDWORD flags)
 	// physics flag: physics next time.
 	pState->m_pObj->m_InternalFlags |= IFLAG_MOVING | IFLAG_APPLYPHYSICS;
 
-	bTeleport = flags & MO_TELEPORT;
-	if (bTeleport)
+	if (flags & MO_TELEPORT)
 	{
 		VEC_COPY(startPos, P1);
 	}
@@ -1363,13 +1372,12 @@ void MoveObject(MoveState *pState, DVector P1, DDWORD flags)
 	}
 
 	// The object that it stands on.
-	if (pState->m_pObj->m_pStandingOn && !pState->m_pObj->m_pNodeStandingOn && !bTeleport)
+	if (pState->m_pObj->m_pStandingOn && !pState->m_pObj->m_pNodeStandingOn && !(flags & MO_TELEPORT))
 		pWasStandingOnObj = pState->m_pObj->m_pStandingOn;
 	else
 		pWasStandingOnObj = DNULL;
 
-	bMoveStandingOns = flags & MO_MOVESTANDINGONS;
-	if (bMoveStandingOns)
+	if (flags & MO_MOVESTANDINGONS)
 	{
 		// Keep the objects that stand on it, to move them later.
 		pCur = pState->m_pObj->m_ObjectsStandingOn.m_pNext;
@@ -1402,7 +1410,7 @@ void MoveObject(MoveState *pState, DVector P1, DDWORD flags)
 
 	if ((pState->m_pObj->m_Flags & (FLAG_SOLID|FLAG_TOUCH_NOTIFY)) || pState->m_pObj->m_ObjectType == OT_CONTAINER)
 	{
-		if (!bTeleport)
+		if (!(flags & MO_TELEPORT))
 		{
 			// Remove the small parts of the move.
 			if (fabs(delta.x) < 0.001)
@@ -1432,7 +1440,7 @@ void MoveObject(MoveState *pState, DVector P1, DDWORD flags)
 	}
 
 	// Collide it with the world.
-	if (!bTeleport && !(flags & MO_GOTHRUWORLD))
+	if (!(flags & MO_TELEPORT) && !(flags & MO_GOTHRUWORLD))
 	{
 		CollideAgainstWorld(pState, pState->m_pWorldBsp, pState->m_pObj, &startPos,
 			&pState->m_pObj->m_Pos, !(pState->m_pObj->m_Flags & FLAG_NOSLIDING), TRUE);
@@ -1441,7 +1449,7 @@ void MoveObject(MoveState *pState, DVector P1, DDWORD flags)
 	SetObjectBoundingBox(pState->m_pObj, TRUE);
 	obj_LinkIntoWorld(pState->m_pWorldBsp, pState->m_pObj, &pState->m_pObj->m_Pos, pState->m_pObj->m_Radius);
 
-	if (bMoveStandingOns)
+	if (flags & MO_MOVESTANDINGONS)
 	{
 		// Move all the objects that stood on it by the same amount.
 		while (nNumObjectsStanding >= 0)
@@ -1450,7 +1458,7 @@ void MoveObject(MoveState *pState, DVector P1, DDWORD flags)
 			VEC_ADD(delta, pState->m_pObj->m_Pos, startPosInfo[nNumObjectsStanding].m_vRelPos);
 
 			moveState.Inherit(pState, pObjOn);
-			MoveObject(&moveState, delta, MO_DETACHSTANDING|MO_SETCHANGEFLAG|MO_MOVESTANDINGONS|bTeleport);
+			MoveObject(&moveState, delta, MO_DETACHSTANDING|MO_SETCHANGEFLAG|MO_MOVESTANDINGONS|(flags & MO_TELEPORT));
 
 			// It still stands on it if it is near.
 			if (DoBoxesIntersect(&pObjOn->m_MinBox, &pObjOn->m_MaxBox,
@@ -1480,7 +1488,7 @@ void MoveObject(MoveState *pState, DVector P1, DDWORD flags)
 	{
 		pState->m_pAbstract->SetObjectChangeFlags(pState->m_pObj, CF_POSITION);
 
-		if (bTeleport)
+		if (flags & MO_TELEPORT)
 			pState->m_pAbstract->SetObjectChangeFlags(pState->m_pObj, CF_TELEPORT);
 	}
 
@@ -1526,18 +1534,27 @@ static void GrowDim(MoveState *pState, int nDim, float *pNewDim)
 	VEC_COPY(vPos, pObj->m_Pos);
 	fHigh = vPos[nDim];
 
-	if (fOldPos + fDiff > fHigh && fOldPos - fDiff >= fLow)
+	if (fOldPos + fDiff > fHigh)
 	{
-		// It did not move in the positive direction: go back.
-		VEC_COPY(vNewPos, pObj->m_Pos);
-		vNewPos[nDim] -= fDiff + fDiff;
-		MoveObject(&moveState, vNewPos, MO_DETACHSTANDING);
+		if (fOldPos - fDiff >= fLow)
+		{
+			// It did not move in the positive direction: go back.
+			VEC_COPY(vNewPos, pObj->m_Pos);
+			vNewPos[nDim] -= fDiff + fDiff;
+			MoveObject(&moveState, vNewPos, MO_DETACHSTANDING);
 
-		VEC_COPY(vPos, pObj->m_Pos);
-		VEC_COPY(vNewPos, pObj->m_Pos);
-		fLow = vPos[nDim];
-		fGrow = (fHigh - fLow) * 0.5f;
-		vNewPos[nDim] += fGrow;
+			VEC_COPY(vPos, pObj->m_Pos);
+			VEC_COPY(vNewPos, pObj->m_Pos);
+			fLow = vPos[nDim];
+			fGrow = (fHigh - fLow) * 0.5f;
+			vNewPos[nDim] += fGrow;
+		}
+		else
+		{
+			VEC_COPY(vNewPos, pObj->m_Pos);
+			fGrow = (fHigh - fLow) * 0.5f;
+			vNewPos[nDim] -= fGrow;
+		}
 	}
 	else
 	{
@@ -1706,9 +1723,15 @@ static void CollideWorldModelTree(MoveState *pState, ObjectTreeNode *pNode)
 	int nObjects, i;
 	DDWORD bServer;
 	float dist;
+	DDWORD bTest;
 
-	while (pNode->m_pNode->m_Flags & NF_UNKNOWN8)
+	while (TRUE)
 	{
+		// The named test keeps one test block at the top (as retail).
+		bTest = pNode->m_pNode->m_Flags & NF_UNKNOWN8;
+		if (!bTest)
+			break;
+
 		// Copy the objects of the node first: the collisions can change
 		// the list.
 		bServer = pState->m_bServer;
@@ -1755,6 +1778,9 @@ static void CollideWorldModelTree(MoveState *pState, ObjectTreeNode *pNode)
 }
 
 
+// NEAR (Client): one instruction longer. Retail uses esi for the head
+// of m_ObjectsStandingOn (add esi,0xc4); ours uses lea ecx. The server
+// copy is identical.
 // Client 0x43ad80, server 0x10017b47. Rotates the world model and moves
 // the objects out of the way.
 void RotateWorldModel(MoveState *pState, DRotation *pNewRot)
@@ -1798,7 +1824,7 @@ void RotateWorldModel(MoveState *pState, DRotation *pNewRot)
 	MatMul(&fullTransform, &temp, &backTrans);
 
 	// The new rotation and its dims.
-	pObj->m_Rotation = *pNewRot;
+	ROT_COPY(pObj->m_Rotation, *pNewRot);
 	obj_SetupWorldModelTransform((WorldModelInstance*)pObj);
 	SetupWorldModelDims(pObj, &((WorldModelInstance*)pObj)->m_Transform);
 	SetObjectBoundingBox(pObj, TRUE);
@@ -1829,7 +1855,7 @@ void RotateWorldModel(MoveState *pState, DRotation *pNewRot)
 		{
 			nNumObjectsStanding++;
 			startPosInfo[nNumObjectsStanding].m_pObj = pObjOn;
-			startPosInfo[nNumObjectsStanding].m_vRelPos = pObjOn->m_Pos;
+			VEC_COPY(startPosInfo[nNumObjectsStanding].m_vRelPos, pObjOn->m_Pos);
 		}
 		else
 		{
