@@ -41,7 +41,26 @@ Fixed in the modern build: <file>, MODERN.md <id>. (Or: not fixed, because ...)
 
 ## The bugs
 
-(none listed yet)
+### A long custom archive name in the registry overflows a stack buffer
+
+`Shogo.exe` 0x401cd0 (`LoadRezFiles`, `src/Shogo/Launcher/dlgcustom.cpp`).
+The launcher reads the value "Rez Files" from the registry. It copies
+each name in it, character by character, into `sRez[128]` on the
+stack. The index has no limit. A name of more than 127 characters
+writes past the end of the buffer. The code must stop at the size of
+the buffer.
+
+Fixed in the modern build: not yet (package 9).
+
+### Many custom archives overflow a stack buffer when the launcher saves them
+
+`Shogo.exe` 0x401b50 (`SaveRezFiles`, `src/Shogo/Launcher/dlgcustom.cpp`).
+The launcher joins the names of the selected archives into
+`sRezFiles[2048]` on the stack with `strcat`, and does not check the
+length. Many archives, or long names, write past the end of the buffer.
+The code must check the length before each `strcat`.
+
+Fixed in the modern build: not yet (package 9).
 
 ## Known from the 2.2 release notes
 
