@@ -1,0 +1,10 @@
+# Every text file in this tree uses LF line endings, except these: they are
+# embedded byte for byte in CRes.dll (the TEXT resources CREDITS, INTRO,
+# DEMOINTRO, DEMOINFO and DEMOMULTI, which the game reads at run time) and
+# keep the CRLF endings they shipped with.
+src/Shogo/ClientRes/*.txt -text
+# The binaries of the release
+*.lib binary
+*.bmp binary
+*.ico binary
+*.ren binary

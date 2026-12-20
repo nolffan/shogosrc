@@ -32,7 +32,8 @@ make help                                 # everything else
 Started. `make retail` installs the retail game from the disc and the
 patch, `make reference` extracts the 15 retail binaries (the game DLLs out
 of `SHOGOP3.REZ`), and the scoreboard scores every one of them against our
-build, which does not exist yet. The compilers are Visual C++ 5.0's
+build, which does not exist yet. Monolith's source release is in
+`src/Shogo/`, as it came. The compilers are Visual C++ 5.0's
 (`ext/toolchains/msvc-5.00-7303`), with gaps: `progress/COMPILERS.md`.
 `docs/PLAN.md` is the plan, package by package.
 
@@ -73,12 +74,15 @@ again and fails if any of them stops matching.
 
 ## Layout
 
+* `src/Shogo/` -- Monolith's *Shogo Source Code v 2.2*, as it came, and
+  `src/MONOLITH-README.txt`, `src/MONOLITH-EULA.txt`, its readme and its
+  licence (`docs/LICENSE_NOTES.md` says what is whose).
 * `build/` -- the build scripts (`build/discs.py`: the retail install;
   `build/reference.sh`, `build/progress.sh`: the scoreboard).
 * `progress/` -- the scoreboard's baseline and evidence
   (`progress/targets.py`: what is scored; `progress/COMPILERS.md`: what
   built each binary).
-* `docs/` -- `BUILDING.md`, `PLAN.md`, `MODERN.md` (what the modern build
+* `docs/` -- `BUILDING.md`, `PLAN.md`, `LICENSE_NOTES.md`, `MODERN.md` (what the modern build
   changes), `RETAIL_BUGS.md` (the retail game's bugs, as they are found).
 * `ext/tools/`, `ext/toolchains/` -- the reconstruction tools and the
   compilers (submodules).

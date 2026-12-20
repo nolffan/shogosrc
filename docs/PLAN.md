@@ -15,7 +15,7 @@ engine is known.
 
 | Source | What it is | For |
 |---|---|---|
-| The Shogo source release (`../shogo`, "SHOGO SOURCE CODE v 2.2", with its EULA; Monolith's `shogsrc22.zip` of 1999-03-11, an InstallShield 3 setup, is on archive.org's mirror of Monolith's FTP site, `ftp.lith.com`, `pub/shogo/`) | Monolith's game code at 2.2: `ClientShellDLL` (88 `.cpp`), `ObjectDLL` (125 `.cpp`), `ClientRes`, `ServerRes`, `Shared` (4 `.cpp`), `ShogoServ` (the dedicated server, MFC, 9 `.cpp`), `AppHeaders` (the engine's SDK headers), `Misc` (Monolith's prebuilt `GameSpyMgr.lib`, `server_interface.h`) and `softdib.ren` (a debug renderer). VC5 `.dsp` projects, and VC6 ones for the two game DLLs (`object_60.dsp`, `RiotClientShell_60.dsp`) | `CShell.dll`, `Object.lto`, `CRes.dll`, `SRes.dll` and `ShogoSrv.exe`, as Monolith built them. Imported as it is in package 2 |
+| The Shogo source release (`src/Shogo`, "SHOGO SOURCE CODE v 2.2", with its EULA; Monolith's `shogsrc22.zip` of 1999-03-11, an InstallShield 3 setup, is on archive.org's mirror of Monolith's FTP site, `ftp.lith.com`, `pub/shogo/`) | Monolith's game code at 2.2: `ClientShellDLL` (88 `.cpp`), `ObjectDLL` (125 `.cpp`), `ClientRes`, `ServerRes`, `Shared` (4 `.cpp`), `ShogoServ` (the dedicated server, MFC, 9 `.cpp`), `AppHeaders` (the engine's SDK headers), `Misc` (Monolith's prebuilt `GameSpyMgr.lib`, `server_interface.h`) and `softdib.ren` (a debug renderer). VC5 `.dsp` projects, and VC6 ones for the two game DLLs (`object_60.dsp`, `RiotClientShell_60.dsp`) | `CShell.dll`, `Object.lto`, `CRes.dll`, `SRes.dll` and `ShogoSrv.exe`, as Monolith built them. Imported as it is in package 2: byte-identical to the files of `shogsrc22.zip` (`docs/LICENSE_NOTES.md`) |
 | The LithTech 1.x SDK and dev setup (`rez`'s `lithtech-ftp-dump`: `ltsdk242`, `os_ltdev`; with `New3DMax/ShogoObjects.doc`) | `ltsdk242`: the engine as licensees had it in December 1998 (`data/core`: `Client.exe`, `server.dll`, `d3d.ren`, `soft.ren`, `softdib.ren`, `SoftSnd.dll`, `cdaudio.dll`, `ima.dll`, `DE_Msg.dll`), the SDK headers (`data/api`), samples with source, DEdit, the help file `LITHTECH.HLP`. `os_ltdev`: a dev setup of May 1998 (an older `Client.exe`, `d3dRender.dll`, the tools, `appheaders`, sample code). No engine source, no symbols | the engine's interfaces; witnesses for the engine between 1.0 and 2.2: `ltsdk242`'s `cdaudio.dll`, `ima.dll` and `SoftSnd.dll` are byte-identical to 2.2's, and its `Client.exe`, `server.dll` and renderers are of December 1998, between 2.1 and 2.2 |
 | The Shogo tool releases (Monolith's `stools22.zip`, 1999-03-11, on the `ftp.lith.com` mirror; ModDB's `shogo_tools22.zip` is the same file, MD5 `1fcd398f0ff07709f6e2d9e56735e863`; archive.org `shogo-mad-dev-tools`, `shogo_tools.zip`) | DEdit, ModelEdit, the processors, the help file | the engine's file formats; `../lithtools` (our LithTech tools) |
 | `../lithtools` | our reconstruction of the LithTech tools of the later engines | the world, model and texture formats, where they are the same |
@@ -117,7 +117,7 @@ Architecture (`IMUSIC25.DLL`, `IMRT*.DLL`, `MSynth25.dll`, `AM18.dll`).
 | # | Package | Depends on | Status |
 |---|---|---|---|
 | 1 | `scaffold`: submodules (`ext/tools`, `ext/toolchains`), `make retail` from the disc and the 2.2 patch, the build image, `make reference`/`progress`, `targets.py`, `COMPILERS.md` | -- | done (below) |
-| 2 | `import`: the source release into `src/`, as it is, with its EULA, and `docs/LICENSE_NOTES.md`, as nolfsrc's | 1 | |
+| 2 | `import`: the source release into `src/`, as it is, with its EULA, and `docs/LICENSE_NOTES.md`, as nolfsrc's | 1 | done (below) |
 | 3 | `build`: `build/env.sh`, `build/build.mk` and `build/compile.sh` for `msvc-5.00-7303` under Wine, `build/all.sh` assembling a game directory, `build/variant.sh` (debug, modern); the toolchain gaps (link 5.10.7287, VC5's MFC) | 2 | |
 | 4 | `game`: `CShell.dll`, `Object.lto`, `CRes.dll`, `SRes.dll` and `ShogoSrv.exe` from the release; find the 2.2 objects' compiler; `GameSpyMgr.lib` placed | 3 | |
 | 5 | `engine`: `Client.exe`, `server.dll`, `d3d.ren`, `soft.ren`, `SoftSnd.dll`, `cdaudio.dll`, `ima.dll`, `DE_Msg.dll`, `Launch.dll` from the retail disassembly, with the SDK headers, `ltsdk242`'s and the 1.0 binaries as witnesses, Blood II's engine beside it, and nolfsrc's engine for what stayed the same | 3 | |
@@ -143,6 +143,26 @@ Done.
   member `ext/tools/libscan.py` finds, with VC5's `libcmt.lib`, and VC6's
   `nafxcw.lib` standing in for VC5's MFC). Pin each from our own `.map`
   once the binary links, as nolfsrc did.
+
+### 2. import
+
+Done.
+
+- `src/Shogo/` is the release as it came: `AppHeaders`, `ClientRes`,
+  `ClientShellDLL`, `Misc`, `ObjectDLL`, `ServerRes`, `Shared`,
+  `ShogoServ`. Its readme and licence are `src/MONOLITH-README.txt` and
+  `src/MONOLITH-EULA.txt`. Every text file has LF line endings, except the
+  five `.txt` files of `ClientRes` (`.gitattributes`): retail `CRes.dll`
+  embeds them byte for byte with CRLF, as it embeds `bitmap1.bmp`.
+- `softdib.ren`, the release's debug renderer, is in
+  `progress/reference/` (`progress/reference/README.md`). It is not the
+  build that `ltsdk242` has.
+- The files are byte-identical to Monolith's `shogsrc22.zip` (the
+  InstallShield 3 `data.z`, 550 files; `docs/LICENSE_NOTES.md`).
+- Seen on the way, for package 3: the release has VC5 `.dsp` files for
+  its five projects (and VC6 ones for the two game DLLs); `CoolServ.rc`
+  names `res\CoolServ.ico`, which is `Res/coolserv.ico` in the release (the
+  file names are not in one case).
 
 ### 9. modern
 
