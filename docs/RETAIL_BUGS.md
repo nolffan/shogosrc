@@ -112,6 +112,37 @@ buffer, but it does not use the value. It keeps only NumRuns.
 Not fixed: the launcher keeps this setting in the registry
 ("Disable Dx6Cmds"), so the player sees no difference.
 
+### The settings are lost for a user without administrator rights
+
+`Shogo.exe` 0x416520 (`CRegMgr::CreateKey`, `src/lithshared/RegMgr/regmgr.cpp`)
+and 0x416650 (`CRegMgr32::OpenKey`, `src/lithshared/RegMgr32/regmgr32.cpp`).
+Both open their keys under HKEY_LOCAL_MACHINE with `KEY_ALL_ACCESS`. On
+Windows NT and later, a user without administrator rights cannot get
+this access. Then `Init` fails, and the launcher reads and keeps no
+settings. The code must ask only for the access it needs, and keep the
+settings where the user can write.
+
+Fixed in the modern build: the settings go to a file beside the
+executable (package 9, as in nolfsrc).
+
+### CRegMgr::Init leaks registry keys when it fails partway
+
+`Shogo.exe` 0x4161f0 (`CRegMgr::Init`, `src/lithshared/RegMgr/regmgr.cpp`).
+When one `CreateKey` fails, the keys that are already open stay open:
+`m_bInitialized` stays FALSE, so `Term` does not close them.
+
+Fixed in the modern build: not yet (package 9).
+
+### CDib::InitBmp takes the pixels at a fixed offset
+
+`Shogo.exe` 0x416e80 (`CDib::InitBmp`, `src/lithshared/DibMgr/dib.cpp`).
+The function always takes the pixels at `biSize + 1024`. This is wrong
+for a bitmap with fewer than 256 palette colours or with more than 8
+bits for each pixel. Shogo's own bitmaps have 8 bits and 256 colours,
+so the game is not affected.
+
+Not fixed: it has no effect on the game.
+
 ## Known from the 2.2 release notes
 
 Monolith's notes (`READTHIS.txt` in the patch) name known problems of
