@@ -93,6 +93,25 @@ characters starts one byte before the buffer.
 
 Fixed in the modern build: not yet (package 9).
 
+### The launcher leaks a snapshot handle when it finds the game running
+
+`Shogo.exe` 0x408590 (`ExistProcess`, `src/Shogo/Launcher/Utils.cpp`).
+The function makes a Toolhelp snapshot and counts the processes with
+the given name. When the count reaches the limit, it returns TRUE and
+does not close the snapshot handle. The handle leaks once for each
+call. The function must close the handle on every return.
+
+Fixed in the modern build: not yet (package 9).
+
+### UseDx6Commands in autoexec.cfg is read and then ignored
+
+`Shogo.exe` 0x406f70 (`ParseAutoexec`, `src/Shogo/Launcher/dlgconfig.cpp`).
+The launcher reads the value UseDx6Commands from autoexec.cfg into a
+buffer, but it does not use the value. It keeps only NumRuns.
+
+Not fixed: the launcher keeps this setting in the registry
+("Disable Dx6Cmds"), so the player sees no difference.
+
 ## Known from the 2.2 release notes
 
 Monolith's notes (`READTHIS.txt` in the patch) name known problems of
