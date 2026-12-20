@@ -41,7 +41,7 @@
 //   0x10019ac0    32  d3d_BindTexture (0x5c)      same
 //   0x10019ae0   240  d3d_UnbindTexture (0x60)    same
 //   0x10019bd0    64  d3d_ReleaseTexture (0x64)   same
-//   0x10019c10   112  d3d_SetMasterTexture (0x68) NEAR
+//   0x10019c10   112  d3d_SetMasterTexture (0x68)
 //   0x10019c80   928  d3d_SelectTextureFormats    NEAR
 //   0x1001a020   160  dynamic initializer         NEAR
 
@@ -1780,8 +1780,6 @@ int d3d_ReleaseTexture(void *pTexture)
 //				use.
 // ----------------------------------------------------------------------- //
 
-// NEAR: the order of the blocks (retail puts the FreeTexture block
-// first and jumps to a shared "return TRUE").
 int d3d_SetMasterTexture(void *pTexture)
 {
 	TextureData *pData;
@@ -1791,14 +1789,15 @@ int d3d_SetMasterTexture(void *pTexture)
 	if(pTexture)
 	{
 		pData = (TextureData*)g_pStruct->GetTexture(pTexture, FALSE);
-		if(!pData)
-			return(FALSE);
+		if(pData)
+		{
+			g_pMasterPalette = d3d_GetPaletteData(pData->m_pSharedTexture, TRUE);
+			if(g_pMasterPalette)
+				return(TRUE);
 
-		g_pMasterPalette = d3d_GetPaletteData(pData->m_pSharedTexture, TRUE);
-		if(g_pMasterPalette)
-			return(TRUE);
+			g_pStruct->FreeTexture(pTexture);
+		}
 
-		g_pStruct->FreeTexture(pTexture);
 		return(FALSE);
 	}
 

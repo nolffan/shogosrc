@@ -313,6 +313,15 @@ static PSParticle* d3d_DrawParticleBatch(LTParticleSystem *pSystem, PSParticle *
 //		somewhere. Tried: a second copy of MatMul for the first call, no
 //		pShadow pointer, /O2 without /Qip, /Ob2. Without the two shadow
 //		calls the first call is inlined.
+//		The cause (mcpcom -mIPOPT_trace=8): the inliner stops when the
+//		statements and expressions of the caller with its inlines are
+//		more than inline_max_total_stats (about 2000). With mShadow
+//		written directly (no pShadow), the four zero stores as separate
+//		statements and nLeft with "%", the three MatMul fit, but then
+//		the CountAdder constructor does not (it stays out of line,
+//		retail has it inline). Thus the retail function is about 15
+//		units smaller still. The texture test has the retail block
+//		order with "if(m_pCurTexture && d3d_SetTextureStage(...))".
 // ----------------------------------------------------------------------- //
 
 void d3d_DrawParticleSystem(LTParticleSystem *pSystem)
