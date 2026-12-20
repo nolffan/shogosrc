@@ -540,7 +540,12 @@ void d3d_CallModelHook()
 //				the ground under the model shows the sky.
 // ----------------------------------------------------------------------- //
 
-// NEAR: /Qip inlines the DPlane constructor (retail calls 0x1000a810); the clamp compares use memory constants.
+// NEAR: the x87 code of the clamp. Retail loads 0.2f before the add
+// and compares with "fcomp st(1)"; ours compares with the memory
+// constants ("fcoms"). The DPlane constructor is not the cause: the
+// call is the same (mcpcom -mIPOPT_trace=8: "min_stats", not inlined).
+// Tried: "if / else if" (the retail size, but the same compare form),
+// the operands in the other order, two separate ifs, the 1.0f test first.
 void d3d_ApplyCloudShadow()
 {
 	DPlane plane;

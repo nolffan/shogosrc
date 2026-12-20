@@ -1913,7 +1913,14 @@ int d3d_SelectTextureFormats()
 
 
 // Two objects that only the initializer uses (?).
-// NEAR (initializer 0x1001a020): the order of two stores.
+// NEAR (initializer 0x1001a020): the order of the zero stores. Retail
+// stores g_TexObj1 0x04-0x14, 0x28, 0x30, 0x2c, then g_TexObj2 0x04-0x14,
+// 0x28, 0x2c, 0x30, 0x24, 0x18-0x20, then g_TexObj1 0x24, 0x18-0x20.
+// The order of the statements in the constructor has no effect (icl
+// sorts them). Tried: the reverse order, m_Type last, members at
+// 0x18 and 0x28 as structures with constructors (with these, the
+// statement order has an effect, but no order gave the retail order),
+// the two definitions in the other order.
 class CUnknownTexObj
 {
 public:
