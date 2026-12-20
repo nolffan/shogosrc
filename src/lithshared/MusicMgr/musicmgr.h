@@ -22,6 +22,12 @@
 #ifndef _MUSICMGR_H_
 #define _MUSICMGR_H_
 
+// A default library, as RegMgr (regmgr.h)
+
+#ifndef NO_PRAGMA_LIBS
+	#pragma comment (lib, "musicmgr.lib")
+#endif
+
 
 // Classes...
 

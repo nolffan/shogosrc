@@ -25,12 +25,10 @@
 
 // Libs...
 
-#ifdef USE_PRAGMA_LIB
-	#ifdef _AFXDLL
-		#pragma comment (lib, "dibmgr_dll.lib")
-	#else
-		#pragma comment (lib, "dibmgr.lib")
-	#endif
+// A default library, as RegMgr (regmgr.h)
+
+#ifndef NO_PRAGMA_LIBS
+	#pragma comment (lib, "dibmgr.lib")
 #endif
 
 

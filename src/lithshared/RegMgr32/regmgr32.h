@@ -4,6 +4,12 @@
 #ifndef RegMgr32_H
 #define RegMgr32_H
 
+// A default library, as RegMgr (regmgr.h)
+
+#ifndef NO_PRAGMA_LIBS
+	#pragma comment (lib, "regmgr32.lib")
+#endif
+
 #include "winreg.h"
 
 class CRegMgr32 {

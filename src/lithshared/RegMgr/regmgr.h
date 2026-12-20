@@ -16,12 +16,13 @@ typedef unsigned int UINT32;
 
 // Libs...
 
+// The library comes to the link as a default library, after the C run
+// time, as in retail. Retail named it by Monolith's path
+// (\\proj\\libs\\release\\regmgr.lib); the name is only in the object's
+// linker directives, not in the image. Ours is found on LIB.
+
 #ifndef NO_PRAGMA_LIBS
-	#ifdef _DEBUG
-		#pragma comment (lib, "\\proj\\libs\\debug\\regmgr.lib")
-	#else
-		#pragma comment (lib, "\\proj\\libs\\release\\regmgr.lib")
-	#endif
+	#pragma comment (lib, "regmgr.lib")
 #endif
 
 
