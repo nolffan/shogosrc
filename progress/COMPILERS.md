@@ -15,16 +15,16 @@ row "id 0x00, build 0".
 
 | Binary | Link time (UTC) | Compiler (Rich header) | Linker | Toolchain | Status |
 |---|---|---|---|---|---|
-| `Client.exe` | 1999-03-05 15:13 | no `@comp.id` ×377; cl 12.00.8168 "C" ×130 | 5.10 (no row) | `msvc-5.00-7303`, and the hybrid for the 8168 objects | Provisional |
-| `server.dll` | 1999-03-05 15:30 | no `@comp.id` ×338; cl 12.00.8168 "C" ×88 | 5.10; `.exp` row 7287 | `msvc-5.00-7303`, and the hybrid for the 8168 objects | Provisional |
-| `d3d.ren` | 1999-03-09 16:56 | no `@comp.id` ×260; cl 12.00.8168 "C" ×1 | 5.10; `.exp` row 7287 | `msvc-5.00-7303`, and the hybrid for the 8168 objects | Provisional |
-| `soft.ren` | 1999-03-01 22:44 | no `@comp.id` ×276 | 5.10; `.exp` row 7287 | `msvc-5.00-7303` | Provisional |
+| `Client.exe` | 1999-03-05 15:13 | no `@comp.id` ×377; cl 12.00.8168 "C" ×130 | 5.10 (no row) | the hybrid (`msvc-6.00-8168-c1xx7307`), `/O2`, no `/GX` | Shown: 10 test functions (`docs/surveys/engine-client-server.md`) |
+| `server.dll` | 1999-03-05 15:30 | no `@comp.id` ×338; cl 12.00.8168 "C" ×88 | 5.10; `.exp` row 7287 | the hybrid, `/O1`, no `/GX` | Shown: the test functions (`docs/surveys/engine-client-server.md`) |
+| `d3d.ren` | 1999-03-09 16:56 | no `@comp.id` ×260; cl 12.00.8168 "C" ×1 | 5.10; `.exp` row 7287 | Intel C/C++ 2.4 (`icl-2.4`) `/O1`; StdLith's `struct_bank.obj` the hybrid (the 8168 row) | Shown: 6 test functions (`docs/surveys/engine-renderers.md`) |
+| `soft.ren` | 1999-03-01 22:44 | no `@comp.id` ×276 | 5.10; `.exp` row 7287 | Intel C/C++ 3.0 (`icl-3.0`, build 98309) `/O2`, its `libm.lib`; `struct_bank.obj` VC5 | Shown: 4 of 6 test functions, a fifth with an `int` counter; `MyStrUpr` differs in one `lea` form (perhaps an earlier 3.0 build). The code is Blood II's `SOFT.REN` |
 | `SoftSnd.dll` | 1998-12-04 00:29 | no `@comp.id` ×262 | 5.10; `.exp` row 7287 | `msvc-5.00-7303` | Provisional |
 | `cdaudio.dll` | 1998-10-08 09:12 | no `@comp.id` ×579 (with MFC 4.2) | 5.10; `.exp` row 7287 | `msvc-5.00-7303` with its MFC | Provisional |
 | `ima.dll` | 1998-10-08 09:11 | no `@comp.id` ×189 | 5.10; `.exp` row 7287 | `msvc-5.00-7303` | Provisional |
-| `Launch.dll` | 1998-09-13 02:30 | no `@comp.id` ×188 | 5.10; `.exp` row 7287 | `msvc-5.00-7303` | Provisional |
+| `Launch.dll` | 1998-09-13 02:30 | no `@comp.id` ×188 | 5.10; `.exp` row 7287 | `msvc-5.00-7303` | Proven: all code bytes the same as retail |
 | `DE_Msg.dll` | 1999-01-06 22:21 | no `@comp.id` ×92 | 5.10 (no row) | `msvc-5.00-7303` | Provisional |
-| `Shogo.exe` | 1999-02-24 19:04 | no `@comp.id` ×681 (with MFC 4.2) | 5.10 (no row) | `msvc-5.00-7303` with its MFC | Provisional |
+| `Shogo.exe` | 1999-02-24 19:04 | no `@comp.id` ×681 (with MFC 4.2) | 5.10 (no row) | `msvc-5.00-7303` with its MFC; Monolith's `RegMgr32` library VC 4.x (`msvc-4.20-6166`, below) | Shown: every application function at object level |
 | `ShogoSrv.exe` | 1999-02-06 23:29 | no `@comp.id` ×889 (with MFC 4.2) | 5.10 (no row) | `msvc-5.00-7303` with its MFC | Provisional |
 | `CShell.dll` | 1999-03-09 16:54 | no `@comp.id` ×326; cl 12.00.8168 "C" ×89 | 5.10; `.exp` row 7287 | the hybrid (`msvc-6.00-8168-c1xx7307`), `msvc-5.00-7303`'s headers and runtime | Proven: all sections the same as retail |
 | `Object.lto` | 1999-03-09 17:34 | no `@comp.id` ×219; cl 12.00.8168 "C" ×129 | 5.10; `.exp` row 7287 | the hybrid (`msvc-6.00-8168-c1xx7307`), `msvc-5.00-7303`'s headers and runtime | Proven: all sections the same as retail |
@@ -196,6 +196,13 @@ the Release flags and no change to the source, `msvc-5.00-7303` gives
 The engine images' 8168 objects (130 in `Client.exe`, 88 in `server.dll`,
 1 in `d3d.ren`) are probably the same hybrid; not yet tested. Their
 objects without `@comp.id` are VC5's, as all of Blood II's are.
+
+## Monolith's libraries in Shogo.exe (src/lithshared/)
+
+| Library | Toolchain | Evidence |
+|---|---|---|
+| `RegMgr`, `DibMgr`, `MusicMgr` | `msvc-5.00-7303`, `/O2 /GX` | 48 of 49 functions the same as retail (`CDib::InitBmp(BYTE*)` near by one `lea`) |
+| `RegMgr32` | VC 4.x: `msvc-4.20-6166`, `/O2 /GX`, its own headers and MFC | All 6 functions the same. 4.0 (`msvc-4.00-5270`) and 4.1 (`msvc-4.10-6038`) give the same bytes; 4.2 is used because it is the last of the three, and the nearest in time. No VC5 or VC6 build (40 tried) gives them: the EH functions have an EBP frame and their funclets in the body, which is VC4's code. Run with Microsoft's `msvcrt40.dll` and `msvcrt.dll` (`WINEDLLOVERRIDES`) |
 
 ## Gaps
 

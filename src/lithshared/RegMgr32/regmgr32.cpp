@@ -3,26 +3,12 @@
 // Init, Term, CloseCurrentKey, GetField (string), OpenKey and CombineKeys.
 // Shogo uses KEY_ALL_ACCESS (0xf003f) where NOLF 2 uses KEY_READ | KEY_WRITE.
 //
-// NEAR: no function of this file is byte-identical. The source gives the
-// same operations in the same order, but the retail code comes from an
-// older compiler than VC5. The signs are:
-//  - The EH functions (OpenKey, CombineKeys) have an EBP frame
-//    ("mov eax,fs:0; push ebp; mov ebp,esp; push -1; push handler").
-//    VC5 makes them without a frame pointer, also with /Oy-.
-//  - The EH funclets (unwind code and handler stub) are in the function
-//    body. VC5 puts them in the .text$x section.
-//  - GetField uses "sub esp,4" and a separate epilogue for each return.
-//    VC5 uses "push ecx" and one shared epilogue.
-//  - Init loads the return value first ("mov eax,1"); Term and
-//    CloseCurrentKey test [ecx] before "mov esi,ecx". VC5 schedules them
-//    in the opposite order.
-// This is VC4.x code generation, probably. We do not have VC4.x. We tried
-// VC5 RTM (11.00.7022), SP2 (7153) and SP3 (7303), and VC6 RTM (8168),
-// each with /O1, /O2 and /Ox, with and without /GX and /Oy-: 0 of 6
-// functions are identical in all 36 VC5 combinations. /O2 /GX gives the
-// nearest sizes (Init, Term, CloseCurrentKey: same size; GetField 68
-// against 103 bytes; OpenKey 221 against 227; CombineKeys 370 against
-// 360).
+// The compiler is older than the rest of Shogo.exe: VC 4.x (4.2, 6166, in
+// build/build.mk; 4.0 and 4.1 give the same bytes). Its signs: the EH
+// functions (OpenKey, CombineKeys) have an EBP frame and their funclets in
+// the function body; GetField has one epilogue for each return. All six
+// functions are the same as retail with /O2 /GX. No VC5 or VC6 build
+// gives them (progress/COMPILERS.md).
 
 #include "stdafx.h"
 #include "regmgr32.h"
@@ -35,7 +21,6 @@
 //
 // ----------------------------------------------------------------------- //
 
-// NEAR: 0x416560. Same size. The order of the three stores is different.
 BOOL CRegMgr32::Init()
 {
 	if(m_bIsInited)
@@ -55,7 +40,6 @@ BOOL CRegMgr32::Init()
 //
 // ----------------------------------------------------------------------- //
 
-// NEAR: 0x416580. Same size. "cmp [ecx],0" and "mov esi,ecx" are swapped.
 void CRegMgr32::Term()
 {
 	if(m_bIsInited)
@@ -74,7 +58,6 @@ void CRegMgr32::Term()
 //
 // ----------------------------------------------------------------------- //
 
-// NEAR: 0x4165a0. Same size. "cmp [ecx],0" and "mov esi,ecx" are swapped.
 BOOL CRegMgr32::CloseCurrentKey()
 {
 	if(!m_bIsInited)
@@ -210,7 +193,6 @@ BOOL CRegMgr32::SetField(char *sField, DWORD dwValue, HKEY hRootKey, char *szKey
 //
 // ----------------------------------------------------------------------- //
 
-// NEAR: 0x4165e0. Retail has "sub esp,4" and one epilogue for each return.
 BOOL CRegMgr32::GetField(char *sField, char *sValue, DWORD &dwSize)
 {
 	if(!m_bIsInited)
@@ -454,7 +436,6 @@ BOOL CRegMgr32::CreateKey(HKEY hRootKey, char *szKey1, char *szKey2, char *szKey
 // RETAIL BUG: OpenKey asks for KEY_ALL_ACCESS but the launcher only reads
 // the key. Under HKEY_LOCAL_MACHINE on Windows NT, a user without
 // administrator rights cannot get this access, thus OpenKey fails.
-// NEAR: 0x416650. Retail has an EBP frame and the funclets in the body.
 BOOL CRegMgr32::OpenKey(HKEY hRootKey, char *szKey1, char *szKey2, char *szKey3, char *szKey4,
 					   char *szKey5, char *szKey6, char *szKey7, char *szKey8, char *szKey9)
 {	
@@ -483,7 +464,6 @@ BOOL CRegMgr32::OpenKey(HKEY hRootKey, char *szKey1, char *szKey2, char *szKey3,
 //	
 // ----------------------------------------------------------------------- //
 
-// NEAR: 0x416740. Retail has an EBP frame and the funclets in the body.
 CString CRegMgr32::CombineKeys(char *szKey1, char *szKey2, char *szKey3, char *szKey4,
 					   char *szKey5, char *szKey6, char *szKey7, char *szKey8, char *szKey9)
 {
