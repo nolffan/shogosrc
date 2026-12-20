@@ -216,8 +216,11 @@ The four game DLLs are done. `ShogoSrv.exe` is not.
     `CMainMenu::LoadSurfaces`), "v 2.2.15" in the source release. Marked
     `RETAIL:`.
 - `ShogoSrv.exe` (the dedicated server): 165 functions identical, 28
-  small, 14 todo. Some MFC type descriptors in `.rdata` and `.data` are in
-  a different order from retail.
+  small, 14 todo. All the bytes that differ in `.rdata` and `.data` are
+  in two objects of MFC's `nafxcw.lib`: `occsite.obj` and `olemsgf.obj`
+  (the order of their type descriptors, interface maps and vtables). Thus
+  retail linked another build of MFC 4.2 than VC5 SP3's. To try: the MFC
+  of VC5 RTM (`msvc-5.00-7022`) and of VS97 SP1/SP2.
 
 ### 9. modern
 
