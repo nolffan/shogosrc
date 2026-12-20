@@ -1,42 +1,1078 @@
-// tagnodes.cpp -- STAND-IN: nothing written yet.
+// tagnodes.cpp -- the edge lists of the span rasterizer (name not certain).
 //
 // soft.ren 0x10010ff0 .. 0x10013620: 17 functions, 9776 bytes.
 //
-// Two classes with vtables (.data 0x10037980: 0x10010ff0 .. 0x10011060;
-// .data 0x10037990: 0x10011310, 0x100113c0), the leaf and node functions,
-// the world draw 0x100114a0 (5520 bytes; register entries 0x10012b34,
-// 0x10012f64 are its helpers) and the poly helpers 0x10012a30, 0x10012aa0
-// (also called from drawsprite.cpp and drawworldmodel.cpp).
+// The world polygons go to a scanline (span) rasterizer of the Quake
+// kind. CEdgeTable (vtable .data 0x10037990, one global object in
+// soft_frame.cpp) clips each polygon to the view, projects it, and puts
+// its edges into one list for each scanline (the scanline of the top of
+// the edge). It also makes a surface (SSurf, from a struct bank) with the
+// texture and the gradients of the polygon. CActiveEdgeList (vtable .data
+// 0x10037980, a local object of the span draw of soft_context.cpp) keeps
+// the edges that cross the current scanline, sorted by x.
 //
-// Evidence: Register entries 0x10011064 (from 0x10010ff0, 0x10011040),
-// 0x100113c4 (from 0x10011310), 0x10012b34 and 0x10012f64 (from
-// 0x100114a0). The pool .data1 0x10063f40 .. 0x10063f67 is continuous for
-// 0x100114a0 .. 0x10012f60. The sizes of 0x10011080 (592), 0x10012b30
-// (1072) and 0x10012f60 (1584) are near those of d3d.ren tagnodes.cpp
-// (ProcessLeafCB 640, TagAndDrawWorld 1024, DrawNodes 1536). The end
-// (0x10013620) is not certain.
+// Evidence: The pool .data1 0x10063ef0 .. 0x10063f67 is one object: the
+// 16-byte block of the last unused constant before the CEdgeTable
+// constructor (0x10063f18) has its first constant (0x10063f1c), and the
+// constants of 0x100114a0 .. 0x10012f64 (0x10063f40 .. 0x10063f64)
+// follow. The pool starts on a new 16-byte block after the pool of
+// soft_model.cpp (0x10063ee4), and the EH FuncInfo of 0x10013680
+// (soft_context.cpp) starts the next block 0x10063f70. Register entries
+// 0x10011064 (from 0x10010ff0, 0x10011040), 0x100113c4 (from 0x10011310),
+// 0x10012b34 and 0x10012f64 (from 0x100114a0). The .bss of the file is
+// one array (0x1003d120 .. 0x10040000).
 //
-// Related source: d3d.ren tagnodes.cpp; PH tagnodes.cpp
+// The functions of d3d.ren tagnodes.cpp are not here (the sizes are near
+// only by chance). The file name is not known.
 //
-// Functions (retail address, size, probable name):
-//   0x10010ff0    64  G1::`scalar deleting destructor' (vtable .data 0x10037980)
-//   0x10011030    16  G1 member
-//   0x10011040    32  G1 member
-//   0x10011060    32  ? (register entry 0x10011064)
-//   0x10011080   592  ?
-//   0x100112d0    64  ?
-//   0x10011310    64  G2::`scalar deleting destructor' (vtable .data 0x10037990)
-//   0x10011350   112  ?
-//   0x100113c0   144  ? (register entry 0x100113c4)
-//   0x10011450    80  ?
-//   0x100114a0  5520  ? (the world draw)
-//   0x10012a30   112  ?
-//   0x10012aa0   144  ?
-//   0x10012b30  1072  ? (register entry 0x10012b34)
-//   0x10012f60  1584  ? (register entry 0x10012f64)
-//   0x10013590   112  ?
-//   0x10013600    32  ?
+// Related source: Quake's r_edge.c, r_draw.c (the same method).
+//
+// Functions (retail address, size, name):
+//   0x10010ff0    64  CActiveEdgeList::`scalar deleting destructor'
+//   0x10011030    16  CActiveEdgeList::CActiveEdgeList
+//   0x10011040    32  CActiveEdgeList::~CActiveEdgeList
+//   0x10011060    32  CActiveEdgeList::Term (register entry 0x10011064)
+//   0x10011080   592  CActiveEdgeList::NextScanline
+//   0x100112d0    64  CActiveEdgeList::Init
+//   0x10011310    64  CEdgeTable::`scalar deleting destructor'
+//   0x10011350   112  CEdgeTable::CEdgeTable
+//   0x100113c0   144  CEdgeTable::Term (register entry 0x100113c4)
+//   0x10011450    80  CEdgeTable::Reset
+//   0x100114a0  5520  CEdgeTable::AddPoly
+//   0x10012a30   112  soft_ProjectVert
+//   0x10012aa0   144  soft_TransformVert
+//   0x10012b30  1072  CEdgeTable::AddEdge (register entry 0x10012b34)
+//   0x10012f60  1584  CEdgeTable::SetupSurf (register entry 0x10012f64)
+//   0x10013590   112  CEdgeTable::Init
+//   0x10013600    32  soft_InitSurf
+//
+// Flags: this file needs /Qip /Qrcd (the register entries and the plain
+// fistp of the (int) casts).
 
 
 // Includes...
 
+#include <math.h>
+#include "common_stuff.h"
+
+
+
+// Defined in other files (to headers at integration)
+
+// StdLith struct_bank.h (soft.ren 0x100284c0 ..).
+typedef struct StructLink_t
+{
+	struct StructLink_t *m_pSLNext;
+} StructLink;
+
+typedef struct StructBank_t
+{
+	unsigned long	m_StructSize;
+	unsigned long	m_AlignedStructSize;
+	unsigned long	m_CacheSize;
+	unsigned long	m_nPages;
+	unsigned long	m_nTotalObjects;
+	void			*m_PageHead;
+	StructLink		*m_FreeListHead;
+} StructBank;
+
+int		sb_AllocateNewStructPage(StructBank *pBank, unsigned long nAllocations);	// 0x100285d0 (StdLith)
+void	sb_FreeAll(StructBank *pBank);											// 0x10028540 (StdLith)
+
+inline void* sb_Allocate(StructBank *pBank)
+{
+	StructLink *pRet;
+
+	pRet = pBank->m_FreeListHead;
+	if(!pRet)
+	{
+		sb_AllocateNewStructPage(pBank, pBank->m_CacheSize);
+		pRet = pBank->m_FreeListHead;
+		if(!pRet)
+			return 0;
+	}
+
+	pBank->m_FreeListHead = pRet->m_pSLNext;
+	return pRet;
+}
+
+// Round to the nearest in the FPU mode (LithTech's RoundFloatToInt).
+__inline long RoundFloatToInt(float val)
+{
+	long ret;
+
+	__asm
+	{
+		fld		val
+		fistp	ret
+	}
+
+	return(ret);
+}
+
+// The bank of the surfaces (SSurf).
+extern StructBank	g_SurfBank;				// 0x1005be7c (soft_display.cpp (?))
+
+// The width of the rasterizer view in pixels.
+extern int			g_RastWidth;			// 0x1005be0c (soft_frame.cpp (?))
+
+// The view parameters (common_draw.cpp, .bss 0x1003b3fc), as this file
+// reads them.
+struct ViewParams
+{
+	BYTE		m_Pad000[0x6c];
+	float		m_fXCenter;					// +0x6c
+	float		m_fYCenter;					// +0x70
+	float		m_Unknown74;				// +0x74
+	float		m_Unknown78;				// +0x78
+	float		m_fXScaleInv;				// +0x7c
+	float		m_fYScaleInv;				// +0x80
+	float		m_Unknown84;				// +0x84
+	BYTE		m_Pad88[0x9c - 0x88];
+	float		m_mView[4][4];				// +0x9c (no perspective)
+	BYTE		m_PadDC[0x11c - 0xdc];
+	float		m_mWorldToView[4][4];		// +0x11c
+	BYTE		m_Pad15C[0x1dc - 0x15c];
+	float		m_mProjection[4][4];		// +0x1dc
+	float		m_fScaleX;					// +0x21c
+	float		m_fCenterX;					// +0x220
+	float		m_fScaleY;					// +0x224
+	float		m_fCenterY;					// +0x228
+	float		m_fScaleZ;					// +0x22c
+	float		m_fOffsetZ;					// +0x230
+};
+
+// The world (de_world.h), as this file reads it.
+struct Surface
+{
+	DVector		m_O;				// +0x00 the texture origin
+	DVector		m_P;				// +0x0c the texture u axis
+	DVector		m_Q;				// +0x18 the texture v axis
+	BYTE		m_Pad24[0x48 - 0x24];
+	void		*m_pTexture;		// +0x48
+	DPlane		*m_pPlane;			// +0x4c
+};
+
+struct SPolyVertex
+{
+	DVector		*m_pVec;			// +0x00
+	float		u, v;				// +0x04
+	DWORD		m_Unknown0C;		// +0x0c
+	DWORD		m_Unknown10;		// +0x10
+	BYTE		b, g, r, a;			// +0x14
+};
+
+struct WorldPoly
+{
+	BYTE		m_Pad00[0x10];
+	Surface		*m_pSurface;		// +0x10
+	BYTE		m_Pad14[0x40 - 0x14];
+	WORD		m_nVertices;		// +0x40
+	WORD		m_Pad42;
+	SPolyVertex	m_Vertices[1];		// +0x44
+};
+
+struct ClipVert;
+struct SSurf;
+
+void	soft_LightPolyVerts(WorldPoly *pPoly, ClipVert *pVerts, int nVerts);			// 0x10022820 (?)
+BYTE	soft_GetPolyMipmap(ClipVert *pVerts, int nVerts);								// 0x100227b0 (?)
+int		soft_SetSurfTexture(SSurf *pSurf, void *pTexture, int unused, int iMipmap);	// 0x10025790 (?)
+
+extern DWORD		g_ClipFlags;			// 0x1003b3f4 (common_draw.cpp (?))
+extern void			*g_pClipVerts;			// 0x1003b3f8 (common_draw.cpp (?))
+extern float		g_NearZ;				// 0x1003b484 (common_draw.cpp (?))
+extern float		g_FarZ;					// 0x1003b48c (common_draw.cpp (?))
+extern DWORD		g_nClipTests;			// 0x1003b898 (common_draw.cpp (?))
+
+
+
+// Defines...
+
+#define MAX_CLIP_VERTS		30
+#define MAX_EDGES			3000
+#define NUM_MIP_SCALES		9
+
+#define CLIP_NEAR			1
+#define CLIP_FAR			2
+#define CLIP_LEFT			4
+#define CLIP_TOP			8
+#define CLIP_RIGHT			0x10
+#define CLIP_BOTTOM			0x20
+
+#define FIX_ONE				65535.0f		// Retail uses 65535, not 65536.
+
+
+
+// Structures...
+
+// The position of a ClipVert as a DVector.
+#define CV_POS(v)			(*(DVector*)&(v).x)
+
+// A vertex of the clipper and the projection (0x20 bytes).
+struct ClipVert
+{
+	float		x, y, z;			// +0x00
+	float		w;					// +0x0c (1/z after the projection)
+	BYTE		b, g, r, a;			// +0x10
+	DWORD		m_Unknown14;		// +0x14
+	float		u, v;				// +0x18
+};
+
+struct SEdge;
+
+// A surface: one polygon in the span rasterizer.
+struct SSurf
+{
+	int			m_Key;				// +0x00 (smaller is nearer (?))
+	SEdge		*m_pEdges[2];		// +0x04 the left and the right edge
+	void		*m_pPoly;			// +0x0c
+	DWORD		m_Unknown10;		// +0x10
+	float		m_ZIStepU;			// +0x14 1/z step for one pixel in x
+	float		m_ZIStepV;			// +0x18 1/z step for one scanline
+	int			m_ZIStepUFixed;		// +0x1c m_ZIStepU * 2^28
+	float		m_SStepV;			// +0x20
+	float		m_SStepU;			// +0x24
+	float		m_SStepU8;			// +0x28 m_SStepU * 8
+	float		m_TStepV;			// +0x2c
+	float		m_TStepU;			// +0x30
+	float		m_TStepU8;			// +0x34 m_TStepU * 8
+	DWORD		m_Unknown38;		// +0x38
+	DWORD		m_bGradients;		// +0x3c (SetupSurf made the gradients)
+};
+
+// An edge of a surface (0x44 bytes). The values step once for each
+// scanline. The x and the integer values are fixed point.
+struct SEdge
+{
+	SEdge		*m_pPrev;			// +0x00
+	SEdge		*m_pNext;			// +0x04
+	int			m_YEnd;				// +0x08
+	int			m_DX;				// +0x0c
+	int			m_X;				// +0x10
+	int			m_Index;			// +0x14 (0 or 1: the side of the surface)
+	int			m_W;				// +0x18
+	int			m_DW;				// +0x1c
+	float		m_U;				// +0x20
+	float		m_V;				// +0x24
+	float		m_DU;				// +0x28
+	float		m_DV;				// +0x2c
+	int			m_Light;			// +0x30
+	int			m_DLight;			// +0x34
+	int			m_Z;				// +0x38
+	int			m_DZ;				// +0x3c
+	SSurf		*m_pSurf;			// +0x40
+};
+
+
+inline void se_Remove(SEdge *pEdge)
+{
+	pEdge->m_pPrev->m_pNext = pEdge->m_pNext;
+	pEdge->m_pNext->m_pPrev = pEdge->m_pPrev;
+}
+
+inline void se_Insert(SEdge *pAfter, SEdge *pEdge)
+{
+	pEdge->m_pPrev = pAfter;
+	pEdge->m_pNext = pAfter->m_pNext;
+	pEdge->m_pPrev->m_pNext = pEdge->m_pNext->m_pPrev = pEdge;
+}
+
+inline void se_TieOff(SEdge *pEdge)
+{
+	pEdge->m_pNext = pEdge->m_pPrev = pEdge;
+}
+
+
+class CEdgeTable;
+
+
+// The edges that cross the current scanline, sorted by x. The head and
+// the tail are sentinels.
+class CActiveEdgeList
+{
+public:
+
+					CActiveEdgeList();
+	virtual			~CActiveEdgeList();
+
+	void			Term();
+	BOOL			NextScanline(CEdgeTable *pTable, int y, int unused);
+	BOOL			Init();
+
+
+public:
+
+	BOOL			m_bInitted;		// +0x04
+	SEdge			m_Head;			// +0x08
+	SEdge			m_Tail;			// +0x4c
+};
+
+
+// The edges of the polygons of a frame, by scanline.
+class CEdgeTable
+{
+public:
+
+					CEdgeTable();
+	virtual			~CEdgeTable()
+					{
+						if(m_bInitted)
+							Term();
+					}
+
+	void			Term();
+	void			Reset();
+	BOOL			AddPoly(WorldPoly *pPoly, ViewParams *pParams, DWORD bGradients);
+	BOOL			AddEdge(ClipVert *pV0, ClipVert *pV1, SSurf *pSurf, float w, float u, float v);
+	void			SetupSurf(SSurf *pSurf, ClipVert *pVerts, int nVerts, ViewParams *pParams,
+						float mipScale, float *pW, float *pU, float *pV);
+	BOOL			Init(int nScanlines);
+
+
+public:
+
+	BOOL			m_bInitted;					// +0x04
+	int				m_nScanlines;				// +0x08
+	SEdge			*m_pScanEdges;				// +0x0c (a list head for each scanline)
+	int				m_SurfKey;					// +0x10
+	ClipVert		m_Verts[MAX_CLIP_VERTS];	// +0x14
+	SEdge			m_Edges[MAX_EDGES];			// +0x3d4
+	int				m_nEdges;					// +0x320b4
+	float			m_MipScales[NUM_MIP_SCALES];	// +0x320b8
+};
+
+
+
+// Globals... (.bss is in the reverse order of definition)
+
+static SEdge	*g_ActiveEdges[MAX_EDGES];		// 0x1003d120
+SEdge			*g_pCurEdge;					// 0x10061570 (common)
+
+
+
+// Functions...
+
+void	soft_ProjectVert(ClipVert *pVert, ViewParams *pParams);
+void	soft_TransformVert(ClipVert *pVert, ViewParams *pParams);
+void	soft_InitSurf(SSurf *pSurf, int nVerts);
+
+
+// ----------------------------------------------------------------------- //
+//	ROUTINE:	CActiveEdgeList::CActiveEdgeList   [0x10011030]
+// ----------------------------------------------------------------------- //
+
+CActiveEdgeList::CActiveEdgeList()
+{
+}
+
+
+// ----------------------------------------------------------------------- //
+//	ROUTINE:	CActiveEdgeList::~CActiveEdgeList   [0x10011040]
+// ----------------------------------------------------------------------- //
+
+CActiveEdgeList::~CActiveEdgeList()
+{
+	if(m_bInitted)
+		Term();
+}
+
+
+// ----------------------------------------------------------------------- //
+//	ROUTINE:	CActiveEdgeList::Term   [0x10011060]
+// ----------------------------------------------------------------------- //
+
+void CActiveEdgeList::Term()
+{
+	se_Remove(&m_Tail);
+	m_bInitted = FALSE;
+}
+
+
+// ----------------------------------------------------------------------- //
+//	ROUTINE:	CActiveEdgeList::NextScanline   [0x10011080]
+//
+//	PURPOSE:	Removes the edges that end above scanline y, steps the
+//				other edges to y and sorts them again, and adds the
+//				edges that start on y.
+//
+// NEAR: in the copy loop (two times unrolled) retail loads pEdge->m_pNext
+// before the inc of the count; icl puts the inc first (4 bytes move).
+// ----------------------------------------------------------------------- //
+
+BOOL CActiveEdgeList::NextScanline(CEdgeTable *pTable, int y, int unused)
+{
+	SEdge *pEdge, *pNext, *pList;
+	int nEdges, maxX;
+
+	// Remove the edges that end.
+	pEdge = m_Head.m_pNext;
+	while(pEdge != &m_Tail)
+	{
+		if(y >= pEdge->m_YEnd)
+		{
+			pNext = pEdge->m_pNext;
+			se_Remove(pEdge);
+			pEdge = pNext;
+		}
+		else
+		{
+			pEdge = pEdge->m_pNext;
+		}
+	}
+
+	nEdges = 0;
+	pEdge = m_Head.m_pNext;
+	while(pEdge != &m_Tail)
+	{
+		g_ActiveEdges[nEdges] = pEdge;
+		nEdges++;
+		pEdge = pEdge->m_pNext;
+	}
+
+	// Step the edges and keep them sorted.
+	maxX = (g_RastWidth - 1) << 16;
+	while(nEdges--)
+	{
+		pEdge = g_ActiveEdges[nEdges];
+
+		pEdge->m_U += pEdge->m_DU;
+		pEdge->m_X += pEdge->m_DX;
+		if(pEdge->m_X < 0)
+			pEdge->m_X = 0;
+		if(pEdge->m_X > maxX)
+			pEdge->m_X = maxX;
+
+		pEdge->m_V += pEdge->m_DV;
+		pEdge->m_W += pEdge->m_DW;
+		pEdge->m_Z += pEdge->m_DZ;
+		pEdge->m_Light += pEdge->m_DLight;
+
+		g_pCurEdge = pEdge->m_pPrev;
+		if(g_pCurEdge->m_X > pEdge->m_X)
+		{
+			do
+			{
+				g_pCurEdge = g_pCurEdge->m_pPrev;
+			}
+			while(g_pCurEdge->m_X > pEdge->m_X);
+
+			se_Remove(pEdge);
+			se_Insert(g_pCurEdge, pEdge);
+		}
+		else
+		{
+			g_pCurEdge = pEdge->m_pNext;
+			if(g_pCurEdge->m_X < pEdge->m_X)
+			{
+				do
+				{
+					g_pCurEdge = g_pCurEdge->m_pNext;
+				}
+				while(g_pCurEdge->m_X < pEdge->m_X);
+
+				se_Remove(pEdge);
+				se_Insert(g_pCurEdge->m_pPrev, pEdge);
+			}
+		}
+	}
+
+	// Add the edges that start on this scanline.
+	pList = &pTable->m_pScanEdges[y];
+	for(pEdge=pList->m_pNext; pEdge != pList; pEdge=pList->m_pNext)
+	{
+		se_Remove(pEdge);
+		pEdge->m_pSurf->m_pEdges[pEdge->m_Index] = pEdge;
+
+		for(pNext=m_Head.m_pNext; pNext != &m_Tail; pNext=pNext->m_pNext)
+		{
+			if(pEdge->m_X < pNext->m_X)
+			{
+				se_Insert(pNext->m_pPrev, pEdge);
+				goto Inserted;
+			}
+		}
+
+		se_Insert(m_Tail.m_pPrev, pEdge);
+
+Inserted:;
+	}
+
+	return(TRUE);
+}
+
+
+// ----------------------------------------------------------------------- //
+//	ROUTINE:	CActiveEdgeList::Init   [0x100112d0]
+// ----------------------------------------------------------------------- //
+
+BOOL CActiveEdgeList::Init()
+{
+	m_Head.m_pPrev = &m_Tail;
+	m_Head.m_pNext = &m_Tail;
+	m_Tail.m_pPrev = &m_Head;
+	m_Tail.m_pNext = &m_Head;
+
+	m_Head.m_X = -10000;
+	m_Head.m_pSurf = NULL;
+	m_Tail.m_X = 0x270fd900;
+
+	m_bInitted = TRUE;
+	return(TRUE);
+}
+
+
+// ----------------------------------------------------------------------- //
+//	ROUTINE:	CEdgeTable::CEdgeTable   [0x10011350]
+// ----------------------------------------------------------------------- //
+
+CEdgeTable::CEdgeTable()
+{
+	m_MipScales[0] = 1.0f;
+	m_MipScales[1] = 0.5f;
+	m_MipScales[2] = 0.25f;
+	m_MipScales[3] = 0.125f;
+	m_bInitted = FALSE;
+	m_MipScales[4] = 0.0625f;
+	m_MipScales[5] = 0.03125f;
+	m_MipScales[6] = 0.015625f;
+	m_MipScales[7] = 0.0078125f;
+	m_MipScales[8] = 0.00390625f;
+}
+
+
+// ----------------------------------------------------------------------- //
+//	ROUTINE:	CEdgeTable::Term   [0x100113c0]
+// ----------------------------------------------------------------------- //
+
+void CEdgeTable::Term()
+{
+	if(!m_pScanEdges)
+		return;
+
+	Reset();
+
+	if(m_pScanEdges)
+	{
+		delete [] m_pScanEdges;
+		m_pScanEdges = NULL;
+	}
+
+	m_bInitted = FALSE;
+}
+
+
+// ----------------------------------------------------------------------- //
+//	ROUTINE:	CEdgeTable::Reset   [0x10011450]
+// ----------------------------------------------------------------------- //
+
+void CEdgeTable::Reset()
+{
+	int i;
+
+	for(i=0; i < m_nScanlines; i++)
+	{
+		m_pScanEdges[i].m_pNext = &m_pScanEdges[i];
+		m_pScanEdges[i].m_pPrev = &m_pScanEdges[i];
+	}
+
+	sb_FreeAll(&g_SurfBank);
+	m_SurfKey = 0xfffffff;
+	m_nEdges = 0;
+}
+
+
+// ----------------------------------------------------------------------- //
+//	The clippers. Each one clips the polygon pVerts (nVerts vertices) of
+//	AddPoly to one plane of the view into pOut. AddPoly returns FALSE when
+//	nothing is left.
+// ----------------------------------------------------------------------- //
+
+#define CLIP_INTERP_COLOR(c) \
+	(BYTE)RoundFloatToInt((DWORD)pPrev->c + (float)(int)(pCur->c - pPrev->c) * t)
+
+#define CLIP_PLANE(INSIDE, EDGE) \
+{ \
+	unsigned long inside[50]; \
+	ClipVert *pV, *pEnd, *pPrev, *pCur, *pOutStart, *pDest; \
+	unsigned long *pFlag; \
+	long nInside, iCur, iPrev; \
+	float t; \
+ \
+	nInside = 0; \
+	++g_nClipTests; \
+ \
+	pV = pVerts; \
+	pEnd = pV + nVerts; \
+	pFlag = inside; \
+	for(; pV != pEnd; ++pV) \
+	{ \
+		unsigned long bIn = INSIDE; \
+ \
+		*pFlag = bIn; \
+		nInside += bIn; \
+		pFlag++; \
+	} \
+ \
+	if(nInside == 0) \
+		return(FALSE); \
+ \
+	if(nInside != nVerts) \
+	{ \
+		pOutStart = pOut; \
+		iPrev = nVerts - 1; \
+		pPrev = &pVerts[iPrev]; \
+		for(iCur=0; iCur < nVerts; iCur++) \
+		{ \
+			pCur = &pVerts[iCur]; \
+ \
+			if(inside[iPrev]) \
+			{ \
+				*pOut++ = *pPrev; \
+			} \
+ \
+			if(inside[iPrev] != inside[iCur]) \
+			{ \
+				pDest = pOut; \
+				EDGE \
+ \
+				pDest = pOut; \
+				pDest->u = (pCur->u - pPrev->u) * t + pPrev->u; \
+				pDest->v = (pCur->v - pPrev->v) * t + pPrev->v; \
+				pDest->r = CLIP_INTERP_COLOR(r); \
+				pDest->g = CLIP_INTERP_COLOR(g); \
+				pDest->b = CLIP_INTERP_COLOR(b); \
+				pDest->a = CLIP_INTERP_COLOR(a); \
+				++pOut; \
+			} \
+ \
+			iPrev = iCur; \
+			pPrev = pCur; \
+		} \
+ \
+		nVerts = pOut - pOutStart; \
+		pVerts = pOutStart; \
+		pOut += nVerts; \
+	} \
+}
+
+#define CLIP_NEAR_EDGE \
+	t = (g_NearZ - pPrev->z) / (pCur->z - pPrev->z); \
+	pDest->x = (pCur->x - pPrev->x) * t + pPrev->x; \
+	pDest->y = (pCur->y - pPrev->y) * t + pPrev->y; \
+	pDest->z = g_NearZ;
+
+#define CLIP_LEFT_EDGE \
+	t = -(pPrev->z + pPrev->x) / ((pCur->x - pPrev->x) + pCur->z - pPrev->z); \
+	pDest->y = (pCur->y - pPrev->y) * t + pPrev->y; \
+	pDest->z = (pCur->z - pPrev->z) * t + pPrev->z; \
+	pDest->x = -pDest->z;
+
+#define CLIP_TOP_EDGE \
+	t = -(pPrev->y - pPrev->z) / ((pCur->y - pPrev->y) - pCur->z + pPrev->z); \
+	pDest->x = (pCur->x - pPrev->x) * t + pPrev->x; \
+	pDest->y = pDest->z = (pCur->z - pPrev->z) * t + pPrev->z;
+
+#define CLIP_RIGHT_EDGE \
+	t = -(pPrev->x - pPrev->z) / ((pCur->x - pPrev->x) - pCur->z + pPrev->z); \
+	pDest->y = (pCur->y - pPrev->y) * t + pPrev->y; \
+	pDest->x = pDest->z = (pCur->z - pPrev->z) * t + pPrev->z;
+
+#define CLIP_BOTTOM_EDGE \
+	t = -(pPrev->y + pPrev->z) / (pCur->y - pPrev->y + pCur->z - pPrev->z); \
+	pDest->x = (pCur->x - pPrev->x) * t + pPrev->x; \
+	pDest->z = (pCur->z - pPrev->z) * t + pPrev->z; \
+	pDest->y = -pDest->z;
+
+#define CLIP_FAR_EDGE \
+	t = (g_FarZ - pPrev->z) / (pCur->z - pPrev->z); \
+	pDest->x = (pCur->x - pPrev->x) * t + pPrev->x; \
+	pDest->y = (pCur->y - pPrev->y) * t + pPrev->y; \
+	pDest->z = g_FarZ;
+
+
+// ----------------------------------------------------------------------- //
+//	ROUTINE:	CEdgeTable::AddPoly   [0x100114a0]
+//
+// NEAR: retail calls soft_TransformVert and soft_ProjectVert and has
+// sb_Allocate inline; icl inlines the two calls here and calls
+// sb_Allocate. The stack frame is 0x690 in retail (more space for the
+// clippers). /Ob1 does not change this.
+//
+// RETAIL BUG: when sb_Allocate fails, the NULL surface goes to
+// soft_InitSurf (no test).
+//
+//	PURPOSE:	Clips and projects a world polygon, makes its surface and
+//				puts its edges in the table. Gives FALSE when the polygon
+//				is not visible or the table is full.
+// ----------------------------------------------------------------------- //
+
+BOOL CEdgeTable::AddPoly(WorldPoly *pPoly, ViewParams *pParams, DWORD bGradients)
+{
+	ClipVert *pVerts, *pVert, *pOut;
+	SPolyVertex *pPolyVert;
+	SSurf *pSurf;
+	int nVerts, i, iMipmap;
+	float zOrigin, sOrigin, tOrigin;
+	float x, y, z, invW, mipScale;
+	DWORD flags;
+
+	nVerts = pPoly->m_nVertices;
+	if(nVerts < 3)
+		return(FALSE);
+
+	if(m_nEdges > MAX_EDGES - 10)
+		return(FALSE);
+
+	// Copy the vertices.
+	pVerts = m_Verts;
+	pVert = pVerts;
+	pPolyVert = pPoly->m_Vertices;
+	for(i=nVerts; i > 0; i--)
+	{
+		*(DVector*)&pVert->x = *pPolyVert->m_pVec;
+		pVert->r = pPolyVert->r;
+		pVert->u = pPolyVert->u;
+		pVert->v = pPolyVert->v;
+		pVert++;
+		pPolyVert++;
+	}
+
+	soft_LightPolyVerts(pPoly, pVerts, nVerts);
+
+	if(!g_ClipFlags)
+	{
+		// Transform and project with one matrix.
+		pVert = pVerts;
+		for(i=nVerts; i; i--)
+		{
+			invW = 1.0f / (pParams->m_mProjection[3][0]*pVert->x + pParams->m_mProjection[3][1]*pVert->y +
+				pParams->m_mProjection[3][2]*pVert->z + pParams->m_mProjection[3][3]);
+			x = (pVert->x*pParams->m_mProjection[0][0] + pVert->y*pParams->m_mProjection[0][1] +
+				pVert->z*pParams->m_mProjection[0][2] + pParams->m_mProjection[0][3]) * invW;
+			y = (pParams->m_mProjection[1][0]*pVert->x + pVert->y*pParams->m_mProjection[1][1] +
+				pVert->z*pParams->m_mProjection[1][2] + pParams->m_mProjection[1][3]) * invW;
+			z = (pParams->m_mProjection[2][0]*pVert->x + pVert->y*pParams->m_mProjection[2][1] +
+				pVert->z*pParams->m_mProjection[2][2] + pParams->m_mProjection[2][3]) * invW;
+			pVert->x = x;
+			pVert->y = y;
+			pVert->w = invW;
+			pVert->z = z;
+			pVert++;
+		}
+	}
+	else
+	{
+		// Transform, clip, then project.
+		pVert = pVerts;
+		for(i=nVerts; i; i--)
+		{
+			soft_TransformVert(pVert, pParams);
+			pVert++;
+		}
+
+		flags = g_ClipFlags;
+		pOut = (ClipVert*)g_pClipVerts;
+
+		if(flags & CLIP_NEAR)
+			CLIP_PLANE((pV->z >= g_NearZ), CLIP_NEAR_EDGE)
+
+		if(flags & CLIP_LEFT)
+			CLIP_PLANE((-pV->z < pV->x), CLIP_LEFT_EDGE)
+
+		if(flags & CLIP_TOP)
+			CLIP_PLANE((pV->y < pV->z), CLIP_TOP_EDGE)
+
+		if(flags & CLIP_RIGHT)
+			CLIP_PLANE((pV->x < pV->z), CLIP_RIGHT_EDGE)
+
+		if(flags & CLIP_BOTTOM)
+			CLIP_PLANE((-pV->z < pV->y), CLIP_BOTTOM_EDGE)
+
+		if(flags & CLIP_FAR)
+			CLIP_PLANE((pV->z <= g_FarZ), CLIP_FAR_EDGE)
+
+		pVert = pVerts;
+		for(i=nVerts; i; i--)
+		{
+			soft_ProjectVert(pVert, pParams);
+			pVert++;
+		}
+	}
+
+	// Make the surface.
+	pSurf = (SSurf*)sb_Allocate(&g_SurfBank);
+	soft_InitSurf(pSurf, nVerts);
+	pSurf->m_bGradients = bGradients;
+	pSurf->m_Key = m_SurfKey--;
+	pSurf->m_pPoly = pPoly;
+
+	iMipmap = soft_GetPolyMipmap(pVerts, nVerts);
+	if(!soft_SetSurfTexture(pSurf, pPoly->m_pSurface->m_pTexture, 0, iMipmap))
+		return(FALSE);
+
+	mipScale = m_MipScales[iMipmap];
+	for(i=0; i < nVerts; i++)
+	{
+		pVerts[i].u *= mipScale;
+		pVerts[i].v *= mipScale;
+	}
+
+	if(bGradients)
+		SetupSurf(pSurf, pVerts, nVerts, pParams, mipScale, &zOrigin, &sOrigin, &tOrigin);
+
+	// Add the edges.
+	for(i=0; i < nVerts-1; i++)
+		AddEdge(&pVerts[i], &pVerts[i+1], pSurf, zOrigin, sOrigin, tOrigin);
+
+	AddEdge(&pVerts[nVerts-1], &pVerts[0], pSurf, zOrigin, sOrigin, tOrigin);
+	return(TRUE);
+}
+
+
+
+// ----------------------------------------------------------------------- //
+//	ROUTINE:	soft_ProjectVert   [0x10012a30]
+//
+//	PURPOSE:	Projects a view space vertex to the screen.
+// ----------------------------------------------------------------------- //
+
+void soft_ProjectVert(ClipVert *pVert, ViewParams *pParams)
+{
+	float invZ;
+
+	invZ = 1.0f / pVert->z;
+	pVert->w = invZ;
+	pVert->x = (pVert->x * pParams->m_fScaleX + pVert->z * pParams->m_fCenterX) * invZ;
+	pVert->y = (pVert->y * pParams->m_fScaleY + pVert->z * pParams->m_fCenterY) * invZ;
+	pVert->z = (pVert->z * pParams->m_fScaleZ + pParams->m_fOffsetZ) * invZ;
+}
+
+
+// ----------------------------------------------------------------------- //
+//	ROUTINE:	soft_TransformVert   [0x10012aa0]
+//
+//	PURPOSE:	Transforms a world space vertex to view space.
+// ----------------------------------------------------------------------- //
+
+void soft_TransformVert(ClipVert *pVert, ViewParams *pParams)
+{
+	float x, y, z;
+
+	x = pVert->x*pParams->m_mWorldToView[0][0] + pVert->y*pParams->m_mWorldToView[0][1] +
+		pVert->z*pParams->m_mWorldToView[0][2] + pParams->m_mWorldToView[0][3];
+	y = pVert->x*pParams->m_mWorldToView[1][0] + pVert->y*pParams->m_mWorldToView[1][1] +
+		pVert->z*pParams->m_mWorldToView[1][2] + pParams->m_mWorldToView[1][3];
+	z = pVert->x*pParams->m_mWorldToView[2][0] + pVert->y*pParams->m_mWorldToView[2][1] +
+		pVert->z*pParams->m_mWorldToView[2][2] + pParams->m_mWorldToView[2][3];
+	pVert->x = x;
+	pVert->y = y;
+	pVert->z = z;
+}
+
+
+
+
+// ----------------------------------------------------------------------- //
+//	ROUTINE:	CEdgeTable::AddEdge   [0x10012b30]
+//
+//	PURPOSE:	Makes an edge of a surface and puts it in the list of its
+//				top scanline. Returns FALSE for a horizontal edge.
+// ----------------------------------------------------------------------- //
+
+BOOL CEdgeTable::AddEdge(ClipVert *pV0, ClipVert *pV1, SSurf *pSurf, float w, float u, float v)
+{
+	ClipVert *pTop, *pBottom;
+	int bLeft, iTop, iBottom;
+	SEdge *pEdge;
+	float invDY, dxdy, prestep, z0, dz, topY, bottomY;
+	float topW, topU, dW, dU, dV;
+	int light0, light1;
+
+	if(pV0->y < pV1->y)
+	{
+		pTop = pV0;
+		pBottom = pV1;
+		bLeft = 1;
+	}
+	else
+	{
+		pTop = pV1;
+		pBottom = pV0;
+		bLeft = 0;
+	}
+
+	topY = pTop->y;
+	bottomY = pBottom->y;
+	iTop = (int)ceil(topY);
+	iBottom = (int)ceil(bottomY);
+	if(iTop == iBottom)
+		return(FALSE);
+
+	pEdge = &m_Edges[m_nEdges++];
+
+	if(pTop->x == pBottom->x)
+		pEdge->m_DX = 0;
+	else
+		pEdge->m_DX = (int)(FIX_ONE / ((pTop->y - pBottom->y) / (pTop->x - pBottom->x)));
+
+	pEdge->m_Index = bLeft;
+	pEdge->m_YEnd = iBottom;
+
+	invDY = 1.0f / (pBottom->y - pTop->y);
+	dxdy = (pBottom->x - pTop->x) * invDY;
+	prestep = (float)ceil(pTop->y) - pTop->y;
+	pEdge->m_X = (int)((pTop->x + prestep*dxdy) * FIX_ONE);
+
+	if(pSurf->m_bGradients)
+	{
+		pEdge->m_DW = RoundFloatToInt(pSurf->m_ZIStepV * 268435456.0f);
+		pEdge->m_W = RoundFloatToInt(((float)iTop * pSurf->m_ZIStepV + w) * 268435456.0f);
+		pEdge->m_U = (float)iTop * pSurf->m_SStepV + u;
+		pEdge->m_V = (float)iTop * pSurf->m_TStepV + v;
+		pEdge->m_DU = pSurf->m_SStepV;
+		pEdge->m_DV = pSurf->m_TStepV;
+	}
+	else
+	{
+		topU = pTop->u * pTop->w;
+		topW = pTop->w * pTop->v;
+		dU = (pBottom->u * pBottom->w - topU) * invDY;
+		dV = (pBottom->w * pBottom->v - topW) * invDY;
+		dW = (pBottom->w - pTop->w) * invDY;
+
+		pEdge->m_DW = RoundFloatToInt(dW * 268435456.0f);
+		pEdge->m_W = RoundFloatToInt((prestep*dW + pTop->w) * 268435456.0f);
+		pEdge->m_U = topU + dU*prestep;
+		pEdge->m_V = topW + dV*prestep;
+		pEdge->m_DU = dU;
+		pEdge->m_DV = dV;
+	}
+
+	z0 = pTop->z * FIX_ONE;
+	dz = (pBottom->z * FIX_ONE - z0) * invDY;
+	pEdge->m_DZ = (int)(dz * FIX_ONE);
+	pEdge->m_Z = (int)((z0 + dz*prestep) * FIX_ONE);
+
+	light0 = pTop->r >> 3;
+	light1 = pBottom->r >> 3;
+	pEdge->m_Light = (int)((float)light0 * FIX_ONE);
+	pEdge->m_DLight = (int)(((float)light1 - (float)light0) * invDY * FIX_ONE);
+
+	pEdge->m_pSurf = pSurf;
+	se_Insert(&m_pScanEdges[iTop], pEdge);
+	return(TRUE);
+}
+
+
+// ----------------------------------------------------------------------- //
+//	ROUTINE:	CEdgeTable::SetupSurf   [0x10012f60]
+//
+//	PURPOSE:	Makes the screen gradients of 1/z, s/z and t/z of a
+//				surface (as Quake's D_CalcGradients), and gives their
+//				values at the screen origin.
+//
+// NEAR: the order of the transform of vPos and the stack frame (0xbc in
+// retail) are different; the operations are the same.
+//
+// RETAIL BUG: the normal of the projected polygon is made and then not
+// used (the code is kept: it is in the retail function).
+// ----------------------------------------------------------------------- //
+
+void CEdgeTable::SetupSurf(SSurf *pSurf, ClipVert *pVerts, int nVerts, ViewParams *pParams,
+	float mipScale, float *pZIOrigin, float *pSOrigin, float *pTOrigin)
+{
+	WorldPoly *pPoly;
+	DMatrix *pMat;
+	DVector e1, e2, normal;
+	DVector vNormal, vPos, vO, vP, vQ;
+	float dist, distInv, dotP, dotQ, negP, negQ;
+	float t74, t78, t84, scale;
+
+	pPoly = (WorldPoly*)pSurf->m_pPoly;
+	pMat = (DMatrix*)pParams->m_mView;
+
+	// The normal of the projected polygon (not used).
+	VEC_SUB(e1, CV_POS(pVerts[1]), CV_POS(pVerts[0]));
+	VEC_SUB(e2, CV_POS(pVerts[2]), CV_POS(pVerts[0]));
+	VEC_CROSS(normal, e1, e2);
+	VEC_NORM(normal);
+
+	// The plane of the polygon in view space.
+	MatVMul_3x3(&vNormal, pMat, &pPoly->m_pSurface->m_pPlane->m_Normal);
+	MatVMul_H(&vPos, pMat, pPoly->m_Vertices[0].m_pVec);
+	dist = VEC_DOT(vNormal, vPos);
+
+	// The 1/z gradients.
+	distInv = 1.0f / dist;
+	pSurf->m_ZIStepU = pParams->m_fXScaleInv * vNormal.x * distInv;
+	pSurf->m_ZIStepV = pParams->m_fYScaleInv * -vNormal.y * distInv;
+	pSurf->m_ZIStepUFixed = RoundFloatToInt(pSurf->m_ZIStepU * 268435456.0f);
+	*pZIOrigin = vNormal.z*distInv - pSurf->m_ZIStepU*pParams->m_fXCenter - pSurf->m_ZIStepV*pParams->m_fYCenter;
+
+	// The texture vectors in view space.
+	MatVMul_H(&vO, pMat, &pPoly->m_pSurface->m_O);
+	MatVMul_3x3(&vP, pMat, &pPoly->m_pSurface->m_P);
+	MatVMul_3x3(&vQ, pMat, &pPoly->m_pSurface->m_Q);
+
+	dotP = VEC_DOT(vP, vO);
+	negP = -dotP;
+	dotQ = VEC_DOT(vQ, vO);
+	negQ = -dotQ;
+
+	// The s/z and t/z gradients.
+	t84 = pParams->m_Unknown84 * dist;
+	t74 = pParams->m_Unknown74 * dist;
+	t78 = dist * pParams->m_Unknown78;
+	scale = mipScale / t84;
+
+	pSurf->m_SStepU = (vNormal.x*negP*pParams->m_Unknown78 + vP.x*t78) * scale;
+	pSurf->m_SStepV = -(vNormal.y*negP*pParams->m_Unknown74 + vP.y*t74) * scale;
+	*pSOrigin = ((vP.z*t84 - pParams->m_Unknown84*vNormal.z*dotP) * scale - pParams->m_fXCenter*pSurf->m_SStepU) -
+		pParams->m_fYCenter*pSurf->m_SStepV;
+
+	pSurf->m_TStepU = (pParams->m_Unknown78*vNormal.x*negQ + vQ.x*t78) * scale;
+	pSurf->m_TStepV = -(vQ.y*t74 + pParams->m_Unknown74*vNormal.y*negQ) * scale;
+	*pTOrigin = (scale*(vQ.z*t84 - pParams->m_Unknown84*vNormal.z*dotQ) - pParams->m_fXCenter*pSurf->m_TStepU) -
+		pParams->m_fYCenter*pSurf->m_TStepV;
+
+	pSurf->m_SStepU8 = pSurf->m_SStepU * 8.0f;
+	pSurf->m_TStepU8 = 8.0f * pSurf->m_TStepU;
+}
+
+
+// ----------------------------------------------------------------------- //
+//	ROUTINE:	CEdgeTable::Init   [0x10013590]
+// ----------------------------------------------------------------------- //
+
+BOOL CEdgeTable::Init(int nScanlines)
+{
+	int i;
+
+	m_nScanlines = nScanlines;
+	m_pScanEdges = new SEdge[nScanlines];
+	m_nEdges = 0;
+
+	for(i=0; i < m_nScanlines; i++)
+	{
+		m_pScanEdges[i].m_pNext = &m_pScanEdges[i];
+		m_pScanEdges[i].m_pPrev = &m_pScanEdges[i];
+	}
+
+	m_SurfKey = 0xfffffff;
+	m_bInitted = TRUE;
+	return(TRUE);
+}
+
+
+// ----------------------------------------------------------------------- //
+//	ROUTINE:	soft_InitSurf   [0x10013600]
+// ----------------------------------------------------------------------- //
+
+void soft_InitSurf(SSurf *pSurf, int nVerts)
+{
+	pSurf->m_Unknown38 = 0;
+	pSurf->m_Unknown10 = 0;
+	pSurf->m_pEdges[0] = NULL;
+	pSurf->m_pEdges[1] = NULL;
+}

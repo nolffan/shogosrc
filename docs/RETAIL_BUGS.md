@@ -788,6 +788,17 @@ Fixed in the modern build: not yet (package 9).
 
 Fixed in the modern build: not yet (package 9).
 
+### Software renderer: particle dither and surface allocation errors
+
+`soft.ren` (`src/engine/soft/drawparticles.cpp`, `tagnodes.cpp`).
+`DrawParticleBatch` (0x10019a80) takes the X position in the dither
+mask from the pixel count of the particle, not the screen X, so the
+pattern moves on each line. `AddPoly` (0x100114a0) gives a NULL surface
+to `soft_InitSurf` when `sb_Allocate` fails. `SetupSurf` calculates a
+normal that it never uses.
+
+Fixed in the modern build: not yet (package 9).
+
 ## Known from the 2.2 release notes
 
 Monolith's notes (`READTHIS.txt` in the patch) name known problems of
