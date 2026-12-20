@@ -357,6 +357,27 @@ The wave size uses the clamped warble scale, but the base value uses the unclamp
 
 Fixed in the modern build: not yet (package 9).
 
+### Direct3D: the light loop of Gouraud and overlay polygons uses the wrong count
+
+`d3d.ren` (`d3d_DrawGouraudPoly` 0x1001a180, `d3d_DrawOverlays` 0x10020d10; `src/engine/d3d/drawgouraud.cpp`, `drawoverlays.cpp`).
+The light loop uses `m_nVertices`, not the vertex count after `FixTJunc`. The sky objects code has the same error.
+
+Fixed in the modern build: not yet (package 9).
+
+### Direct3D: light indices mixed up in the model shadows
+
+`d3d.ren` 0x1001f130 (`d3d_DrawModelShadows`, `src/engine/d3d/drawmodelshadows.cpp`).
+The function uses the wrong light index in two places.
+
+Fixed in the modern build: not yet (package 9).
+
+### Direct3D: poly grid errors
+
+`d3d.ren` 0x10021d50 (`d3d_DrawPolyGrid`, `src/engine/d3d/drawpolygrid.cpp`).
+The index buffer leaks when it grows. The environment-map coordinates use sums where differences are necessary. The clip path possibly uses `g_ViewParams` where it must use `pParams`.
+
+Fixed in the modern build: not yet (package 9).
+
 ## Known from the 2.2 release notes
 
 Monolith's notes (`READTHIS.txt` in the patch) name known problems of
