@@ -1,0 +1,169 @@
+#!/usr/bin/env bash
+# The runtime test: does the game start, load a level and keep running --
+# and, with an input script, does it play?
+#
+#   build/playtest.sh [gamedir] [world] [seconds]       (in the build container;
+#                                                        `make test` runs it)
+#   PLAYTEST_SCRIPT=build/playtest-level.txt build/playtest.sh [gamedir] [world]
+#
+# gamedir   a game directory as build/all.sh makes it (default
+#           out/shogo-legacy-release). It runs as it is: every binary in it
+#           runs, nothing is put in its place.
+# world     a world in the rez stack, e.g. Worlds\01_Ambush (the default);
+#           "-" starts on the main menu (after the intro movies, which this
+#           test turns off: +DisableMovies 1)
+# seconds   how long to let it run before the verdict (default 60; with a
+#           script: idle seconds after the script, default 0)
+#
+# The engine is started as the launcher (Shogo.exe, 0x406180) starts it:
+# Client.exe -windowtitle Shogo, then -rez for SHOGO.REZ, SOUND.REZ, the
+# Custom directory, ShogoP.rez to ShogoP9.rez and ShogoL.rez, each that is
+# there, in that order; then the renderer (d3d.ren) and a 640x480x16 screen
+# mode. It runs under Xvfb in its own directory out/play/<name>/ (<name>:
+# $PLAYTEST_NAME, or the game directory's name). The binaries and small
+# files are copied there, the archives and directories linked, so the game
+# directory itself is never changed; autoexec.cfg (the engine rewrites it)
+# and Save/ are private copies. The container has no sound card: ALSA's
+# null device takes the game's sound (asound.conf), so the sound driver
+# starts. The Wine prefix is out/play/prefix (made the first time).
+#
+# Written in out/play/<name>/:
+#   wine.log    what Wine and the game printed
+#   shot.png    the screen at the end; shots/<n>.png the script's shots
+#   result.txt  ALIVE / EXITED / CRASHED, and why
+# and result.txt is printed. The exit status is 0 only for ALIVE.
+#
+# A script (PLAYTEST_SCRIPT=<file>) drives the game with xdotool, one
+# command a line ('#' starts a comment). With a script the run starts from
+# the shipped autoexec.cfg (autoexec.cfg.retail) and an empty Save/.
+#   window [timeout]   wait (default 120 s) for the game's window, and focus
+#                      it; put it first
+#   wait <secs>        sleep (fractions allowed)
+#   key <keysym>...    tap keys (X keysyms: Up Down Left Right Return Escape
+#                      Control_L space F6 F7 ...)
+#   hold <keysym> <secs>  hold a key down
+#   shot <name>        a screenshot, shots/<name>.png
+#   expect <file>      fail (EXITED) unless the game wrote <file> (a path
+#                      in the run directory, e.g. Save/Quick.sav)
+# The default keys (defkeybd.cfg): arrows move and turn, Left Ctrl fires,
+# Space jumps, F6 quick save, F7 quick load, Escape the menu.
+#
+# Settings: PLAYTEST_ARGS="..." more engine arguments;
+# PLAYTEST_RENDERER=soft.ren the software renderer.
+set -u
+REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+for t in wine xvfb-run xdotool import; do
+    command -v $t >/dev/null 2>&1 || { echo "playtest.sh: no $t here -- run it in the build container (make test / make shell)"; exit 2; }
+done
+GAMEDIR="${1:-out/shogo-legacy-release}"
+WORLD="${2:-Worlds\\01_Ambush}"
+SCRIPT="${PLAYTEST_SCRIPT:-}"
+if [ -n "$SCRIPT" ]; then SECS="${3:-0}"; else SECS="${3:-60}"; fi
+abs() { case "$1" in /*) echo "$1" ;; *) echo "$REPO/$1" ;; esac; }
+GAME="$(abs "$GAMEDIR")"
+for f in Client.exe SHOGO.REZ ShogoL.rez autoexec.cfg.retail; do
+    [ -f "$GAME/$f" ] || { echo "$GAME/$f missing -- not a game directory (build/all.sh makes one)"; exit 2; }
+done
+NAME="${PLAYTEST_NAME:-$(basename "$GAME")}"
+RUN="$REPO/out/play/$NAME"
+rm -rf "$RUN"; mkdir -p "$RUN/shots"
+
+# binaries and small files copied, archives and directories linked (relative)
+REL="$(python3 -c 'import os,sys; print(os.path.relpath(sys.argv[1], sys.argv[2]))' "$GAME" "$RUN")"
+for f in "$GAME"/*; do
+    b=$(basename "$f")
+    case "$b" in autoexec.cfg|Save) continue ;; esac
+    if [ -f "$f" ] && { [ "$(head -c 2 "$f" | tr -d '\0')" = MZ ] || [ "$(stat -c %s "$f")" -lt 1048576 ]; }; then
+        cp "$f" "$RUN/$b"
+    else
+        ln -s "$REL/$b" "$RUN/$b"
+    fi
+done
+if [ -n "$SCRIPT" ]; then
+    cp "$(abs "$SCRIPT")" "$RUN/script.txt" || exit 2
+    cp "$GAME/autoexec.cfg.retail" "$RUN/autoexec.cfg"
+    mkdir "$RUN/Save"
+else
+    cp "$GAME/autoexec.cfg" "$RUN/autoexec.cfg" 2>/dev/null || cp "$GAME/autoexec.cfg.retail" "$RUN/autoexec.cfg"
+    if [ -d "$GAME/Save" ]; then cp -r "$GAME/Save" "$RUN/Save"; else mkdir "$RUN/Save"; fi
+fi
+
+# the launcher's command line (Shogo.exe, 0x406180)
+ARGV=(-windowtitle Shogo)
+have() { [ -e "$RUN/$1" ]; }
+for r in SHOGO.REZ SOUND.REZ; do have $r && ARGV+=(-rez $r); done
+ARGV+=(-rez Custom)
+for r in ShogoP.rez ShogoP2.rez ShogoP3.rez ShogoP4.rez ShogoP5.rez ShogoP6.rez \
+         ShogoP7.rez ShogoP8.rez ShogoP9.rez ShogoL.rez; do
+    # the archives are on a case-sensitive file system here: find each by name
+    f="$(cd "$RUN" && ls -d -- * 2>/dev/null | grep -ix -- "$r" | head -1)"
+    [ -n "$f" ] && ARGV+=(-rez "$f")
+done
+ARGV+=(++RenderDll "${PLAYTEST_RENDERER:-d3d.ren}" ++screenwidth 640 ++screenheight 480
+       ++screendepth 16 +DisableMovies 1)
+[ "$WORLD" != - ] && ARGV+=(+runworld "$WORLD")
+# shellcheck disable=SC2206
+[ -n "${PLAYTEST_ARGS:-}" ] && ARGV+=($PLAYTEST_ARGS)
+printf '%s\n' "${ARGV[@]}" > "$RUN/argv.txt"
+
+cat > "$RUN/runner.sh" <<'RUNNER'
+#!/bin/bash
+SECS=$1
+mapfile -t ARGV < argv.txt
+wine Client.exe "${ARGV[@]}" > wine.log 2>&1 &
+PID=$!
+alive() { kill -0 $PID 2>/dev/null; }
+WIN=""
+STOPPED=""
+if [ -f script.txt ]; then
+    while IFS= read -r line || [ -n "$line" ]; do
+        line="${line%%#*}"; set -- $line
+        [ $# -eq 0 ] && continue
+        alive || { STOPPED="the game stopped during the script, before: $line"; break; }
+        cmd=$1; shift
+        case "$cmd" in
+            window)
+                t=${1:-120}; WIN=""
+                for _ in $(seq "$t"); do
+                    WIN=$(xdotool search --name '^Shogo$' 2>/dev/null | head -1)
+                    [ -n "$WIN" ] && break; sleep 1
+                done
+                [ -z "$WIN" ] && { STOPPED="no game window after ${t}s"; break; }
+                xdotool windowactivate "$WIN" 2>/dev/null; xdotool windowfocus "$WIN" 2>/dev/null
+                xdotool mousemove 320 240 ;;
+            wait) sleep "$1" ;;
+            key)  for k in "$@"; do xdotool key --delay 100 "$k"; sleep 0.2; done ;;
+            hold) xdotool keydown "$1"; sleep "$2"; xdotool keyup "$1" ;;
+            shot) import -window root "shots/$1.png" ;;
+            expect) [ -s "$1" ] || { STOPPED="script: $1 was not written"; break; } ;;
+            *) STOPPED="script: unknown command $cmd"; break ;;
+        esac
+    done < script.txt
+fi
+[ -z "$STOPPED" ] && sleep "$SECS"
+import -window root shot.png 2>/dev/null
+if grep -q -E 'Unhandled (page fault|exception)|wine: .*(crash|exception)' wine.log; then
+    echo "CRASHED: $(grep -m1 -E 'Unhandled' wine.log)" > result.txt
+elif ! alive; then
+    echo "EXITED${STOPPED:+: $STOPPED}" > result.txt
+elif [ -n "$STOPPED" ]; then
+    echo "EXITED: $STOPPED" > result.txt
+else
+    echo "ALIVE" > result.txt
+fi
+wineserver -k 2>/dev/null
+RUNNER
+
+export WINEPREFIX="$REPO/out/play/prefix"
+export WINEDEBUG="${PLAYTEST_WINEDEBUG:--all,+seh}"
+export WINEDLLOVERRIDES="mscoree,mshtml=;winedbg.exe=d"
+if [ ! -d "$WINEPREFIX" ]; then
+    wineboot -i >/dev/null 2>&1; wineserver -w
+fi
+cd "$RUN"
+printf '</usr/share/alsa/alsa.conf>\npcm.!default { type null }\n' > asound.conf
+export ALSA_CONFIG_PATH="$RUN/asound.conf"
+echo "== $NAME: Client.exe $(tr '\n' ' ' < argv.txt)"
+xvfb-run -a -s "-screen 0 640x480x24" bash runner.sh "$SECS"
+cat result.txt
+grep -q '^ALIVE' result.txt

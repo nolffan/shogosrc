@@ -125,7 +125,7 @@ Architecture (`IMUSIC25.DLL`, `IMRT*.DLL`, `MSynth25.dll`, `AM18.dll`).
 | 4 | `game`: `CShell.dll`, `Object.lto`, `CRes.dll`, `SRes.dll` and `ShogoSrv.exe` from the release; the 2.2 objects' compiler (found: the hybrid); `GameSpyMgr.lib` placed | 3 | the four game DLLs done: all their sections are retail's; `ShogoSrv.exe` to do (below) |
 | 5 | `engine`: `Client.exe`, `server.dll`, `d3d.ren`, `soft.ren`, `SoftSnd.dll`, `cdaudio.dll`, `ima.dll`, `DE_Msg.dll`, `Launch.dll` from the retail disassembly, with the SDK headers, `ltsdk242`'s and the 1.0 binaries as witnesses, Blood II's engine beside it, and nolfsrc's engine for what stayed the same | 3 | |
 | 6 | `launcher`: `Shogo.exe` (MFC) from the retail disassembly | 3 | |
-| 7 | `boot`: the built binaries in the game under Wine, to the menu, a level, saving and loading (`make test`, `ext/tools/playtest.sh`) | 4-6 | |
+| 7 | `boot`: the built binaries in the game under Wine, to the menu, a level, saving and loading (`make test`, `build/playtest.sh`) | 4-6 | the game DLLs done, with the retail engine; again when 5 and 6 are built (below) |
 | 8 | `match`: byte-matching, module by module, held by `make progress` | 4-6 | |
 | 9 | `modern`: the modern build (`SHOGOSRC_MODERN`, `docs/MODERN.md`) | 7 | |
 | 10 | `release`: `-private`/`-public` archives, install scripts from the player's own disc and patch (`ext/tools/mkinstall.py`), and the GitHub Actions workflow that builds the public archives with `make progress` on the legacy release | 7, 9 | |
@@ -233,6 +233,32 @@ The four game DLLs are done. `ShogoSrv.exe` is not.
   places that data in another order. VC5 RTM's MFC (`msvc-5.00-7022`) and
   SP2's (`msvc-5.00-7153`) are further from retail (`progress/COMPILERS.md`,
   "Gaps"). Open until one of the two is found.
+
+### 7. boot
+
+`make test` (`build/playtest.sh`, `docs/BUILDING.md`) passes with our
+four game DLLs and the retail engine and launcher (INTERIM):
+
+- the main menu, the single player menu and back
+  (`build/playtest-menu.txt`);
+- the first level, `Worlds\01_Ambush`: the HUD, a radio message, movement,
+  turning, firing (the ammunition goes down), a quick save
+  (`Save/Quick.sav`) and a quick load to the saved place
+  (`build/playtest-level.txt`).
+
+Notes:
+
+- `ext/tools/playtest.sh` is NOLF2's (`Lithtech.exe`, a command file).
+  Shogo's engine takes its arguments on the command line, so
+  `build/playtest.sh` is its own, smaller script with the same idea.
+- `xvfb-run` uses a variable `ARGS` itself: the game's arguments go in a
+  file (`argv.txt`).
+- The container has no sound card. Without ALSA's null device, the game
+  stops at "Could not initialize sound".
+- `d3d.ren` runs on Wine's Direct3D (llvmpipe) under Xvfb.
+- Still to do: the dedicated server (`ShogoSrv.exe`) and the launcher
+  (`Shogo.exe`) under the test. They come with packages 5 and 6, when they
+  are ours to test.
 
 ### 9. modern
 

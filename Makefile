@@ -31,7 +31,7 @@ DOCKER_RUN = docker run --rm --init --name $(CONTAINER) \
 	$(if $(SHOGOSRC_SKIP_RETAIL_CHECK),-e SHOGOSRC_SKIP_RETAIL_CHECK=$(SHOGOSRC_SKIP_RETAIL_CHECK)) \
 	-v $(CURDIR):/repo -w /repo $(ISO_MOUNT) $(IMAGE)
 
-.PHONY: all game debug modern modern-debug compile image retail retail-list reference progress progress-update progress-ci \
+.PHONY: all game debug modern modern-debug test compile image retail retail-list reference progress progress-update progress-ci \
 	check-tools shell clean distclean help
 
 all: game
@@ -45,6 +45,9 @@ help:
 	@echo "                the dedicated server from src/ (build/compile.sh; outputs"
 	@echo "                where the project files put them: src/Shogo/Shogo/, ...)"
 	@echo "                TARGETS=\"<project or output>...\" builds only those"
+	@echo "make test       play the game directory under Xvfb (build/playtest.sh):"
+	@echo "                the menus, then the first level -- move, fire, quick save,"
+	@echo "                quick load; results and screenshots in out/play/"
 	@echo "make debug, make modern, make modern-debug"
 	@echo "                the same game from a build/variant.sh tree, in"
 	@echo "                out/shogo-<variant>/ (never scored)"
@@ -96,6 +99,13 @@ game: check-tools retail
 
 debug modern modern-debug: check-tools retail
 	$(DOCKER_RUN) bash -c 'SHOGOSRC_VARIANT=$@ bash build/all.sh'
+
+# The runtime test (build/playtest.sh) of the game directory `make` made.
+# GAME=<dir> tests another (e.g. out/shogo-modern).
+GAME ?= out/shogo-legacy-release
+test: image
+	$(DOCKER_RUN) bash -c 'PLAYTEST_SCRIPT=build/playtest-menu.txt PLAYTEST_NAME=menu bash build/playtest.sh $(GAME) - && \
+	  PLAYTEST_SCRIPT=build/playtest-level.txt PLAYTEST_NAME=level bash build/playtest.sh $(GAME)'
 
 compile: check-tools image
 	$(DOCKER_RUN) bash build/compile.sh $(TARGETS)

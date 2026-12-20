@@ -81,6 +81,26 @@ from a `build/variant.sh` tree, in `out/shogo-<variant>/`. That tree is a
 copy of `src/` compiled with `SHOGOSRC_DEBUG` (debug information) or
 `SHOGOSRC_MODERN` (the modern build). The scoreboard never reads it.
 
+## `make test`: play it
+
+`make test` starts the game directory under Xvfb in the build container
+(`build/playtest.sh`) and drives it with two input scripts:
+
+* `build/playtest-menu.txt`: the main menu, the single player menu, back,
+  and a move of the selection.
+* `build/playtest-level.txt`: the first level (`Worlds\01_Ambush`): move,
+  turn, fire, quick save (F6; the test fails if `Save/Quick.sav` is not
+  written), move on, quick load (F7).
+
+The engine starts with the command line of the launcher: the same
+archives in the same order, then the renderer (`d3d.ren`) and a
+640x480x16 screen mode. The results go into `out/play/menu/` and
+`out/play/level/`: `result.txt` (ALIVE, EXITED or CRASHED), `wine.log`,
+and the screenshots in `shots/`. The test fails unless the game is still
+running at the end. `GAME=<dir>` tests another game directory (for
+example `out/shogo-modern`). The game directory itself does not change:
+each run has its own copies of `autoexec.cfg` and `Save/`.
+
 ## `make compile`
 
 `make compile` compiles and links what has source: the five

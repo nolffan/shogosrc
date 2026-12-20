@@ -1,0 +1,14 @@
+# The menus: the main menu, single player, back. Run with world "-":
+#   PLAYTEST_SCRIPT=build/playtest-menu.txt build/playtest.sh out/shogo-legacy-release -
+window
+wait 15
+shot 1-main-menu
+key Return
+wait 3
+shot 2-single-player
+key Escape
+wait 3
+shot 3-back
+key Down Down
+wait 2
+shot 4-options-selected
