@@ -103,7 +103,7 @@
 	// s_object.cpp (names ours, after LithTech 3.x).
 	DRESULT		sm_PostLoadWorld(CServerMgr *pServerMgr);							// server 0x1001ea07
 	void		sm_ClearWorldUnknown(CServerMgr *pServerMgr);						// server 0x1001ead1
-	void		sm_UpdateObjectBBox(CServerMgr *pServerMgr, LTObject *pObject);	// server 0x1001eadd
+	DRESULT		sm_UpdateObjectBBox(CServerMgr *pServerMgr, LTObject *pObject);	// server 0x1001eadd
 	DDWORD		sm_GetNewObjectChangeFlags(CServerMgr *pServerMgr, LTObject *pObject);	// server 0x1001eb53
 	void		FullObjectUpdate(CServerMgr *pServerMgr, LTObject *pObject);		// server 0x1001ec69
 	DRESULT		sm_LoadObjects(CServerMgr *pServerMgr, DStream *pStream, char *pWorldName, DBYTE bLoadWorldObjects);	// server 0x1001f0ee
@@ -116,14 +116,14 @@
 	void		sm_ClearClientReferenceList(CServerMgr *pServerMgr);				// server 0x1001f65d
 	ClientRef*	sm_FindClientRefFromObject(CServerMgr *pServerMgr, LTObject *pObject);	// server 0x1001f69b
 	void		sm_RemoveOldClientRefObjects(CServerMgr *pServerMgr);				// server 0x1001f6eb
-	void		sm_DemoEndWorld1(CServerMgr *pServerMgr);							// server 0x1001f7b5
-	void		sm_WriteDemoFrame(CServerMgr *pServerMgr, int nSteps);				// server 0x1001f8db
-	void		sm_DemoEndWorld2(CServerMgr *pServerMgr);							// server 0x1001fa6a
-	void		sm_ReadDemoFrame(CServerMgr *pServerMgr, int *pSteps);				// server 0x1001fb55
+	DRESULT		sm_DemoEndWorld1(CServerMgr *pServerMgr);							// server 0x1001f7b5
+	DRESULT		sm_WriteDemoFrame(CServerMgr *pServerMgr, int nSteps);				// server 0x1001f8db
+	DRESULT		sm_DemoEndWorld2(CServerMgr *pServerMgr);							// server 0x1001fa6a
+	DRESULT		sm_ReadDemoFrame(CServerMgr *pServerMgr, int *pSteps);				// server 0x1001fb55
 
 	// server_extload.cpp (names ours).
 	DRESULT		sm_InitExtraData(CServerMgr *pServerMgr, LTObject *pObject, ObjectCreateStruct *pStruct);	// server 0x100200d3
-	void		sm_TermExtraData(CServerMgr *pServerMgr, LTObject *pObject);		// server 0x100200f8
+	DRESULT		sm_TermExtraData(CServerMgr *pServerMgr, LTObject *pObject);		// server 0x100200f8
 
 	// server_filemgr.cpp. Server 0x100205eb (name ours).
 	char*		sfm_GetUsedFilename(ServerFileMgr *pMgr, UsedFile *pFile);
@@ -252,15 +252,8 @@
 	};
 	DRESULT		w_LoadWorld(WorldLoadInfo *pInfo);	// server 0x10005b92
 
-	// counter.cpp (names ours).
-	class Counter
-	{
-	public:
-						Counter(unsigned long startMode=0);	// Client 0x4170d0, server 0x100047b5
-		unsigned long	m_Data[2];
-	};
-	void			cnt_StartCounter(Counter &cCounter);	// Client 0x4171a0, server 0x10004847
-	unsigned long	cnt_EndCounter(Counter &cCounter);		// Client 0x4171b0, server 0x10004850
+	// counter.cpp: Counter, cnt_StartCounter, cnt_EndCounter (counter.h).
+	#include "counter.h"
 
 	// The console variables (s_concommand.cpp; names ours).
 	extern int		g_CV_ShowCompressionRatios;		// server 0x1004ddd4
@@ -2427,7 +2420,7 @@ DBOOL CServerMgr::PlaySound(PlaySoundInfo *pPlaySoundInfo)
 		else
 			pPlaySoundInfo->m_hSound = DNULL;
 
-		if (!pSoundTrack->Init(pPlaySoundInfo, pFile, m_GameTime, pSoundData))
+		if (!pSoundTrack->Init(pPlaySoundInfo, m_GameTime, pFile, pSoundData))
 		{
 			pPlaySoundInfo->m_hSound = DNULL;
 			sb_Free(&m_SoundTrackBank, pSoundTrack);

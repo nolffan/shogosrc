@@ -89,7 +89,7 @@ void FullMoveObject(CServerMgr *pServerMgr, LTObject *pObj, DVector *pNewPos, DD
 BOOL ic_IsPointInsideWorld(Node *pRoot, DVector *pPoint);
 
 // servermgr.cpp (cdecl; names ours).
-void sm_SendPacketToClient(CServerMgr *pServerMgr, Client *pClient, int packetID, CPacket *pPacket, DDWORD flags);	// Client 0x445bxx, server 0x1001defd
+DRESULT sm_SendPacketToClient(CServerMgr *pServerMgr, Client *pClient, DBYTE packetID, CPacket *pPacket, DDWORD flags);	// Client 0x445bxx, server 0x1001defd
 void sm_SetObjectSpecialEffectMessage(CServerMgr *pServerMgr, LTObject *pObj, CPacket *pPacket);	// server 0x1001f536
 void sm_SendToVisibleClients(CServerMgr *pServerMgr, int packetID, CPacket *pPacket, DBOOL bUnknown, DVector &pos, DDWORD flags);	// server 0x10028278
 
@@ -178,15 +178,9 @@ DRESULT sm_SetPortalFlags(CServerMgr *pServerMgr, char *pPortalName, DDWORD flag
 // s_intersect: ServerDE::IntersectSegment. Client 0x446bf0, server 0x1001d947.
 DBOOL si_IntersectSegment(IntersectQuery *pQuery, IntersectInfo *pInfo);
 
-// counter.cpp (as in collision.cpp).
-class Counter
-{
-public:
-					Counter(unsigned long startMode=0);	// Client 0x4170d0, server 0x100047b5
-	unsigned long	m_Data[2];
-};
-void			cnt_StartCounter(Counter &cCounter);	// Client 0x4171a0, server 0x10004847
-unsigned long	cnt_EndCounter(Counter &cCounter);		// Client 0x4171b0, server 0x10004850
+// counter.cpp: Counter, cnt_StartCounter (Client 0x4171a0, server
+// 0x10004847), cnt_EndCounter (Client 0x4171b0, server 0x10004850).
+#include "counter.h"
 
 // impl_common.cpp: three vectors at right angles from a direction and
 // an up vector (the 3.x name). pForward gets the direction, normalized;
@@ -374,33 +368,17 @@ DRESULT om_CreateAttachment(ObjectMgr *pMgr, LTObject *pParent, D_WORD childID, 
 DRESULT om_RemoveAttachment(ObjectMgr *pMgr, LTObject *pParent, Attachment *pAttachment);
 
 // s_object.cpp (the NOLF names). Client 0x449f00, server 0x1001f4bf.
-LTObject* sm_FindObjectByID(CServerMgr *pServerMgr, D_WORD objectID);
-// server_demo.cpp range (name from NOLF). Client 0x44a0b0, server 0x1001f5c9.
-DRESULT sm_SetObjectState(CServerMgr *pServerMgr, LTObject *pObj, DDWORD state);
+LTObject* sm_FindObject(CServerMgr *pServerMgr, D_WORD objectID);
+// s_object.cpp (name from NOLF). Client 0x44a0b0, server 0x1001f5c9.
+void sm_SetObjectStateFlags(CServerMgr *pServerMgr, LTObject *pObj, DDWORD state);
 
 // s_object.cpp: marks a change of an object for the clients. Server
-// 0x1001ee41. Client.exe expands it in its callers (Client 0x450280),
-// so it is an inline function. The string names it.
-inline DRESULT sm_SetObjectChangeFlags(CServerMgr *pServerMgr, LTObject *pObj, DDWORD flags)
-{
-	LTRecord *pRecord;
-
-	if (!(pObj->m_InternalFlags & IFLAG_INWORLD))
-		RETURN_ERROR_PARAM(1, SetObjectChangeFlags, DE_OBJECTNOTINWORLD, pObj->sd->m_pClass->m_ClassName);
-
-	pRecord = &pServerMgr->m_ObjectMap[pObj->m_ObjectID];
-	if (pRecord->m_nRecordType != 1 || !pRecord->m_pRecordData)
-		RETURN_ERROR_PARAM(1, SetObjectChangeFlags, DE_ERROR, pObj->sd->m_pClass->m_ClassName);
-
-	if (pObj->sd->m_ChangeFlags == 0 && pServerMgr->m_Unknown_0x1a0 && pServerMgr->m_pWorldData)
-	{
-		pObj->sd->m_pChangedNext = pServerMgr->m_ChangedObjectHead;
-		pServerMgr->m_ChangedObjectHead = pObj;
-	}
-
-	pObj->sd->m_ChangeFlags |= flags;
-	return DE_OK;
-}
+// 0x1001ee41 (the out of line copy of s_object.cpp, the first object
+// that uses it). Client.exe expands it in its callers (Client 0x450280).
+// It is the inline SetObjectChangeFlags of s_object.h (the string names
+// it).
+#include "s_object.h"
+#define sm_SetObjectChangeFlags SetObjectChangeFlags
 
 
 // (ServerDE functions, server 0x10024d13..0x10025af5)
@@ -445,8 +423,8 @@ DRESULT	ic_SetModelNodeHideStatus(HOBJECT hObj, char *pNodeName, DBOOL bHidden);
 
 // servermgr.cpp and s_object.cpp (the NOLF names where they agree).
 void	sm_PingObjects(CServerMgr *pServerMgr, LTObject *pObj);				// Client 0x454cd0, server 0x1002804c
-void	sm_UpdateObjectBBox(CServerMgr *pServerMgr, LTObject *pObj);		// Client 0x4493b0, server 0x1001eadd
-void	sm_SendToClient(CServerMgr *pServerMgr, Client *pClient, int packetID, CPacket *pPacket, DDWORD unknown, DDWORD flags);	// Client 0x447b40, server 0x1001de92
+DRESULT	sm_UpdateObjectBBox(CServerMgr *pServerMgr, LTObject *pObj);		// Client 0x4493b0, server 0x1001eadd
+void	sm_SendToClient(CServerMgr *pServerMgr, Client *pClient, DBYTE packetID, CPacket *pPacket, DDWORD unknown, DDWORD flags);	// Client 0x447b40, server 0x1001de92
 
 // The object state flags of SetObjectState (IFLAG_ of de_objects.h).
 // moveobject.cpp: a world model that loses FLAG_BOXPHYSICS (the NOLF
@@ -479,8 +457,8 @@ struct ExtraDataBackup
 };
 DRESULT	sm_InitExtraData(CServerMgr *pServerMgr, LTObject *pObj, ObjectCreateStruct *pStruct);	// Client 0x44ae30, server 0x100200d3
 DRESULT	sm_TermExtraData(CServerMgr *pServerMgr, LTObject *pObj);								// Client 0x44ae60, server 0x100200f8
-void	BackupExtraData(LTObject *pObj, ExtraDataBackup *pBackup);								// Client 0x44ae90, server 0x10020118
-void	RestoreExtraData(LTObject *pObj, ExtraDataBackup *pBackup);								// Client 0x44af10, server 0x1002018c
+DRESULT	BackupExtraData(LTObject *pObj, ExtraDataBackup *pBackup);								// Client 0x44ae90, server 0x10020118
+DRESULT	RestoreExtraData(LTObject *pObj, ExtraDataBackup *pBackup);								// Client 0x44af10, server 0x1002018c
 
 // server_filemgr.cpp (name ours): the file name of a UsedFile, or "".
 // Client 0x44b490, server 0x100205eb.
@@ -3118,7 +3096,7 @@ HOBJECT si_GetClientRefObject(HCLIENTREF hClient)
 	if (!hClient)
 		return DNULL;
 
-	return sm_FindObjectByID(g_pServerMgr, ((ClientRef*)hClient)->m_ObjectID);
+	return sm_FindObject(g_pServerMgr, ((ClientRef*)hClient)->m_ObjectID);
 }
 
 
@@ -3457,7 +3435,7 @@ DRESULT si_RemoveAttachment(HATTACHMENT hAttachment)
 	if (!pAttach)
 		RETURN_ERROR(1, ServerDE::RemoveAttachment, DE_INVALIDPARAMS);
 
-	pParent = sm_FindObjectByID(g_pServerMgr, pAttach->m_nParentID);
+	pParent = sm_FindObject(g_pServerMgr, pAttach->m_nParentID);
 	if (!pParent)
 		RETURN_ERROR(1, ServerDE::RemoveAttachment, DE_ERROR);
 
@@ -3482,7 +3460,7 @@ DRESULT si_FindAttachment(HOBJECT hParent, HOBJECT hChild, HATTACHMENT *hAttachm
 	*hAttachment = DNULL;
 	for (pCur = hParent->m_Attachments; pCur; pCur = pCur->m_pNext)
 	{
-		if (sm_FindObjectByID(g_pServerMgr, pCur->m_nChildID) == hChild)
+		if (sm_FindObject(g_pServerMgr, pCur->m_nChildID) == hChild)
 		{
 			*hAttachment = (HATTACHMENT)pCur;
 			return DE_OK;
@@ -3514,11 +3492,11 @@ DRESULT si_GetAttachedModelNodeTransform(HATTACHMENT hAttachment, char *pChildNo
 	if (!pAttach)
 		return DE_ERROR;
 
-	pParent = sm_FindObjectByID(g_pServerMgr, pAttach->m_nParentID);
+	pParent = sm_FindObject(g_pServerMgr, pAttach->m_nParentID);
 	if (!pParent)
 		return DE_ERROR;
 
-	pChild = sm_FindObjectByID(g_pServerMgr, pAttach->m_nChildID);
+	pChild = sm_FindObject(g_pServerMgr, pAttach->m_nChildID);
 	if (!pChild)
 		return DE_ERROR;
 
@@ -3733,7 +3711,7 @@ void si_SetDeactivationTime(HOBJECT hObj, DFLOAT fDeactivationTime)
 	hObj->sd->m_DeactivationTimer = fDeactivationTime;
 
 	if (hObj->m_InternalFlags & IFLAG_INACTIVE_UNKNOWN)
-		sm_SetObjectState(g_pServerMgr, hObj, hObj->m_InternalFlags & (IFLAG_INACTIVE|IFLAG_INACTIVE_TOUCH));
+		sm_SetObjectStateFlags(g_pServerMgr, hObj, hObj->m_InternalFlags & (IFLAG_INACTIVE|IFLAG_INACTIVE_TOUCH));
 
 	if (g_bAutoDeactivate && !hObj->m_pObjNode)
 		obj_LinkIntoWorld(g_pServerMgr->m_pWorldData->m_pWorldBsp, hObj, &hObj->m_Pos, hObj->m_Radius);
@@ -3837,7 +3815,7 @@ void si_SetObjectState(HOBJECT hObj, int state)
 			break;
 	}
 
-	sm_SetObjectState(g_pServerMgr, hObj, stateFlags);
+	sm_SetObjectStateFlags(g_pServerMgr, hObj, stateFlags);
 }
 
 

@@ -669,6 +669,34 @@ The function never calls `_findclose` after `_findfirst("*.ren")`.
 
 Fixed in the modern build: not yet (package 9).
 
+### Server: DetachClient writes through a NULL packet
+
+`server.dll` and `Client.exe` Client 0x443f20, server 0x1001bf32 (`sm_DetachClient`, `src/engine/shared/s_client.cpp`).
+A detach crashes when the client has an object. `sm_GetClientFileIDInfo` (server 0x1001d2ec) also frees a struct-bank item with `dfree` on its error path.
+
+Fixed in the modern build: not yet (package 9).
+
+### Server: a large packet is sent with the packet-group ID
+
+`server.dll` and `Client.exe` (`sm_SendPacketToClient`, `src/engine/shared/s_net.cpp`).
+A packet that is too large for a packet group is sent with the ID `SMSG_PACKETGROUP`, not with its own ID.
+
+Fixed in the modern build: not yet (package 9).
+
+### Demos with packets cannot be recorded or played
+
+`server.dll` and `Client.exe` (`sm_DemoRecordPacket`, `sm_ReadDemoRecord`, `sm_ReadDemoFrame`, `src/engine/shared/server_demo.cpp`).
+`sm_DemoRecordPacket` writes the 8-byte local record with the length `m_DataLen - 0x3f8`, so it writes stack memory and never the packet data. `sm_ReadDemoRecord` refuses records longer than 8 bytes. `sm_ReadDemoFrame` uses 4 bytes from the file as a `CPacket*` and releases it.
+
+Fixed in the modern build: not yet (package 9).
+
+### ServerInterface: no check of the server manager
+
+`server.dll` and `Client.exe` (`src/engine/server/server_interface.cpp`).
+`GetServiceList`, `FreeServiceList`, `SelectService`, `UpdateSessionName` and `SendTo` do not check `m_pServerMgr`.
+
+Fixed in the modern build: not yet (package 9).
+
 ## Known from the 2.2 release notes
 
 Monolith's notes (`READTHIS.txt` in the patch) name known problems of
