@@ -356,6 +356,14 @@ inline void d3d_GetPolyVerts(LMWorldPoly *pPoly, LMPolyVert **ppVert, DWORD *pnV
 }
 
 
+// Sets the texture coordinates of a TL vertex.
+inline void d3d_SetTLVertUV(D3DTLVERTEX *pVert, float tu, float tv)
+{
+	pVert->tu = tu;
+	pVert->tv = tv;
+}
+
+
 // ----------------------------------------------------------------------- //
 //	ROUTINE:	d3d_DrawLMTexGroups   [0x1002cb70]
 //
@@ -547,9 +555,8 @@ inline BOOL d3d_XFormClipTL(D3DTLVERTEX **ppVerts, DWORD *pnVerts)
 //	PURPOSE:	Draws the polygons of one texture group and frees their
 //				references. The vertices get the lightmap coordinates.
 //
-//	NEAR:		1264 bytes, retail 1248. One instruction is different: in
-//				the first vertex loop, ours loads pVerts again between
-//				the stores of tv and tu. Retail loads it one time.
+//	d3d_SetTLVertUV keeps the vertex pointer in a register for the
+//	two stores (retail does not load pVerts again between them).
 // ----------------------------------------------------------------------- //
 
 static void d3d_DrawLMTexGroup(PolyGroup *pGroup)
@@ -581,8 +588,7 @@ static void d3d_DrawLMTexGroup(PolyGroup *pGroup)
 				pVerts->sz = pVert->m_pVec[2];
 				tv = g_TextureScale[0][1] * pVert->m_TexV;
 				tu = pVert->m_TexU * g_TextureScale[0][0];
-				pVerts->tv = tv;
-				pVerts->tu = tu;
+				d3d_SetTLVertUV(pVerts, tu, tv);
 				pVerts->color = 0xFFFFFFFF;
 				pVert++;
 				pVerts++;
@@ -606,8 +612,7 @@ static void d3d_DrawLMTexGroup(PolyGroup *pGroup)
 				tv = g_TextureScale[0][1] * pVert->m_TexV;
 				tu = pVert->m_TexU * g_TextureScale[0][0];
 				pOut->color = 0xFFFFFFFF;
-				pOut->tv = tv;
-				pOut->tu = tu;
+				d3d_SetTLVertUV(pOut, tu, tv);
 				pVert++;
 				pOut++;
 			}
