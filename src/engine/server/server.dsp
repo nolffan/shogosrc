@@ -119,7 +119,7 @@ SOURCE=..\shared\collision.cpp
 # End Source File
 # Begin Source File
 
-SOURCE=..\shared\console.cpp
+SOURCE=..\shared\concommand.cpp
 # End Source File
 # Begin Source File
 
@@ -256,6 +256,10 @@ SOURCE=..\shared\shellbind.cpp
 # Begin Source File
 
 SOURCE=..\shared\smoveabstract.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=..\shared\sounddata.cpp
 # End Source File
 # Begin Source File
 

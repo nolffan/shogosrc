@@ -103,7 +103,8 @@
 	class WorldPoly
 	{
 	public:
-		DBYTE		m_Unknown_0x0[0x10];// +0x00 not known
+		DVector		m_Center;			// +0x00 (ClipPolyIntoBox server 0x10001a6d) name ours
+		float		m_Radius;			// +0x0c (ClipPolyIntoBox server 0x10001a73) name ours
 		Surface		*m_pSurface;		// +0x10 (wb_Load 0x10006787: m_Surfaces + index*0x5c)
 		DBYTE		m_Unknown_0x14[0x2c];// +0x14 not known
 		D_WORD		m_nVertices;		// +0x40 (wb_Load 0x10006349)
@@ -314,12 +315,37 @@
 	typedef char __check_WorldData[(sizeof(WorldData) == 0x14) ? 1 : -1];
 
 
+	// The light grid of the main world (the LithTech 2.x name). One
+	// 4-byte sample (b, g, r, a) for each cell. 0x48 bytes. The reader is
+	// w_DoLightLookup (Client 0x405470, clientde_impl.cpp).
+	struct LightTable
+	{
+		DBYTE		*m_pData;			// +0x00 (Client 0x405590)
+		DDWORD		m_Unknown_0x4;		// +0x04 not known
+		int			m_YStride;			// +0x08 cells (Client 0x405555)
+		DDWORD		m_Unknown_0xc[2];	// +0x0c not known
+		int			m_MaxX;				// +0x14 (Client 0x4054eb)
+		int			m_MaxY;				// +0x18 (Client 0x405502)
+		int			m_MaxZ;				// +0x1c (Client 0x405515)
+		int			m_ZStride;			// +0x20 cells (Client 0x405558)
+		DVector		m_CellSize;			// +0x24 not read by the client
+		DVector		m_InvCellSize;		// +0x30 (Client 0x4054a1)
+		DVector		m_Origin;			// +0x3c (Client 0x40548a)
+	};
+	typedef char __check_LightTable[(sizeof(LightTable) == 0x48) ? 1 : -1];
+
+
 	// The main world (de_mainworld.cpp). 0xCC bytes: alloc and memset
 	// (server 0x10005bd7..0x10005bed).
 	class MainWorld
 	{
 	public:
-		DBYTE		m_Unknown_0x0[0x74];// +0x00 not known
+		DDWORD		m_Unknown_0x0;		// +0x00 not known
+		// The BSP of the world (HPOLY world index 0xFFFF: ClientDE
+		// GetPolyTextureFlags Client 0x40528f; GetPointStatus 0x405367).
+		WorldBsp	*m_pWorldBsp;		// +0x04
+		DBYTE		m_Unknown_0x8[0x24];// +0x08 not known
+		LightTable	m_LightTable;		// +0x2c (ClientDE GetPointShade Client 0x4053c3)
 		DVector		m_MinBox;			// +0x74 (server 0x10005e1a)
 		DVector		m_MaxBox;			// +0x80 (server 0x10005e28)
 		DBYTE		m_Unknown_0x8c[0x14];// +0x8c not known

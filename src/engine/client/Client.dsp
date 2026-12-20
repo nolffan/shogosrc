@@ -151,7 +151,11 @@ SOURCE=..\shared\collision.cpp
 # End Source File
 # Begin Source File
 
-SOURCE=..\shared\console.cpp
+SOURCE=..\shared\concommand.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=.\console.cpp
 # End Source File
 # Begin Source File
 
@@ -343,7 +347,19 @@ SOURCE=..\shared\smoveabstract.cpp
 # End Source File
 # Begin Source File
 
-SOURCE=.\sound.cpp
+SOURCE=.\soundbuffer.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=..\shared\sounddata.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=.\soundinstance.cpp
+# End Source File
+# Begin Source File
+
+SOURCE=.\soundmgr.cpp
 # End Source File
 # Begin Source File
 

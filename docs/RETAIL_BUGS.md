@@ -311,6 +311,31 @@ The test `m_nRanges + 1 < 16` keeps one range unused. "LPT2" selects the LPT1 mo
 
 Fixed in the modern build: not yet (package 9).
 
+### A changed console variable never calls VarChange
+
+`Client.exe` 0x414a90 and `server.dll` 0x100042c8
+(`cc_SetConsoleVariable`, `src/engine/shared/concommand.cpp`). The
+function never sets `bChanged` when the value changes, so the
+`VarChange` callback is never called.
+
+Fixed in the modern build: not yet (package 9).
+
+### RangeScale reads an argument that it did not check
+
+`Client.exe` 0x416940 (`con_RangeScale`, `src/engine/client/consolecommands.cpp`).
+The command accepts 5 arguments but reads `argv[5]`, which needs 6.
+
+Fixed in the modern build: not yet (package 9).
+
+### Collision: ClipPolyIntoBox has no limit tests
+
+`Client.exe` 0x4111f0 and `server.dll` (`ClipPolyIntoBox`,
+`src/engine/shared/collision.cpp`). A polygon with more than 40
+vertices, or with many cut points, writes past the 40- and 200-entry
+arrays on the stack.
+
+Fixed in the modern build: not yet (package 9).
+
 ## Known from the 2.2 release notes
 
 Monolith's notes (`READTHIS.txt` in the patch) name known problems of

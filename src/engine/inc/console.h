@@ -3,10 +3,10 @@
 //	FILE	  : console.h
 //
 //	PURPOSE	  : The console: the console state with its variable
-//              list and command tables (console.cpp, in Client.exe
+//              list and command tables (concommand.cpp, in Client.exe
 //              and server.dll), the client console commands
-//              (consolecommands.cpp) and the client console output
-//              (con_PrintString).
+//              (consolecommands.cpp) and the client console
+//              (console.cpp: con_PrintString and the others).
 //
 //	NOTE	  : Ours. The names are from the LithTech 3.x engine
 //              (shared/src/concommand.h, client/src/console.h). The
@@ -27,8 +27,25 @@
 	class HHashTable;
 	class HHashElement;
 
-	// The LASM script machine (lasm.cpp). Another header gives it.
-	struct LasmMachine;
+	struct ConsoleState;
+
+	// The LASM script machine (lasm.cpp). Only the fields that the
+	// console uses (concommand.cpp). 0x108 bytes: lasm_CreateMachine
+	// allocates 0x108 (server 0x10011eaf). lasm.cpp can add the others.
+	struct LasmMachine
+	{
+		// Runs one console line (server 0x10003f68 cc_HandleCommand3).
+		int		(*Execute)(LasmMachine *pMachine, char *pLine);			// +0x00 (server 0x10011f03)
+		void	*m_Unknown_0x4;											// +0x04 (server 0x10011f15)
+		void	*m_Unknown_0x8;											// +0x08 (server 0x10011f1c)
+		// The console's functions (server 0x10003f4e cc_HandleCommand3).
+		void	(*ConsolePrint)(char *pMsg, ...);						// +0x0c
+		void	(*PrintStringColor)(DBYTE r, DBYTE g, DBYTE b, char *pMsg, ...);	// +0x10
+		ConsoleState	*m_pConsoleState;								// +0x14
+		DBYTE	m_Unknown_0x18[0x108 - 0x18];
+	};
+
+	typedef char __check_LasmMachine[(sizeof(LasmMachine) == 0x108) ? 1 : -1];
 
 
 	// ---------------------------------------------------------------- //
@@ -56,8 +73,6 @@
 
 	typedef void (*LTCommandFn)(int argc, char *argv[]);
 	typedef void (*LTSaveFn)(FILE *fp);
-
-	struct ConsoleState;
 
 
 	// A variable that the console made ("name value"). 0x24 bytes:
@@ -196,11 +211,19 @@
 	// Client 0x4144c0, server 0x10003e6c.
 	void cc_HandleCommand2(ConsoleState *pState, char *pCommand, DDWORD flags);
 	// The same, but ORs varFlags into the flags of each variable that
-	// it sets. Client 0x414544, server 0x10003e83.
+	// it sets. Client 0x4144e0, server 0x10003e83.
 	void cc_HandleCommand3(ConsoleState *pState, char *pCommand, DDWORD flags, DDWORD varFlags);
 
 	// Client 0x414a90, server 0x100042c8.
 	void cc_SetConsoleVariable(ConsoleState *pState, char *pName, char *pValue);
+
+	// Client 0x414d00 (not in server.dll).
+	LTExtraCommandStruct* cc_FindCommand(ConsoleState *pState, char *pName);
+
+	// The LASM machine's print function: it prints in the color r, g, b
+	// (Client.exe only; server.dll formats and does not print).
+	// Client 0x414440, server 0x10003e38.
+	void cc_PrintStringColor(DBYTE r, DBYTE g, DBYTE b, char *pMsg, ...);
 
 	// Client 0x414d70, server 0x100044cb.
 	LTCommandVar* cc_FindConsoleVar(ConsoleState *pState, char *pName);
@@ -249,6 +272,34 @@
 	// it (Client 0x40e696, 0x40f3c5). Client 0x48afc4.
 	class CClientMgr;
 	extern CClientMgr *g_pConClientMgr;
+
+	typedef void (*CommandHandler)(char *pCommand);
+	typedef void (*ErrorLogFn)(char *pMsg);
+
+	struct RenderStruct;
+
+	// The client console (console.cpp). The names are from the 3.x
+	// engine (client/src/console.h).
+
+	// Makes the text lines. Client 0x415690.
+	BOOL con_InitBare();
+	// Client 0x4157d0.
+	BOOL con_Init(DRect *pRect, CommandHandler handler, RenderStruct *pStruct);
+	// Client 0x4155b0.
+	void con_Term(int bDeleteTextLines);
+	// Loads console.pcx as the background. Client 0x415740.
+	DRESULT con_LoadBackground();
+	// Client 0x415b80.
+	void con_SetErrorLog(ErrorLogFn theFunction);
+	// Client 0x416180.
+	void con_OnKeyPress(char key);
+	// Draws the console. Client 0x415c20.
+	void con_Draw();
+	// Draws the last nLines text lines only (name ours). Client 0x415fe0.
+	void con_DrawTextOnly(int nLines);
+	// The command history. Client 0x415b90, 0x415bd0.
+	void con_CycleCommandsBack();
+	void con_CycleCommandsForward();
 
 	// Prints a line into the console if filterLevel is not more than the
 	// console filter level. Client 0x416000.
