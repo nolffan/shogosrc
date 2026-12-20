@@ -104,8 +104,9 @@ Architecture (`IMUSIC25.DLL`, `IMRT*.DLL`, `MSynth25.dll`, `AM18.dll`).
   (`progress/COMPILERS.md`): Visual C++ 5.0 (`msvc-5.00-7303`) for the
   1998 objects; for the 2.2 objects (the game DLLs, and the 8168 objects
   of the engine) the hybrid of VC6 RTM's back end and VC5's front end;
-  `msvc-5.00-7303`'s linker in place of link 5.10.7287. Prove the flags
-  per binary.
+  `msvc-5.00-7303`'s linker in place of link 5.10.7287, with Microsoft's
+  `msvcrt.dll`, not Wine's (its `qsort` decides which copy of a folded
+  function the linker keeps). Prove the flags per binary.
 - **Project files.** The release's VC5 `.dsp` files (`ext/tools/dsp2mk.py`).
 - **Legacy vs modern.** `SHOGOSRC_MODERN` gates every fix and feature, and
   `SHOGOSRC_DEBUG` the debug build's logging; the legacy build must keep
@@ -121,7 +122,7 @@ Architecture (`IMUSIC25.DLL`, `IMRT*.DLL`, `MSynth25.dll`, `AM18.dll`).
 | 1 | `scaffold`: submodules (`ext/tools`, `ext/toolchains`), `make retail` from the disc and the 2.2 patch, the build image, `make reference`/`progress`, `targets.py`, `COMPILERS.md` | -- | done (below) |
 | 2 | `import`: the source release into `src/`, as it is, with its EULA, and `docs/LICENSE_NOTES.md`, as nolfsrc's | 1 | done (below) |
 | 3 | `build`: `build/env.sh`, `build/build.mk` and `build/compile.sh` for `msvc-5.00-7303` under Wine, `build/all.sh` assembling a game directory, `build/variant.sh` (debug, modern); the hybrid compiler (`msvc-6.00-8168-c1xx7307`) for the 2.2 objects | 2 | the compile done; `all.sh`, `variant.sh` to do (below) |
-| 4 | `game`: `CShell.dll`, `Object.lto`, `CRes.dll`, `SRes.dll` and `ShogoSrv.exe` from the release; the 2.2 objects' compiler (found: the hybrid); `GameSpyMgr.lib` placed | 3 | |
+| 4 | `game`: `CShell.dll`, `Object.lto`, `CRes.dll`, `SRes.dll` and `ShogoSrv.exe` from the release; the 2.2 objects' compiler (found: the hybrid); `GameSpyMgr.lib` placed | 3 | the four game DLLs done: all their sections are retail's; `ShogoSrv.exe` to do (below) |
 | 5 | `engine`: `Client.exe`, `server.dll`, `d3d.ren`, `soft.ren`, `SoftSnd.dll`, `cdaudio.dll`, `ima.dll`, `DE_Msg.dll`, `Launch.dll` from the retail disassembly, with the SDK headers, `ltsdk242`'s and the 1.0 binaries as witnesses, Blood II's engine beside it, and nolfsrc's engine for what stayed the same | 3 | |
 | 6 | `launcher`: `Shogo.exe` (MFC) from the retail disassembly | 3 | |
 | 7 | `boot`: the built binaries in the game under Wine, to the menu, a level, saving and loading (`make test`, `ext/tools/playtest.sh`) | 4-6 | |
@@ -176,7 +177,8 @@ The compile is done; `build/all.sh` and `build/variant.sh` are not.
   `make` runs it.
 - The 2.2 game code compiles with the hybrid (`msvc-6.00-8168-c1xx7307`,
   `/D_MSC_VER=1100`), and the dedicated server with VC5 SP3 and its MFC.
-  All the links use VC5 SP3's link 5.10.7303. The resource scripts use
+  All the links use VC5 SP3's link 5.10.7303, with Microsoft's
+  `msvcrt.dll` (package 4). The resource scripts use
   VC6 SP6's rc, because VC5 SP3 has none.
 - The dedicated server's project names Monolith's own paths
   (`\proj\de\...`). `AppHeaders` and `Misc` take their place on
@@ -191,6 +193,31 @@ The compile is done; `build/all.sh` and `build/variant.sh` are not.
   (`ext/tools/releasesrc.py`), so that the legacy build compiles `src/`
   without its `SHOGOSRC_MODERN` blocks. These are needed only when the
   first such block is written.
+
+### 4. game
+
+The four game DLLs are done. `ShogoSrv.exe` is not.
+
+- `CShell.dll` and `Object.lto`: every function is identical (1,232 and
+  3,358, `linked_oracle="same-address"`), and all bytes of `.text`,
+  `.rdata`, `.data` and `.reloc` are retail's. Only the PE header is
+  different: the time stamp, and the Rich header of link 5.10.7303 in
+  place of 7287 (`progress/COMPILERS.md`, "The linker").
+- `CRes.dll` and `SRes.dll`: the same as retail except the time stamp.
+- Two changes made this:
+  - The linker runs with Microsoft's `msvcrt.dll` 5.00.7022, not Wine's.
+    The linker sorts the functions that it folds (`/OPT:ICF`) with
+    `qsort`, and keeps the first of each group. Wine's `qsort` orders
+    equal elements differently, so under Wine the linker kept other
+    copies, and all functions after them moved (`Object.lto`: 541,941
+    bytes different; with Microsoft's `msvcrt.dll`: 195, all in the
+    header).
+  - `MainMenu.cpp`: `PATCH_VERSION` is "v 2.2.14" in retail (0x1000a450,
+    `CMainMenu::LoadSurfaces`), "v 2.2.15" in the source release. Marked
+    `RETAIL:`.
+- `ShogoSrv.exe` (the dedicated server): 165 functions identical, 28
+  small, 14 todo. Some MFC type descriptors in `.rdata` and `.data` are in
+  a different order from retail.
 
 ### 9. modern
 
@@ -226,9 +253,9 @@ What the modern build is to have, besides the fixes in `RETAIL_BUGS.md`
   service pack or SDK that has been searched shipped it. Find it.
 - **The hybrid compiler of the 2.2 objects** (found: VC6 RTM's `cl.exe` and
   `c2.dll` with VC5's `c1xx.dll`, `/D_MSC_VER=1100`;
-  `progress/COMPILERS.md`). Still open: do the engine's 8168 objects
-  (`Client.exe`, `server.dll`, `d3d.ren`) use it too, and why the last
-  1 % to 5 % of the game's functions differ.
+  `progress/COMPILERS.md`). It gives every function of the game DLLs.
+  Still open: do the engine's 8168 objects (`Client.exe`, `server.dll`,
+  `d3d.ren`) use it too.
 - **The stretch between the two runs of `libcmt.lib`** in `Client.exe`,
   `server.dll` and `SoftSnd.dll` (C++ code with unwind funclets): whose it
   is.

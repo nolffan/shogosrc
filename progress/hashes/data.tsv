@@ -1,7 +1,7 @@
-## The text in the retail images' data, as hashes, for tools/datacheck.py's
-## check without them (`datacheck.py ci`; written by `datacheck.py update
-## --hashes`). No retail text: the SHA-256 of each string (Latin-1), and how
-## many times the image holds it.
+## The text in the retail images' data, as hashes, for
+## ext/tools/datacheck.py's check without them (`datacheck.py ci`; written
+## by `datacheck.py update --hashes`). No retail text: the SHA-256 of each
+## string (Latin-1), and how many times the image holds it.
 ## <image> <SHA-256> <count>
 ShogoSrv.exe	005eb7d20beb6413fe677fb436af1eef974520bd11977e888ef53281209a0bbf	1
 ShogoSrv.exe	009cfea65f89abd63fa0d5ce4da206d07cf5a172625536bc9e52ed17695054fa	1

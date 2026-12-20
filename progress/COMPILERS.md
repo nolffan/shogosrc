@@ -26,10 +26,10 @@ row "id 0x00, build 0".
 | `DE_Msg.dll` | 1999-01-06 22:21 | no `@comp.id` ×92 | 5.10 (no row) | `msvc-5.00-7303` | Provisional |
 | `Shogo.exe` | 1999-02-24 19:04 | no `@comp.id` ×681 (with MFC 4.2) | 5.10 (no row) | `msvc-5.00-7303` with its MFC | Provisional |
 | `ShogoSrv.exe` | 1999-02-06 23:29 | no `@comp.id` ×889 (with MFC 4.2) | 5.10 (no row) | `msvc-5.00-7303` with its MFC | Provisional |
-| `CShell.dll` | 1999-03-09 16:54 | no `@comp.id` ×326; cl 12.00.8168 "C" ×89 | 5.10; `.exp` row 7287 | the hybrid (`msvc-6.00-8168-c1xx7307`), `msvc-5.00-7303`'s headers and runtime | Shown (`exematch.py`, below) |
-| `Object.lto` | 1999-03-09 17:34 | no `@comp.id` ×219; cl 12.00.8168 "C" ×129 | 5.10; `.exp` row 7287 | the hybrid (`msvc-6.00-8168-c1xx7307`), `msvc-5.00-7303`'s headers and runtime | Shown (`exematch.py`, below) |
-| `CRes.dll` | 1999-03-05 15:13 | no `@comp.id` ×90; cl 12.00.8168 "C" ×1 | 5.10 (no row) | the hybrid (`msvc-6.00-8168-c1xx7307`), `msvc-5.00-7303`'s headers and runtime | Provisional |
-| `SRes.dll` | 1999-03-05 15:20 | no `@comp.id` ×90; cl 12.00.8168 "C" ×1 | 5.10 (no row) | the hybrid (`msvc-6.00-8168-c1xx7307`), `msvc-5.00-7303`'s headers and runtime | Provisional |
+| `CShell.dll` | 1999-03-09 16:54 | no `@comp.id` ×326; cl 12.00.8168 "C" ×89 | 5.10; `.exp` row 7287 | the hybrid (`msvc-6.00-8168-c1xx7307`), `msvc-5.00-7303`'s headers and runtime | Proven: all sections the same as retail |
+| `Object.lto` | 1999-03-09 17:34 | no `@comp.id` ×219; cl 12.00.8168 "C" ×129 | 5.10; `.exp` row 7287 | the hybrid (`msvc-6.00-8168-c1xx7307`), `msvc-5.00-7303`'s headers and runtime | Proven: all sections the same as retail |
+| `CRes.dll` | 1999-03-05 15:13 | no `@comp.id` ×90; cl 12.00.8168 "C" ×1 | 5.10 (no row) | the hybrid (`msvc-6.00-8168-c1xx7307`), `msvc-5.00-7303`'s headers and runtime | Proven: the same as retail except the time stamp |
+| `SRes.dll` | 1999-03-05 15:20 | no `@comp.id` ×90; cl 12.00.8168 "C" ×1 | 5.10 (no row) | the hybrid (`msvc-6.00-8168-c1xx7307`), `msvc-5.00-7303`'s headers and runtime | Proven: the same as retail except the time stamp |
 
 "Provisional" means that the evidence names the toolchain, and no
 function has been compiled with it yet. "Shown" means that objects
@@ -78,8 +78,56 @@ Microsoft's KB articles 170367 and 176066 list link.exe 5.00.7022 for VC5,
 November 1997 has 5.10.7168, and the Windows CE 2.0 toolkit beta has
 5.10.7255. No service pack shipped 7287 (`ext/toolchains/README.md`,
 "Wanted: link 5.10.7287"). Until it is found, `msvc-5.00-7303`'s link
-5.10.7303 is the nearest. The code that it lays out is likely the same;
-the `.exp` row of the Rich header will not be.
+5.10.7303 is the nearest. It lays out `CShell.dll` and `Object.lto` as
+the retail images (below). The `.exp` row of the Rich header is not the
+same.
+
+### The linker under Wine: use Microsoft's msvcrt.dll
+
+The linker folds identical functions into one copy (`/OPT:ICF`, the
+default with `/OPT:REF`). It sorts the functions with `qsort`, which it
+imports from `msvcrt.dll`, and it keeps the copy that `qsort` puts first
+in each group of equal functions. `qsort` does not keep equal elements in
+their input order, and Wine's `msvcrt.dll` puts them in a different order
+from Microsoft's. Thus, under Wine's `msvcrt.dll`, the linker keeps other
+copies than retail. Each such copy moves all the functions that come
+after it. Examples from `Object.lto`:
+
+* The 324 `Default<Class>Destructor` functions of `DO_DEFAULT_FUNCTIONS`
+  (`serverobj_de.h`) are one function. Retail keeps the copy of
+  `AdvSound.obj` (0x10001a70). Under Wine's `msvcrt.dll`, the linker keeps
+  the copy of `AIKey.obj`.
+* Retail keeps the empty function (`ret`) of the runtime: `__fpclear` in
+  `fpinit.obj` (0x1006e110). Under Wine's `msvcrt.dll`, the linker keeps a
+  copy in the game code.
+
+Tests with the same input (VC5 SP3's link 5.10.7303):
+
+| `msvcrt.dll` | Bytes of `Object.lto` that are not retail's |
+|---|--:|
+| Wine's | 541,941 |
+| Microsoft's, 5.00.7022 | 195, all in the PE header |
+
+The kept copies do not change between link 5.10.7303 and VC6's links
+6.00.8168, 8447 and 8966 under the same `msvcrt.dll`. Thus the algorithm
+did not change between these versions, and the difference is not one of
+link 7287 against 7303.
+
+Thus `build/build.mk` runs each link from `out/linkbin/`: hard links to
+`msvc-5.00-7303/BIN/`, and `msvcrt.dll` 5.00.7022 (the copy in
+`ext/toolchains/icl-4.5/BIN/`), with `WINEDLLOVERRIDES=msvcrt=n`.
+
+With this, `CShell.dll` and `Object.lto` are the same as retail in all
+bytes of `.text`, `.rdata`, `.data` and `.reloc`. These differences
+remain, all in the header:
+
+* the time stamp (in the file header and in the export directory);
+* the `.exp` row of the Rich header: build 7303, not 7287;
+* the Rich header of link 5.10.7303 is 8 bytes longer (`e_lfanew` is 0xc0,
+  retail 0xb8), so the PE header starts 8 bytes later.
+
+`CRes.dll` and `SRes.dll` are the same as retail except for the time
+stamp.
 
 In 1.0 (the European disc), `CRes.dll` and `SRes.dll` have no Rich header
 at all and link version 5.02 in the PE header (link 5.02.7132, VS97 SP1 or
@@ -147,7 +195,10 @@ objects without `@comp.id` are VC5's, as all of Blood II's are.
 ## Gaps
 
 * **link 5.10.7287**: not held, not identified (above). `msvc-5.00-7303`'s
-  linker stands in for it.
+  linker stands in for it. It gives the same sections; the PE header (the
+  Rich header and the time stamp) is different.
+* **a native `msvcrt.dll` in the toolchains**: the link uses the copy in
+  `icl-4.5/BIN/` (above). The VC5 tree has none of its own.
 
 ## Third-party binaries (not scored)
 

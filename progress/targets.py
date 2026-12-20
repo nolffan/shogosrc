@@ -150,15 +150,31 @@ TARGETS = [
     dict(label="CShell.dll", what="the game: client", kind="image",
          shipped=REFERENCE + "/CShell.dll", stem="CShell",
          built="src/Shogo/Shogo/CShell.dll", optional=True,
-         # provisional: libcmt.lib from ftol.obj (0x10059020). Four hits of
+         # pinned from our .map: the first runtime function our link
+         # places is libcmt.lib's fpinit.obj (__fpmath, retail 0x10058fc0;
+         # libscan.py found ftol.obj, 0x10059020, first). Four hits of
          # VC5's libcpmt.lib (locale facets' destructors, 0x100305e0) are
          # template code inside the game's own
-         app=[(0x10001000, 0x10059020)]),
+         app=[(0x10001000, 0x10058fc0)],
+         # our link lays the image out as the retail one: every byte of
+         # .text, .rdata, .data and .reloc is retail's (the header is not:
+         # progress/COMPILERS.md, "The linker"). So each function is also
+         # compared byte for byte, with nothing masked, with our link at
+         # its own address: the $E initializers and the jmp thunks too
+         linked_oracle="same-address"),
     dict(label="Object.lto", what="the game: server objects", kind="image",
          shipped=REFERENCE + "/Object.lto", stem="Object",
          built="src/Shogo/Shogo/Object.lto", optional=True,
-         # provisional: libcmt.lib from trnsctrl.obj (0x1006dca0)
-         app=[(0x10001000, 0x1006dca0)]),
+         # pinned from our .map: the first runtime function our link
+         # places is libcmt.lib's delete.obj (operator delete, retail
+         # 0x1006dc90; libscan.py found trnsctrl.obj, 0x1006dca0, first)
+         app=[(0x10001000, 0x1006dc90)],
+         # our link lays the image out as the retail one: every byte of
+         # .text, .rdata, .data and .reloc is retail's (the header is not:
+         # progress/COMPILERS.md, "The linker"). So each function is also
+         # compared byte for byte, with nothing masked, with our link at
+         # its own address: the $E initializers and the jmp thunks too
+         linked_oracle="same-address"),
     # ---- resources -----------------------------------------------------
     dict(label="DE_Msg.dll", what="the engine's messages", kind="resources",
          shipped=REFERENCE + "/DE_Msg.dll", stem="DE_Msg",

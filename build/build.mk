@@ -69,7 +69,7 @@ PFX := $(ROOT)/out/wine-build
 #  - the dedicated server (ShogoSrv.exe): VC5 SP3 (msvc-5.00-7303) and its
 #    MFC 4.2; its Rich header has no 8168 objects.
 #  - every link: VC5 SP3's link 5.10.7303, standing in for link 5.10.7287,
-#    which we do not hold.
+#    which we do not hold, with Microsoft's msvcrt.dll (below).
 #  - the resource scripts: VC6 SP6's rc.exe (msvc-6.00-9782): VC5 SP3 has
 #    none. The resources are scored by their bytes, which rc does not
 #    change from version to version for these scripts.
@@ -80,9 +80,27 @@ VC5     := $(TC)/msvc-5.00-7303
 HYBRID  := $(TC)/msvc-6.00-8168-c1xx7307
 DXSDK   := $(TC)/dxsdk-6.0
 CL      := $(HYBRID)/BIN/cl.exe /D_MSC_VER=1100
-LINK    := $(VC5)/BIN/link.exe
-LIBEXE  := $(VC5)/BIN/lib.exe
+LINK    := $(ROOT)/out/linkbin/link.exe
+LIBEXE  := $(ROOT)/out/linkbin/lib.exe
 RC      := $(TC)/msvc-6.00-9782/Common/MSDev98/Bin/RC.EXE
+
+# The linker with Microsoft's C runtime. When the linker folds identical
+# functions into one copy, it sorts them with the C runtime's qsort, and
+# the copy it keeps is the one qsort puts first among the equal ones. Wine's
+# msvcrt.dll sorts equal elements into a different order from Microsoft's,
+# so under Wine the kept copies, and with them the address of every
+# function after them, are not retail's (Object.lto: 541,941 bytes differ
+# from retail; with Microsoft's qsort, only the header). Thus every link and
+# lib runs from out/linkbin: VC5 SP3's BIN/ (hard links) with msvcrt.dll
+# 5.00.7022, Visual C++ 5.0's own, loaded in place of Wine's. The copy of
+# that DLL in the toolchains is icl-4.5's.
+NATIVE_MSVCRT := $(TC)/icl-4.5/BIN/Msvcrt.dll
+LINK_ENV := WINEDLLOVERRIDES='mscoree,mshtml=;msvcrt=n'
+$(ROOT)/out/linkbin/.ready: $(VC5)/BIN/link.exe $(NATIVE_MSVCRT)
+	@echo "   LINKBIN $(@D)"
+	@rm -rf $(@D) && mkdir -p $(@D) && \
+	  for f in $(VC5)/BIN/*; do [ -f "$$f" ] || continue; ln -f "$$f" $(@D)/ 2>/dev/null || cp "$$f" $(@D)/; done && \
+	  { ln -f $(NATIVE_MSVCRT) $(@D)/msvcrt.dll 2>/dev/null || cp $(NATIVE_MSVCRT) $(@D)/msvcrt.dll; } && touch $@
 
 # Windows paths: src/ is S:, ext/toolchains/ T:, the rest Z:
 wz = z:$(subst /,\,$(1))
@@ -112,7 +130,7 @@ $(PFX)/.ready:
 	  for v in TEMP TMP; do $(WINE) reg add 'HKCU\Environment' /v $$v /t REG_SZ /d 'C:\windows\temp' /f >/dev/null 2>&1; done; \
 	  wineserver -w; } && test -f $(@D)/system.reg && touch $@
 .PHONY: wine-drives FORCE
-wine-drives: $(PFX)/.ready
+wine-drives: $(PFX)/.ready $(ROOT)/out/linkbin/.ready
 	@ln -sfn $(ROOT)/src $(PFX)/dosdevices/s:
 	@ln -sfn $(TC) $(PFX)/dosdevices/t:
 
@@ -156,7 +174,7 @@ endef
 define library
 $(call tool,$(1),$(4) | wine-drives,\
     cd $(2) && { printf '%s\n' $(call q,$(3) $(subst /,\,$(5))) > $(1:%=$(ROOT)/%).rsp; } && \
-    $(6) $(WINE) $(7) '@$(call ws,$(ROOT)/$(1)).rsp')
+    $(6) $(LINK_ENV) $(WINE) $(7) '@$(call ws,$(ROOT)/$(1)).rsp')
 endef
 
 # $(call binary,<dll or exe>,<project dir>,<flags>,<prerequisites>,<inputs as the project dir sees them>,
@@ -166,7 +184,7 @@ endef
 define binary
 $(call tool,$(1),$(4) | wine-drives,\
     cd $(2) && { printf '%s\n' $(call q,$(SHOGOSRC_LDFLAGS) $(3) /map:$(call ws,$(ROOT)/$(basename $(1))).map $(subst /,\,$(5))) > $(1:%=$(ROOT)/%).rsp; } && \
-    $(7) $(WINE) $(8) '@$(call ws,$(ROOT)/$(1)).rsp')
+    $(7) $(LINK_ENV) $(WINE) $(8) '@$(call ws,$(ROOT)/$(1)).rsp')
 endef
 
 # $(call custom,<outputs>,<input>,<project dir>,<commands>): a source's

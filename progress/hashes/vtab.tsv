@@ -1,5 +1,5 @@
-## Our vtables and wiring as tools/vtabcheck.py last verified them against the
-## retail images, for the check without them (`vtabcheck.py --targets --ci`;
+## Our vtables and wiring as ext/tools/vtabcheck.py last verified them
+## against the retail images, for the check without them (`vtabcheck.py --targets --ci`;
 ## written by `--targets --hashes`). Only symbols of ours and lengths.
 ## T <target> <table> <shipped slots> <SHA-256 of our symbols in the slots>
 ## W <target> <function> <offsets> <SHA-256 of what they reach>
@@ -340,6 +340,7 @@ W	CShell.dll	?CreateLowEnergyGrenadeFX@CWeaponFX@@IAEXXZ	25+0,322+0,335+0,343+0,
 W	CShell.dll	?CreateLowJuggernautFX@CWeaponFX@@IAEXXZ	24+0,95+0,121+0,146+0,192+0,497+0,773+0,787,808+0,853+0,867+0,881+0,895+0,909+0,923+0,945+0,957,978+0,1023+0,1048+0,1062+0,1076+0,1090+0,1111	65da6a14ac6701529ec4c1124d8bfa2802771484ee159c598bf4a9e1eb2fa2bc
 W	CShell.dll	?CreateLowKatoGrenadeFX@CWeaponFX@@IAEXXZ	24+0,261+0,274+0,282+0,372+0,532+0,543+0,548	e6076e3bbe8401b5debfa3013d64e113a54f010d66440988ac5910933436d194
 W	CShell.dll	?CreateLowMac10FX@CWeaponFX@@IAEXXZ	20+0,179,194,405,452,478	7ac404cf7daa09f469dd7a7585ce9832187cc2602d22ff2d3b6fd18953448e8c
+W	CShell.dll	?CreateLowPulseRifleFX@CWeaponFX@@IAEXXZ	18+0,295+0,300	0dc0fe14f93240602c43e69db0ac8cc91fc6a2dacd8bbdea6295557684f5fe49
 W	CShell.dll	?CreateLowRedRiotFX@CWeaponFX@@IAEXXZ	24+0,341+0,354+0,362+0,568+0,579+0,592	b1769ef11bff6020d46008b6f4dd821ecc673eedbd9fd68a92f5d2c6d11ad884
 W	CShell.dll	?CreateLowShotgunFX@CWeaponFX@@IAEXXZ	19+0,63,81+0,199,398,445,471	09ab594368f73e4b10ba8ac54dea0e7b78df680da50e5a876fc1cd69ae090d5f
 W	CShell.dll	?CreateLowShredderFX@CWeaponFX@@IAEXXZ	18+0,49+0,281+0,286	5b72eafe5e98b1f5cd1635ffd816e1acbcd03fce4645e89a6e20958d0ff62ace
@@ -354,7 +355,6 @@ W	CShell.dll	?CreateMedColt45FX@CWeaponFX@@IAEXXZ	20+0,63+0,178,377,398,432,458	
 W	CShell.dll	?CreateMedEnergyGrenadeFX@CWeaponFX@@IAEXXZ	25+0,370+0,383+0,391+0,485+0,660+0,671+0,676	8388ada4940bb0974948331abc728add590ef118113250c5b6eb9e6384ef670c
 W	CShell.dll	?CreateMedJuggernautFX@CWeaponFX@@IAEXXZ	23+0,110+0,119+0,159+0,350+0,443+0,464+0,494,515+0,547,568,619+0,652+0,714,736+0,771+0,796+0,833+0,1141+0,1415+0,1429,1450+0,1495+0,1509+0,1523+0,1537+0,1551+0,1565+0,1587+0,1599,1620+0,1665+0,1690+0,1704+0,1718+0,1732+0,1753	9bab84ff2fbbea4dbd31a7115ff0d75fdb1302ca9a652888e4210fcc87b5ace7
 W	CShell.dll	?CreateMedKatoGrenadeFX@CWeaponFX@@IAEXXZ	23+0,278+0,291+0,299+0,392+0,552+0,563+0,568,841+0,846	a18dc0d8ee6959d50f79fb472ea6e5affdc7eb7adc83cd2d4a84c4f3c3819dbc
-W	CShell.dll	?CreateMedPulseRifleFX@CWeaponFX@@IAEXXZ	18+0,295+0,300	0dc0fe14f93240602c43e69db0ac8cc91fc6a2dacd8bbdea6295557684f5fe49
 W	CShell.dll	?CreateMedRedRiotFX@CWeaponFX@@IAEXXZ	23+0,298+0,311+0,319+0,566+0,577+0,594+0,622,905+0,910	fff3dd7a8d0593c2d6d5b743453531dfa19c6918a294aa797d52ffad3a355e9e
 W	CShell.dll	?CreateMedSniperRifleFX@CWeaponFX@@IAEXXZ	20+0,63+0,178,377,398,432,458	36d025b7c52ac92657c2ab52427d5f30b4eaabf0928ef408d1e87827b28411d1
 W	CShell.dll	?CreateMedSpiderFX@CWeaponFX@@IAEXXZ	23+0,278+0,291+0,299+0,542+0,553+0,566,839+0,852	0b9836ff79ea11dc6e884545c75e8daba43815b0359c25de03b6c4ab824ea072
@@ -634,6 +634,7 @@ W	CShell.dll	?LoadSurfaces@CJoystickMenu@@MAEDXZ	77,97,117,137,160,183,226,262,2
 W	CShell.dll	?LoadSurfaces@CKeyboardMenu@@MAEDXZ	105,134,284,478,501,522,543,570,619+0,662,689,794	ac27816b74e9d001aa51d3c6cd1cef1defb3bc68126b8a14cf00c99d1e291c64
 W	CShell.dll	?LoadSurfaces@CLoadLevelMenu@@MAEDXZ	141,158,184,345,376	797ef0d0cd3edf3f1cd71c7f09216af2f7192371c3573593fed983d3f15322ff
 W	CShell.dll	?LoadSurfaces@CLoadSavedLevelMenu@@MAEDXZ	98+0,122,164+0,175+0,197+0,203+0,208,416,433,457,506+0,532,559,569+0,578+0,584+0,589,609,633,646+0,653,669+0,676,724,748,753+0,788+0,793+0,800+0,805,878,924,944,974,998,1022,1244	d11f16da2b480583608c4f135a0e69a11b9e10c84663c6e41cc17bfd86458f9c
+W	CShell.dll	?LoadSurfaces@CMainMenu@@MAEDXZ	103,123,143,163,186,212,231,251,274,294,317,491+0,565,683	56bd4624e4e77b31e0f09b60ede94322bf717e83a76cf522b91b468cdc00145a
 W	CShell.dll	?LoadSurfaces@CMouseMenu@@MAEDXZ	62,82,102,122,145,168,191,214,237,260,280,300,323,343,366,389,415,435,476,499,543,566,605,624,649+0,659,683+0,691,715+0,723,747+0,755,780+0,790,811+0,822,842,969	dac586821a0092b2d4b92ce74d3919ce1744c2dd0d6b8b9551c6cfb176eb8225
 W	CShell.dll	?LoadSurfaces@CNewGameMenu@@MAEDXZ	100,123,146,169,192,221,244,267,293,313,336,426	ae93c8bb3f1c19c999c3c521b91efc19ab7f802097bdc341c71543b03cf6d252
 W	CShell.dll	?LoadSurfaces@COptionsMenu@@MAEDXZ	97,117,137,157,180,203,229,249,272,292,312,335,361,451	1323184eb466cd63660b178f843599d2db2355393fc22bdb13f4414cd6e3b0e4
@@ -876,10 +877,10 @@ W	CShell.dll	?UnloadSurfaces@CJoystickMenu@@MAEXXZ	167	2a1a1e2d3056eba9af31784db
 W	CShell.dll	?UnloadSurfaces@CKeyboardMenu@@MAEXXZ	173	2a1a1e2d3056eba9af31784dbc1a578b3617ff4ee325d77acbd895605d8dd4db
 W	CShell.dll	?UnloadSurfaces@CLoadLevelMenu@@MAEXXZ	177	2a1a1e2d3056eba9af31784dbc1a578b3617ff4ee325d77acbd895605d8dd4db
 W	CShell.dll	?UnloadSurfaces@CLoadSavedLevelMenu@@MAEXXZ	237	2a1a1e2d3056eba9af31784dbc1a578b3617ff4ee325d77acbd895605d8dd4db
-W	CShell.dll	?UnloadSurfaces@CMainMenu@@MAEXXZ	105	2a1a1e2d3056eba9af31784dbc1a578b3617ff4ee325d77acbd895605d8dd4db
 W	CShell.dll	?UnloadSurfaces@CMouseMenu@@MAEXXZ	167	2a1a1e2d3056eba9af31784dbc1a578b3617ff4ee325d77acbd895605d8dd4db
 W	CShell.dll	?UnloadSurfaces@COptionsMenu@@MAEXXZ	105	2a1a1e2d3056eba9af31784dbc1a578b3617ff4ee325d77acbd895605d8dd4db
 W	CShell.dll	?UnloadSurfaces@CSaveLevelMenu@@MAEXXZ	237	2a1a1e2d3056eba9af31784dbc1a578b3617ff4ee325d77acbd895605d8dd4db
+W	CShell.dll	?UnloadSurfaces@CSinglePlayerMenu@@MAEXXZ	105	2a1a1e2d3056eba9af31784dbc1a578b3617ff4ee325d77acbd895605d8dd4db
 W	CShell.dll	?UnloadSurfaces@CSoundOptionsMenu@@MAEXXZ	283	2a1a1e2d3056eba9af31784dbc1a578b3617ff4ee325d77acbd895605d8dd4db
 W	CShell.dll	?UnpackClientSaveMsg@CRiotClientShell@@AAEXPAVLMessage@@@Z	6+0,60,72,84	66c6d105e0cde21879eb3937be9d17c1d4ebd9639368f0ff83390b9c4856daa8
 W	CShell.dll	?Up@CDisplayModeMenu@@UAEXXZ	19	ce4d29334231d315e1a0960d156250f94a5a63d6cad5e011c81fbb991ef8b7ca
@@ -930,8 +931,8 @@ W	CShell.dll	?UpdateCreditsState@CRiotClientShell@@AAEXXZ	4+0,37,60,73,84	cf40f2
 W	CShell.dll	?UpdateDebugInfo@CRiotClientShell@@AAEXXZ	7+0,134+0,163,168+0,194+0,211,218	1e0a7d18c14c25eea87a3578c7891a4925945151d6cc87011a8c41f5177162be
 W	CShell.dll	?UpdateDemoMultiplayerState@CRiotClientShell@@AAEXXZ	4+0,37,60,73,84	cf40f23b0be250f448219d6228dcf5ca1656798111c4fd1a270903b3b264f7a8
 W	CShell.dll	?UpdateDuck@CRiotClientShell@@AAEXXZ	5+0,134+0,201+0	28b1f4f2adbd848e012cec7dc33b5df23bf46f09d9eec7b551e133f4fb2c69b9
+W	CShell.dll	?UpdateEmmitter@CDebrisFX@@AAEDPAUMovingObject_t@@@Z	51,76	4b43d1c40cb9c8908acaee047e0f1fbf130c3c7991593a3c6b65e04f353569a5
 W	CShell.dll	?UpdateEmmitter@CGibFX@@AAEDPAUMovingObject_t@@@Z	51,78	4b43d1c40cb9c8908acaee047e0f1fbf130c3c7991593a3c6b65e04f353569a5
-W	CShell.dll	?UpdateEmmitter@CParticleExplosionFX@@AAEDPAUMovingObject_t@@@Z	51,76	4b43d1c40cb9c8908acaee047e0f1fbf130c3c7991593a3c6b65e04f353569a5
 W	CShell.dll	?UpdateFadeIn@CCredit@@QAEDXZ	13+0,19+0,31+0,74+0,83+0,125+0,136+0,147,156+0	a52c4a1bf5337b7eaa7011540ce12e2d9e213c0e74855dbdc33d255c2b1ca476
 W	CShell.dll	?UpdateFadeOut@CCredit@@QAEDXZ	13+0,19+0,31+0,77+0,96+0,109+0,151+0,162+0,173,182+0	8261c67a045eeae8835fbb77b0333d0886aa20985be0f76b33b8dea11a26ecb3
 W	CShell.dll	?UpdateFiring@CWeaponModel@@IAEXXZ	35,46,62,71,80,91,107,125	526a83446c1b927cf93f1439f5c2342a05c16241b8c93f09b8404b7e9c26664e
@@ -2050,6 +2051,7 @@ W	Object.lto	?Reset@CWeapons@@QAEXXZ	36	7cd23dd545856641cc114c18e5dfb54ad7dad964
 W	Object.lto	?Respawn@CPlayerObj@@QAEXPAUHSTRING_t@@E@Z	8+0,68,170,249,325,363,402,431,463,644,656,665,712,725,736,753,870+0,1070+0,1083+0,1089+0,1121,1128	0b4fe63a010e6b468f0b1685ab5fc945cf4d250e670d13365ad6c5ec77505e66
 W	Object.lto	?RespawnPlayer@CRiotServerShell@@AAEXPAVBaseClass@@PAUHCLIENT_t@@@Z	28+0,75,86+0,106+0	6f8aac003cec96bf154f5744bae554f7b0666717e81fc5a0b95741998564134b
 W	Object.lto	?SanjuroInRange@Gabriel@@AAEDXZ	8+0,97+0	c6ad70c07186edb5004cb4aec961622ba1f7cff7a2772c147efebe03e4012d3a
+W	Object.lto	?Save@ArmorBase@@AAEXPAVLMessage@@K@Z	4+0	20761661f05b278ad4d161a08c48e8a8fe2d1311b8895f8371c23b3bb3175e3c
 W	Object.lto	?Save@BaseAI@@AAEXPAVLMessage@@K@Z	8+0,1300+0,1372+0,1734+0,1830+0,2214	7ba310a6cd140ec5ce75f9841fa40878912db145d80204d614b4d2b549cfb7c9
 W	Object.lto	?Save@BodyProp@@AAEXPAVLMessage@@K@Z	4+0	20761661f05b278ad4d161a08c48e8a8fe2d1311b8895f8371c23b3bb3175e3c
 W	Object.lto	?Save@CAIKeyData@@QAEXPAVLMessage@@@Z	5+0	20761661f05b278ad4d161a08c48e8a8fe2d1311b8895f8371c23b3bb3175e3c
@@ -2075,7 +2077,6 @@ W	Object.lto	?Save@DropShip@@AAEXPAVLMessage@@K@Z	4+0	20761661f05b278ad4d161a08c
 W	Object.lto	?Save@EnhancementItem@@AAEXPAVLMessage@@K@Z	4+0	20761661f05b278ad4d161a08c48e8a8fe2d1311b8895f8371c23b3bb3175e3c
 W	Object.lto	?Save@ExitTrigger@@AAEXPAVLMessage@@K@Z	4+0	20761661f05b278ad4d161a08c48e8a8fe2d1311b8895f8371c23b3bb3175e3c
 W	Object.lto	?Save@Explosion@@AAEXPAVLMessage@@K@Z	4+0	20761661f05b278ad4d161a08c48e8a8fe2d1311b8895f8371c23b3bb3175e3c
-W	Object.lto	?Save@FirstAidBase@@AAEXPAVLMessage@@K@Z	4+0	20761661f05b278ad4d161a08c48e8a8fe2d1311b8895f8371c23b3bb3175e3c
 W	Object.lto	?Save@Gabriel@@AAEXPAVLMessage@@K@Z	3+0,64	be1f87c943138c5263016e9b393dc21ad6eaf181e10be390cb3f9dc2a13cbbfe
 W	Object.lto	?Save@GlassProp@@AAEXPAVLMessage@@K@Z	1+0	20761661f05b278ad4d161a08c48e8a8fe2d1311b8895f8371c23b3bb3175e3c
 W	Object.lto	?Save@Inventory@@AAEXPAVLMessage@@E@Z	6+0,59+0,79,90+0,117+0,133+0,149+0,165+0	6379516ec7e8cee6858566bd40a642d3efe0262c1d2e666cad1610f2f92e9b32
@@ -2125,6 +2126,7 @@ W	Object.lto	?SetAnimationIndexes@UhlanA3@@MAEXXZ	4+0,22,30+0,45+0	8dd43dafd6976
 W	Object.lto	?SetArsenal@CWeapons@@QAEXW4ArsenalType@1@@Z	34,41,52	bc7f41fcd959fa9bb3a20ab188a77a4239f3f21d8600feff488f8577073aa075
 W	Object.lto	?SetBlockingPriority@CDestructable@@IAEXXZ	6+0,28+0	c8fa64da867aedcaee91162eb2c75aaf0b4d3978c419a472013331007dac9846
 W	Object.lto	?SetBounceSound2@CBouncer@@QAEXPAD@Z	4+0	20761661f05b278ad4d161a08c48e8a8fe2d1311b8895f8371c23b3bb3175e3c
+W	Object.lto	?SetBounceSound@CBouncer@@QAEXPAD@Z	4+0	20761661f05b278ad4d161a08c48e8a8fe2d1311b8895f8371c23b3bb3175e3c
 W	Object.lto	?SetCanDamage@Gabriel@@QAEXD@Z	4+0,58,70	b1cfaf043098acddddaa44f551e22d3833605c80acb33510b99291fab9507efa
 W	Object.lto	?SetChangeWeaponCmd@BaseAI@@MAEXXZ	1+0,60,74,120,137,154,171,188,205,222,239	5dc8414186410a205a623feb55010d60e5fcb192e14558940c275d5eee0d1ae9
 W	Object.lto	?SetClosed@Door@@IAEXD@Z	4+0,42	e27a01761b9d836cc6cfa69c13c72bbc027bfb60344d29439b76bdc47aad125c
@@ -2186,7 +2188,6 @@ W	Object.lto	?SetState@BaseAI@@MAEXPAD@Z	45+0,81+0,114+0,147+0,180+0,213+0,246+0
 W	Object.lto	?SetState@BaseAI@@MAEXW4AIState@1@@Z	31+0	20761661f05b278ad4d161a08c48e8a8fe2d1311b8895f8371c23b3bb3175e3c
 W	Object.lto	?SetTarget@BaseAI@@IAEXPAD@Z	5+0,51,65	a0314f901f87ce2fdd6930fadb8b97ee0f5a372a9ee86682cface1dfeb3acc74
 W	Object.lto	?SetTargetCmd@BaseAI@@MAEXXZ	8	9e1a31829505000a7984ccf6950c7316e9ea8015ebc0b1bc067c0e16bb75ac6e
-W	Object.lto	?SetTargetName1@Trigger@@QAEXPAD@Z	4+0	20761661f05b278ad4d161a08c48e8a8fe2d1311b8895f8371c23b3bb3175e3c
 W	Object.lto	?SetTearsAnimation@CBaseCharacter@@MAEXXZ	1+0,58+0,66+0,74+0,82+0,90+0,95,109+0	f29b077f69f68bd15df21003273b17e60507d7ee453bf61b2700c6fb9f6d43b6
 W	Object.lto	?SetTransformAnimation@CBaseCharacter@@MAEXXZ	5+0	20761661f05b278ad4d161a08c48e8a8fe2d1311b8895f8371c23b3bb3175e3c
 W	Object.lto	?SetWaitCmd@BaseAI@@MAEXXZ	2+0	20761661f05b278ad4d161a08c48e8a8fe2d1311b8895f8371c23b3bb3175e3c

@@ -35,9 +35,11 @@ patch, `make reference` extracts the 15 retail binaries (the game DLLs out
 of `SHOGOP3.REZ`), and `make` compiles Monolith's source release
 (`src/Shogo/`, as it came) into the game DLLs, their resources and the
 dedicated server. The 2.2 game code was compiled with a hybrid of VC6's
-compiler and VC5's C++ front end (`progress/COMPILERS.md`). With it, the
-release with no change gives most of the retail code byte for byte. The
-engine and the launcher have no source yet. `docs/PLAN.md` is the plan,
+compiler and VC5's C++ front end (`progress/COMPILERS.md`). With it, and
+the linker run with Microsoft's `msvcrt.dll`, the game DLLs (`CShell.dll`,
+`Object.lto`, `CRes.dll`, `SRes.dll`) are retail's in every section; only
+the PE header (the time stamp, the linker's row of the Rich header) is
+different. The engine and the launcher have no source yet. `docs/PLAN.md` is the plan,
 package by package.
 
 ## Progress
@@ -63,12 +65,12 @@ binary's code, by size, those functions make up.
 | `Launch.dll` | the engine's command-line helper | 0 / 19 | 0 / 3,902 bytes | `░░░░░░░░░░░░░░░░░░░░` 0.0% | 19 | 0 |
 | `Shogo.exe` | the launcher | 0 / 164 | 0 / 30,172 bytes | `░░░░░░░░░░░░░░░░░░░░` 0.0% | 164 | 0 |
 | `ShogoSrv.exe` | the dedicated server | 165 / 207 | 28,256 / 28,873 bytes | `███████████████████░` 97.8% | 14 | 0 |
-| `CShell.dll` | the game: client | 1,221 / 1,234 | 350,354 / 351,206 bytes | `███████████████████░` 99.7% | 2 | 0 |
-| `Object.lto` | the game: server objects | 2,512 / 3,359 | 408,076 / 422,389 bytes | `███████████████████░` 96.6% | 2 | 0 |
+| `CShell.dll` | the game: client | 1,232 / 1,232 | 351,127 / 351,127 bytes | `████████████████████` 100.0% | 0 | 0 |
+| `Object.lto` | the game: server objects | 3,358 / 3,358 | 422,375 / 422,375 bytes | `████████████████████` 100.0% | 0 | 0 |
 | `DE_Msg.dll` | the engine's messages, not in the total | 0 / 8 resources | 0 / 3,322 bytes | `░░░░░░░░░░░░░░░░░░░░` 0.0% | 8 | -- |
 | `CRes.dll` | the game's client resources, not in the total | 149 / 149 resources | 141,738 / 141,738 bytes | `████████████████████` 100.0% | 0 | -- |
 | `SRes.dll` | the game's server resources, not in the total | 21 / 21 resources | 8,974 / 8,974 bytes | `████████████████████` 100.0% | 0 | -- |
-| **All** | | **3,898 / 9,495** | **786,686 / 1,799,542 bytes** | `████████░░░░░░░░░░░░` **43.7%** | **4,713** | **0** |
+| **All** | | **4,755 / 9,492** | **801,758 / 1,799,449 bytes** | `████████░░░░░░░░░░░░` **44.5%** | **4,709** | **0** |
 <!-- progress:end -->
 
 Every function in that table is recorded in `progress/identical.txt`, and
