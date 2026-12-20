@@ -80,8 +80,8 @@ VC5     := $(TC)/msvc-5.00-7303
 HYBRID  := $(TC)/msvc-6.00-8168-c1xx7307
 DXSDK   := $(TC)/dxsdk-6.0
 CL      := $(HYBRID)/BIN/cl.exe /D_MSC_VER=1100
-LINK    := $(ROOT)/out/linkbin/link.exe
-LIBEXE  := $(ROOT)/out/linkbin/lib.exe
+LINK    := $(VC5)/BIN/link.exe
+LIBEXE  := $(VC5)/BIN/lib.exe
 RC      := $(TC)/msvc-6.00-9782/Common/MSDev98/Bin/RC.EXE
 
 # The linker with Microsoft's C runtime. When the linker folds identical
@@ -90,17 +90,10 @@ RC      := $(TC)/msvc-6.00-9782/Common/MSDev98/Bin/RC.EXE
 # msvcrt.dll sorts equal elements into a different order from Microsoft's,
 # so under Wine the kept copies, and with them the address of every
 # function after them, are not retail's (Object.lto: 541,941 bytes differ
-# from retail; with Microsoft's qsort, only the header). Thus every link and
-# lib runs from out/linkbin: VC5 SP3's BIN/ (hard links) with msvcrt.dll
-# 5.00.7022, Visual C++ 5.0's own, loaded in place of Wine's. The copy of
-# that DLL in the toolchains is icl-4.5's.
-NATIVE_MSVCRT := $(TC)/icl-4.5/BIN/Msvcrt.dll
+# from retail; with Microsoft's qsort, only the header). The VC5 tree has
+# Microsoft's msvcrt.dll (SP3's, 5.00.7303) beside link.exe, and Wine
+# loads it from there in place of its own when told to:
 LINK_ENV := WINEDLLOVERRIDES='mscoree,mshtml=;msvcrt=n'
-$(ROOT)/out/linkbin/.ready: $(VC5)/BIN/link.exe $(NATIVE_MSVCRT)
-	@echo "   LINKBIN $(@D)"
-	@rm -rf $(@D) && mkdir -p $(@D) && \
-	  for f in $(VC5)/BIN/*; do [ -f "$$f" ] || continue; ln -f "$$f" $(@D)/ 2>/dev/null || cp "$$f" $(@D)/; done && \
-	  { ln -f $(NATIVE_MSVCRT) $(@D)/msvcrt.dll 2>/dev/null || cp $(NATIVE_MSVCRT) $(@D)/msvcrt.dll; } && touch $@
 
 # Windows paths: src/ is S:, ext/toolchains/ T:, the rest Z:
 wz = z:$(subst /,\,$(1))
@@ -130,7 +123,7 @@ $(PFX)/.ready:
 	  for v in TEMP TMP; do $(WINE) reg add 'HKCU\Environment' /v $$v /t REG_SZ /d 'C:\windows\temp' /f >/dev/null 2>&1; done; \
 	  wineserver -w; } && test -f $(@D)/system.reg && touch $@
 .PHONY: wine-drives FORCE
-wine-drives: $(PFX)/.ready $(ROOT)/out/linkbin/.ready
+wine-drives: $(PFX)/.ready
 	@ln -sfn $(ROOT)/src $(PFX)/dosdevices/s:
 	@ln -sfn $(TC) $(PFX)/dosdevices/t:
 

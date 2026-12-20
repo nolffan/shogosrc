@@ -107,15 +107,20 @@ Tests with the same input (VC5 SP3's link 5.10.7303):
 |---|--:|
 | Wine's | 541,941 |
 | Microsoft's, 5.00.7022 | 195, all in the PE header |
+| Microsoft's, 5.00.7303 (SP3's) | 195, all in the PE header |
 
 The kept copies do not change between link 5.10.7303 and VC6's links
 6.00.8168, 8447 and 8966 under the same `msvcrt.dll`. Thus the algorithm
 did not change between these versions, and the difference is not one of
 link 7287 against 7303.
 
-Thus `build/build.mk` runs each link from `out/linkbin/`: hard links to
-`msvc-5.00-7303/BIN/`, and `msvcrt.dll` 5.00.7022 (the copy in
-`ext/toolchains/icl-4.5/BIN/`), with `WINEDLLOVERRIDES=msvcrt=n`.
+Thus `build/build.mk` runs each link with `WINEDLLOVERRIDES=msvcrt=n`,
+and Wine loads the `msvcrt.dll` beside `link.exe`:
+`msvc-5.00-7303/BIN/msvcrt.dll`, SP3's 5.00.7303. Its `qsort` gives the
+same result as 5.00.7022's (VC5 RTM's, in `msvc-5.00-7022/BIN/`): with
+either, `CShell.dll`, `Object.lto`, `CRes.dll`, `SRes.dll` and
+`ShogoSrv.exe` differ from retail in the same 218, 195, 4, 4 and 352
+bytes.
 
 With this, `CShell.dll` and `Object.lto` are the same as retail in all
 bytes of `.text`, `.rdata`, `.data` and `.reloc`. These differences
@@ -197,8 +202,13 @@ objects without `@comp.id` are VC5's, as all of Blood II's are.
 * **link 5.10.7287**: not held, not identified (above). `msvc-5.00-7303`'s
   linker stands in for it. It gives the same sections; the PE header (the
   Rich header and the time stamp) is different.
-* **a native `msvcrt.dll` in the toolchains**: the link uses the copy in
-  `icl-4.5/BIN/` (above). The VC5 tree has none of its own.
+* **The MFC of `ShogoSrv.exe`.** Its sections differ from retail only in
+  two objects of `nafxcw.lib`, `occsite.obj` and `olemsgf.obj`: the order
+  of their type descriptors, interface maps and vtables. With VC5 SP3's
+  MFC, 352 bytes differ. With VC5 RTM's (`msvc-5.00-7022`), 204,324; with
+  SP2's (`msvc-5.00-7153`), 108,517; VC6's MFC does not link. The cause is
+  possibly link 5.10.7287 (the order in which it places data), or an MFC
+  build that we do not hold.
 
 ## Third-party binaries (not scored)
 

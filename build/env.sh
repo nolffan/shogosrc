@@ -6,7 +6,7 @@
 # themselves are build/build.mk's.
 
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-for f in msvc-5.00-7303/BIN/link.exe msvc-5.00-7303/MFC/LIB/nafxcw.lib icl-4.5/BIN/Msvcrt.dll \
+for f in msvc-5.00-7303/BIN/link.exe msvc-5.00-7303/MFC/LIB/nafxcw.lib msvc-5.00-7303/BIN/msvcrt.dll \
          msvc-6.00-8168-c1xx7307/BIN/cl.exe msvc-6.00-9782/Common/MSDev98/Bin/RC.EXE \
          dxsdk-6.0/include/dplobby.h; do
     if [ ! -f "$REPO/ext/toolchains/$f" ]; then
@@ -99,8 +99,8 @@ shogosrc_make() {
 #                                   with /D_MSC_VER=1100; CL_TREE=msvc-5.00-7303
 #                                   for VC5 SP3's own compiler
 #   run_link, run_lib               VC5 SP3's link 5.10.7303 and lib, with
-#                                   Microsoft's msvcrt.dll (out/linkbin:
-#                                   build/build.mk says why)
+#                                   Microsoft's msvcrt.dll beside them
+#                                   (build/build.mk says why)
 #   run_rc                          VC6 SP6's rc
 #   shogosrc_wpath <path>           the Windows path the tools see
 TC="$REPO/ext/toolchains"
@@ -135,17 +135,6 @@ run_cl() {
     [ "$tree" = msvc-6.00-8168-c1xx7307 ] && msc=(/D_MSC_VER=1100)
     ( shogosrc_tools_env && wine "$TC/$tree/BIN/cl.exe" "${msc[@]}" "$@" $SHOGOSRC_CFLAGS )
 }
-shogosrc_linkbin() {     # out/linkbin, as build/build.mk makes it
-    local d="$REPO/out/linkbin" f
-    [ -f "$d/.ready" ] && return 0
-    rm -rf "$d" && mkdir -p "$d" || return 1
-    for f in "$VC5"/BIN/*; do
-        [ -f "$f" ] || continue
-        ln -f "$f" "$d/" 2>/dev/null || cp "$f" "$d/"
-    done
-    ln -f "$TC/icl-4.5/BIN/Msvcrt.dll" "$d/msvcrt.dll" 2>/dev/null || cp "$TC/icl-4.5/BIN/Msvcrt.dll" "$d/msvcrt.dll"
-    touch "$d/.ready"
-}
-run_link() { ( shogosrc_tools_env && shogosrc_linkbin && WINEDLLOVERRIDES='mscoree,mshtml=;msvcrt=n' wine "$REPO/out/linkbin/link.exe" $SHOGOSRC_LDFLAGS "$@" ); }
-run_lib()  { ( shogosrc_tools_env && shogosrc_linkbin && WINEDLLOVERRIDES='mscoree,mshtml=;msvcrt=n' wine "$REPO/out/linkbin/lib.exe" "$@" ); }
+run_link() { ( shogosrc_tools_env && WINEDLLOVERRIDES='mscoree,mshtml=;msvcrt=n' wine "$VC5/BIN/link.exe" $SHOGOSRC_LDFLAGS "$@" ); }
+run_lib()  { ( shogosrc_tools_env && WINEDLLOVERRIDES='mscoree,mshtml=;msvcrt=n' wine "$VC5/BIN/lib.exe" "$@" ); }
 run_rc()   { ( shogosrc_tools_env && wine "$TC/msvc-6.00-9782/Common/MSDev98/Bin/RC.EXE" $SHOGOSRC_RCFLAGS "$@" ); }

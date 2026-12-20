@@ -229,8 +229,10 @@ The four game DLLs are done. `ShogoSrv.exe` is not.
   small, 14 todo. All the bytes that differ in `.rdata` and `.data` are
   in two objects of MFC's `nafxcw.lib`: `occsite.obj` and `olemsgf.obj`
   (the order of their type descriptors, interface maps and vtables). Thus
-  retail linked another build of MFC 4.2 than VC5 SP3's. To try: the MFC
-  of VC5 RTM (`msvc-5.00-7022`) and of VS97 SP1/SP2.
+  retail linked another build of MFC 4.2 than VC5 SP3's, or link 5.10.7287
+  places that data in another order. VC5 RTM's MFC (`msvc-5.00-7022`) and
+  SP2's (`msvc-5.00-7153`) are further from retail (`progress/COMPILERS.md`,
+  "Gaps"). Open until one of the two is found.
 
 ### 9. modern
 

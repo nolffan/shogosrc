@@ -100,8 +100,8 @@ same flags, one source for each compile, the same outputs.
 
 "The hybrid" is `ext/toolchains/msvc-6.00-8168-c1xx7307`: the compiler of
 VC6 RTM with the C++ front end of VC5. It runs with `/D_MSC_VER=1100`.
-All the links use VC5 SP3's `link.exe`, from `out/linkbin/`, with
-Microsoft's `msvcrt.dll` 5.00.7022 in place of Wine's: Wine's `qsort`
+All the links use VC5 SP3's `link.exe`, with Microsoft's `msvcrt.dll`
+(SP3's, beside it in the toolchain) in place of Wine's: Wine's `qsort`
 makes the linker keep other copies of folded functions than retail, and
 the layout of the image then is not retail's (`progress/COMPILERS.md`,
 "The linker"). All the compiles use VC5 SP3's
