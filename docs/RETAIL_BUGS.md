@@ -413,6 +413,48 @@ Fixed in the modern build: not yet (package 9).
 
 Fixed in the modern build: not yet (package 9).
 
+### ServerDE: GetForceIgnoreLimit does not set its result
+
+`server.dll` and `Client.exe` (`CLTServer::GetForceIgnoreLimit`), `src/engine/shared/serverde_impl.cpp`.
+The function does not write its `limit` out-parameter.
+
+Fixed in the modern build: not yet (package 9).
+
+### ServerDE: the cone search finds the wrong objects
+
+`server.dll` and `Client.exe` server 0x10023030, Client 0x44d9b0 (`si_FindObjectsTouchingCone`), `src/engine/shared/serverde_impl.cpp`.
+The end square of the cone uses `vForward` where `vRight` is necessary, so its corners lie on a line. The object test adds `g_ConeRadius`, not its square.
+
+Fixed in the modern build: not yet (package 9).
+
+### ServerDE: the tree searches stop at the first object without server data
+
+`server.dll` and `Client.exe` (the sphere and cone walks, `sm_GetPointContainers` 0x10025943), `src/engine/shared/serverde_impl.cpp`.
+The loops `break` at an object with no `sd`; a `continue` was probably intended. The other objects in the node are not tested.
+
+Fixed in the modern build: not yet (package 9).
+
+### ServerDE: SetupRotationAroundPoint uses a matrix that is not set
+
+`server.dll` and `Client.exe` (`si_SetupRotationAroundPoint`), `src/engine/shared/serverde_impl.cpp`.
+The function multiplies by a local matrix that it never initializes.
+
+Fixed in the modern build: not yet (package 9).
+
+### ServerDE: no NULL checks on object functions
+
+`server.dll` and `Client.exe` (ScaleObject, GetLightRadius, SetLightRadius, SetModelAnimation, GetModelAnimation, GetModelPlaybackState, SetModelLooping, GetModelLooping; also `si_CreateObjectList` and `si_AddObjectToList` on a failed allocation), `src/engine/shared/serverde_impl.cpp`.
+These functions do not test their object (or allocation) for NULL.
+
+Fixed in the modern build: not yet (package 9).
+
+### ServerDE: GetModelCommandString can leave a string without its terminator
+
+`server.dll` and `Client.exe` (`si_GetModelCommandString`), `src/engine/shared/serverde_impl.cpp`.
+It calls `strncpy` with the full buffer length. `si_IsSoundDone`'s error message also names the wrong function ("ServerDE::GetSoundDuration").
+
+Fixed in the modern build: not yet (package 9).
+
 ## Known from the 2.2 release notes
 
 Monolith's notes (`READTHIS.txt` in the patch) name known problems of

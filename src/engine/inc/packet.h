@@ -243,6 +243,14 @@
 	{
 	public:
 						CPacketRef()						{m_pPacket = DNULL;}
+						// shellnet.cpp: `CPacketRef ref = (CPacket*)packet_Get();`
+						// keeps the temporary and the copy (Client 0x459722).
+						CPacketRef(CPacket *pPacket)
+						{
+							m_pPacket = pPacket;
+							if (m_pPacket)
+								m_pPacket->AddRef();
+						}
 						CPacketRef(const CPacketRef &other)
 						{
 							m_pPacket = other.m_pPacket;
@@ -254,6 +262,36 @@
 							if (m_pPacket)
 								m_pPacket->Release();
 						}
+
+		// Server 0x1000b479 (out of line at /O1; ServerDE
+		// SetObjectFilenames 0x10025629 calls it with the
+		// packet_Get temporary). Client.exe expands it (0x4517b2).
+		// The return value is the packet (`mov eax,[esi]`).
+		CPacket*		operator=(const CPacketRef &other)
+		{
+			if (m_pPacket)
+				m_pPacket->Release();
+
+			m_pPacket = other.m_pPacket;
+			if (m_pPacket)
+				m_pPacket->AddRef();
+
+			return m_pPacket;
+		}
+
+		// Server 0x1000e10c (out of line at /O1). sm_CreateServerData
+		// clears SObjData::m_cSpecialEffectMsg with it (server 0x10026f49).
+		CPacket*		operator=(CPacket *pPacket)
+		{
+			if (m_pPacket)
+				m_pPacket->Release();
+
+			m_pPacket = pPacket;
+			if (m_pPacket)
+				m_pPacket->AddRef();
+
+			return m_pPacket;
+		}
 
 		CPacket*		operator->()						{return m_pPacket;}
 						operator CPacket*()					{return m_pPacket;}

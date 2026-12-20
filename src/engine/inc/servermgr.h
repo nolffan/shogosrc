@@ -116,18 +116,46 @@
 		// (ServerInterface::Update gives timeGetTime()/1000).
 		DBOOL				Update(long flags, float curTime);
 
-		DBOOL				AddResources(char **pResources, DDWORD nResources);	// Server 0x100263be.
+		BOOL				AddResources(char **pResources, DDWORD nResources);	// Server 0x100263be.
 		void				SetGameInfo(void *pData, DDWORD dataLen);			// Server 0x10026432.
 		int					GetNumClients();									// Server 0x10026474.
-		DBOOL				GetClientName(int index, char *pName, int maxChars);	// Server 0x1002647b.
-		DBOOL				GetClientInfo(int index, ClientInfo *pInfo);		// Server 0x100264c0.
-		DBOOL				BootClient(DDWORD dwClientID);						// Server 0x1002652d.
+		BOOL				GetClientName(int index, char *pName, int maxChars);	// BOOL: `push 1; pop eax` (server 0x100264b5).	// Server 0x1002647b.
+		BOOL				GetClientInfo(int index, ClientInfo *pInfo);		// Server 0x100264c0.
+		BOOL				BootClient(DDWORD dwClientID);						// Server 0x1002652d.
 
 		int					GetErrorCode();						// Server 0x10026d2d.
 		void				GetErrorString(char *pStr, int maxLen);	// Server 0x10026d31.
 
 		DRESULT				LoadWorld(DStream *pStream, char *pWorldName);	// Server 0x10026d48.
 		DRESULT				DoStartWorld(char *pWorldName, DDWORD flags, float curTime);	// Server 0x100275ae.
+		DRESULT				DoRunWorld();			// Server 0x10027830, Client 0x4540d0 (the NOLF name; ServerDE::RunWorld).
+
+		// A packet with one reference, for a new message (packet_Get,
+		// AddRef; m_Msg.m_pObjectIO = m_pMessageHelper). Server 0x10028555,
+		// Client 0x455460. The ServerDE StartMessage functions call it
+		// (server 0x10021d29). Name ours.
+		CPacket*			CreatePacket();
+
+		// Plays a sound for the game (FALSE on an error). Server
+		// 0x10027a45, Client 0x454390. ServerDE::PlaySound calls it
+		// (server 0x1002444c).
+		DBOOL				PlaySound(PlaySoundInfo *pPlaySoundInfo);
+
+		// More functions of servermgr.cpp (names from 3.x or ours).
+		BOOL				Listen(char *pDriverInfo, char *pListenInfo);			// Client 0x452790 only (3.x name).
+		BOOL				TransferNetDriver(CBaseDriver *pDriver);	// Client 0x4527e0 only (3.x name).
+		CBaseDriver*		GetLocalDriver();					// Client 0x454310 only (3.x name).
+		void				ResizeUpdateInfos(DDWORD nAllocatedIDs);	// Server 0x10026e2c, Client 0x453410.
+		void				UpdateObjects();					// Server 0x100265c2, Client 0x452a90.
+		void				UpdateSounds(float frameTime);		// Server 0x100268e2, Client 0x452e20.
+		void				RemoveSounds();						// Server 0x1002691c, Client 0x452e60.
+		void				DoEndWorld(DBOOL bKeepGeometryAround);	// Server 0x100278ae, Client 0x454160.
+		void				SendCommandChanges(struct Client *pClient, DBYTE *pCommands, int nCommands);	// Server 0x100279d6, Client 0x4542b0.
+		void				InternalGetClientName(struct Client *pClient, char *pName, int maxLen);	// Server 0x10027a28, Client 0x454310.
+		class CSoundData*	FindSoundData(struct UsedFile *pFile);	// Server 0x10027bfd, Client 0x4545c0.
+		class CSoundData*	GetSoundData(struct UsedFile *pFile);	// Server 0x10027c1f, Client 0x4545f0.
+		void				UntouchAllSoundData();				// Server 0x10027e80, Client 0x454a90.
+		void				SetPacketObjectIO(CPacket *pPacket);	// Server 0x100285a7, Client 0x4554b0 (s_net.cpp calls it).
 
 	// CNetHandler.
 		virtual int			NewConnectionNotify(CBaseConn *id, int bIsLocal);	// Server 0x1001d973 (returns 1).
@@ -254,6 +282,28 @@
 	typedef char __check_CServerMgr[(sizeof(CServerMgr) == 0x820) ? 1 : -1];
 
 
+	// An outgoing message (name ours). 0x158 bytes: the bank at
+	// CServerMgr::m_MessageBank (server 0x1001e039). Each client that
+	// gets it has a node (0x18 bytes, m_MessageNodeBank): +0x00 is the
+	// link in the client's list (m_pData = the message), +0x0c the link
+	// in m_Clients (m_pData = the node) (server 0x1001e094..0x1001e0d8).
+	struct SMessage
+	{
+		// Gives back a reference; the last one frees the message
+		// (Client 0x451dd0, server 0x10025a97; servermgr.cpp).
+		void				Release();
+
+		void				*m_pUnknown_0x0;		// +0x000 (server 0x1001e0f6)
+		struct UsedFile		*m_pFile;				// +0x004 the sound file (server 0x10027bf1 PlaySound)
+		PlaySoundInfo		m_PlaySoundInfo;		// +0x008 0x130 bytes (server 0x10027be6 PlaySound)
+		DList				m_Clients;				// +0x138 the nodes (server 0x1001e06a)
+		DDWORD				m_RefCount;				// +0x148 one for each client (server 0x1001e0d8)
+		DBYTE				m_Unknown_0x14c[0xc];	// +0x14c not known
+	};
+
+	typedef char __check_SMessage[(sizeof(SMessage) == 0x158) ? 1 : -1];
+
+
 	// Client 0x48c6a8, server 0x1004e570 (servermgr.cpp by the .bss
 	// order). SetupGlobals sets it; Term clears it.
 	extern CServerMgr *g_pServerMgr;
@@ -263,7 +313,7 @@
 	// the code (with the arguments) in m_ErrorString (0x1000a804, max
 	// 0x12c chars). For example LoadServerBinaries (server 0x100016d5):
 	// sm_SetupError(pServerMgr, 0x34, "%s", "BaseClass").
-	void sm_SetupError(CServerMgr *pServerMgr, int errorCode, ...);
+	DRESULT sm_SetupError(CServerMgr *pServerMgr, int errorCode, ...);	// Returns the dsi_SetupMessage result (eax, server 0x10027df8).
 
 
 #endif  // __SERVERMGR_H__
