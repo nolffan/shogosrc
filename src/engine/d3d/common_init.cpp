@@ -92,31 +92,16 @@ int			d3d_Init(RenderStructInit *pInit);						// 0x1000fd10
 //
 // .data: the device list head (0x100410f0).
 //
-// .bss 0x10045a90 .. 0x10045b13. icl puts .bss in the reverse order of
-// definition, so the globals are here from the high address to the low
-// address. d3d_Init sets the "Set" flags to 0: then the code that uses
-// each console variable (d3d_init.cpp, d3d_draw.cpp) sets it again.
+// .bss 0x10045a90 .. 0x10045acb (padded to 0x10045acf: the .bss of each
+// object is a multiple of 16 bytes). icl puts .bss in the reverse order
+// of definition, so the globals are here from the high address to the
+// low address. The render-state flags after it (0x10045ad0 ..
+// 0x10045b13) are in common_stuff.cpp. d3d_Init sets the "Set" flags to
+// 0: then the code that uses each console variable (d3d_init.cpp,
+// d3d_draw.cpp) sets it again.
 
 DECLARE_DLINK(g_Devices);								// 0x100410f0 (.data)
 
-DWORD					g_bWarbleScaleSet;				// 0x10045b10
-float					g_LastWarbleScale;				// 0x10045b0c
-DWORD					g_bGammaSet;					// 0x10045b08
-float					g_LastGamma;					// 0x10045b04
-DWORD					g_bFogSet;						// 0x10045b00
-long					g_LastFogEnable;				// 0x10045afc
-long					g_LastFogB;						// 0x10045af8
-long					g_LastFogG;						// 0x10045af4
-long					g_LastFogR;						// 0x10045af0
-float					g_LastFogNearZ;					// 0x10045aec (?)
-float					g_LastFogFarZ;					// 0x10045ae8 (?)
-DWORD					g_bMipmapBiasSet;				// 0x10045ae4
-float					g_LastMipmapBias;				// 0x10045ae0
-DWORD					g_bDitherSet;					// 0x10045adc
-long					g_LastDither;					// 0x10045ad8
-DWORD					g_bBilinearSet;					// 0x10045ad4
-long					g_LastBilinear;					// 0x10045ad0
-DWORD					g_Unused45acc;					// 0x10045acc (no code uses it)
 LPDIRECTDRAW4			g_pDirectDraw;					// 0x10045ac8
 LPDIRECTDRAWSURFACE4	g_pWindowPrimary;				// 0x10045ac4 (the primary surface in a window)
 LPDIRECTDRAWSURFACE4	g_pFrontBuffer;					// 0x10045ac0

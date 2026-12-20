@@ -563,6 +563,11 @@ int d3d_InitFrustum(ViewParams *pParams, DVector vUnused,
 
 struct LitPolyLink;
 
+// .data 0x100410d0 .. 0x100410ef: 32 bytes with initial values (0, 1,
+// 800.0f, 0, 1, 0, 0, 0). No code uses them. soft.ren has the same block
+// in its common_draw.cpp (0x100370c0). The names and types are not known.
+DWORD			g_Unused100410d0[8] = {0, 1, 0x44480000, 0, 1, 0, 0, 0};	// 0x100410d0
+
 LitPolyLink		*g_LitPolys;			// 0x10045a8c (drawlight.cpp)
 long			g_nLitPolies;			// 0x10045a88
 StructBank		g_LightLinkBank;		// 0x10045a6c

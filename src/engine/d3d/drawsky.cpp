@@ -171,10 +171,12 @@ int ClipFar(void *pUnused, ClipVert **ppVerts, int *pnVerts, ClipVert **ppOut);	
 // .bss 0x10046720 .. 0x10047787. icl puts .bss in the reverse order of
 // definition: the first global here has the highest address.
 // 0x10046afc .. 0x1004777b (0xc80 bytes) is between g_SkyPortals and
-// g_SkyViewParams. No code uses it (an unused array (?)); it is not
-// defined here.
+// g_SkyViewParams. No code uses it. The .bss of one object is one block,
+// so it is a global of this file (an unused array; 0xc80 bytes is 100
+// ClipVerts (?)).
 
 DLink			g_SkyPortals;					// 0x1004777c
+BYTE			g_Unused10046afc[0xc80];		// 0x10046afc (no code uses it)
 ViewParams		g_SkyViewParams;				// 0x10046730 (0x3cc bytes)
 float			g_SkyPortalMinX;				// 0x1004672c
 float			g_SkyPortalMinY;				// 0x10046728
