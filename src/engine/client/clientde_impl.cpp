@@ -699,9 +699,9 @@ struct LightSample
 
 // The light of the world at a point: the eight cells of the light
 // grid around it, blended along y, then x, then z. Client 0x405470.
-// NEAR: only the stack slot of iy differs (retail does not share it
-// with the int-to-float temporary). Tried: five orders of the
-// declarations, the index expression with iy first.
+// The three cell indexes are in an array (the srv-near-4 form): with
+// three int locals the compiler puts iy in the slot of the
+// int-to-float temporary.
 void w_DoLightLookup(LightTable *pTable, DVector *pPos, DBYTE *pRGB)
 {
 	DVector v, vInv;
@@ -709,31 +709,31 @@ void w_DoLightLookup(LightTable *pTable, DVector *pPos, DBYTE *pRGB)
 	DVector a[2], b[2];
 	float fz;
 	LightSample *pCell;
-	int ix, iy, iz;
+	int ii[3];
 
 	VEC_SUB(v, *pPos, pTable->m_Origin);
 	v.x *= pTable->m_InvCellSize.x;
 	v.y *= pTable->m_InvCellSize.y;
 	v.z *= pTable->m_InvCellSize.z;
 
-	ix = (int)v.x;
-	iy = (int)v.y;
-	iz = (int)v.z;
+	ii[0] = (int)v.x;
+	ii[1] = (int)v.y;
+	ii[2] = (int)v.z;
 
-	if (ix < 0)
-		ix = 0;
-	else if (ix > pTable->m_MaxX)
-		ix = pTable->m_MaxX;
+	if (ii[0] < 0)
+		ii[0] = 0;
+	else if (ii[0] > pTable->m_MaxX)
+		ii[0] = pTable->m_MaxX;
 
-	if (iy < 0)
-		iy = 0;
-	else if (iy > pTable->m_MaxY)
-		iy = pTable->m_MaxY;
+	if (ii[1] < 0)
+		ii[1] = 0;
+	else if (ii[1] > pTable->m_MaxY)
+		ii[1] = pTable->m_MaxY;
 
-	if (iz < 0)
-		iz = 0;
-	else if (iz > pTable->m_MaxZ)
-		iz = pTable->m_MaxZ;
+	if (ii[2] < 0)
+		ii[2] = 0;
+	else if (ii[2] > pTable->m_MaxZ)
+		ii[2] = pTable->m_MaxZ;
 
 	v.x -= (float)floor(v.x);
 	v.y -= (float)floor(v.y);
@@ -742,7 +742,7 @@ void w_DoLightLookup(LightTable *pTable, DVector *pPos, DBYTE *pRGB)
 	vInv.y = 1.0f - v.y;
 	vInv.z = 1.0f - fz;
 
-	pCell = &((LightSample*)pTable->m_pData)[ix + pTable->m_YStride*iy + pTable->m_ZStride*iz];
+	pCell = &((LightSample*)pTable->m_pData)[ii[0] + pTable->m_YStride*ii[1] + pTable->m_ZStride*ii[2]];
 
 	s[0].x = pCell[pTable->m_YStride].r;
 	s[0].y = pCell[pTable->m_YStride].g;
