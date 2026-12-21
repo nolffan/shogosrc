@@ -54,6 +54,7 @@ T	Client.exe	??_7DosFileStream@@6B@	10	efdae20b18e52742e275a9665aab3890fefdef6e0
 T	Client.exe	??_7LMessageImpl@@6B@	33	753e97800219ecb543da1a396ca671c149e59b03d536a912aa11876019c0e3dc
 T	Client.exe	??_7NetSession@@6B@	1	ef608e517e846944991a504cb712cd7a8dce7d528ea7303f38fde19f68d5fc36
 T	Client.exe	??_7RezFileStream@@6B@	10	44697b337e747ceacf3674b6ee207657cdbc60f4962054b7c6361a2136ff778c
+T	Client.exe	??_7SMoveAbstract@@6B@	12	04bf563a5b4c47cb23434e7e62b91a74e05a85ef706e7cebaecdf579be72f8b7
 T	Client.exe	??_7SSFile@@6B@	10	2f2460299573dbce510b2bc46c5186df5a5f526881e040e0d67a602cb3c059e8
 T	Client.exe	??_7SSMemStream@@6B@	10	94c767a5084983694cec71a41892374d1093f1393194457fdcf4103e1e3b807f
 T	Client.exe	??_7ServerDE@@6B@	70	f69cc5995912a3e9aa2ce861a6e8c7b0aba8a6140b8ea7df6290521468a91816
@@ -186,6 +187,7 @@ W	Client.exe	?CreateMessage@CLTCommonShared@@UAEKAAPAVLMessage@@@Z	8	381b07715b8
 W	Client.exe	?CreatePacket@CServerMgr@@QAEPAVCPacket@@XZ	11	381b07715b813bef2d7752d3b0be663aa459014448cbe8a3c1b02274b7d93b4b
 W	Client.exe	?CreateRezInternal@CRezDir@@AAEPAVCRezItm@@KPADPAVCRezTyp@@PAVCBaseRezFile@@@Z	8,38,68,80	6130a2673aec4abb6058a1da813359a20ebea2998e5e8b8bb77e61b060ea6ebd
 W	Client.exe	?CreateSWSamples@CSoundMgr@@QAEKXZ	71,107,122+0,148+0,174+0,294+0	d86d637e099d2fb4245194de768723d4ca194d939ef8cb79b7d162518dc2eac4
+W	Client.exe	?CreateServerMgr@CClientShell@@QAEKXZ	14,49+0,70,88,99,110,137,153,167,183,192+0,211,245,277,282+0,296+0,301+0,306+0,311+0,317	f0fd588e95abafa0fd3bcb45b54263c8fa4700d018bcba345c4922decea22a51
 W	Client.exe	?CreateTCPDriver@@YAPAVCBaseDriver@@XZ	6,20	33303823776f4223b20a17cf0bbbc43902df8495dec1dcab1a090dfd12525390
 W	Client.exe	?DeAllocateRezItm@CRezMgr@@AAEXPAVCRezItm@@@Z	19	fe38583da56e0f2d2d802077efdbaa3697b5964fbf828b5b997b1aa70559a676
 W	Client.exe	?DebugOut@@YAXPADZZ	46+0	972aa5527dcc630d6e3afb238af3522720e3b165ce352bd06f035ea1f4bd6dd4
@@ -206,7 +208,7 @@ W	Client.exe	?DoInterObjectCollisionResponse@@YAXPAVMoveAbstract@@PAVLTObject@@1
 W	Client.exe	?DoLoadWorld@CClientShell@@QAEKPAVCPacket@@D@Z	11,89,94+0,107+0,112+0,117+0,122+0,128,241,246+0,260+0,265+0,270+0,275+0,281,317,344,382,394+0,401,422,427+0,441+0,446+0,451+0,456+0,462,536,552,557+0,571+0,576+0,581+0,586+0,592,633,639+0,651,723,820,831,836+0,850+0,855+0,860+0,865+0,871,905,917,929,938+0,955,1000,1061,1098,1105,1110+0,1123+0,1129+0,1134+0,1140	a2a609482ff3157d0ee5f08599515e18b45982b549667e68e799c3500b93f257
 W	Client.exe	?DoObjectCollisionResponse@@YAXPAVCollisionInfo@@PAUCollideInfo@@PAVLTObject@@2PAVNode@@@Z	151+0,201+0,211+0,223+0,277+0,286+0,299+0	6397cfdacfc35c08a6004aa6bf3c02b5271d46a31a92e12caa4d21be49a2368b
 W	Client.exe	?DoObjectsIntersect@@YAHPAVLTObject@@0PAV?$_CVector@M@@111MPAH@Z	134	6bd01bc2c19d651dfb12e148d622c7450b15df46ce60a6f1d7759804f3cae511
-W	Client.exe	?DoReadType@CPacket@@QAEDD@Z	63,68+0,81+0,86+0,91+0,96+0,102	c26330328887caa315535d2ae9cd0b66eafb08dea27a09f7e5ad3b4dda8fb7d1
+W	Client.exe	?DoReadType@CPacket@@QAEEE@Z	63,68+0,81+0,86+0,91+0,96+0,102	c26330328887caa315535d2ae9cd0b66eafb08dea27a09f7e5ad3b4dda8fb7d1
 W	Client.exe	?DoReadType@CPacket@@QAEGG@Z	66,71+0,84+0,89+0,94+0,99+0,105	c26330328887caa315535d2ae9cd0b66eafb08dea27a09f7e5ad3b4dda8fb7d1
 W	Client.exe	?DoReadType@CPacket@@QAEKK@Z	65,70+0,83+0,88+0,93+0,98+0,104	c26330328887caa315535d2ae9cd0b66eafb08dea27a09f7e5ad3b4dda8fb7d1
 W	Client.exe	?DoReadType@CPacket@@QAEMM@Z	65,70+0,83+0,88+0,93+0,98+0,104	c26330328887caa315535d2ae9cd0b66eafb08dea27a09f7e5ad3b4dda8fb7d1
@@ -304,6 +306,7 @@ W	Client.exe	?GetSoundBuffer@CSoundMgr@@QAEPAVCSoundBuffer@@PAUClientFileIdent@@
 W	Client.exe	?GetSoundData@CServerMgr@@QAEPAVCSoundData@@PAUUsedFile@@@Z	12,35,53,82,114	16d0ea0577ce54ef82ecd7059884d542a22e6b88052c5fdea95ccf56af04c11b
 W	Client.exe	?GetSpriteControl@CLTClient@@UAEKPAVLTObject@@AAPAVSpriteControl@@@Z	33,38+0,52+0,57+0,62+0,67+0,73	dd66f72ef165b24816c915d45269b01b0c0427bb4459956d3b6b7e414cd4a99a
 W	Client.exe	?GetStandingOn@PhysicsLT@@UAEKPAVLTObject@@PAVCollisionInfo@@@Z	248,253+0,267+0,272+0,277+0,282+0,288	b15a2d24dc7e95a89c6ec5efc29d155e9133c2d9e4d5b3815cc7359073f78244
+W	Client.exe	?GetTcpIpAddress@TCPDriver@@UAEKPADKAAG@Z	26+0,55+0,128+0,138+0,143,172+0,183+0,188,237+0,242,265+0,277+0,284+0,291+0,296,339+0,344,397+0,459+0,475+0,493+0,508+0,513	edbc4639264fafca283399757f06b01db1851dfb10c15fd1b9b1a9f806316a38
 W	Client.exe	?GetVelocity@PhysicsLT@@UAEKPAVLTObject@@PAV?$_CVector@M@@@Z	41,46+0,60+0,65+0,70+0,75+0,81	19060e6a0aa74b96c6472c29b45b9c8cf8b4c8a02eab8d1e603ef84c62ba6a2b
 W	Client.exe	?GetVolume@CSoundMgr@@QAEEXZ	28+0,41+0,49+0,71+0	50c8a888a9086ec364aa50c0eb8c5d7794a541157fc2717bad9f0a7ff03a860f
 W	Client.exe	?GetWorldBox@CLTServer@@UAEKAAV?$_CVector@M@@0@Z	98,103+0,117+0,122+0,127+0,132+0,138	4530d1e160d6f9699bfbb96bed6380860afd1f2b16d90b9ea7488ad25c2d2f14
@@ -317,6 +320,7 @@ W	Client.exe	?IncRecvCounter@CNetMgr@@QAEXPAVCBaseConn@@K@Z	16+0	68603e665303399
 W	Client.exe	?IncSendCounter@CNetMgr@@QAEXPAVCBaseConn@@K@Z	16+0	68603e6653033994eab53024e4bfafaf8967c0b81b11667bcd645112472c8fe4
 W	Client.exe	?Init@?$CMoArray@EVDefaultCache@@@@QAEHKG@Z	14,53,90	ba0b3c667603fce150c0183d031dc8374cae421165d9957aad967595b36599aa
 W	Client.exe	?Init@?$CMoArray@KVDefaultCache@@@@QAEHKG@Z	14,53,93	ba0b3c667603fce150c0183d031dc8374cae421165d9957aad967595b36599aa
+W	Client.exe	?Init@?$CMoArray@ULTRecord@@VDefaultCache@@@@QAEHKG@Z	14,53,93	ba0b3c667603fce150c0183d031dc8374cae421165d9957aad967595b36599aa
 W	Client.exe	?Init@C3DSoundInstance@@UAEKPAVCSoundBuffer@@PAUPlaySoundInfo_t@@K@Z	22,65+0	3723a0d0e9e8e3a9340ba6724d405ec82bd84551ebbef7aa5fca09a1fdd077af
 W	Client.exe	?Init@CAmbientSoundInstance@@UAEKPAVCSoundBuffer@@PAUPlaySoundInfo_t@@K@Z	22,64+0	3723a0d0e9e8e3a9340ba6724d405ec82bd84551ebbef7aa5fca09a1fdd077af
 W	Client.exe	?Init@CClientMgr@@QAEKPAPADKPAD@Z	19,27,34,61,181,208,216,223,228+0,242+0,247+0,252+0,257+0,263,300,311,318,323+0,335+0,340+0,345+0,350+0,356,383,404,427,432,437+0,446+0,462+0,467,475,490+0,511,518,523+0,536+0,541+0,546+0,551+0,557,595+0,600,608,616,621,632,643,648+0,657+0,662,674,682,712	a950d682a713bdfd41a8135cb56247cf55715d10b5ce39c2c57ec8d5476a9e27
@@ -327,6 +331,7 @@ W	Client.exe	?Init@CLocalSoundInstance@@UAEKPAVCSoundBuffer@@PAUPlaySoundInfo_t@
 W	Client.exe	?Init@CNetMgr@@QAEHPAD@Z	50+0,63,78	b7ee6c45020afcae0391a3a7516bffa9c4a02cdc11732b7035217a979af4d447
 W	Client.exe	?Init@CPacket@@QAEXGG@Z	65,85,115,148	7417bb3a79247f95f69af79fa16477784ae7b82a52519244fc881e28bd0dbbe5
 W	Client.exe	?Init@CPacketMeasure@@QAEXXZ	14,30	04c2962a60c9c2958e09e6b7e20f20226e5553c475eed9c2692c2611ea4212ea
+W	Client.exe	?Init@CServerMgr@@QAEHXZ	6,21,41,56,81+0,92,105,118+0,281+0,333,354,372,393,414,429,444,465,486,775,790,809,815,834,849,865,894,914,928,949,975,1003,1023+0,1028,1064	742552d01c20d9d1efb43980e60748baffa50edc14e50a45be9d93ca34fd6a0a
 W	Client.exe	?Init@CSoundBuffer@@UAEKPAUClientFileIdent@@K@Z	33+0,46,61+0,80+0,85,151+0,170+0,175,214,250,309,330,339,354+0,364+0,501+0,530+0,543+0,560+0,565	44275383deca2de942d3e65948f9d6e075474acc83332c30667dda190491e2d2
 W	Client.exe	?Init@CSoundData@@QAEHPAUUsedFile@@PAVDStream@@K@Z	41,62,121+0	df18fe53655f3179a0607cdf719b8968827d829173495dee91b5328e013becec
 W	Client.exe	?Init@CSoundInstance@@UAEKPAVCSoundBuffer@@PAUPlaySoundInfo_t@@K@Z	105+0,141,178,193,261+0,268,274+0,302+0	ad19318de5e02b6e948db1d355b8c0f97e08c016d7f4cdce2e0ee5f80405bc64
@@ -345,7 +350,7 @@ W	Client.exe	?InitShellNetHandlers@@YAXXZ	9+0,17+48,27+24,37+20,47+32,57+36,67+4
 W	Client.exe	?InitSound@CSoundMgr@@QAEKPAUInitSoundInfo_t@@@Z	111+0,144,160,223,266+0,278,301+0,308,336+0,361+0,367+0,507+0,522,568,581,594,637+0,644+0,708+0,778,785,814+0,841,895+0,914+0,969+0,989+0,996+0,1056,1068,1082,1097,1132,1144,1161,1173,1187,1202,1273,1316,1332,1393+0,1421+0,1438+0,1447,1471+0,1502+0,1563,1635,1695,1721,1758,1788,1827+0,1833+0,1845+0	553a6d997b327e8e8f1b2da9d17d7e06530c60624562cc24527eed41293937a2
 W	Client.exe	?InitialWorldModelRotate@@YAXPAVLTObject@@@Z	7,130	22748e08a8d0dae11b2a25feba93ac1a352900bbf807731660e0c7029a9f45f7
 W	Client.exe	?Insert@?$CMoArray@EVDefaultCache@@@@QAEHKABE@Z	31,109	51f3107559271ef8ac940a6bab19794144648d06e289d9f6bb58772448ae0768
-W	Client.exe	?Insert@?$CMoArray@PAVCHuffBuildNode@@VDefaultCache@@@@QAEHKABQAVCHuffBuildNode@@@Z	38,123	51f3107559271ef8ac940a6bab19794144648d06e289d9f6bb58772448ae0768
+W	Client.exe	?Insert@?$CMoArray@PAVCBaseDriver@@VDefaultCache@@@@QAEHKABQAVCBaseDriver@@@Z	38,123	51f3107559271ef8ac940a6bab19794144648d06e289d9f6bb58772448ae0768
 W	Client.exe	?Insert@?$CMoArray@VTCPQueryResponse@@VDefaultCache@@@@QAEHKABVTCPQueryResponse@@@Z	46,77,247,253	74dc250c682b268c6a9cbefd0b63db3b777814296081d9caeba0ab8a0da03262
 W	Client.exe	?Insert@CBaseHash@@QAEXPAVCBaseHashItem@@@Z	43	1a46540f3ef0a948d7b014774f25cab628631c5ae73134ddb35174e84438c153
 W	Client.exe	?IsAckTimedOut@CBaseConn@@QAEHXZ	14+0,26+0,47+0,52	fdcb4e775116ff2e0fcfbf91f9b83a0f868a77550cebf6d25c9df93c605cab50
@@ -409,6 +414,7 @@ W	Client.exe	?Parse@ConParse@@QAEDXZ	39	fc18357dc8986a50205821ea322aefd3befb3532
 W	Client.exe	?ParseFind@ConParse@@QAEDPADDK@Z	22,139	f10764ce549d79481eaaee89254821cc7c7c48e07d8db150eb709f706cd9e798
 W	Client.exe	?PlaySoundA@CClientMgr@@QAEKPAUPlaySoundInfo_t@@PAVFileRef@@M@Z	49,71,77+0,91+0,96,121+0,127+0,146	d793bda2d91552d7bd45a660964ed474e0922ebf71267a2514514b5f1f20817c
 W	Client.exe	?PlaySoundA@CServerMgr@@QAEDPAUPlaySoundInfo_t@@@Z	34+0,102,115+0,124+0,129,165+0,178+0,192+0,205+0,231+0,244+0,258+0,271+0,332,370,447,521	ddf46c89fba510ec956e473a35e5033259f8a9f87b358d1b508a5ebd1ad6ce53
+W	Client.exe	?PlaySoundA@CSoundMgr@@QAEKPAUPlaySoundInfo_t@@PAUClientFileIdent@@K@Z	90,163,193,225,255,269,285,324+0,416+0	cb3ff3862e4464a42e2e2ba06337fb9e64ddc9871bb77d7130b7a75bb702f736
 W	Client.exe	?Preupdate@CAmbientSoundInstance@@UAEKPAV?$_CVector@M@@@Z	9+0,40+0,63+0,132+0,158+0,181+0,212+0	3aa41a448b50e0a616f08e3e27beb92aebea5861ec8df9df348541e5927319df
 W	Client.exe	?PrintPacketDebugInfo@@YAXPAVLTObject@@K@Z	1+0,16+0,21,47+0,52,65+0,70,83+0,88,101+0,106,119+0,124,137+0,142,155+0,160,173+0,178,191+0,196,219+0,224,246+0,251,256+0,261	58be6fabeec3943f6b9715b697a70fe4eeb7798781cc57d7022834f18b0c2cbd
 W	Client.exe	?PrintToErrorLog@@YAXPAD@Z	1+0,24+0,35+0	bc4f943cc75520d071c38da44060c4b483214ca8227b091291d5f47465cbc1cb
@@ -505,6 +511,7 @@ W	Client.exe	?SendToObject@CLTServer@@UAEKAAVLMessage@@KPAVLTObject@@1K@Z	11,16+
 W	Client.exe	?SendToServer@CClientShell@@QAEXPAVCPacket@@@Z	24	71a4593305a898a862f451eddb14ffafe2e8d27b1783eae7c03f5c23db58ca88
 W	Client.exe	?SendToServer@CLTClient@@UAEKAAVLMessage@@EK@Z	97,168,285,290+0,304+0,309+0,314+0,319+0,325,377,395,400+0,413+0,418+0,423+0,428+0,434	2166eb76584be74e6a70a8b2750b6408d85c454f00d3caa81274bc203e7f02d7
 W	Client.exe	?SendToServer@CLTServer@@UAEKAAVLMessage@@KPAVLTObject@@K@Z	1+0,61,66+0,80+0,85+0,90+0,95+0,101	1edf6cf33b5de91d0f4ca0abfeec2ff1869c37895aaa12c17f62509cdd7d61ae
+W	Client.exe	?SendUpdate@CClientMgr@@QAEXPAVCNetMgr@@PAVCBaseConn@@PAHH@Z	34,68+0,106,148,171,297+0,324+0,349+0,364+0,384,417,445,461	d5a686794dad1bc7e825129f296f312eb0fba3914de8ec2ed802567d594e2e50
 W	Client.exe	?ServerStringKeyCallback@@YAXPAULTAnimTracker@@PAUAnimKeyFrame@@@Z	75,131	f10764ce549d79481eaaee89254821cc7c7c48e07d8db150eb709f706cd9e798
 W	Client.exe	?Set3DProvider@CSoundMgr@@QAEKPAD@Z	142+0,152+0,162+0,184+0	281a75aedab835e735edba93d024be6b1d391fb5befba806ee0dfc383d86de42
 W	Client.exe	?Set3DSample@CSoundInstance@@UAEKPAX@Z	14,21,43,50,69+0,84+0,102+0,112+0,121,128,162+0,171+0,185+0,206+0,246+0,262+0,278+0,283,312+0,327+0,333+0	8b1138262c0ec515418000be8314ed3c7db8373d87c491219a79d8074ab54fed
@@ -531,8 +538,8 @@ W	Client.exe	?SetObjectSFXMessage@CLTServer@@UAEKPAVLTObject@@AAVLMessage@@@Z	21
 W	Client.exe	?SetObjectStanding@@YAXPAVLTObject@@0PAVNode@@@Z	7	5352308f121e1a6b9bc273b1f58032a539894b5a50e4aeb8d68cf2a9c417b324
 W	Client.exe	?SetReverbProperties@CSoundMgr@@QAEKPAUReverbProperties@@@Z	96+0,109+0,120+0,133+0,183+0,196+0,207+0,220+0,245+0,258+0,269+0,282+0,332+0,345+0,356+0,369+0,425+0,437+0,449+0,470+0,491+0,500+0	616439339259f27bedd4214c93e737d6d02463715108eca045271ff3dd74643c
 W	Client.exe	?SetSample@CSoundInstance@@QAEKPAX@Z	12,19,40+0,50,57,67+0,86+0,103+0,118+0,130+0,135,167+0,207+0,234+0,240+0	8862b35eb811aa135088ac7cbe89f5a427062a70c7dec42527457bcef974778a
-W	Client.exe	?SetSize@?$CMoArray@DVDefaultCache@@@@QAEHK@Z	11,54	cb4a9782b669e45e19be52a34b76968027180268efde0cde41b1fc5f3b6a1fd1
-W	Client.exe	?SetSize@?$CMoArray@KVDefaultCache@@@@QAEHK@Z	11,57	cb4a9782b669e45e19be52a34b76968027180268efde0cde41b1fc5f3b6a1fd1
+W	Client.exe	?SetSize@?$CMoArray@EVDefaultCache@@@@QAEHK@Z	11,54	cb4a9782b669e45e19be52a34b76968027180268efde0cde41b1fc5f3b6a1fd1
+W	Client.exe	?SetSize@?$CMoArray@PAVCHuffBuildNode@@VDefaultCache@@@@QAEHK@Z	11,57	cb4a9782b669e45e19be52a34b76968027180268efde0cde41b1fc5f3b6a1fd1
 W	Client.exe	?SetSize@?$CMoArray@VTCPQueryResponse@@VDefaultCache@@@@QAEHK@Z	33,39,91	e406bed871b027517e233d3f81a3418d60ff08adaf0632921192d3f4ddca102d
 W	Client.exe	?SetUpdateRate@LTTimer@@QAEXM@Z	15	ae66b01868d4d3228fac11a2a14abc4f8a9ecc62735de8881fad00e265492bf2
 W	Client.exe	?SetVelocity@CLTPhysicsClient@@UAEKPAVLTObject@@PAV?$_CVector@M@@@Z	11,16+0,29+0,34+0,39+0,44+0,50	96d8ecf3a50d39330897d9008f31f97e262ae2a6a1b4b32716bffdb25b1c6aee
@@ -640,7 +647,7 @@ W	Client.exe	?WriteToMessageVector@CSBase@@UAEKPAVLMessage@@PAV?$_CVector@M@@@Z	
 W	Client.exe	?WriteToMessageWord@CSBase@@UAEKPAVLMessage@@G@Z	11,16+0,29+0,34+0,39+0,44+0,50	de0bd3d917af02490105731e7a50fae08eb5a28ea73a1d169d243bc3b61f2bd2
 W	Client.exe	?WriteVector@LMessageImpl@@UAEKAAV?$_CVector@M@@@Z	80,128,133+0,147+0,152+0,157+0,162+0,168,245,293,298+0,311+0,316+0,321+0,326+0,332,409,467,472+0,486+0,491+0,496+0,501+0,507	22f6f8fcd7d0eeb69c1b9b95be6d58741658f5eb0441a163c18f094d63a3924a
 W	Client.exe	?WriteWord@LMessageImpl@@UAEKG@Z	82,153,279,284+0,298+0,303+0,308+0,313+0,319	5337f7adb7c8d551bc4886dfc54bcc72457d3f873b86c520c3ddfa6c83e5ccae
-W	Client.exe	?_DeleteAndDestroyArray@?$CMoArray@EVDefaultCache@@@@AAEXXZ	11	fa574dbdf5501ce6466165a19b6cb8e6b676f53e9aa006303c5068c4150b13cc
+W	Client.exe	?_DeleteAndDestroyArray@?$CMoArray@VSBank@@VDefaultCache@@@@AAEXXZ	11	fa574dbdf5501ce6466165a19b6cb8e6b676f53e9aa006303c5068c4150b13cc
 W	Client.exe	?_DeleteAndDestroyArray@?$CMoArray@VTCPQueryResponse@@VDefaultCache@@@@AAEXXZ	58,72	16b7729c8e0bd9e94f6bdc3eb8a6c4eb8dfdbd1895449ea54fbdd44e0c418179
 W	Client.exe	?_GetRModeFromConsoleVariables@@YAXPAURMode_t@@@Z	18+0,23+0,35+0,40+0,61,96+0,135+0,140+0,145	a28b4415b7e57f1198258c9908fd20c645090f238e631f25db17ccf317909415
 W	Client.exe	?_TagSpriteTextures@@YAXPAUSprite@@@Z	41	1d491cc2fc8b198f8c1a9be53091a22d7c1c85f9c4f5f3c1d545196736272080
@@ -781,6 +788,7 @@ W	Client.exe	?ci_LoadSong@@YADPAD@Z	2,18,38	6771fcb4e20b74b5be0ddeb3fcc140aeff9a
 W	Client.exe	?ci_OffsetGlobalLightScale@@YAXPAV?$_CVector@M@@@Z	6+0,26+0,47+0,68+0,80+0,93+0,107+0,120+0,140+0,152+0,165+0,179+0,192+0,212+0,224+0,254+0	b6636d7ee50f525ed391c98548b78cbadcf3ad03759de196361acb3a6d7c8f41
 W	Client.exe	?ci_OptimizeParticles@@YAKPAVLTObject@@@Z	17,23+0,36,50,55+0,69+0,74+0,79+0,84+0,90	df674af76c4d1028badc05366c7b0a3e03f55b5248c1e76f223c7a45dee0a6fc
 W	Client.exe	?ci_OptimizeSurface@@YAKPAUHSURFACE_t@@K@Z	13,18+0,31+0,36+0,41+0,46+0,52,84+0,184+0	e6596ee39b416198c91c0513fd1f86d5392e6b61c2fd14fec69182554a08feb9
+W	Client.exe	?ci_Parse@@YAHPADPAPAD01PAH@Z	26	fc18357dc8986a50205821ea322aefd3befb35328d0b7915e19eb80a0f838878
 W	Client.exe	?ci_PauseMusic@@YADXZ	1,16	d0ea5eee27b2ea65c49c11de66d93898de282086d1072d9a167ab0d1e69ed14f
 W	Client.exe	?ci_PlayBreak@@YADPADK@Z	3,20,42,65	2907fe614582dde5cc28624fdf07bbb11f6af78c7fd41e279fee5e80eb0aa768
 W	Client.exe	?ci_PlayJoystickEffect@@YAXPADMM@Z	5+0	73a3a179d4b113b0f910ae6550844a96bf41b7175c32b0f87249c4100f1d7bd1
@@ -900,6 +908,7 @@ W	Client.exe	?cm_SetMasterPalette@@YAXPAVCClientMgr@@PAD@Z	41,67+60,80+104,95,10
 W	Client.exe	?cm_SetupError@@YAXPAVCClientMgr@@KZZ	27	362c34c2cecb180406acbb1675eaa1991533b9f1d2f810c3f10f0da4930ea75e
 W	Client.exe	?cm_StartRenderFromGlobals@@YAKPAVCClientMgr@@@Z	12,30	cd9b065a4826a604c3a095368c43e2d5cd32bf39bbd33dd7fb6df3e55af6353d
 W	Client.exe	?cm_TagAndFreeSprites@@YAXPAVCClientMgr@@@Z	6+0,18	2c3c5068ba1fabd717f5b0b1a1322f0f4d2ce0ee52cbb1cda464fdb30e774f0a
+W	Client.exe	?cm_TagUsedTextures@@YAXPAVCClientMgr@@@Z	109,144,185,207,229,243+60,253+220,259,267+224,275,287+264	edd4f18f34dfd3cc113e01512a2eee26f8db13017ce8f32d16de90c9a4a7b2fa
 W	Client.exe	?cm_TouchClientModels@@YAXXZ	1+0	73a3a179d4b113b0f910ae6550844a96bf41b7175c32b0f87249c4100f1d7bd1
 W	Client.exe	?cm_UpdateAnimations@@YAXPAVCClientMgr@@@Z	16+0,71,116	6be4cf47f6047b28b7b55972b27b5aaac99ad28ee553f171dc44a124bae389a9
 W	Client.exe	?cm_UpdateLineSystems@@YAXPAVCClientMgr@@@Z	46	255ee74a0fe719c356ae37642c57d1c121c67fc4418e1336a97b836a8a25c14b
@@ -1254,7 +1263,6 @@ W	Client.exe	?si_IntersectSegment@@YADPAVIntersectQuery@@PAUIntersectInfo_t@@@Z	
 W	Client.exe	?si_IsSoundDone@@YAKPAUHSOUNDDE_t@@PAD@Z	11,16+0,29+0,34+0,39+0,44+0,50,84+0	775269e23fa357d54c995c5ac48433e2ab9127811defae9fef3bc363ddc2eafe
 W	Client.exe	?si_LoadWorld@@YAKPADK@Z	2+0,24	c02b5cfa834c803bf8cc7656ec81de86b7c12781b9a7353a1e1cf6a655a949be
 W	Client.exe	?si_ObjectColorChanged@@YAXPAVLTObject@@@Z	1+0,22,27+0,56+0,152,157+0,182+0,187+0,192+0,198	1551de93854d53ad371ea5fe3f551483ffa6142c8198b259f3b5c96d59ddff53
-W	Client.exe	?si_Parse@@YAHPADPAPAD01PAH@Z	26	fc18357dc8986a50205821ea322aefd3befb35328d0b7915e19eb80a0f838878
 W	Client.exe	?si_RandomScale@@YAMM@Z	16+0	d5395b85dd177e9b47d0ace11acd7769dde47f6d348edc36cf5cf97cb4e006f6
 W	Client.exe	?si_RelinquishList@@YAXPAUObjectList_t@@@Z	14+0,41+0	7587d64bb3b1ebc61a06cc28d043a0b7ea05964bf7c1bce72beeb894a780b91c
 W	Client.exe	?si_RemoveAttachment@@YAKPAUHATTACHMENT_t@@@Z	13,18+0,31+0,36+0,41+0,46+0,52,73+0,80,96,101+0,114+0,119+0,124+0,129+0,135,152+0,166,188+0,200,205+0,232+0,240+0,245+0,251,356,361+0,383+0,391+0,396+0,402,417,422+0,436+0,441+0,446+0,451+0,457	c2c51b501b12b25b964a8649ea39f64f5f8bc5e14320ddc60d08546b81f7f295
@@ -1300,6 +1308,7 @@ W	Client.exe	?sm_ClearClientReferenceList@@YAXPAVCServerMgr@@@Z	31	39016f173cada
 W	Client.exe	?sm_ConnectClientToWorld@@YAKPAVCServerMgr@@PAUClient@@@Z	10,94,119+0,131,152,165,194,205,222,296,349,354+0,366+0,371+0,376+0,381+0,387,475,531,536+0,549+0,554+0,559+0,564+0,570,598,635	2bd29f4789d131ee62444fc4306f63e7bc73ec5104fc467e9f5c725593acdf6a
 W	Client.exe	?sm_CreateInterObjectLink@@YAKPAVCServerMgr@@PAVLTObject@@1K@Z	76,96+24,105+8,111+0,116,121+24,136+24,195+24,204+8,210+0,215,220+24,235+24	be5dc1802ab3aba5f9fbccac497ef1a8e55bc8c25fbcf031a75261794d483055
 W	Client.exe	?sm_CreateNewID@@YAKPAVCServerMgr@@PAPAVDLink@@@Z	25,30+0,44+0,49+0,54+0,59+0,65,97+24,106+8,112+0,117,123+24,139+24,235,357	0d839835683a7d55650882ba13db6e77183c244faa36de7afc86f6aec2d32ce0
+W	Client.exe	?sm_CreateNextObject@@YAKPAVCServerMgr@@PAVDStream@@PAPAVLTObject@@K@Z	195,220,227,232+0,246+0,259+0,264+0,270,744,802+0,833,972,1100,1109,1134,1449,1456,1461+0,1474+0,1487+0,1492+0,1498,1591,1604,1713,1732,1767,1811+0,1817,1908	d8597429cafc5ac8c11982c34645120ff8a7925827ac35fa8d91e12f3914025f
 W	Client.exe	?sm_CreateServerData@@YAKPAVCServerMgr@@PAUObjectCreateStruct_t@@PAUClassDef_t@@PAVLTObject@@PAUBaseClass_t@@PAPAVSObjData@@@Z	34,200,210,282,287+0,301+0,306+0,311+0,316+0,322	77bc9ea103b193b9536b9d3d0a83f3ba2985fbdc28bd7ac9d8fd39e060314c48
 W	Client.exe	?sm_DemoAddClient@@YAKPAVCServerMgr@@PAUClient@@@Z	41	465fac59e552949c5682893e5b200dbf0f3b448bf1098d78dbe3ee29339950f6
 W	Client.exe	?sm_DemoEndWorld1@@YAKPAVCServerMgr@@@Z	23	465fac59e552949c5682893e5b200dbf0f3b448bf1098d78dbe3ee29339950f6
@@ -1386,6 +1395,7 @@ W	Client.exe	?str_FreeString@@YAXPAX@Z	11+0	de2b4d59b92e593bc76450d91f1a03ae721f
 W	Client.exe	?streamsim_MemStream@@YAPAVDStream@@XZ	5,26+0,47,74,92+0	cd88dc84f6be23ea7c18836437d1713d8cd4694867fec17bf526cfb7727c00d4
 W	Client.exe	?streamsim_Open@@YAPAVDStream@@PAD0@Z	32,45+0	3f0a651e8196d17c919f7adcaa8f0f3e1c647e6039c861ced275078fad7b703a
 W	Client.exe	?streamsim_OpenFile@@YAPAVDStream@@PAD@Z	7+0,66,84+0,105,114,122,132+0,161,195	56d915b62ca29da9675fd2f8b840708f5a1e53ced5c4fb889bc383705acbba71
+W	Client.exe	?tcp_BuildSockaddrFromString@@YAHPADPAUsockaddr_in@@@Z	126+0,133+0,146+0,155+0,160,248+0,258+0	c41c2c7b5de5e9ae5e13f605c24d197f390c49223aa4553b7b6e4317a0a201d4
 W	Client.exe	?tcp_GetLastErrorString@@YAPADXZ	2+0,9+0,23+376,30+0,38+4	7f547c9eeca115b110603474864b6069a299813066ca372799f7ad48952207fb
 W	Client.exe	?tcp_MakeAddr@@YAHPAUsockaddr_in@@G@Z	32+0,41+0,52+0	f1161120ddeba4b4adb66df69396baa687134d206084492507c430bada9f61c6
 W	Client.exe	?tcp_OpenSocket@@YAIPAVTCPDriver@@PAUsockaddr_in@@1@Z	13+0,25,31+0,36,72+0,82+0,87,97+0,119+0,154+0,167,174+0,179,189+0	e466783d7fe54b8777dfc4b5bec585c52cde1875fee15a48249039ac922232a3
@@ -1406,6 +1416,7 @@ W	Client.exe	?w_FindSurfaceEffect@@YAPAUSurfaceEffect@@PAU1@PAD@Z	20	090833ccb82
 W	Client.exe	?w_FreeBspLightMaps@@YAXPAVWorldBsp@@@Z	13	39016f173cadafabe2b835639383a37168f37d1f0aa847ff9e78e58d6649ee71
 W	Client.exe	?w_GetAmbientLight@@YAHPADPAV?$_CVector@M@@@Z	38+0,55,109+0,125+0,135+0,148+0,163+0,176+0,187+0,200+0,214+0,229+0,251+0,266+0	0274f2e6f6a31729c3deb629af7b4929819209502f6a2f64a1f9640f08048995
 W	Client.exe	?w_InitLightGrid@@YAXPAULightGrid@@PAVWorldBsp@@@Z	18+0,30+0,47+0,63+0,75+0,91+0,103+0,133+0,162+0,220,265+0,274+0	01eda57e15ee6222d2308bb78acecba8f1c37a7711ccf03fc7a664841ee261ed
+W	Client.exe	?w_InitLightTable@@YAXPAULightTable@@PAVWorldBsp@@PAV?$_CVector@M@@@Z	51+0,61+0,70+0,82+0,98+0,114+0,136+0,148+0,164+0,180+0,192+0,208+0,373,425+0,435+0	bc4109f6d7c2e83d16f93bae694044ba0c468de2b5c08b888570afc20123737f
 W	Client.exe	?w_IsPointInsideBSP@@YAHPAVNode@@PAV?$_CVector@M@@@Z	46+0	7016c0e48515394ec4a7901134dd6d1d0ff72d15b8950e7ae0f684edbdb50f81
 W	Client.exe	?w_LoadLightMaps@@YAHPAVMainWorld@@PAVDStream@@@Z	82	ba5d18994bff4d80090a7063d56e9ab8ba4a6c5ac732dcd5eae84e57b070f7ac
 W	Client.exe	?w_LoadStaticLights@@YAXPAVDStream@@PAVWorldBsp@@PAULightTable@@@Z	147+0,212+0,273+0,549+0,631+0,688+0,782+0,869+0,971	cb459e9661734760787ac998b99d9426007df2d0ef829ceebc165256241961c5
@@ -1657,6 +1668,7 @@ W	server.dll	?GetSessionList@TCPDriver@@UAEKAAPAVNetSession@@PAD@Z	26,34,43+0	cb
 W	server.dll	?GetSoundData@CServerMgr@@QAEPAVCSoundData@@PAUUsedFile@@@Z	12,31,44,65,80	1e1b2305d4d83b55dd672dddc0d1cb8990db9f82e57dd8a8b45ab9d81628dce3
 W	server.dll	?GetStandingOn@PhysicsLT@@UAEKPAVLTObject@@PAVCollisionInfo@@@Z	221,227+0,236+0,241+0,246+0,252+0,257	cc54c37b42521c5d7e37aa8432448dbfffa198a39d0e4cc35b47a0c2dd0c554e
 W	server.dll	?GetTcpIpAddress@MyServerInterface@@UAEDPADKAAG@Z	30	ac437152a73dcabbf7a58b6e4612135a0d2a86e1f8e1ada60e2ee27607891887
+W	server.dll	?GetTcpIpAddress@TCPDriver@@UAEKPADKAAG@Z	29+0,50+0,104+0,114+0,119,135+0,146+0,151,183+0,188,202+0,212+0,219+0,226+0,231,268+0,273,321+0,360+0,377+0,389+0,406+0,411	edbc4639264fafca283399757f06b01db1851dfb10c15fd1b9b1a9f806316a38
 W	server.dll	?GetVarValueFloat@MyServerInterface@@UAEKPAUHCONSOLEVAR_t@@PAM@Z	28,34+0,43+0,48+0,53+0,59+0,64	fffcdfa3fc611eb313ef8d5811ce523b2c2dc79c195ef03406f495ecf80db795
 W	server.dll	?GetVarValueString@MyServerInterface@@UAEKPAUHCONSOLEVAR_t@@PADK@Z	54,60+0,69+0,74+0,79+0,85+0,90	ef4eba01816959d5cefd43e7fde2bc3033119bbc5bad95424029fdedc0596821
 W	server.dll	?GetVelocity@PhysicsLT@@UAEKPAVLTObject@@PAV?$_CVector@M@@@Z	40,46+0,55+0,60+0,65+0,71+0,76	494eb3d8dbc503a72c782083fdebb807ba65a3550d007487383b02e11a042be2
@@ -1707,6 +1719,7 @@ W	server.dll	?MakeGroupPacket@CNetMgr@@QAEXAAVCPacketRef@@@Z	10,22,51	3c6adaa3d6
 W	server.dll	?MatVMul_H@@YAMPAV?$_CVector@M@@PAUDMatrix@@0@Z	51+0	68603e6653033994eab53024e4bfafaf8967c0b81b11667bcd645112472c8fe4
 W	server.dll	?MatVMul_InPlace_H@@YAMPAUDMatrix@@PAV?$_CVector@M@@@Z	38+0	68603e6653033994eab53024e4bfafaf8967c0b81b11667bcd645112472c8fe4
 W	server.dll	?MaybeCollide@@YAHPAUMoveState@@PAVLTObject@@@Z	188,239,285	6b7669c5e25437fcd930c493d975f22c1b3db2ecafc329f995933166231401cc
+W	server.dll	?MaybeCollideWorldModel@@YAXPAUMoveState@@PAVLTObject@@@Z	39+0,125,196,241+0,324+0,438,550,651,678,712	26ea100bb729b694d748997edc86b430d0c3120c797f3c947fb5edaa89219349
 W	server.dll	?MaybeThrowIOException@CAbstractIO@@IAEXW4LithIOExceptionType@@@Z	16+0,23+0	303f9ca4e1be4b784ec6adf517966e274c30ca42de5515a83c76c52bafbc29de
 W	server.dll	?MeasurePacket@CPacketMeasure@@QAEXPAVCPacket@@@Z	25	6255bea43041062a1902190d42ee0069804cefcf3d06e8fe13058e03b0578a6f
 W	server.dll	?MoveAttachments@SMoveAbstract@@UAEXPAUMoveState@@@Z	52,148	c75bf7d95e7d5fa5d2eaeda6aa1d1bd3aa2e65d739355cbd26829f613dc7d63a
@@ -2213,6 +2226,7 @@ W	server.dll	?sm_ClearClientReferenceList@@YAXPAVCServerMgr@@@Z	30	39016f173cada
 W	server.dll	?sm_ConnectClientToWorld@@YAKPAVCServerMgr@@PAUClient@@@Z	18,28,93,104,123,134,164,178,193,235,254,269,304	bdd311eee6032d4000f4e162436b6328a6f7923f21feed70dc949a4705dc1212
 W	server.dll	?sm_CreateInterObjectLink@@YAKPAVCServerMgr@@PAVLTObject@@1K@Z	55,60+0,68,130	18c42d819418f85a4f5c86d3d43dbb67bcc08ff42317a2f042b6022c3ccffe09
 W	server.dll	?sm_CreateNewID@@YAKPAVCServerMgr@@PAPAVDLink@@@Z	26,32+0,41+0,46+0,51+0,57+0,62,80+0,88,153	f34ba6bf121e48eee10d4ee757e442f2ef36d96e642bc3ee5cf2de40d185b05b
+W	server.dll	?sm_CreateNextObject@@YAKPAVCServerMgr@@PAVDStream@@PAPAVLTObject@@K@Z	161,537,543+0,571+0,604+0,609,724,743,780,1054,1061,1070+0,1085+0,1090+0,1096+0,1101,1179,1198,1306,1324,1356,1392+0,1397,1473	529966ea6371ae447b761b22b4074dda9f1ea07c389a96649a26c173bb108833
 W	server.dll	?sm_CreateServerData@@YAKPAVCServerMgr@@PAUObjectCreateStruct_t@@PAUClassDef_t@@PAVLTObject@@PAUBaseClass_t@@PAPAVSObjData@@@Z	22,35,41+0,50+0,55+0,60+0,66+0,71,137,204,214	1ec34e62b366791630caf605e3e5358fdf06c51ad994e877d5d241a464136c30
 W	server.dll	?sm_DemoAddClient@@YAKPAVCServerMgr@@PAUClient@@@Z	39	465fac59e552949c5682893e5b200dbf0f3b448bf1098d78dbe3ee29339950f6
 W	server.dll	?sm_DemoEndWorld1@@YAKPAVCServerMgr@@@Z	22	465fac59e552949c5682893e5b200dbf0f3b448bf1098d78dbe3ee29339950f6
@@ -2304,6 +2318,7 @@ W	server.dll	?str_FormatString@@YAPAXPAXHPAPADPAH@Z	44+0,54+0,64+0,69,104+0,114+
 W	server.dll	?str_FreeString@@YAXPAX@Z	13+0	de2b4d59b92e593bc76450d91f1a03ae721f50503b25b662466e3357b58384eb
 W	server.dll	?streamsim_Open@@YAPAVDStream@@PAD0@Z	46+0	bd8f7d45392493eb8127ccf51c9b1e6295f51a6c1e94a2e01c6811d4d7f64bbc
 W	server.dll	?streamsim_OpenFile@@YAPAVDStream@@PAD@Z	3+0,70,83	0797cfd59824948194803393c33c6f7bbc762642e3f41c5b81e2aa657521c4e9
+W	server.dll	?tcp_BuildSockaddrFromString@@YAHPADPAUsockaddr_in@@@Z	131+0,138+0,155+0,164+0,169,235+0,247+0	c41c2c7b5de5e9ae5e13f605c24d197f390c49223aa4553b7b6e4317a0a201d4
 W	server.dll	?tcp_GetLastErrorString@@YAPADXZ	2+0,9+0,23+376,30+0,38+4	7f547c9eeca115b110603474864b6069a299813066ca372799f7ad48952207fb
 W	server.dll	?tcp_MakeAddr@@YAHPAUsockaddr_in@@G@Z	29+0,38+0,49+0	f1161120ddeba4b4adb66df69396baa687134d206084492507c430bada9f61c6
 W	server.dll	?tcp_OpenSocket@@YAIPAVTCPDriver@@PAUsockaddr_in@@1@Z	15+0,27,33+0,38,65+0,75+0,80,96+0,128+0,137,144+0,149,159+0	8b69774cf87f266aa9cc4f9237d0362464ae0c0da7702406308cd5807cc4db80
@@ -2326,6 +2341,7 @@ W	server.dll	?w_FindSurfaceEffect@@YAPAUSurfaceEffect@@PAU1@PAD@Z	18	090833ccb82
 W	server.dll	?w_FixObjectTreeNode@@YAPAUObjectTreeNode@@PAU1@@Z	6+0,16+0,34+0,40+0	8d48c13480cbac25a8c77e89e5028d006aacbaa94a0e8e7529e2fb632bda46c2
 W	server.dll	?w_GetAmbientLight@@YAHPADPAV?$_CVector@M@@@Z	32+0,56,116+0,122+0,158+0,196+0	5966bc4453c1076b0da606e7bbc0e8f87acccd0cfc7afb9986bb8afbd56d746e
 W	server.dll	?w_InitLightGrid@@YAXPAULightGrid@@PAVWorldBsp@@@Z	8+0,81+0,196,229+0	bd58119d9119c95f0b194fe5b7e66b11f6f689e6a72be28d9ee436d6ef98a4a5
+W	server.dll	?w_InitLightTable@@YAXPAULightTable@@PAVWorldBsp@@PAV?$_CVector@M@@@Z	48+0,61+0,72+0,106+0,330,371+0	18ac6e59c2b4a19083a7f9f668147b65834fd6b5b0fd1bda5c060b8fc25df2a9
 W	server.dll	?w_IsPointInsideBSP@@YAHPAVNode@@PAV?$_CVector@M@@@Z	46+0	7016c0e48515394ec4a7901134dd6d1d0ff72d15b8950e7ae0f684edbdb50f81
 W	server.dll	?w_LoadStaticLights@@YAXPAVDStream@@PAVWorldBsp@@PAULightTable@@@Z	136+0,159+0,182+0,380+0,423+0,446+0,504+0,562+0,628	cb459e9661734760787ac998b99d9426007df2d0ef829ceebc165256241961c5
 W	server.dll	?w_LoadWorld@@YAKPAUWorldLoadInfo@@@Z	16,82,163,241,301,338,425,474,589+0,672+0,732,741,748,763,775,786,795,807+0,821+0,826,859	f93d5c9a879a7b985fd111619fb1cc195f8338ca3e5f07f97c96b4d359161bda

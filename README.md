@@ -55,8 +55,8 @@ binary's code, by size, those functions make up.
 
 | Binary | | Byte-identical functions | Byte-identical code | | Unwritten | Unplaced |
 |---|---|--:|--:|---|--:|--:|
-| `Client.exe` | the engine | 1,994 / 2,153 | 309,714 / 396,702 bytes | `███████████████░░░░░` 78.0% | 14 | 10 |
-| `server.dll` | the engine's server | 1,340 / 1,420 | 146,801 / 176,654 bytes | `████████████████░░░░` 83.1% | 3 | 8 |
+| `Client.exe` | the engine | 2,005 / 2,149 | 316,032 / 396,702 bytes | `███████████████░░░░░` 79.6% | 9 | 8 |
+| `server.dll` | the engine's server | 1,345 / 1,420 | 150,189 / 176,654 bytes | `█████████████████░░░` 85.0% | 3 | 8 |
 | `d3d.ren` | the Direct3D renderer | 220 / 311 | 51,318 / 206,853 bytes | `████░░░░░░░░░░░░░░░░` 24.8% | 1 | 1 |
 | `soft.ren` | the software renderer | 209 / 280 | 36,701 / 160,698 bytes | `████░░░░░░░░░░░░░░░░` 22.8% | 7 | 2 |
 | `SoftSnd.dll` | the sound driver | 145 / 166 | 14,138 / 19,765 bytes | `██████████████░░░░░░` 71.5% | 0 | 0 |
@@ -70,7 +70,7 @@ binary's code, by size, those functions make up.
 | `DE_Msg.dll` | the engine's messages, not in the total | 0 / 8 resources | 0 / 3,322 bytes | `░░░░░░░░░░░░░░░░░░░░` 0.0% | 8 | -- |
 | `CRes.dll` | the game's client resources, not in the total | 149 / 149 resources | 141,738 / 141,738 bytes | `████████████████████` 100.0% | 0 | -- |
 | `SRes.dll` | the game's server resources, not in the total | 21 / 21 resources | 8,974 / 8,974 bytes | `████████████████████` 100.0% | 0 | -- |
-| **All** | | **8,951 / 9,399** | **1,404,117 / 1,807,687 bytes** | `███████████████░░░░░` **77.6%** | **25** | **21** |
+| **All** | | **8,967 / 9,395** | **1,413,823 / 1,807,687 bytes** | `███████████████░░░░░` **78.2%** | **20** | **19** |
 <!-- progress:end -->
 
 Every function in that table is recorded in `progress/identical.txt`, and

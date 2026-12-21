@@ -2,6 +2,7 @@
 ## the retail images, for the check without them (`fpconst.py --targets --ci`;
 ## written by `--targets --hashes`). No retail bytes: SHA-256 hashes.
 ## <target> <module> <function> <offset> <width> <SHA-256 of the shipped constant>
+Client.exe	c_net.obj	?SendUpdate@CClientMgr@@QAEXPAVCNetMgr@@PAVCBaseConn@@PAHH@Z	297	4	5d96a77c55b4ac1eea2d77815396c4349292b85e3b07beaca6aff933e7ef8752
 Client.exe	c_util.obj	?UpdateFrameRate@CClientMgr@@QAEXXZ	8	4	e00e5eb9444182f352323374ef4e08ebcb784725fdd4fd612d7730540b3e0c8c
 Client.exe	c_util.obj	?cm_MoveObject@@YAXPAVCClientMgr@@PAVLTObject@@PAV?$_CVector@M@@H@Z	56	4	0835a5c87ba00a93f8d84fb3bdf20866024a13fc710fc1225e3d67073543bba0
 Client.exe	c_util.obj	?cm_MoveObject@@YAXPAVCClientMgr@@PAVLTObject@@PAV?$_CVector@M@@H@Z	337	4	b4e9f1ce0fcefb3d5e92e015582a2b865684a4885391db3df336de10f8f3a6d2
@@ -72,6 +73,7 @@ Client.exe	clientmgr.obj	?PlaySoundA@CClientMgr@@QAEKPAUPlaySoundInfo_t@@PAVFile
 Client.exe	clientmgr.obj	?SetForce@MotionInfo@@QAEXPBV?$_CVector@M@@@Z	64	4	e6540c5b3269d9a6e3646dd482c2a7fe6b58e101e80007556892bb770099a68c
 Client.exe	clientshell.obj	??0CClientShell@@QAE@XZ	129	4	270696d298cc689d8e5bd75897918aa617a25a5030ccae98017053dddd974995
 Client.exe	clientshell.obj	??0CClientShell@@QAE@XZ	135	4	caaaa24cfd5af89f2d9429b2d59d05464d14c47dc57d14f22ca9b44254f765ff
+Client.exe	clientshell.obj	?SetForce@MotionInfo@@QAEXPBV?$_CVector@M@@@Z	64	4	e6540c5b3269d9a6e3646dd482c2a7fe6b58e101e80007556892bb770099a68c
 Client.exe	collision.obj	?ClassifyHighX@@YAHPAUClassifyPoints@@@Z	29	4	91317f7286c088a874d1ea50d784216bd378d21f185da0f5066e4ec69c51e607
 Client.exe	collision.obj	?ClassifyHighX@@YAHPAUClassifyPoints@@@Z	42	4	91317f7286c088a874d1ea50d784216bd378d21f185da0f5066e4ec69c51e607
 Client.exe	collision.obj	?ClassifyHighX@@YAHPAUClassifyPoints@@@Z	66	4	91317f7286c088a874d1ea50d784216bd378d21f185da0f5066e4ec69c51e607
@@ -123,6 +125,15 @@ Client.exe	de_mainworld.obj	?w_InitLightGrid@@YAXPAULightGrid@@PAVWorldBsp@@@Z	9
 Client.exe	de_mainworld.obj	?w_InitLightGrid@@YAXPAULightGrid@@PAVWorldBsp@@@Z	103	4	e7adc3d21024ce0ef1d1ebf01fed8e237656f3694c98a9cdc105847cea2bde7f
 Client.exe	de_mainworld.obj	?w_InitLightGrid@@YAXPAULightGrid@@PAVWorldBsp@@@Z	133	4	e7adc3d21024ce0ef1d1ebf01fed8e237656f3694c98a9cdc105847cea2bde7f
 Client.exe	de_mainworld.obj	?w_InitLightGrid@@YAXPAULightGrid@@PAVWorldBsp@@@Z	162	4	e7adc3d21024ce0ef1d1ebf01fed8e237656f3694c98a9cdc105847cea2bde7f
+Client.exe	de_mainworld.obj	?w_InitLightTable@@YAXPAULightTable@@PAVWorldBsp@@PAV?$_CVector@M@@@Z	61	4	e00e5eb9444182f352323374ef4e08ebcb784725fdd4fd612d7730540b3e0c8c
+Client.exe	de_mainworld.obj	?w_InitLightTable@@YAXPAULightTable@@PAVWorldBsp@@PAV?$_CVector@M@@@Z	98	4	e00e5eb9444182f352323374ef4e08ebcb784725fdd4fd612d7730540b3e0c8c
+Client.exe	de_mainworld.obj	?w_InitLightTable@@YAXPAULightTable@@PAVWorldBsp@@PAV?$_CVector@M@@@Z	114	4	e00e5eb9444182f352323374ef4e08ebcb784725fdd4fd612d7730540b3e0c8c
+Client.exe	de_mainworld.obj	?w_InitLightTable@@YAXPAULightTable@@PAVWorldBsp@@PAV?$_CVector@M@@@Z	136	4	bfdc115a065d54c11547d050bc55134b079bc62fcb88bff853d2fad5f136b711
+Client.exe	de_mainworld.obj	?w_InitLightTable@@YAXPAULightTable@@PAVWorldBsp@@PAV?$_CVector@M@@@Z	148	4	bfdc115a065d54c11547d050bc55134b079bc62fcb88bff853d2fad5f136b711
+Client.exe	de_mainworld.obj	?w_InitLightTable@@YAXPAULightTable@@PAVWorldBsp@@PAV?$_CVector@M@@@Z	164	4	bfdc115a065d54c11547d050bc55134b079bc62fcb88bff853d2fad5f136b711
+Client.exe	de_mainworld.obj	?w_InitLightTable@@YAXPAULightTable@@PAVWorldBsp@@PAV?$_CVector@M@@@Z	180	4	bfdc115a065d54c11547d050bc55134b079bc62fcb88bff853d2fad5f136b711
+Client.exe	de_mainworld.obj	?w_InitLightTable@@YAXPAULightTable@@PAVWorldBsp@@PAV?$_CVector@M@@@Z	192	4	bfdc115a065d54c11547d050bc55134b079bc62fcb88bff853d2fad5f136b711
+Client.exe	de_mainworld.obj	?w_InitLightTable@@YAXPAULightTable@@PAVWorldBsp@@PAV?$_CVector@M@@@Z	208	4	bfdc115a065d54c11547d050bc55134b079bc62fcb88bff853d2fad5f136b711
 Client.exe	de_objects.obj	?FilterPolyGridIntoLeaves@@YAXPAVNode@@PAV?$_CVector@M@@HPAVLTObject@@PAVDLink@@@Z	64	4	df3f619804a92fdb4057192dc43dd748ea778adc52bc498ce80524c014b81119
 Client.exe	de_objects.obj	?FilterPolyGridIntoLeaves@@YAXPAVNode@@PAV?$_CVector@M@@HPAVLTObject@@PAVDLink@@@Z	134	4	df3f619804a92fdb4057192dc43dd748ea778adc52bc498ce80524c014b81119
 Client.exe	de_objects.obj	?pg_LinkIntoWorld@@YAXPAVWorldBsp@@PAVLTPolyGrid@@@Z	90	4	d99e58435243d9fef9c88273b8d553b4fba4d0baf8009d29eae74fa99e0d9f57
@@ -548,6 +559,7 @@ server.dll	de_mainworld.obj	?w_LoadWorld@@YAKPAUWorldLoadInfo@@@Z	589	4	531ad685
 server.dll	de_mainworld.obj	?w_LoadWorld@@YAKPAUWorldLoadInfo@@@Z	672	4	e00e5eb9444182f352323374ef4e08ebcb784725fdd4fd612d7730540b3e0c8c
 server.dll	de_mainworld.obj	?w_InitLightGrid@@YAXPAULightGrid@@PAVWorldBsp@@@Z	8	4	bfdc115a065d54c11547d050bc55134b079bc62fcb88bff853d2fad5f136b711
 server.dll	de_mainworld.obj	?w_InitLightGrid@@YAXPAULightGrid@@PAVWorldBsp@@@Z	81	4	e7adc3d21024ce0ef1d1ebf01fed8e237656f3694c98a9cdc105847cea2bde7f
+server.dll	de_mainworld.obj	?w_InitLightTable@@YAXPAULightTable@@PAVWorldBsp@@PAV?$_CVector@M@@@Z	106	4	bfdc115a065d54c11547d050bc55134b079bc62fcb88bff853d2fad5f136b711
 server.dll	de_objects.obj	?FilterPolyGridIntoLeaves@@YAXPAVNode@@PAV?$_CVector@M@@HPAVLTObject@@PAVDLink@@@Z	62	4	df3f619804a92fdb4057192dc43dd748ea778adc52bc498ce80524c014b81119
 server.dll	de_objects.obj	?FilterPolyGridIntoLeaves@@YAXPAVNode@@PAV?$_CVector@M@@HPAVLTObject@@PAVDLink@@@Z	133	4	df3f619804a92fdb4057192dc43dd748ea778adc52bc498ce80524c014b81119
 server.dll	de_objects.obj	?pg_LinkIntoWorld@@YAXPAVWorldBsp@@PAVLTPolyGrid@@@Z	46	4	d99e58435243d9fef9c88273b8d553b4fba4d0baf8009d29eae74fa99e0d9f57
