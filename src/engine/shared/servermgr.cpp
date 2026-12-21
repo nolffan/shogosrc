@@ -35,6 +35,9 @@
 #include "stringmgr.h"
 #include "dhashtable.h"
 #include "visit_pvs.h"
+#ifdef LT_CLIENT_BUILD
+	#include "clientshell.h"	// clienthack_PreLoadWorld.
+#endif
 
 
 // Defined in other files (to headers at integration)
@@ -1815,8 +1818,7 @@ typedef DBYTE ClientCommands[MAX_CLIENT_COMMANDS];
 // Loads the world and its objects. Client 0x453e10, server 0x100275ae.
 // NEAR: (both) retail puts the DE_MISSINGWORLDFILE error block
 // directly after the test; ours puts it at the end of the function
-// (8 bytes more). Four forms of the test gave the same result. The
-// Client copy has more register differences.
+// (8 bytes more). Four forms of the test gave the same result.
 DRESULT CServerMgr::DoStartWorld(char *pWorldName, DDWORD flags, float curTime)
 {
 	char worldName[256];
@@ -1873,6 +1875,12 @@ DRESULT CServerMgr::DoStartWorld(char *pWorldName, DDWORD flags, float curTime)
 		sm_SetupError(this, DE_MISSINGWORLDFILE, pWorldName);
 		RETURN_ERROR_PARAM(1, CServerMgr::DoStartWorld, DE_MISSINGWORLDFILE, pWorldName);
 	}
+
+#ifdef LT_CLIENT_BUILD
+	// Tell the shell of the local client the name of the world
+	// (Client 0x453fa6).
+	clienthack_PreLoadWorld(pWorldName);
+#endif
 
 	// Load everything.
 	if (bSameWorld)

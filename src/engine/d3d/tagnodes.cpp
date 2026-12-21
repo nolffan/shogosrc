@@ -137,7 +137,10 @@ struct Leaf
 	WorldPoly	**m_Polies;			// +0x20
 	WORD		m_nPolies;			// +0x24
 	WORD		m_FrameCode;		// +0x26
+	BYTE		m_Pad28[0x30 - 0x28];	// the leaf array step is 0x30 (0x10032aa0: add ebx,0x30)
 };
+
+typedef char __check_Leaf[(sizeof(Leaf) == 0x30) ? 1 : -1];
 
 struct Node
 {

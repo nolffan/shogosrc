@@ -4145,7 +4145,7 @@ CisSurface* cis_CreateSurfaceFromBitmap(LoadedBitmap *pBitmap)
 void cis_DrawBitmapToSurface(CisSurface *pDest, LoadedBitmap *pBitmap, DRect *pSrcRect, int destX, int destY)
 {
 	DRect srcRect;
-	CisPoint destPt;
+	DRect destRect;		// cr_ClipRect writes a whole DRect here
 	D_WORD *pDestData, *pDestPos;
 	DBYTE *pSrcPos, *pSrcEnd, *pSrcLine;
 	DBYTE *pColor;
@@ -4155,13 +4155,13 @@ void cis_DrawBitmapToSurface(CisSurface *pDest, LoadedBitmap *pBitmap, DRect *pS
 	{
 		cr_ClipRect(pBitmap->m_Width, pBitmap->m_Height,
 			pSrcRect->left, pSrcRect->top, pSrcRect->right, pSrcRect->bottom,
-			pDest->m_Width, pDest->m_Height, destX, destY, &srcRect, &destPt);
+			pDest->m_Width, pDest->m_Height, destX, destY, &srcRect, (CisPoint*)&destRect);
 	}
 	else
 	{
 		cr_ClipRect(pBitmap->m_Width, pBitmap->m_Height,
 			0, 0, pBitmap->m_Width, pBitmap->m_Height,
-			pDest->m_Width, pDest->m_Height, destX, destY, &srcRect, &destPt);
+			pDest->m_Width, pDest->m_Height, destX, destY, &srcRect, (CisPoint*)&destRect);
 	}
 
 	pDestData = cis_Lock(pDest, &destPitch);
@@ -4170,7 +4170,7 @@ void cis_DrawBitmapToSurface(CisSurface *pDest, LoadedBitmap *pBitmap, DRect *pS
 
 	srcWidth = srcRect.right - srcRect.left;
 	pSrcLine = &pBitmap->m_Data[pBitmap->m_Pitch * srcRect.top + srcRect.left];
-	pDestPos = &pDestData[destPt.y * destPitch + destPt.x];
+	pDestPos = &pDestData[destRect.top * destPitch + destRect.left];
 	for (y=srcRect.bottom - srcRect.top; y != 0; y--)
 	{
 		pSrcEnd = pSrcLine + srcWidth;
@@ -4699,7 +4699,7 @@ DRESULT cis_DrawSurfaceToSurface(CisSurface *pDest, CisSurface *pSrc, DRect *pSr
 	DRESULT (*fn)(D_WORD*, D_WORD*, DDWORD, DDWORD, DRect*, CisPoint*))
 {
 	DRect srcRect;
-	CisPoint destPt;
+	DRect destRect;		// cr_ClipRect writes a whole DRect here
 	BlitRequest request;
 	D_WORD *pSrcData, *pDestData;
 	DDWORD srcPitch, destPitch;
@@ -4712,7 +4712,7 @@ DRESULT cis_DrawSurfaceToSurface(CisSurface *pDest, CisSurface *pSrc, DRect *pSr
 	{
 		if (!cr_ClipRect(pSrc->m_Width, pSrc->m_Height,
 			pSrcRect->left, pSrcRect->top, pSrcRect->right, pSrcRect->bottom,
-			pDest->m_Width, pDest->m_Height, destX, destY, &srcRect, &destPt))
+			pDest->m_Width, pDest->m_Height, destX, destY, &srcRect, (CisPoint*)&destRect))
 		{
 			return DE_OK;
 		}
@@ -4721,7 +4721,7 @@ DRESULT cis_DrawSurfaceToSurface(CisSurface *pDest, CisSurface *pSrc, DRect *pSr
 	{
 		if (!cr_ClipRect(pSrc->m_Width, pSrc->m_Height,
 			0, 0, pSrc->m_Width, pSrc->m_Height,
-			pDest->m_Width, pDest->m_Height, destX, destY, &srcRect, &destPt))
+			pDest->m_Width, pDest->m_Height, destX, destY, &srcRect, (CisPoint*)&destRect))
 		{
 			return DE_OK;
 		}
@@ -4734,7 +4734,7 @@ DRESULT cis_DrawSurfaceToSurface(CisSurface *pDest, CisSurface *pSrc, DRect *pSr
 		request.m_hBuffer = pSrc->m_hBuffer;
 		request.m_TransparentColor = g_TransparentColor16;
 		request.m_pSrcRect = &srcRect;
-		request.m_pDestRect = &destPt;
+		request.m_pDestRect = &destRect;
 		request.m_bTransparent = (fn == cis_BlitTransparent);
 		g_RenderStruct.BlitToScreen(&request);
 		return DE_OK;
@@ -4747,7 +4747,7 @@ DRESULT cis_DrawSurfaceToSurface(CisSurface *pDest, CisSurface *pSrc, DRect *pSr
 		pDestData = cis_Lock(pDest, &destPitch);
 		if (pDestData)
 		{
-			if (fn(pSrcData, pDestData, srcPitch, destPitch, &srcRect, &destPt) == DE_OK)
+			if (fn(pSrcData, pDestData, srcPitch, destPitch, &srcRect, (CisPoint*)&destRect) == DE_OK)
 				bOK = TRUE;
 
 			cis_Unlock(pDest);
@@ -5164,8 +5164,8 @@ DRESULT ci_TransformSurfaceToSurfaceTransparent(HSURFACE hDest, HSURFACE hSrc, D
 
 
 // Client 0x40d1b0.
-// NEAR: retail fills each line with rep stosd / adc / rep stosw in
-// compiler code; ours uses an __asm block.
+// NEAR: retail has no ebp frame and keeps ebp around the loop; ours has
+// an ebp frame (the __asm block) and keeps ebp in the block.
 DRESULT ci_FillRect(HSURFACE hDest, DRect *pRect, HDECOLOR hColor)
 {
 	CisSurface *pDest;
@@ -5209,12 +5209,15 @@ DRESULT ci_FillRect(HSURFACE hDest, DRect *pRect, HDECOLOR hColor)
 		if (pLine < pEnd)
 		{
 			// Fill the line with the color: two pixels at a time, then
-			// the last pixel.
+			// the last pixel. The block uses ebp. Our compiler gives this
+			// function an ebp frame (retail has none), thus keep ebp: the
+			// operands are read before ebp changes.
 			__asm
 			{
 				mov		edx, pLine
 				mov		ecx, pEnd
 				mov		eax, hColor
+				push	ebp
 				sub		ecx, edx
 				mov		bp, ax
 				inc		ecx
@@ -5227,6 +5230,7 @@ DRESULT ci_FillRect(HSURFACE hDest, DRect *pRect, HDECOLOR hColor)
 				rep		stosd
 				adc		ecx, ecx
 				rep		stosw
+				pop		ebp
 			}
 		}
 

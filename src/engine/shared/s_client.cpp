@@ -1039,7 +1039,8 @@ DRESULT sm_ConnectClientToWorld(CServerMgr *pServerMgr, Client *pClient)
 
 
 // Server 0x1001c399, Client 0x444630.
-// NEAR: Client: retail calls 0x410f30 after OnClientExitWorld; that call is not in this source yet. Server is identical.
+// The Client copy unloads the world of the local client
+// (clienthack_UnloadWorld, Client 0x4446bf).
 void sm_GetClientOutOfWorld(CServerMgr *pServerMgr, Client *pClient)
 {
 	CPacketRef packet;
@@ -1056,6 +1057,11 @@ void sm_GetClientOutOfWorld(CServerMgr *pServerMgr, Client *pClient)
 	// Send them an UNLOADWORLD packet.
 	packet->Reset();
 	sm_SendToClient(pServerMgr, pClient, SMSG_UNLOADWORLD, packet, FALSE, MESSAGE_GUARANTEED);
+
+#ifdef LT_CLIENT_BUILD
+	if (pClient->m_ClientFlags & CFLAG_LOCAL)
+		clienthack_UnloadWorld();
+#endif
 }
 
 
