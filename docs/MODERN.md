@@ -908,7 +908,9 @@ mptest`, a container with `--network none`):
   could not find it: it came from the master's list. "Finished" joined
   it, and `\status\` listed `mplister`.
 * `make test TEST_GAME=out/shogo-modern-release`: ALIVE (the menus and
-  the level). `make progress` (the legacy build): see the commit.
+  the level). `make progress` (the legacy build): PASS, every function recorded as
+  byte-identical still is (`ShogoSrv.exe` 191 of 191, `CShell.dll` 1232
+  of 1232).
 
 Not tested: the public master (no traffic to `master.333networks.com`
 without approval; blood2src's test of it with Blood II passed). What the
