@@ -588,6 +588,17 @@ inline long RoundF(float f)
 }
 
 
+// RoundF, but the result is a WORD. The DirectDraw palette loop of
+// d3d_GetPaletteData uses it: then icl compares the WORD without the
+// extra "and eax,0xffff" (as retail). The 16-bit loop uses RoundF.
+inline WORD RoundW(float f)
+{
+	long n;
+	__asm fld f
+	__asm fistp n
+	return (WORD)n;
+}
+
 // ----------------------------------------------------------------------- //
 //	ROUTINE:	d3d_GetPaletteData   [0x100175e0]
 //
@@ -596,9 +607,14 @@ inline long RoundF(float f)
 //				also makes the DirectDraw palette.
 // ----------------------------------------------------------------------- //
 
-// NEAR: the DirectDraw palette loop keeps pPalette and i in memory and
-// clears the high word of each color with "and". Retail keeps them in
-// edi and ebx and has no "and".
+// NEAR: same size (1112 bytes), 4 small blocks. Only the zero of peFlags
+// differs: here icl uses one "xor ecx,ecx" for peFlags and for the high
+// word of the next fild, and stores peFlags after peGreen. Retail stores
+// peFlags with "xor dl,dl" at the end of the loop. Tried: peFlags at the
+// end, first, before or after each color (at the end or first, icl keeps
+// the zero in bh for all of the loop and the registers change).
+// The "if" around the palette part and RoundW give the retail block
+// order and registers (pPalette in edi, i in ebx).
 PaletteData* d3d_GetPaletteData(void *pTexture, BOOL bCreateDDPalette)
 {
 	PaletteData *pData;
@@ -671,9 +687,7 @@ PaletteData* d3d_GetPaletteData(void *pTexture, BOOL bCreateDDPalette)
 		g_pStruct->SetTextureRenderData(pTexture, pData);
 	}
 
-	if(!bCreateDDPalette || pData->m_pDDPalette)
-		return(pData);
-
+	if(bCreateDDPalette && !pData->m_pDDPalette)
 	{
 		pPalette = (PaletteColor*)g_pStruct->GetTextureRect(pTexture);
 		if(!pPalette)
@@ -681,22 +695,21 @@ PaletteData* d3d_GetPaletteData(void *pTexture, BOOL bCreateDDPalette)
 
 		for(i=0; i < 256; i++)
 		{
-			val = (WORD)RoundF((float)(DWORD)pPalette[i].r * g_CV_ColorScale);
+			val = RoundW((float)(DWORD)pPalette[i].r * g_CV_ColorScale);
 			if(val > 255)
 				val = 255;
 			entries[i].peRed = (BYTE)val;
 
-			val = (WORD)RoundF((float)(DWORD)pPalette[i].g * g_CV_ColorScale);
+			val = RoundW((float)(DWORD)pPalette[i].g * g_CV_ColorScale);
 			if(val > 255)
 				val = 255;
 			entries[i].peGreen = (BYTE)val;
+			entries[i].peFlags = 0;
 
-			val = (WORD)RoundF((float)(DWORD)pPalette[i].b * g_CV_ColorScale);
+			val = RoundW((float)(DWORD)pPalette[i].b * g_CV_ColorScale);
 			if(val > 255)
 				val = 255;
 			entries[i].peBlue = (BYTE)val;
-
-			entries[i].peFlags = 0;
 		}
 
 		// RETAIL BUG: If CreatePalette fails, the palette data stays on
