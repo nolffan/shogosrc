@@ -278,6 +278,20 @@ example `out/shogo-modern-release`); the results then go into
 `out/play/menu-<dir>/` and `out/play/level-<dir>/`. The game directory itself does not change:
 each run has its own copies of `autoexec.cfg` and `Save/`.
 
+### `make mptest`: play it in multiplayer
+
+`make mptest` tests multiplayer in a modern game directory
+(`MPTEST_GAME=<dir>`, default `out/shogo-modern-release`) with
+`build/mptest.sh`. It runs a local GameSpy master
+(`build/gamespy.py stub`), the dedicated server `ShogoSrv.exe`, and two
+clients: one joins with `+Connect` (`build/mptest.txt`), and one finds
+the server in the TCP/IP join dialog through the master's list
+(`build/mptest-list.txt`). The container has no network (`--network
+none`), so nothing goes to the Internet. The results go into
+`out/play/mptest-server/` (`stub.log`, `queries.txt`, `result.txt`: PASS
+or FAIL), `out/play/mptest-client/` and `out/play/mptest-list/`.
+`docs/MODERN.md`, M-18, tells what it checks.
+
 ## Without the retail game: the CI build
 
 `make NODISCS=1 <target>` builds any variant without the retail game

@@ -702,9 +702,15 @@ configurations are in `Joystick/`. The modern build is to use XInput
 
 ## Multiplayer
 
-Not tested yet. Internet games used the GameSpy master server, which no
-longer exists. The modern build is to use a service such as OpenSpy
-([`MODERN.md`](MODERN.md)).
+Internet games used the GameSpy master server, which no longer exists.
+The legacy build is the retail game: join a server by its address (the
+TCP/IP dialog's "Add" button, or `+Connect <address>` on the command
+line). In the modern build, the TCP/IP join dialog also lists the
+Internet servers of a master server that is still in service
+(`master.333networks.com`; the `MasterServer` variable changes it), and
+the dedicated server sends its heartbeat to it
+([`MODERN.md`](MODERN.md), M-18). A modern dedicated server and a modern
+client were tested together on one computer (`make mptest`).
 
 ## A dedicated server
 
@@ -721,7 +727,10 @@ settings: TCP/IP, deathmatch, a frag limit of 25, 8 players, the level
 `Worlds\Multi\MCA_Spires` and UDP port 27888. Edit the file with a text
 editor, or use `--wizard`. With no display, the script uses `xvfb-run`.
 `--help` shows the options. Open UDP port 27888 in your firewall for
-players on other machines. The server has had no tests yet.
+players on other machines (and, for players on the Internet, forward it
+on your router). The modern server tells the master server
+`master.333networks.com` about the game (`UseGameSpy 1` and
+`MasterServer` in the configuration file; `MasterServer none` stops it).
 
 On Windows, start the server in the game folder with `ShogoSrv.exe -GO
 -CONFIG ShogoSrv.cfg`, or without arguments for its setup wizard.
