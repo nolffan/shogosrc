@@ -501,7 +501,7 @@ DRESULT sm_TellClientToPreloadStuff(CServerMgr *pServerMgr, Client *pClient)
 
 DStream* sm_FTOpenFn(FTServ *hServ, char *pFilename);
 void sm_FTCloseFn(FTServ *hServ, DStream *pStream);
-int sm_FTCantOpenFileFn(FTServ *hServ, char *pFilename);
+static int sm_FTCantOpenFileFn(FTServ *hServ, char *pFilename);
 
 
 // A new client. Server 0x1001b8b3, Client 0x4434f0.
@@ -678,8 +678,11 @@ void sm_FTCloseFn(FTServ *hServ, DStream *pStream)
 	sfm_CloseFile(&pServerMgr->m_FileMgr, pStream);
 }
 
-// Server 0x1001bc71, Client 0x443a80.
-int sm_FTCantOpenFileFn(FTServ *hServ, char *pFilename)
+// Server 0x1001bc71, Client 0x443a80. It is static: both binaries
+// keep this copy. The linker folds a static function only with other
+// static functions, thus it is not one of the external `return 1`
+// functions (Client 0x402940, server 0x10028b14).
+static int sm_FTCantOpenFileFn(FTServ *hServ, char *pFilename)
 {
 	return 1;
 }
