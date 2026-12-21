@@ -1170,6 +1170,13 @@ BOOL CDPlayDriver2::IsLobbyLaunched()
 // (srv-near-4): the early return for a bad hResult before the new
 // buffer, the failure test first with the success return at the end
 // (at function level and inside the hResult block): no change.
+// Also tried (srv-near-5): early returns for each failure, with a local
+// for the new buffer and a separate Release for a bad hResult, at
+// function level or inside `if(ppLobbyLaunchData)` (server: the same 3
+// blocks, now with retail's registers; the success block still comes
+// before the Release block, retail puts it after the shared exit);
+// the success test first with one Release after it (same); a BOOL
+// result variable (worse in both).
 BOOL CDPlayDriver2::GetLobbyLaunchInfo(void **ppLobbyLaunchData)
 {
 	HRESULT hResult;
