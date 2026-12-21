@@ -51,6 +51,12 @@ Client.exe	clientde_impl.obj	?ci_SetCameraFOV@@YAXPAVLTObject@@MM@Z	133	4	ac461f
 Client.exe	clientde_impl.obj	?ci_SetSoftwarePSColor@@YAKPAVLTObject@@MMM@Z	21	4	270696d298cc689d8e5bd75897918aa617a25a5030ccae98017053dddd974995
 Client.exe	clientde_impl.obj	?ci_SetSoftwarePSColor@@YAKPAVLTObject@@MMM@Z	36	4	270696d298cc689d8e5bd75897918aa617a25a5030ccae98017053dddd974995
 Client.exe	clientde_impl.obj	?ci_SetSoftwarePSColor@@YAKPAVLTObject@@MMM@Z	57	4	270696d298cc689d8e5bd75897918aa617a25a5030ccae98017053dddd974995
+Client.exe	clientde_impl.obj	?ci_FitPolyGrid@@YAKPAVLTObject@@PAV?$_CVector@M@@111@Z	76	4	d99e58435243d9fef9c88273b8d553b4fba4d0baf8009d29eae74fa99e0d9f57
+Client.exe	clientde_impl.obj	?ci_FitPolyGrid@@YAKPAVLTObject@@PAV?$_CVector@M@@111@Z	86	4	d99e58435243d9fef9c88273b8d553b4fba4d0baf8009d29eae74fa99e0d9f57
+Client.exe	clientde_impl.obj	?ci_FitPolyGrid@@YAKPAVLTObject@@PAV?$_CVector@M@@111@Z	100	4	d99e58435243d9fef9c88273b8d553b4fba4d0baf8009d29eae74fa99e0d9f57
+Client.exe	clientde_impl.obj	?ci_FitPolyGrid@@YAKPAVLTObject@@PAV?$_CVector@M@@111@Z	207	4	d99e58435243d9fef9c88273b8d553b4fba4d0baf8009d29eae74fa99e0d9f57
+Client.exe	clientde_impl.obj	?ci_FitPolyGrid@@YAKPAVLTObject@@PAV?$_CVector@M@@111@Z	228	4	d99e58435243d9fef9c88273b8d553b4fba4d0baf8009d29eae74fa99e0d9f57
+Client.exe	clientde_impl.obj	?ci_FitPolyGrid@@YAKPAVLTObject@@PAV?$_CVector@M@@111@Z	254	4	98b9945237670ef9fbb395830200d04e05a4a00a787ec50edac20200ee3cea02
 Client.exe	clientde_impl.obj	?ci_SetupSurfaceFunctions@@YAXPAVClientDE@@@Z	30	4	270696d298cc689d8e5bd75897918aa617a25a5030ccae98017053dddd974995
 Client.exe	clientde_impl.obj	?ci_SetupSurfaceFunctions@@YAXPAVClientDE@@@Z	36	4	1bfee50e1588c3d89ffe657689a2d42b4948f027620f279e4368482a1c0ecf6f
 Client.exe	clientde_impl.obj	?cis_WarpSurfaceToSurface@@YAKPAUCisSurface@@0PAUDWarpPt_t@@HP6AK00PAX2HH@Z@Z	94	4	df3f619804a92fdb4057192dc43dd748ea778adc52bc498ce80524c014b81119
@@ -95,6 +101,9 @@ Client.exe	collision.obj	?DoObjectCollisionResponse@@YAXPAVCollisionInfo@@PAUCol
 Client.exe	collision.obj	?DoObjectCollisionResponse@@YAXPAVCollisionInfo@@PAUCollideInfo@@PAVLTObject@@2PAVNode@@@Z	277	4	ffaa446e45009bfdd9111a22a3dcafc827737e87a38920feb49739241ecfbc34
 Client.exe	collision.obj	?DoObjectCollisionResponse@@YAXPAVCollisionInfo@@PAUCollideInfo@@PAVLTObject@@2PAVNode@@@Z	286	4	ffaa446e45009bfdd9111a22a3dcafc827737e87a38920feb49739241ecfbc34
 Client.exe	collision.obj	?DoObjectCollisionResponse@@YAXPAVCollisionInfo@@PAUCollideInfo@@PAVLTObject@@2PAVNode@@@Z	299	4	ffaa446e45009bfdd9111a22a3dcafc827737e87a38920feb49739241ecfbc34
+Client.exe	collision.obj	?DoInterObjectCollisionResponse@@YAXPAVMoveAbstract@@PAVLTObject@@1PAV?$_CVector@M@@M@Z	245	4	0d66bd808e9247acb560fe33efaa62ad6f11ee6f85cc4f61bd17673263de04ee
+Client.exe	collision.obj	?DoInterObjectCollisionResponse@@YAXPAVMoveAbstract@@PAVLTObject@@1PAV?$_CVector@M@@M@Z	408	4	df3f619804a92fdb4057192dc43dd748ea778adc52bc498ce80524c014b81119
+Client.exe	collision.obj	?DoInterObjectCollisionResponse@@YAXPAVMoveAbstract@@PAVLTObject@@1PAV?$_CVector@M@@M@Z	476	4	df3f619804a92fdb4057192dc43dd748ea778adc52bc498ce80524c014b81119
 Client.exe	csbase.obj	?ReadFromMessageFloat@CSBase@@UAEMPAVLMessage@@@Z	59	4	df3f619804a92fdb4057192dc43dd748ea778adc52bc498ce80524c014b81119
 Client.exe	de_mainworld.obj	?w_LoadWorld@@YAKPAUWorldLoadInfo@@@Z	673	4	531ad685bf4dd31ed89c6b99e76c2b9451d6a6d04d82de7d4b1a73217f55e551
 Client.exe	de_mainworld.obj	?w_LoadWorld@@YAKPAUWorldLoadInfo@@@Z	696	4	531ad685bf4dd31ed89c6b99e76c2b9451d6a6d04d82de7d4b1a73217f55e551
@@ -123,6 +132,8 @@ Client.exe	de_objects.obj	?obj_SetupWorldModelTransform@@YAXPAVWorldModelInstanc
 Client.exe	de_objects.obj	?obj_SetupWorldModelTransform@@YAXPAVWorldModelInstance@@@Z	638	4	e00e5eb9444182f352323374ef4e08ebcb784725fdd4fd612d7730540b3e0c8c
 Client.exe	de_objects.obj	?obj_SetupWorldModelTransform@@YAXPAVWorldModelInstance@@@Z	688	4	e00e5eb9444182f352323374ef4e08ebcb784725fdd4fd612d7730540b3e0c8c
 Client.exe	de_objects.obj	?obj_SetupWorldModelTransform@@YAXPAVWorldModelInstance@@@Z	742	4	e00e5eb9444182f352323374ef4e08ebcb784725fdd4fd612d7730540b3e0c8c
+Client.exe	fullintersectline.obj	?MatVMul_H@@YAMPAV?$_CVector@M@@PAUDMatrix@@0@Z	51	4	e00e5eb9444182f352323374ef4e08ebcb784725fdd4fd612d7730540b3e0c8c
+Client.exe	fullintersectline.obj	?MatVMul_InPlace_H@@YAMPAUDMatrix@@PAV?$_CVector@M@@@Z	53	4	e00e5eb9444182f352323374ef4e08ebcb784725fdd4fd612d7730540b3e0c8c
 Client.exe	geomroutines.obj	?gr_SetupTransformation@@YAXPAV?$_CVector@M@@PAUDRotation_t@@0PAUDMatrix@@@Z	52	4	d88c86f15bbea365d658ad95a81d45367c465f7af6f7264fb077f01747ddc77d
 Client.exe	geomroutines.obj	?gr_SetupTransformation@@YAXPAV?$_CVector@M@@PAUDRotation_t@@0PAUDMatrix@@@Z	178	4	e00e5eb9444182f352323374ef4e08ebcb784725fdd4fd612d7730540b3e0c8c
 Client.exe	geomroutines.obj	?gr_SetupTransformation@@YAXPAV?$_CVector@M@@PAUDRotation_t@@0PAUDMatrix@@@Z	223	4	e00e5eb9444182f352323374ef4e08ebcb784725fdd4fd612d7730540b3e0c8c
@@ -271,6 +282,11 @@ Client.exe	linesystem.obj	?linesystem_CalcExtents@@YAXPAVLineSystem@@@Z	145	4	e0
 Client.exe	lttimer.obj	?Update@LTTimer@@QAEHXZ	11	4	df3f619804a92fdb4057192dc43dd748ea778adc52bc498ce80524c014b81119
 Client.exe	lttimer.obj	?Update@LTTimer@@QAEHXZ	24	4	e00e5eb9444182f352323374ef4e08ebcb784725fdd4fd612d7730540b3e0c8c
 Client.exe	lttimer.obj	?Update@LTTimer@@QAEHXZ	58	4	0835a5c87ba00a93f8d84fb3bdf20866024a13fc710fc1225e3d67073543bba0
+Client.exe	model.obj	?model_CalcTriUVs@@YAXPAVModel@@KK@Z	320	4	df3f619804a92fdb4057192dc43dd748ea778adc52bc498ce80524c014b81119
+Client.exe	model.obj	?model_CalcTriUVs@@YAXPAVModel@@KK@Z	395	4	d99e58435243d9fef9c88273b8d553b4fba4d0baf8009d29eae74fa99e0d9f57
+Client.exe	model.obj	?model_CalcTriUVs@@YAXPAVModel@@KK@Z	403	4	d99e58435243d9fef9c88273b8d553b4fba4d0baf8009d29eae74fa99e0d9f57
+Client.exe	model.obj	?model_CalcTriUVs@@YAXPAVModel@@KK@Z	409	4	270696d298cc689d8e5bd75897918aa617a25a5030ccae98017053dddd974995
+Client.exe	model.obj	?model_CalcTriUVs@@YAXPAVModel@@KK@Z	435	4	270696d298cc689d8e5bd75897918aa617a25a5030ccae98017053dddd974995
 Client.exe	moveobject.obj	?ChangeObjectDimensions@@YAHPAUMoveState@@PAV?$_CVector@M@@HH@Z	80	4	0f2f3591427956b004ca17393783192e0f81858c06bb5496aa2cea004f1ee863
 Client.exe	moveobject.obj	?ChangeObjectDimensions@@YAHPAUMoveState@@PAV?$_CVector@M@@HH@Z	349	4	0835a5c87ba00a93f8d84fb3bdf20866024a13fc710fc1225e3d67073543bba0
 Client.exe	moveobject.obj	?ChangeObjectDimensions@@YAHPAUMoveState@@PAV?$_CVector@M@@HH@Z	490	4	d99e58435243d9fef9c88273b8d553b4fba4d0baf8009d29eae74fa99e0d9f57
@@ -346,6 +362,8 @@ Client.exe	render.obj	?quat_ConvertToMatrix@@YAXPAMQAY03M@Z	168	4	e00e5eb9444182
 Client.exe	render.obj	?quat_ConvertToMatrix@@YAXPAMQAY03M@Z	213	4	e00e5eb9444182f352323374ef4e08ebcb784725fdd4fd612d7730540b3e0c8c
 Client.exe	render.obj	?quat_ConvertToMatrix@@YAXPAMQAY03M@Z	290	4	e00e5eb9444182f352323374ef4e08ebcb784725fdd4fd612d7730540b3e0c8c
 Client.exe	render.obj	?ci_GetVarValueFloat@@YAMPAUHCONSOLEVAR_t@@@Z	14	4	df3f619804a92fdb4057192dc43dd748ea778adc52bc498ce80524c014b81119
+Client.exe	s_client.obj	?sm_OnNewConnection@@YAPAUClient@@PAVCServerMgr@@PAVCBaseConn@@H@Z	384	4	fca31f1667a6aa1bba12fca4e4ea1becd503379d80da3213af07f6cc5702828d
+Client.exe	s_client.obj	?sm_OnNewConnection@@YAPAUClient@@PAVCServerMgr@@PAVCBaseConn@@H@Z	392	4	a5d4cd5b9cc4aba67ebe403c68466c378868947703d75704381d0c90e2615d1e
 Client.exe	s_client.obj	?sm_SendSoundTracks@@YAXPAUUpdateInfo@@PAVCPacket@@@Z	63	4	df3f619804a92fdb4057192dc43dd748ea778adc52bc498ce80524c014b81119
 Client.exe	s_client.obj	?sm_SendSoundTracks@@YAXPAUUpdateInfo@@PAVCPacket@@@Z	106	4	4f4b9b7d8b86633e2824e2f439819357b0cd010ab410ea1a691b12c5f94e91e0
 Client.exe	s_net.obj	?sm_WriteObjectChangeInfo@@YAHPAVCServerMgr@@PAUClient@@PAVLTObject@@PAUObjInfo@@PAVCPacket@@@Z	749	4	df3f619804a92fdb4057192dc43dd748ea778adc52bc498ce80524c014b81119
@@ -383,6 +401,14 @@ Client.exe	serverde_impl.obj	?si_SetObjectColor@@YADPAVLTObject@@MMMM@Z	71	4	270
 Client.exe	serverde_impl.obj	?si_GetLightRadius@@YAMPAVLTObject@@@Z	19	4	e00e5eb9444182f352323374ef4e08ebcb784725fdd4fd612d7730540b3e0c8c
 Client.exe	servermgr.obj	?UpdateObjects@CServerMgr@@QAEXXZ	168	4	df3f619804a92fdb4057192dc43dd748ea778adc52bc498ce80524c014b81119
 Client.exe	servermgr.obj	?UpdateObjects@CServerMgr@@QAEXXZ	202	4	df3f619804a92fdb4057192dc43dd748ea778adc52bc498ce80524c014b81119
+Client.exe	servermgr.obj	?PlaySoundA@CServerMgr@@QAEDPAUPlaySoundInfo_t@@@Z	165	4	e00e5eb9444182f352323374ef4e08ebcb784725fdd4fd612d7730540b3e0c8c
+Client.exe	servermgr.obj	?PlaySoundA@CServerMgr@@QAEDPAUPlaySoundInfo_t@@@Z	178	4	e00e5eb9444182f352323374ef4e08ebcb784725fdd4fd612d7730540b3e0c8c
+Client.exe	servermgr.obj	?PlaySoundA@CServerMgr@@QAEDPAUPlaySoundInfo_t@@@Z	192	4	7f0274d9487e15a82bed0f8570054bf685ceb8250aad39b9ebd61f055e01938a
+Client.exe	servermgr.obj	?PlaySoundA@CServerMgr@@QAEDPAUPlaySoundInfo_t@@@Z	205	4	7f0274d9487e15a82bed0f8570054bf685ceb8250aad39b9ebd61f055e01938a
+Client.exe	servermgr.obj	?PlaySoundA@CServerMgr@@QAEDPAUPlaySoundInfo_t@@@Z	231	4	e00e5eb9444182f352323374ef4e08ebcb784725fdd4fd612d7730540b3e0c8c
+Client.exe	servermgr.obj	?PlaySoundA@CServerMgr@@QAEDPAUPlaySoundInfo_t@@@Z	244	4	e00e5eb9444182f352323374ef4e08ebcb784725fdd4fd612d7730540b3e0c8c
+Client.exe	servermgr.obj	?PlaySoundA@CServerMgr@@QAEDPAUPlaySoundInfo_t@@@Z	258	4	7f0274d9487e15a82bed0f8570054bf685ceb8250aad39b9ebd61f055e01938a
+Client.exe	servermgr.obj	?PlaySoundA@CServerMgr@@QAEDPAUPlaySoundInfo_t@@@Z	271	4	7f0274d9487e15a82bed0f8570054bf685ceb8250aad39b9ebd61f055e01938a
 Client.exe	smoveabstract.obj	?CheckMaxPos@SMoveAbstract@@UAEXPAUMoveState@@PAV?$_CVector@M@@@Z	8	4	df3f619804a92fdb4057192dc43dd748ea778adc52bc498ce80524c014b81119
 Client.exe	sounddata.obj	?Init@CSoundData@@QAEHPAUUsedFile@@PAVDStream@@K@Z	121	4	d99e58435243d9fef9c88273b8d553b4fba4d0baf8009d29eae74fa99e0d9f57
 Client.exe	soundinstance.obj	?Init@CSoundInstance@@UAEKPAVCSoundBuffer@@PAUPlaySoundInfo_t@@K@Z	105	4	e00e5eb9444182f352323374ef4e08ebcb784725fdd4fd612d7730540b3e0c8c
@@ -460,6 +486,9 @@ server.dll	collision.obj	?DoesSegmentIntersectBSP@@YAHPAVNode@@PAV?$_CVector@M@@
 server.dll	collision.obj	?DoesSegmentIntersectBSP@@YAHPAVNode@@PAV?$_CVector@M@@1@Z	134	4	fb360f7241a770dc32cade9a1d1273c92b13bd4959b1c130931312b7fe95e63f
 server.dll	collision.obj	?HandleHit@@YAHPAVNode@@PAUCollideInfo@@PAUClassifyPoints@@@Z	14	4	0d66bd808e9247acb560fe33efaa62ad6f11ee6f85cc4f61bd17673263de04ee
 server.dll	collision.obj	?PushBack@@YAXPAUDPlane_t@@0M@Z	40	4	fb360f7241a770dc32cade9a1d1273c92b13bd4959b1c130931312b7fe95e63f
+server.dll	collision.obj	?DoInterObjectCollisionResponse@@YAXPAVMoveAbstract@@PAVLTObject@@1PAV?$_CVector@M@@M@Z	215	4	0d66bd808e9247acb560fe33efaa62ad6f11ee6f85cc4f61bd17673263de04ee
+server.dll	collision.obj	?DoInterObjectCollisionResponse@@YAXPAVMoveAbstract@@PAVLTObject@@1PAV?$_CVector@M@@M@Z	367	4	df3f619804a92fdb4057192dc43dd748ea778adc52bc498ce80524c014b81119
+server.dll	collision.obj	?DoInterObjectCollisionResponse@@YAXPAVMoveAbstract@@PAVLTObject@@1PAV?$_CVector@M@@M@Z	423	4	df3f619804a92fdb4057192dc43dd748ea778adc52bc498ce80524c014b81119
 server.dll	csbase.obj	?ReadFromMessageFloat@CSBase@@UAEMPAVLMessage@@@Z	58	4	df3f619804a92fdb4057192dc43dd748ea778adc52bc498ce80524c014b81119
 server.dll	de_mainworld.obj	?w_LoadWorld@@YAKPAUWorldLoadInfo@@@Z	589	4	531ad685bf4dd31ed89c6b99e76c2b9451d6a6d04d82de7d4b1a73217f55e551
 server.dll	de_mainworld.obj	?w_LoadWorld@@YAKPAUWorldLoadInfo@@@Z	672	4	e00e5eb9444182f352323374ef4e08ebcb784725fdd4fd612d7730540b3e0c8c
@@ -475,7 +504,7 @@ server.dll	de_objects.obj	?pg_LinkIntoWorld@@YAXPAVWorldBsp@@PAVLTPolyGrid@@@Z	2
 server.dll	de_objects.obj	?MatVMul_InPlace_H@@YAMPAUDMatrix@@PAV?$_CVector@M@@@Z	38	4	e00e5eb9444182f352323374ef4e08ebcb784725fdd4fd612d7730540b3e0c8c
 server.dll	de_objects.obj	?quat_ConvertToMatrix@@YAXPAMQAY03M@Z	44	4	d88c86f15bbea365d658ad95a81d45367c465f7af6f7264fb077f01747ddc77d
 server.dll	de_objects.obj	?quat_ConvertToMatrix@@YAXPAMQAY03M@Z	145	4	e00e5eb9444182f352323374ef4e08ebcb784725fdd4fd612d7730540b3e0c8c
-server.dll	fullintersectline.obj	?MatVMul_InPlace_H@@YAMPAUDMatrix@@PAV?$_CVector@M@@@Z	38	4	e00e5eb9444182f352323374ef4e08ebcb784725fdd4fd612d7730540b3e0c8c
+server.dll	fullintersectline.obj	?MatVMul_H@@YAMPAV?$_CVector@M@@PAUDMatrix@@0@Z	51	4	e00e5eb9444182f352323374ef4e08ebcb784725fdd4fd612d7730540b3e0c8c
 server.dll	geomroutines.obj	?quat_ConvertToMatrix@@YAXPAMQAY03M@Z	44	4	d88c86f15bbea365d658ad95a81d45367c465f7af6f7264fb077f01747ddc77d
 server.dll	geomroutines.obj	?quat_ConvertToMatrix@@YAXPAMQAY03M@Z	145	4	e00e5eb9444182f352323374ef4e08ebcb784725fdd4fd612d7730540b3e0c8c
 server.dll	impl_common.obj	?quat_ConvertToMatrix@@YAXPAMQAY03M@Z	44	4	d88c86f15bbea365d658ad95a81d45367c465f7af6f7264fb077f01747ddc77d
@@ -599,6 +628,9 @@ server.dll	parse_world_info.obj	?w_GetAmbientLight@@YAHPADPAV?$_CVector@M@@@Z	15
 server.dll	parse_world_info.obj	?w_GetAmbientLight@@YAHPADPAV?$_CVector@M@@@Z	196	4	df3f619804a92fdb4057192dc43dd748ea778adc52bc498ce80524c014b81119
 server.dll	ratetracker.obj	?Update@CRateTracker@@QAEXM@Z	15	4	df3f619804a92fdb4057192dc43dd748ea778adc52bc498ce80524c014b81119
 server.dll	ratetracker.obj	?CalcRate@CRateTracker@@QAEXXZ	7	4	fb360f7241a770dc32cade9a1d1273c92b13bd4959b1c130931312b7fe95e63f
+server.dll	s_client.obj	?sm_OnNewConnection@@YAPAUClient@@PAVCServerMgr@@PAVCBaseConn@@H@Z	120	4	80c8a717ccd70c8809eb78e6a9591c003e11c721fe0ccaf62fd592abda1a5593
+server.dll	s_client.obj	?sm_OnNewConnection@@YAPAUClient@@PAVCServerMgr@@PAVCBaseConn@@H@Z	286	4	fca31f1667a6aa1bba12fca4e4ea1becd503379d80da3213af07f6cc5702828d
+server.dll	s_client.obj	?sm_OnNewConnection@@YAPAUClient@@PAVCServerMgr@@PAVCBaseConn@@H@Z	294	4	a5d4cd5b9cc4aba67ebe403c68466c378868947703d75704381d0c90e2615d1e
 server.dll	s_client.obj	?FindLeaf@@YAPAVLeaf@@PAVNode@@PAV?$_CVector@M@@@Z	53	4	1330a207b99bef8f4815a1004721b5b368462159f7ce1bb41f4743aef3358118
 server.dll	s_client.obj	?sm_SendSoundTracks@@YAXPAUUpdateInfo@@PAVCPacket@@@Z	58	4	df3f619804a92fdb4057192dc43dd748ea778adc52bc498ce80524c014b81119
 server.dll	s_client.obj	?sm_SendSoundTracks@@YAXPAUUpdateInfo@@PAVCPacket@@@Z	99	4	4f4b9b7d8b86633e2824e2f439819357b0cd010ab410ea1a691b12c5f94e91e0
@@ -651,6 +683,10 @@ server.dll	servermgr.obj	?Update@CServerMgr@@QAEHJM@Z	438	4	0d66bd808e9247acb560
 server.dll	servermgr.obj	?Update@CServerMgr@@QAEHJM@Z	460	4	0d66bd808e9247acb560fe33efaa62ad6f11ee6f85cc4f61bd17673263de04ee
 server.dll	servermgr.obj	?Update@CServerMgr@@QAEHJM@Z	468	4	5d96a77c55b4ac1eea2d77815396c4349292b85e3b07beaca6aff933e7ef8752
 server.dll	servermgr.obj	?Update@CServerMgr@@QAEHJM@Z	481	4	5d96a77c55b4ac1eea2d77815396c4349292b85e3b07beaca6aff933e7ef8752
+server.dll	servermgr.obj	?PlaySoundA@CServerMgr@@QAEDPAUPlaySoundInfo_t@@@Z	135	4	e00e5eb9444182f352323374ef4e08ebcb784725fdd4fd612d7730540b3e0c8c
+server.dll	servermgr.obj	?PlaySoundA@CServerMgr@@QAEDPAUPlaySoundInfo_t@@@Z	141	4	7f0274d9487e15a82bed0f8570054bf685ceb8250aad39b9ebd61f055e01938a
+server.dll	servermgr.obj	?PlaySoundA@CServerMgr@@QAEDPAUPlaySoundInfo_t@@@Z	191	4	e00e5eb9444182f352323374ef4e08ebcb784725fdd4fd612d7730540b3e0c8c
+server.dll	servermgr.obj	?FindLeaf@@YAPAVLeaf@@PAVNode@@PAV?$_CVector@M@@@Z	53	4	1330a207b99bef8f4815a1004721b5b368462159f7ce1bb41f4743aef3358118
 server.dll	smoveabstract.obj	?CheckMaxPos@SMoveAbstract@@UAEXPAUMoveState@@PAV?$_CVector@M@@@Z	8	4	df3f619804a92fdb4057192dc43dd748ea778adc52bc498ce80524c014b81119
 server.dll	sounddata.obj	?Init@CSoundData@@QAEHPAUUsedFile@@PAVDStream@@K@Z	95	4	d99e58435243d9fef9c88273b8d553b4fba4d0baf8009d29eae74fa99e0d9f57
 server.dll	soundtrack.obj	?Init@CSoundTrack@@QAEHPAUPlaySoundInfo_t@@MPAUUsedFile@@PAVCSoundData@@@Z	225	4	d99e58435243d9fef9c88273b8d553b4fba4d0baf8009d29eae74fa99e0d9f57

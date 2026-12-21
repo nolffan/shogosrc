@@ -55,13 +55,13 @@ binary's code, by size, those functions make up.
 
 | Binary | | Byte-identical functions | Byte-identical code | | Unwritten | Unplaced |
 |---|---|--:|--:|---|--:|--:|
-| `Client.exe` | the engine | 1,953 / 2,154 | 288,727 / 396,702 bytes | `██████████████░░░░░░` 72.7% | 14 | 10 |
-| `server.dll` | the engine's server | 1,314 / 1,420 | 137,504 / 176,654 bytes | `███████████████░░░░░` 77.8% | 4 | 8 |
+| `Client.exe` | the engine | 1,973 / 2,153 | 298,665 / 396,702 bytes | `███████████████░░░░░` 75.2% | 14 | 10 |
+| `server.dll` | the engine's server | 1,330 / 1,420 | 145,127 / 176,654 bytes | `████████████████░░░░` 82.1% | 4 | 8 |
 | `d3d.ren` | the Direct3D renderer | 232 / 329 | 51,426 / 206,985 bytes | `████░░░░░░░░░░░░░░░░` 24.8% | 1 | 1 |
 | `soft.ren` | the software renderer | 223 / 297 | 36,829 / 160,838 bytes | `████░░░░░░░░░░░░░░░░` 22.8% | 7 | 2 |
-| `SoftSnd.dll` | the sound driver | 144 / 166 | 13,967 / 19,765 bytes | `██████████████░░░░░░` 70.6% | 0 | 0 |
+| `SoftSnd.dll` | the sound driver | 145 / 166 | 14,138 / 19,765 bytes | `██████████████░░░░░░` 71.5% | 0 | 0 |
 | `cdaudio.dll` | the CD-audio music driver | 50 / 56 | 3,856 / 4,355 bytes | `█████████████████░░░` 88.5% | 0 | 0 |
-| `ima.dll` | the Interactive Music driver | 67 / 77 | 5,408 / 6,751 bytes | `████████████████░░░░` 80.1% | 0 | 0 |
+| `ima.dll` | the Interactive Music driver | 69 / 77 | 5,825 / 6,751 bytes | `█████████████████░░░` 86.2% | 0 | 0 |
 | `Launch.dll` | the engine's command-line helper | 18 / 18 | 3,902 / 3,902 bytes | `████████████████████` 100.0% | 0 | 0 |
 | `Shogo.exe` | the launcher | 125 / 137 | 29,802 / 29,947 bytes | `███████████████████░` 99.5% | 0 | 0 |
 | `ShogoSrv.exe` | the dedicated server | 191 / 191 | 28,558 / 28,558 bytes | `████████████████████` 100.0% | 0 | 0 |
@@ -70,7 +70,7 @@ binary's code, by size, those functions make up.
 | `DE_Msg.dll` | the engine's messages, not in the total | 0 / 8 resources | 0 / 3,322 bytes | `░░░░░░░░░░░░░░░░░░░░` 0.0% | 8 | -- |
 | `CRes.dll` | the game's client resources, not in the total | 149 / 149 resources | 141,738 / 141,738 bytes | `████████████████████` 100.0% | 0 | -- |
 | `SRes.dll` | the game's server resources, not in the total | 21 / 21 resources | 8,974 / 8,974 bytes | `████████████████████` 100.0% | 0 | -- |
-| **All** | | **8,907 / 9,435** | **1,373,481 / 1,807,959 bytes** | `███████████████░░░░░` **75.9%** | **26** | **21** |
+| **All** | | **8,946 / 9,434** | **1,391,630 / 1,807,959 bytes** | `███████████████░░░░░` **76.9%** | **26** | **21** |
 <!-- progress:end -->
 
 Every function in that table is recorded in `progress/identical.txt`, and
