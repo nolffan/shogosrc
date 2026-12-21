@@ -363,6 +363,9 @@ loaded by the IMA runtime. The output has 12,334,848 samples that are not
 zero, of 19,983,552 (peak 0.73), and its level changes from one second to
 the next, as music does. The same game directory without `dslite.dll`:
 7,664,580 samples, all zero. `make test` (menu and level) is ALIVE.
+The legacy game directory (the retail engine and Miles), the same test:
+all zero as it is; with a copy of `dslite.dll` added, 17,292,086 samples
+of 20,097,216 are not zero.
 
 ### Examined and not changed (M-X1..M-X3)
 
