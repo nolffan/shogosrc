@@ -694,8 +694,8 @@ void CServerMgr::Term()
 // RETAIL BUG: the loop reads the head of the list each time. When
 // bRemoveStatic is FALSE and the first object is CF_STATIC, the object
 // stays in the list and the loop does not stop.
-// NEAR: (Client) the same size; retail puts the CF_STATIC test in a
-// different block order. The server copy is identical.
+// The call is in each branch: Client.exe then merges the two calls
+// after the push, as retail.
 void sm_RemoveAllObjectsFromWorld(CServerMgr *pServerMgr, BOOL bRemoveStatic)
 {
 	DLink *pCur;
@@ -708,7 +708,9 @@ void sm_RemoveAllObjectsFromWorld(CServerMgr *pServerMgr, BOOL bRemoveStatic)
 	while (pCur != &pServerMgr->m_Objects.m_Head)
 	{
 		sd = ((LTObject*)pCur->m_pData)->sd;
-		if (bRemoveStatic || !(sd->m_pClass->m_ClassFlags & CF_STATIC))
+		if (bRemoveStatic)
+			sm_RemoveObjectFromWorld(pServerMgr, sd->m_pObject);
+		else if (!(sd->m_pClass->m_ClassFlags & CF_STATIC))
 			sm_RemoveObjectFromWorld(pServerMgr, sd->m_pObject);
 
 		pCur = pServerMgr->m_Objects.m_Head.m_pNext;
@@ -759,8 +761,9 @@ BOOL CServerMgr::Listen(char *pDriverInfo, char *pListenInfo)
 
 // Moves a net driver from its net manager to this one. Client 0x4527e0.
 // Not in server.dll (not used: the linker removed it).
-// NEAR: retail calls the out of line CMoArray::Insert (Client
-// 0x426900) for Append; our compiler expands it (201 bytes more).
+// The 3.x form: the main driver is set with the inline
+// CNetMgr::SetMainDriver. With that call Client.exe calls the out of
+// line CMoArray::Insert (Client 0x426900) for Append, as retail.
 BOOL CServerMgr::TransferNetDriver(CBaseDriver *pDriver)
 {
 	DDWORD index;
@@ -770,7 +773,7 @@ BOOL CServerMgr::TransferNetDriver(CBaseDriver *pDriver)
 		pDriver->m_pNetMgr->m_Drivers.Remove(index);
 
 	m_NetMgr.m_Drivers.Append(pDriver);
-	m_NetMgr.m_pMainDriver = pDriver;
+	m_NetMgr.SetMainDriver(pDriver);
 	pDriver->m_pNetMgr = &m_NetMgr;
 	return TRUE;
 }
@@ -1181,8 +1184,8 @@ void CServerMgr::RemoveSounds()
 
 // Runs one server frame: the network, the time steps, the objects.
 // FALSE if the network fails. Client 0x452ef0, server 0x100269b7.
-// NEAR: (Client) the same size; one instruction is different in the
-// FP code. The server copy is identical.
+// The counter resets and the time base stores are in the order of the
+// Client.exe stores.
 BOOL CServerMgr::Update(long flags, float curTime)
 {
 	int nSteps, nUpdates, i;
@@ -1217,10 +1220,10 @@ BOOL CServerMgr::Update(long flags, float curTime)
 
 	// Reset the counters.
 	g_Ticks_MoveObject = 0;
-	g_SphereFindTime = 0.0f;
 	g_nMoveObjectCalls = 0;
-	g_Ticks_Intersect = 0;
 	g_nIntersectCalls = 0;
+	g_Ticks_Intersect = 0;
+	g_SphereFindTime = 0.0f;
 	g_SphereFindTicks = 0;
 	g_SphereFindCount = 0;
 
@@ -1242,9 +1245,9 @@ BOOL CServerMgr::Update(long flags, float curTime)
 			// Do the game time steps.
 			if (g_ServerFPS != m_LastServerFPS)
 			{
-				m_nTargetTimeSteps = 0;
 				m_GameTimeBase = m_GameTime;
 				m_TargetTimeBase = m_TargetTime;
+				m_nTargetTimeSteps = 0;
 				m_FrameCode = 0;
 			}
 
@@ -1444,9 +1447,8 @@ void CServerMgr::ResizeUpdateInfos(DDWORD nAllocatedIDs)
 
 // Makes and sets up the SObjData of an object. Client 0x4534e0,
 // server 0x10026ec1.
-// NEAR: (server) retail stores m_hName = 0 after the test of the first
-// character of the name; ours stores it before the test. (Client) the
-// same, and the Client order of two other stores is different.
+// The class is stored after the two file pointers: Client.exe then
+// stores them in the retail order.
 DRESULT sm_CreateServerData(CServerMgr *pServerMgr, ObjectCreateStruct *pStruct, ClassDef *pClass,
 	LTObject *pObject, LPBASECLASS pBaseClass, SObjData **ppData)
 {
@@ -1462,9 +1464,9 @@ DRESULT sm_CreateServerData(CServerMgr *pServerMgr, ObjectCreateStruct *pStruct,
 
 	// Init all the data.
 	pRet->m_pObject = DNULL;
-	pRet->m_pClass = pClass;
 	pRet->m_pSkinFile = DNULL;
 	pRet->m_pModelFile = DNULL;
+	pRet->m_pClass = pClass;
 	pRet->m_pClient = DNULL;
 	pRet->m_NextUpdate = pStruct->m_NextUpdate;
 	pRet->m_DeactivationTime = pStruct->m_fDeactivationTime;
@@ -2000,8 +2002,8 @@ DRESULT CServerMgr::DoRunWorld()
 
 
 // Client 0x454160, server 0x100278ae.
-// NEAR: (Client) the same size; the register allocation of the
-// first loop is different. The server copy is identical.
+// The first loop uses the list head of the clients directly (no
+// local): Client.exe then computes it again at each test, as retail.
 void CServerMgr::DoEndWorld(BOOL bKeepGeometryAround)
 {
 	DLink *pListHead, *pCur;
@@ -2013,8 +2015,7 @@ void CServerMgr::DoEndWorld(BOOL bKeepGeometryAround)
 	m_Unknown_0x1a0 = FALSE;
 
 	// Empty the packets of each client.
-	pListHead = &m_Clients.m_Head;
-	for (pCur=pListHead->m_pNext; pCur != pListHead; pCur=pCur->m_pNext)
+	for (pCur=m_Clients.m_Head.m_pNext; pCur != &m_Clients.m_Head; pCur=pCur->m_pNext)
 	{
 		pClient = (Client*)pCur->m_pData;
 		for (i=0; i < 2; i++)
@@ -2037,6 +2038,7 @@ void CServerMgr::DoEndWorld(BOOL bKeepGeometryAround)
 
 	// All clients wait to enter the world. This comes before the world
 	// goes, so the local client can get its objects out of the world.
+	pListHead = &m_Clients.m_Head;
 	for (pCur=pListHead->m_pNext; pCur != pListHead; pCur=pCur->m_pNext)
 		sm_SetClientState(this, (Client*)pCur->m_pData, CLIENT_WAITINGTOENTERWORLD);
 

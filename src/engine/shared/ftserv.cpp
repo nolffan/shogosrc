@@ -360,9 +360,9 @@ BOOL fts_ProcessPacket(FTServ *pServ, CPacket *pPacket)
 	FTFile *pFile;
 	DBYTE packetID;
 
-	// NEAR (both binaries, same size): ours puts the CTS_DATARECEIVED
-	// block before the shared `return TRUE`; retail puts the
-	// `return TRUE` after the loop (block order only).
+	// One if/else chain in which each arm returns, also the inner
+	// test: the compiler then puts the shared `return TRUE` after the
+	// loop, as retail.
 	packetID = pPacket->m_Data[0] & 0x3F;
 	if (packetID == CTS_FILESTATUS)
 	{
@@ -385,12 +385,19 @@ BOOL fts_ProcessPacket(FTServ *pServ, CPacket *pPacket)
 	else if (packetID == CTS_DATARECEIVED)
 	{
 		if (pServ->m_State == FTSTATE_TRANSFERRING)
+		{
 			pServ->m_nUnverifiedBlocks = 0;
-
-		return TRUE;
+			return TRUE;
+		}
+		else
+		{
+			return TRUE;
+		}
 	}
-
-	return FALSE;
+	else
+	{
+		return FALSE;
+	}
 }
 
 
