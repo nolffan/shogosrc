@@ -214,6 +214,9 @@
 		DDWORD			m_dwDataSize;		// +0x10 the size of the wave data (Client 0x45a484)
 		DDWORD			m_dwBufferSize;		// +0x14 the size of m_pSoundData (Client 0x45a4e2)
 		WAVEFORMATEX	m_WaveFormat;		// +0x18 (Client 0x45a48b)
+		// CSoundInstance::StartRendering compares the timer with this
+		// (Client 0x45bf5e: the duration loads first).
+		DDWORD			GetDuration() {return m_dwDuration;}
 		DDWORD			m_dwDuration;		// +0x2c milliseconds (Client 0x45a62b)
 		long			m_nSampleType;		// +0x30 DIG_F_ (Client 0x45a5a6)
 		AILSOUNDINFO	m_SoundInfo;		// +0x34 (Client 0x45a5d3)

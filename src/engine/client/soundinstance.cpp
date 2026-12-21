@@ -555,7 +555,6 @@ DRESULT CSoundInstance::Set3DSample(H3DSAMPLE h3DSample)
 
 // Starts the output of the sample at the time of the timer. Returns
 // 0, or 1 on an error. Client 0x45bea0.
-// NEAR: one cmp has its operands in the opposite order (m_dwTimer and m_dwDuration).
 DRESULT CSoundInstance::StartRendering()
 {
 	CStreamingSoundBuffer *pBuffer;
@@ -592,7 +591,7 @@ DRESULT CSoundInstance::StartRendering()
 		GetSoundMgr()->Lock();
 
 		// At the start, the buffer has the first data.
-		if (pBuffer->m_dwDuration == m_dwTimer)
+		if (m_dwTimer == pBuffer->GetDuration())
 		{
 			AIL_lock();
 			iBuffer = AIL_sample_buffer_ready(m_hSample);
