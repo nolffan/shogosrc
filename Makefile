@@ -3,6 +3,11 @@
 #   make          the game in out/shogo-legacy-release/: the retail game's
 #                 data, and every binary that has source compiled here
 #                 (build/all.sh)
+#   make debug    the same game with symbols and SHOGOSRC_DEBUG /
+#                 LITHTECH_DEBUG, in out/shogo-legacy-debug/
+#   make modern   the game with SHOGOSRC_MODERN / LITHTECH_MODERN, in
+#                 out/shogo-modern-release/ (also make modern-debug,
+#                 out/shogo-modern-debug/; build/variant.sh)
 #   make retail   install the retail game from your disc image and the 2.2
 #                 patch (once), and check it
 #   make help     everything else
@@ -48,9 +53,13 @@ help:
 	@echo "make test       play the game directory under Xvfb (build/playtest.sh):"
 	@echo "                the menus, then the first level -- move, fire, quick save,"
 	@echo "                quick load; results and screenshots in out/play/"
-	@echo "make debug, make modern, make modern-debug"
-	@echo "                the same game from a build/variant.sh tree, in"
-	@echo "                out/shogo-<variant>/ (never scored)"
+	@echo "                (TEST_GAME=out/shogo-modern-release for a variant's)"
+	@echo "make debug      the game with symbols and SHOGOSRC_DEBUG / LITHTECH_DEBUG,"
+	@echo "                in out/shogo-legacy-debug/"
+	@echo "make modern     the game with SHOGOSRC_MODERN / LITHTECH_MODERN, in"
+	@echo "                out/shogo-modern-release/"
+	@echo "make modern-debug  both, in out/shogo-modern-debug/"
+	@echo "                (none of these is ever scored; build/variant.sh)"
 	@echo "make retail     install the retail game, Shogo (Europe) with the 2.2 patch,"
 	@echo "                from your disc image and the patch in isos/ into"
 	@echo "                out/retail/shogo-eu-2.2/ (once), and check it against"
@@ -97,15 +106,21 @@ TARGETS ?=
 game: check-tools retail
 	$(DOCKER_RUN) bash build/all.sh
 
+# The variants (build/variant.sh): the same source with SHOGOSRC_DEBUG /
+# LITHTECH_DEBUG, SHOGOSRC_MODERN / LITHTECH_MODERN or both, each built in
+# out/build-<variant>/ into its own game directory. Never scored.
 debug modern modern-debug: check-tools retail
-	$(DOCKER_RUN) bash -c 'SHOGOSRC_VARIANT=$@ bash build/all.sh'
+	$(DOCKER_RUN) bash build/variant.sh $@
 
 # The runtime test (build/playtest.sh) of the game directory `make` made.
-# GAME=<dir> tests another (e.g. out/shogo-modern).
-GAME ?= out/shogo-legacy-release
+# TEST_GAME=<dir> tests another (e.g. out/shogo-modern-release, which the
+# test starts through its Shogo.exe). GAME=<dir> is the older name.
+TEST_GAME ?= $(or $(GAME),out/shogo-legacy-release)
+TEST_TAG := $(if $(filter out/shogo-legacy-release,$(TEST_GAME)),,-$(notdir $(TEST_GAME)))
 test: image
-	$(DOCKER_RUN) bash -c 'PLAYTEST_SCRIPT=build/playtest-menu.txt PLAYTEST_NAME=menu bash build/playtest.sh $(GAME) - && \
-	  PLAYTEST_SCRIPT=build/playtest-level.txt PLAYTEST_NAME=level bash build/playtest.sh $(GAME)'
+	@[ -f $(TEST_GAME)/Client.exe ] || { echo "error: no $(TEST_GAME)/ -- build it first (make, or make debug/modern/modern-debug)" >&2; exit 1; }
+	$(DOCKER_RUN) bash -c 'PLAYTEST_SCRIPT=build/playtest-menu.txt PLAYTEST_NAME=menu$(TEST_TAG) bash build/playtest.sh $(TEST_GAME) - && \
+	  PLAYTEST_SCRIPT=build/playtest-level.txt PLAYTEST_NAME=level$(TEST_TAG) bash build/playtest.sh $(TEST_GAME)'
 
 compile: check-tools image
 	$(DOCKER_RUN) bash build/compile.sh $(TARGETS)

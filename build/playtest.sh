@@ -19,7 +19,11 @@
 # Client.exe -windowtitle Shogo, then -rez for SHOGO.REZ, SOUND.REZ, the
 # Custom directory, ShogoP.rez to ShogoP9.rez, ShogoT.rez and ShogoL.rez, each that is
 # there, in that order; then the renderer (d3d.ren) and a 640x480x16 screen
-# mode. It runs under Xvfb in its own directory out/play/<name>/ (<name>:
+# mode. In a modern game directory (it has ShogoLauncher.exe) the test
+# starts Shogo.exe instead, which starts the game directly (docs/MODERN.md,
+# M-1) and makes the same command line; it gets only the renderer, the
+# screen mode and the test's own arguments, which it adds to that line.
+# The test then is ALIVE only while Shogo.exe waits for the game. It runs under Xvfb in its own directory out/play/<name>/ (<name>:
 # $PLAYTEST_NAME, or the game directory's name). The binaries and small
 # files are copied there, the archives and directories linked, so the game
 # directory itself is never changed; autoexec.cfg (the engine rewrites it)
@@ -49,7 +53,9 @@
 # Space jumps, F6 quick save, F7 quick load, Escape the menu.
 #
 # Settings: PLAYTEST_ARGS="..." more engine arguments;
-# PLAYTEST_RENDERER=soft.ren the software renderer.
+# PLAYTEST_RENDERER=soft.ren the software renderer;
+# PLAYTEST_EXE=Client.exe or Shogo.exe: the program to start (default:
+# Shogo.exe in a modern game directory, else Client.exe).
 set -u
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 for t in wine xvfb-run xdotool import; do
@@ -88,29 +94,38 @@ else
     if [ -d "$GAME/Save" ]; then cp -r "$GAME/Save" "$RUN/Save"; else mkdir "$RUN/Save"; fi
 fi
 
-# the launcher's command line (Shogo.exe, 0x406180)
-ARGV=(-windowtitle Shogo)
-have() { [ -e "$RUN/$1" ]; }
-for r in SHOGO.REZ SOUND.REZ; do have $r && ARGV+=(-rez $r); done
-ARGV+=(-rez Custom)
-for r in ShogoP.rez ShogoP2.rez ShogoP3.rez ShogoP4.rez ShogoP5.rez ShogoP6.rez \
-         ShogoP7.rez ShogoP8.rez ShogoP9.rez ShogoT.rez ShogoL.rez; do
-    # the archives are on a case-sensitive file system here: find each by name
-    f="$(cd "$RUN" && ls -d -- * 2>/dev/null | grep -ix -- "$r" | head -1)"
-    [ -n "$f" ] && ARGV+=(-rez "$f")
-done
+EXE="${PLAYTEST_EXE:-}"
+if [ -z "$EXE" ]; then
+    if [ -f "$GAME/ShogoLauncher.exe" ]; then EXE=Shogo.exe; else EXE=Client.exe; fi
+fi
+[ -f "$RUN/$EXE" ] || { echo "$GAME/$EXE missing"; exit 2; }
+ARGV=()
+if [ "$EXE" = Client.exe ]; then
+    # the launcher's command line (Shogo.exe, 0x406180)
+    ARGV=(-windowtitle Shogo)
+    have() { [ -e "$RUN/$1" ]; }
+    for r in SHOGO.REZ SOUND.REZ; do have $r && ARGV+=(-rez $r); done
+    ARGV+=(-rez Custom)
+    for r in ShogoP.rez ShogoP2.rez ShogoP3.rez ShogoP4.rez ShogoP5.rez ShogoP6.rez \
+             ShogoP7.rez ShogoP8.rez ShogoP9.rez ShogoT.rez ShogoL.rez; do
+        # the archives are on a case-sensitive file system here: find each by name
+        f="$(cd "$RUN" && ls -d -- * 2>/dev/null | grep -ix -- "$r" | head -1)"
+        [ -n "$f" ] && ARGV+=(-rez "$f")
+    done
+fi
 ARGV+=(++RenderDll "${PLAYTEST_RENDERER:-d3d.ren}" ++screenwidth 640 ++screenheight 480
        ++screendepth 16 +DisableMovies 1)
 [ "$WORLD" != - ] && ARGV+=(+runworld "$WORLD")
 # shellcheck disable=SC2206
 [ -n "${PLAYTEST_ARGS:-}" ] && ARGV+=($PLAYTEST_ARGS)
 printf '%s\n' "${ARGV[@]}" > "$RUN/argv.txt"
+echo "$EXE" > "$RUN/exe.txt"
 
 cat > "$RUN/runner.sh" <<'RUNNER'
 #!/bin/bash
 SECS=$1
 mapfile -t ARGV < argv.txt
-wine Client.exe "${ARGV[@]}" > wine.log 2>&1 &
+wine "$(cat exe.txt)" "${ARGV[@]}" > wine.log 2>&1 &
 PID=$!
 alive() { kill -0 $PID 2>/dev/null; }
 WIN=""
@@ -163,7 +178,7 @@ fi
 cd "$RUN"
 printf '</usr/share/alsa/alsa.conf>\npcm.!default { type null }\n' > asound.conf
 export ALSA_CONFIG_PATH="$RUN/asound.conf"
-echo "== $NAME: Client.exe $(tr '\n' ' ' < argv.txt)"
+echo "== $NAME: $EXE $(tr '\n' ' ' < argv.txt)"
 xvfb-run -a -s "-screen 0 640x480x24" bash runner.sh "$SECS"
 cat result.txt
 grep -q '^ALIVE' result.txt

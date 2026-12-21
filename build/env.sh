@@ -21,11 +21,13 @@ fi
 export WINEDEBUG=-all
 export WINEDLLOVERRIDES="mscoree,mshtml="
 
-# The variant macros ext/tools/releasesrc.py resolves, the directories the
+# The variant macros ext/tools/releasesrc.py resolves (the game's
+# SHOGOSRC_*, and LITHTECH_* of the engine and lithshared code that
+# blood2src shares), the directories the
 # project files put their outputs in (each a build output, never a source),
 # and the outputs they put elsewhere: the game DLLs in src/Shogo/Shogo/
 # with the files the link writes beside them.
-export RELEASESRC_VARIANTS="SHOGOSRC_MODERN SHOGOSRC_DEBUG"
+export RELEASESRC_VARIANTS="SHOGOSRC_MODERN SHOGOSRC_DEBUG LITHTECH_MODERN LITHTECH_DEBUG"
 export RELEASESRC_OUTPUT_DIRS="release debug"
 export RELEASESRC_GENERATED='^Shogo/Shogo/[^/]+$'
 
@@ -37,7 +39,8 @@ export SHOGOSRC_CFLAGS="${SHOGOSRC_CFLAGS:-}"
 export SHOGOSRC_LDFLAGS="${SHOGOSRC_LDFLAGS:-}"
 export SHOGOSRC_RCFLAGS="${SHOGOSRC_RCFLAGS:-}"
 # They are allowed only in the trees build/variant.sh makes (out/build-*/):
-# anywhere else they would put SHOGOSRC_DEBUG or SHOGOSRC_MODERN code into
+# anywhere else they would put SHOGOSRC_DEBUG or SHOGOSRC_MODERN code (or
+# LITHTECH_DEBUG or LITHTECH_MODERN code) into
 # the binaries `make progress` scores, which must be the legacy build.
 if [ -n "$SHOGOSRC_CFLAGS$SHOGOSRC_LDFLAGS$SHOGOSRC_RCFLAGS" ]; then
     case "$REPO" in
@@ -49,8 +52,9 @@ if [ -n "$SHOGOSRC_CFLAGS$SHOGOSRC_LDFLAGS$SHOGOSRC_RCFLAGS" ]; then
 fi
 
 # The legacy build compiles src/ WITHOUT its SHOGOSRC_MODERN /
-# SHOGOSRC_DEBUG blocks, not merely with them switched off: a block the
-# compiler skips still moves the lines below it, and the compiler lets the
+# SHOGOSRC_DEBUG (and LITHTECH_MODERN / LITHTECH_DEBUG) blocks, not merely
+# with them switched off: a block the compiler skips still moves the lines
+# below it, and the compiler lets the
 # layout of a file decide where some out-of-line inline functions go
 # (ext/tools/releasesrc.py; nolfsrc's lesson).
 # build/compile.sh calls this first, with its own arguments. In a checkout

@@ -5,9 +5,12 @@
 #
 #   make                    (on the host: runs this in the build container)
 #   build/all.sh            (inside the build container, e.g. `make shell`)
-#   SHOGOSRC_VARIANT=debug|modern|modern-debug build/all.sh
+#   build/variant.sh debug|modern|modern-debug
 #                           the same from a build/variant.sh tree, into
-#                           out/shogo-<variant>/ (`make debug`, ...)
+#                           out/shogo-legacy-debug/, out/shogo-modern-release/
+#                           or out/shogo-modern-debug/ (`make debug`, ...).
+#                           build/variant.sh runs this script in its tree,
+#                           with SHOGOSRC_VARIANT set.
 #
 # Needs: the toolchains (ext/toolchains/), Wine (the build container has
 # it), and the retail game as build/discs.py installs it from your own disc
@@ -36,11 +39,16 @@
 #                 replaces one in an earlier archive, and the retail game has
 #                 no ShogoL.rez, so the engine loads our game DLLs from it.
 #                 ShogoSrv.exe goes into the root.
-#                 INTERIM: the engine (Client.exe, server.dll, the renderers,
-#                 the sound and music drivers, DE_Msg.dll, Launch.dll) and the
-#                 launcher (Shogo.exe) have no source yet (docs/PLAN.md,
-#                 packages 5 and 6). Until they do, the retail ones are
-#                 copied, with the origin INTERIM in MANIFEST.txt.
+#                 The legacy release build: the engine (Client.exe,
+#                 server.dll, the renderers, the sound and music drivers,
+#                 DE_Msg.dll, Launch.dll) and the launcher (Shogo.exe) are
+#                 the retail ones (INTERIM in MANIFEST.txt), until ours are
+#                 byte-identical (docs/PLAN.md, packages 5 and 6).
+#                 The variants (build/variant.sh) use our engine and
+#                 launcher, built in their tree; only DE_Msg.dll (resources,
+#                 no project yet) is the retail one. The modern build has
+#                 two programs from the launcher's objects: Shogo.exe (the
+#                 game directly) and ShogoLauncher.exe (docs/MODERN.md, M-1).
 #                 autoexec.cfg starts as the retail one (the game rewrites
 #                 it); an existing one is kept.
 #   5. audit      every PE file in the game directory, with its origin
@@ -64,10 +72,20 @@ RELEASE="$(basename "$RETAIL")"
 
 VARIANT="${SHOGOSRC_VARIANT:-}"
 case "$VARIANT" in
-    "")                          TREE="$REPO"; OUT="${SHOGOSRC_GAME_OUT:-out/shogo-legacy-release}" ;;
-    debug|modern|modern-debug)   TREE="$REPO/out/build-$VARIANT"; OUT="${SHOGOSRC_GAME_OUT:-out/shogo-$VARIANT}" ;;
+    "")           OUT="${SHOGOSRC_GAME_OUT:-out/shogo-legacy-release}" ;;
+    debug)        OUT="${SHOGOSRC_GAME_OUT:-out/shogo-legacy-debug}" ;;
+    modern)       OUT="${SHOGOSRC_GAME_OUT:-out/shogo-modern-release}" ;;
+    modern-debug) OUT="${SHOGOSRC_GAME_OUT:-out/shogo-modern-debug}" ;;
     *) echo "error: SHOGOSRC_VARIANT=$VARIANT: not debug, modern or modern-debug" >&2; exit 2 ;;
 esac
+# a variant is built only in its build/variant.sh tree (build/env.sh)
+if [ -n "$VARIANT" ]; then
+    case "$REPO" in
+        */out/build-"$VARIANT") ;;
+        *) echo "error: SHOGOSRC_VARIANT=$VARIANT: run build/variant.sh $VARIANT (make $VARIANT)" >&2; exit 2 ;;
+    esac
+fi
+TREE="$REPO"
 T0=$(date +%s)
 step() { echo; echo "######## $* ($(( $(date +%s) - T0 ))s)"; }
 
@@ -78,11 +96,7 @@ step "2. third-party runtime"
 python3 ext/tools/retailextract.py thirdparty "$RETAIL" "$OUT"
 
 step "3. compile${VARIANT:+ ($VARIANT)}"
-if [ -z "$VARIANT" ]; then
-    bash build/compile.sh all
-else
-    bash build/variant.sh "$VARIANT"
-fi
+bash build/compile.sh all
 
 step "4. assemble"
 G="$TREE/src/Shogo/Shogo"
@@ -93,23 +107,51 @@ python3 ext/tools/rezpack.py "$OUT/ShogoL.rez" \
     "$G/Object.lto=OBJECT.lto" "$G/SRes.dll=SRES.dll"
 cp "$TREE/src/Shogo/ShogoServ/Release/ShogoSrv.exe" "$OUT/ShogoSrv.exe.part"
 mv "$OUT/ShogoSrv.exe.part" "$OUT/ShogoSrv.exe"
-# the retail engine and launcher, until they have source (INTERIM)
-INTERIM=(Client.exe server.dll d3d.ren soft.ren SoftSnd.dll cdaudio.dll ima.dll
-         DE_Msg.dll Launch.dll Shogo.exe)
+# The engine and the launcher: in the legacy release build the retail ones
+# (INTERIM); in a variant ours, <built output>=<name in the game directory>.
+if [ -z "$VARIANT" ]; then
+    INTERIM=(Client.exe server.dll d3d.ren soft.ren SoftSnd.dll cdaudio.dll ima.dll
+             DE_Msg.dll Launch.dll Shogo.exe)
+    BUILT=()
+else
+    INTERIM=(DE_Msg.dll)
+    BUILT=(src/engine/client/Release/Client.exe=Client.exe
+           src/engine/server/Release/server.dll=server.dll
+           src/engine/d3d/Release/d3d.ren=d3d.ren
+           src/engine/soft/Release/soft.ren=soft.ren
+           src/engine/softsnd/Release/SoftSnd.dll=SoftSnd.dll
+           src/engine/cdaudio/Release/cdaudio.dll=cdaudio.dll
+           src/engine/ima/Release/ima.dll=ima.dll
+           src/engine/launch/Release/Launch.dll=Launch.dll
+           src/Shogo/Launcher/Release/Shogo.exe=Shogo.exe)
+    case "$VARIANT" in modern*)
+        BUILT+=(src/Shogo/Launcher/Release/ShogoLauncher.exe=ShogoLauncher.exe) ;;
+    esac
+fi
+for b in "${BUILT[@]}"; do
+    src="${b%%=*}"; f="${b#*=}"
+    if [ ! -f "$OUT/$f" ] || ! cmp -s "$TREE/$src" "$OUT/$f"; then
+        cp "$TREE/$src" "$OUT/$f.part" && mv "$OUT/$f.part" "$OUT/$f"
+    fi
+done
 for f in "${INTERIM[@]}"; do
     if [ ! -f "$OUT/$f" ] || ! cmp -s "$RETAIL/$f" "$OUT/$f"; then
         cp "$RETAIL/$f" "$OUT/$f.part" && mv "$OUT/$f.part" "$OUT/$f"
     fi
 done
 [ -f "$OUT/autoexec.cfg" ] || cp "$OUT/autoexec.cfg.retail" "$OUT/autoexec.cfg"
-python3 - "$OUT" "$RELEASE" "${VARIANT:-legacy}" "${INTERIM[@]}" <<'PY'
+python3 - "$OUT" "$RELEASE" "${VARIANT:-legacy}" "${#INTERIM[@]}" "${INTERIM[@]}" "${BUILT[@]}" <<'PY'
 import sys
 sys.path.insert(0, "ext/tools")
 from retailextract import Manifest
-out, release, variant, interim = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4:]
+out, release, variant, n = sys.argv[1], sys.argv[2], sys.argv[3], int(sys.argv[4])
+interim, built = sys.argv[5:5 + n], sys.argv[5 + n:]
 man = Manifest(out)
 man.add("ShogoL.rez", f"built ({variant}) src/Shogo/Shogo/: CShell.dll, Object.lto, CRes.dll, SRes.dll")
 man.add("ShogoSrv.exe", f"built ({variant}) src/Shogo/ShogoServ/Release/ShogoSrv.exe")
+for b in built:
+    src, f = b.split("=", 1)
+    man.add(f, f"built ({variant}) {src}")
 for f in interim:
     man.add(f, f"INTERIM {release}:{f} (no source yet)")
 man.add("autoexec.cfg", f"data {release}:autoexec.cfg (the game rewrites it)")
