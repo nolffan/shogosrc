@@ -898,15 +898,15 @@ static DRESULT ReadNewObjectInfo(CPacket *pPacket, InternalObjectSetup *pStruct,
 
 
 // Client 0x457410.
-// NEAR: the calls and the expanded ReadType copies are as retail
-//       (shell_ReadCompPos). The registers differ: retail keeps the
-//       constant 1 in ebx for the flag tests and pushes ebx and ebp
-//       after the first call.
+// The calls and the expanded ReadType copies are as retail
+// (shell_ReadCompPos). bLocalOverride is a DDWORD (retail keeps it in a
+// stack slot; a DBOOL gets a byte register), and the position copy is
+// VEC_COPY (the struct copy adds the offset to the pointer first).
 static DRESULT ReadPlaySound(CClientShell *pShell, CPacket *pPacket)
 {
 	PlaySoundInfo playSoundInfo;
 	FileRef playSoundFileRef;
-	DBOOL bLocalOverride;
+	DDWORD bLocalOverride;
 	FileIDInfo *pFileIDInfo, fileIDInfoNew;
 	LTObject *pClientObject;
 
@@ -961,7 +961,7 @@ static DRESULT ReadPlaySound(CClientShell *pShell, CPacket *pPacket)
 			pClientObject = (LTObject*)pShell->m_Unknown_0xac;
 			if (pClientObject)
 			{
-				playSoundInfo.m_vPosition = pClientObject->m_Pos;
+				VEC_COPY(playSoundInfo.m_vPosition, pClientObject->m_Pos);
 			}
 			else
 			{
@@ -1027,15 +1027,15 @@ static DRESULT ReadSoundSubPacket(CClientShell *pShell, CPacket *pPacket, D_WORD
 
 
 // Client 0x457940.
-// NEAR: the ReadType calls and copies are at the retail sites. Retail
-//       keeps bLocalOverride in a stack slot; ours keeps it in bl.
-//       Tried: bool, BOOL and DDWORD for bLocalOverride (smaller).
+// The ReadType calls and copies are at the retail sites. As in
+// ReadPlaySound, bLocalOverride is a DDWORD. The frame object is read
+// from the shell for each part of the position (the 3.x form, no local):
+// then pShell gets ebx and bLocalOverride a stack slot, as in retail.
 static DRESULT ReadNewSoundInfo(CClientShell *pShell, CPacket *pPacket, PlaySoundInfo *pPlaySoundInfo, FileRef *pFileRef, float *pfOffsetTime)
 {
-	DBOOL bLocalOverride;
+	DDWORD bLocalOverride;
 	FileIDInfo *pFileIDInfo, fileIDInfoNew;
 	DDWORD dwOffsetTime;
-	LTObject *pClientObject;
 
 	PLAYSOUNDINFO_INIT(*pPlaySoundInfo);
 
@@ -1092,10 +1092,9 @@ static DRESULT ReadNewSoundInfo(CClientShell *pShell, CPacket *pPacket, PlaySoun
 
 	if (bLocalOverride)
 	{
-		pClientObject = (LTObject*)pShell->m_Unknown_0xac;
-		if (pClientObject)
+		if (pShell->m_Unknown_0xac)
 		{
-			pPlaySoundInfo->m_vPosition = pClientObject->m_Pos;
+			VEC_COPY(pPlaySoundInfo->m_vPosition, ((LTObject*)pShell->m_Unknown_0xac)->m_Pos);
 		}
 		else
 		{
@@ -1389,6 +1388,11 @@ static DRESULT OnPortalFlagsPacket(CClientShell *pShell, CPacket *pPacket)
 //       the distance adds dy*dy first in retail. An inline wrapper of
 //       RelightWorld does not change the expansion, nor an inline
 //       helper that reads the position, nor the sum in z, y, x order.
+//       Also tried (cs-near-6): an inline accessor for the light grid,
+//       a no-call inline member (CPacket::GetMsg) after the reads, the
+//       cell index written out three times (no pCell), and no fx, fy,
+//       fz locals, a CClientShell::GetWorld accessor for the grid.
+//       All four copies stay expanded.
 static DRESULT OnLightGridPacket(CClientShell *pShell, CPacket *pPacket)
 {
 	DVector pos;
