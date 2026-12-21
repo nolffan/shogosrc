@@ -172,7 +172,8 @@ static float		g_fPercent;				// 0x10047f24
 //	ROUTINE:	quat_ConvertToMatrix   [0x10030870]
 //
 //	The NOLF form (ltquatbase.cpp: a float[4][4] argument, not a
-//	DMatrix pointer). With it, the inline copy in
+//	DMatrix pointer), but the matrix is the transpose of the NOLF
+//	matrix (mat[1][0] = xy - wz), as in soft.ren. With it, the inline copy in
 //	d3d_SetupModelTransforms has the retail x87 order (733 of 838
 //	instructions match; with a DMatrix pointer 435).
 //
@@ -204,15 +205,15 @@ __inline void quat_ConvertToMatrix(const float *pQuat, float mat[4][4])
 	zz = pQuat[2] * zs;
 
 	mat[0][0] = 1.0f - (yy + zz);
-	mat[0][1] = xy - wz;
-	mat[0][2] = xz + wy;
+	mat[1][0] = xy - wz;
+	mat[2][0] = xz + wy;
 
-	mat[1][0] = xy + wz;
+	mat[0][1] = xy + wz;
 	mat[1][1] = 1.0f - (xx + zz);
-	mat[1][2] = yz - wx;
+	mat[2][1] = yz - wx;
 
-	mat[2][0] = xz - wy;
-	mat[2][1] = yz + wx;
+	mat[0][2] = xz - wy;
+	mat[1][2] = yz + wx;
 	mat[2][2] = 1.0f - (xx + yy);
 
 	mat[0][3] = mat[1][3] = mat[2][3] = mat[3][0] = mat[3][1] = mat[3][2] = 0.0f;

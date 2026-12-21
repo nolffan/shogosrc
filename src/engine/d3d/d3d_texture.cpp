@@ -748,6 +748,8 @@ static void d3d_FreePaletteData(PaletteData *pData)
 // ----------------------------------------------------------------------- //
 
 // Converts 8-bit pixels to 16-bit pixels with a palette of 16-bit colors.
+// Write "loopnz", not "loopne": the icl 2.4 inline assembler encodes
+// "loopne" as loope (0xe1). Retail has loopne (0xe0).
 inline void d3d_Convert8To16(DWORD width, DWORD height, WORD *pDest, DWORD pitch,
 	BYTE *pSrc, WORD *pColors)
 {
@@ -776,7 +778,7 @@ inline void d3d_Convert8To16(DWORD width, DWORD height, WORD *pDest, DWORD pitch
 			shl		ebx, 1
 			mov		ax, [edx+ebx]
 			stosw
-			loopne	XLoop1
+			loopnz	XLoop1
 
 			add		edi, destAdd
 			dec		height
@@ -821,7 +823,7 @@ inline void d3d_Convert8To16(DWORD width, DWORD height, WORD *pDest, DWORD pitch
 			inc		esi
 			mov		ax, [ebp+edx*2]
 			stosd
-			loopne	XLoop2
+			loopnz	XLoop2
 
 			pop		ebp
 			add		edi, destAdd

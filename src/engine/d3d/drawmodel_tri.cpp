@@ -525,7 +525,7 @@ inline void DrawModelBatch(ClipVert *pVerts, long nVerts, int bFullbright)
 
 		DRAW_MODEL_BATCH(pVerts, nVerts);
 
-		g_pD3DDevice->SetRenderState(D3DRENDERSTATE_TEXTUREMAPBLEND, D3DTBLEND_MODULATE);
+		g_pD3DDevice->SetRenderState(D3DRENDERSTATE_TEXTUREMAPBLEND, D3DTBLEND_MODULATEALPHA);
 		g_pD3DDevice->SetRenderState(D3DRENDERSTATE_ALPHABLENDENABLE, FALSE);
 		if (g_CV_FogEnable)
 			g_pD3DDevice->SetRenderState(D3DRENDERSTATE_FOGENABLE, TRUE);
@@ -1397,7 +1397,7 @@ int DrawModelIndexed(int bFullbright, ClipVert *pScratch)
 				g_100453d0 + (g_100453dc->m_nVerts - g_100453dc->m_pLODVerts[g_100453d0]),
 				g_1004535c, nIndices, D3DDP_DONOTCLIP|D3DDP_DONOTUPDATEEXTENTS|D3DDP_DONOTLIGHT);
 
-			g_pD3DDevice->SetRenderState(D3DRENDERSTATE_TEXTUREMAPBLEND, D3DTBLEND_MODULATE);
+			g_pD3DDevice->SetRenderState(D3DRENDERSTATE_TEXTUREMAPBLEND, D3DTBLEND_MODULATEALPHA);
 			g_pD3DDevice->SetRenderState(D3DRENDERSTATE_ALPHABLENDENABLE, FALSE);
 			if (g_CV_FogEnable)
 				g_pD3DDevice->SetRenderState(D3DRENDERSTATE_FOGENABLE, TRUE);

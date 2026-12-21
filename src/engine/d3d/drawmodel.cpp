@@ -357,7 +357,8 @@ Node* i_IntersectLine(Node *pRoot, DVector *pPoint1, DVector *pPoint2,
 // Globals...
 
 // .data
-ModelHookData g_ModelHookData = {NULL, 0, 0, NULL};				// 0x100410c0 (m_LightAdd below)
+extern DVector	g_ModelLightAdd;
+ModelHookData g_ModelHookData = {NULL, 0, 0, &g_ModelLightAdd};	// 0x100410c0 (m_LightAdd: retail .data holds &g_ModelLightAdd)
 
 // .bss (in the reverse order of the addresses)
 extern "C"
