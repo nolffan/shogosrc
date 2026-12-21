@@ -1,0 +1,21 @@
+## What the build changes in the retail game's files that it copies from the
+## disc: the retail game DLLs inside the .rez archives, which it writes
+## zeros over (ext/tools/retailextract.py resources). This list holds no
+## game data: only names, offsets, sizes and SHA-256 values. build/discs.py
+## writes it from the installed retail game (`make retail-ranges`), and
+## every build with the retail game checks it. A build without it
+## (NODISCS=1) and the install scripts of a public archive
+## (build/mkinstall.py) use it in place of the retail game. The patch's
+## archives are not here: assets/update/ holds them zeroed (build/assets.py).
+##
+## ZERO <release> <archive> <offset> <size> <entry>
+##   A retail game DLL in an archive: the build writes zeros over its data
+##   in the game directory's copy. The offset is in the archive.
+## ZSUM <release> <archive> <size> <SHA-256>
+##   The game directory's copy of that archive, with those zeros.
+## The fields are separated by one TAB.
+ZERO	shogo-eu-2.2	SHOGO.REZ	168	148480	CRES.dll
+ZERO	shogo-eu-2.2	SHOGO.REZ	148648	496128	CSHELL.dll
+ZERO	shogo-eu-2.2	SHOGO.REZ	26071862	930816	OBJECT.lto
+ZERO	shogo-eu-2.2	SHOGO.REZ	61575955	38912	SRES.dll
+ZSUM	shogo-eu-2.2	SHOGO.REZ	249426384	113533f5c79008a38e172e679146e7b97559133a451878bb911cec43ee710a6a

@@ -6,6 +6,7 @@ check it.
   build/discs.py verify  <outdir>
   build/discs.py find    [file ...]
   build/discs.py scan    [file ...]
+  build/discs.py ranges  write|check <retaildir>
 
 The retail game is Shogo: Mobile Armor Division (Europe), from the redump
 dump of its disc, with Monolith's last patch, 2.2 (9 March 1999), over it.
@@ -66,6 +67,14 @@ patch. `scan` writes the list again from the disc and the patch.
 
 Exit status 3 if the disc image or the patch is missing or is not a
 known-good file: the message tells you what to supply.
+
+`ranges` writes or checks build/retail-ranges.txt from the installed game
+<retaildir>: the retail game DLLs inside the disc's .rez archives, which
+the build writes zeros over, and each archive's SHA-256 after that (see
+that file). The patch's archives are not in it: assets/update/ has them
+with their game DLLs zeroed already (build/assets.py). build/mkinstall.py
+reads the two lists: the install scripts of a public archive read the same
+byte ranges out of the player's disc image.
 """
 import hashlib
 import os
@@ -660,8 +669,69 @@ def scan(args):
     return 0
 
 
+# --- ranges: what the build zeroes in the disc's archives -----------------------
+
+RANGES = os.path.join(REPO, "build", "retail-ranges.txt")
+RANGES_HEAD = """\
+## What the build changes in the retail game's files that it copies from the
+## disc: the retail game DLLs inside the .rez archives, which it writes
+## zeros over (ext/tools/retailextract.py resources). This list holds no
+## game data: only names, offsets, sizes and SHA-256 values. build/discs.py
+## writes it from the installed retail game (`make retail-ranges`), and
+## every build with the retail game checks it. A build without it
+## (NODISCS=1) and the install scripts of a public archive
+## (build/mkinstall.py) use it in place of the retail game. The patch's
+## archives are not here: assets/update/ holds them zeroed (build/assets.py).
+##
+## ZERO <release> <archive> <offset> <size> <entry>
+##   A retail game DLL in an archive: the build writes zeros over its data
+##   in the game directory's copy. The offset is in the archive.
+## ZSUM <release> <archive> <size> <SHA-256>
+##   The game directory's copy of that archive, with those zeros.
+## The fields are separated by one TAB.
+"""
+
+
+def ranges_text(retaildir):
+    sys.path.insert(0, os.path.join(REPO, "ext", "tools"))
+    import retailextract as rx  # noqa: E402  (ext/tools: the layout, rez_pe_entries)
+    disc = {f.path.lower() for f in List().files if f.kind == "copy"}
+    lines = [RANGES_HEAD.rstrip("\n")]
+    for name in rx.REZ:
+        if name.lower() not in disc:
+            continue
+        path = os.path.join(retaildir, name)
+        hits = rx.rez_pe_entries(path)
+        if not hits:
+            continue
+        data = bytearray(open(path, "rb").read())
+        for ename, pos, sz in sorted(hits, key=lambda h: h[1]):
+            lines.append(f"ZERO\t{RELEASE}\t{name}\t{pos}\t{sz}\t{ename}")
+            data[pos:pos + sz] = bytes(sz)
+        lines.append(f"ZSUM\t{RELEASE}\t{name}\t{len(data)}\t{hashlib.sha256(data).hexdigest()}")
+    return "\n".join(lines) + "\n"
+
+
+def ranges(mode, retaildir):
+    text = ranges_text(retaildir)
+    if mode == "write":
+        with open(RANGES, "w", encoding="utf-8") as f:
+            f.write(text)
+        print(f"   wrote {RANGES}")
+        return 0
+    old = open(RANGES, encoding="utf-8").read() if os.path.exists(RANGES) else ""
+    if old != text:
+        print("error: build/retail-ranges.txt is not what the retail game gives: "
+              "run make retail-ranges", file=sys.stderr)
+        return 1
+    print("   build/retail-ranges.txt matches the retail game")
+    return 0
+
+
 def main():
     a = sys.argv[1:]
+    if a[:1] == ["ranges"] and len(a) == 3 and a[1] in ("write", "check"):
+        return ranges(a[1], a[2])
     if a[:1] == ["install"] and len(a) >= 2:
         return install(a[1], a[2:])
     if a[:1] == ["verify"] and len(a) == 2:

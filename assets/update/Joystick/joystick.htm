@@ -1,0 +1,603 @@
+<HTML>
+<HEAD>
+<META HTTP-EQUIV="Content-Type" CONTENT="text/html; charset=windows-1252">
+<META NAME="Generator" CONTENT="Microsoft Word 97">
+<TITLE>Advanced joystick configuration using the JOYSTICK</TITLE>
+<META NAME="Template" CONTENT="C:\PROGRAM FILES\MICROSOFT OFFICE\OFFICE\html.dot">
+</HEAD>
+<BODY LINK="#0000ff" VLINK="#800080">
+
+<B><FONT FACE="Arial" SIZE=5><P ALIGN="CENTER">SHOGO Joystick Configuration Made Easy (almost)</P>
+</FONT><FONT FACE="Arial" SIZE=4><P>Overview<BR>
+</B></FONT><FONT SIZE=2>With the release of version 2.2, Shogo supports extended joystick features such as analog movement and multiple-axis control. Shogo supports these extended joystick features via a new separate JOYSTICK.CFG file.</P>
+</FONT><B><FONT FACE="Arial" SIZE=4><P>How it works<BR>
+</B></FONT><FONT SIZE=2>If a JOYSTICK.CFG file is present in the main Shogo directory (usually c:\games\shogo) when the game is launched, Shogo will read-in the settings from the JOYSTICK.CFG file and then use them in the game.</P>
+<P>Note that the JOYSTICK.CFG file will override any settings that you've made through the in-game Joystick menu, and that the in-game Joystick menu will also be disabled. Removing the JOYSTICK.CFG file from the main Shogo directory will re-enable the in-game Joystick menu.</P>
+</FONT><B><FONT FACE="Arial" SIZE=4><P>Making it work<BR>
+</B></FONT><FONT SIZE=2>To use one of these pre-made sample .cfg files, save the sample .cfg file as JOYSTICK.CFG into your main Shogo install directory (usually c:\games\shogo). If the JOYSTICK.CFG file exists in your c:\games\shogo directory when Shogo is launched, the JOYSTICK.CFG file will be used by the game.</P>
+</FONT><B><FONT FACE="Arial" SIZE=4><P>Sample .cfg files<BR>
+</B></FONT><FONT SIZE=2>There are several sample joystick configuration files included in the \joystick directory for your reference. Each .cfg file contains a short header section that describes its basic functionality (these descriptions are also listed below). You can view or edit the sample .cfg files by using a text editor (such as Notepad).</P></FONT>
+<TABLE BORDER CELLSPACING=1 CELLPADDING=7 WIDTH=590>
+<TR><TD WIDTH="50%" VALIGN="TOP">
+<P><FONT SIZE=2>JOY1.CFG</FONT></TD>
+<TD WIDTH="50%" VALIGN="TOP">
+<FONT SIZE=2><P>Standard Analog Joystick Forward/Backward Movement Left/Right Strafe</FONT></TD>
+</TR>
+<TR><TD WIDTH="50%" VALIGN="TOP">
+<FONT SIZE=2><P>JOY2.CFG</FONT></TD>
+<TD WIDTH="50%" VALIGN="TOP">
+<FONT SIZE=2><P>Standard Analog Joystick Forward/Backward Movement Left/Right Turn</FONT></TD>
+</TR>
+<TR><TD WIDTH="50%" VALIGN="TOP">
+<FONT SIZE=2><P>JOY3.CFG</FONT></TD>
+<TD WIDTH="50%" VALIGN="TOP">
+<FONT SIZE=2><P>Standard Analog Joystick Look Up/Down and Left/Right Turn</FONT></TD>
+</TR>
+<TR><TD WIDTH="50%" VALIGN="TOP">
+<FONT SIZE=2><P>JOY4.CFG</FONT></TD>
+<TD WIDTH="50%" VALIGN="TOP">
+<FONT SIZE=2><P>Standard Digital Joystick Forward/Backward Movement Left/Right Strafe</FONT></TD>
+</TR>
+<TR><TD WIDTH="50%" VALIGN="TOP">
+<FONT SIZE=2><P>JOYPXL.CFG</FONT></TD>
+<TD WIDTH="50%" VALIGN="TOP">
+<FONT SIZE=2><P>Panther XL Standard Setup--trackball for Left/Right and Up/Down and joystick for Forward/Backward and Left/Right Strafe</FONT></TD>
+</TR>
+<TR><TD WIDTH="50%" VALIGN="TOP">
+<FONT SIZE=2><P>JOYPXL2.CFG</FONT></TD>
+<TD WIDTH="50%" VALIGN="TOP">
+<FONT SIZE=2><P>Panther XL Standard Setup 2-- trackball for Left/Right and Up/Down and joystick for Forward/Backward and Left/Right Strafe, different button setup than joypxl.cfg</FONT></TD>
+</TR>
+<TR><TD WIDTH="50%" VALIGN="TOP">
+<FONT SIZE=2><P>JOYS360.CFG</FONT></TD>
+<TD WIDTH="50%" VALIGN="TOP">
+<FONT SIZE=2><P>SpaceOrb 360 Analog Bindings</FONT></TD>
+</TR>
+<TR><TD WIDTH="50%" VALIGN="TOP">
+<FONT SIZE=2><P>JOYS360D.CFG</FONT></TD>
+<TD WIDTH="50%" VALIGN="TOP">
+<FONT SIZE=2><P>SpaceOrb 360 Digital Bindings</FONT></TD>
+</TR>
+<TR><TD WIDTH="50%" VALIGN="TOP">
+<FONT SIZE=2><P>JOYURG1.CFG</FONT></TD>
+<TD WIDTH="50%" VALIGN="TOP">
+<FONT SIZE=2><P>UR Gear Headset+Joystick Standard Setup</FONT></TD>
+</TR>
+</TABLE>
+
+<FONT SIZE=2><P>WE STRONGLY RECOMMEND THAT YOU TRY A SAMPLE .CFG BEFORE EDITING ANY .CFG FILES. The sample .cfg's support a variety of joysticks, and it's likely that one will work well for your joystick. However, we realize that there are still some people who like anchovies on their pizza, so if none of the sample files work for you, keep reading—there's plenty of info on how to customize the .cfg's.</P>
+</FONT><B><FONT FACE="Arial" SIZE=4><P>PantherXL support<BR>
+</B></FONT><FONT SIZE=2>There are 2 .cfg files that were designed specifically for the MadCatz PantherXL. You may need to tweak the hat/button/weapon bindings, but one of these should work well for you if you're a Panther owner.</P>
+</FONT><B><FONT FACE="Arial" SIZE=4><P>Hey! Where's the .cfg for my UltraVibe Pleasure 2000?<BR>
+</B></FONT><FONT SIZE=2>We've listed a few .cfg's for several generic joysticks, as well as some specific models. However, there are many, many joysticks that aren't listed here. Some joystick manufacturers provide game-specific configuration files for their products, so we suggest checking with your joystick manufacturer (or the Shogo website </FONT><A HREF="http://www.shogo-mad.com/"><FONT SIZE=2>www.shogo-mad.com</FONT></A><FONT SIZE=2>) to see if they have a .cfg for Shogo.</P>
+</FONT><B><FONT FACE="Arial" SIZE=4><P>DirectInput<BR>
+</B></FONT><FONT SIZE=2>DirectInput is part of Microsoft's DirectX technology, and it's the way that Shogo talks to different types of input devices like mice, gamepads, keyboards and joysticks. You will see DirectInput mentioned occasionally in this document when we're talking about communication with joysticks.</P>
+</FONT><B><FONT FACE="Arial" SIZE=4><P>Tweaking or writing your own JOYSTICK.CFG<BR>
+</B></FONT><FONT SIZE=2>The best way to create your own .cfg is to start with one of the sample .cfg's and then edit it. Getting a .cfg file "just right" will take some tweaking on your part, but once you get it, you'll have it forever.</P>
+<P>The command syntax and value ranges are explained in detail in this document, so if you run into trouble, you should be able to find the answers here.</P>
+<P>WARNING: Although the .cfg files appear simple at first glance, they're actually pretty complicated. Reading over this document will give you a better understanding of how they work. Reading over this document will also ensure that you will never, ever make the mistake of trying to write input code for a fps (or any other game, for that matter).</P>
+</FONT><P ALIGN="CENTER"><HR></P>
+<B><FONT FACE="Arial" SIZE=4><P>File header<BR>
+</B></FONT><FONT SIZE=2>Every JOYSTICK.CFG must include the following text at the top of the file:</P><DIR>
+<DIR>
+
+<P>-joystickdescription "Joystick Configuration Description"</P>
+<P>-joystickmenudisabled 1</P>
+<P>enabledevice "Joystick 1"</P>
+<P>AddAction AxisYaw -10001<BR>
+AddAction AxisPitch -10002<BR>
+AddAction AxisLeftRight -10003<BR>
+AddAction AxisForwardBackward -10004</P></DIR>
+</DIR>
+
+<B><P>-joystickdescription "Joystick Configuration Description"<BR>
+</B>The text inside the " " can be replaced with any description you choose for this .cfg file.</P>
+<B><P>-joystickmenudisabled 1<BR>
+</B>This disables the in-game joystick menu. If this line is removed, strange things will happen when you try to edit the joystick configuration through the in-game menus.</P>
+<B><P>enabledevice "&lt;device name&gt;"<BR>
+</B>The enabledevice "&lt;devicename&gt;" command tells Shogo to activate the a specified input device. You may add multiple enabledevice commands if you are using multiple joysticks (eg, you may have 2 joysticks installed, "Joystick 1" and "Joystick 2").</P>
+<B><P>AddAction &lt;action-name&gt;<BR>
+</B>The AddAction &lt;action-name&gt; command tells Shogo to add a game event to the list of possible events. Note that every game event (firing, jumping, moving forward, next weapon, previous weapon, etc.) will have an AddAction associated with it.</P>
+<B><P>enabledevice "Joystick 1"<BR>
+</B>This command tells Shogo to activate the "Joystick 1" device (usually the main joystick connected to your system).</P>
+<B><P>AddAction AxisYaw -10001<BR>
+</B>Enables analog turn left or turn right.</P>
+<B><P>AddAction AxisPitch -10002<BR>
+</B>Enables analog look up or look down.</P>
+<B><P>AddAction AxisLeftRight -10003<BR>
+</B>Enables analog strafe left and strafe right.</P>
+<B><P>AddAction AxisForwardBackward -10004<BR>
+</B>Enables analog move forward and move backward.</P>
+</FONT><P><HR></P>
+<B><FONT FACE="Arial" SIZE=4><P>Command Types<BR>
+</B></FONT><FONT SIZE=2>There are three basic types of commands that are used by Shogo for joystick configurations: floating point console variables, rangebind commands, and rangescale commands.</P>
+</FONT><B><I><FONT FACE="Arial"><P>Floating point console variables</P>
+</B></I></FONT><FONT SIZE=2><P>An example of a floating point console variable:<BR>
+AxisPitchDeadZone 0.00</P>
+<P>Console variables are always formatted as:<BR>
+&lt;variable name&gt; &lt;numerical value&gt;</P>
+<B><P>&lt;variable name&gt;<BR>
+</B>Text with no spaces describing the variable name.</P>
+<B><P>&lt;numerical value&gt;<BR>
+</B>Floating point numerical value that is assigned to the variable.</P>
+<P>&nbsp;</P>
+</FONT><B><I><FONT FACE="Arial"><P>rangebind commands</P>
+</B></I></FONT><FONT SIZE=2><P>An example of a rangebind command:<BR>
+rangebind "Joystick 1" "##Slider 0" 0.000000 0.000000 "AxisYaw"</P>
+<P>Rangebind commands are always formatted as:<BR>
+rangebind "&lt;device name&gt;" "&lt;control name&gt;" "&lt;low range value&gt;" "&lt;high range value&gt;" "&lt;action name&gt;"</P>
+<B><P>&lt;device name&gt;<BR>
+</B>Describes the DirectInput name of the device that you are using. For joysticks this is usually "Joystick 1". The &lt;device name&gt; must be the same as the &lt;device name&gt; defined in the .cfg by the enabledevice command (see the Glossary or File Header section of this document for more info on the enabledevice command).</P>
+<B><P>&lt;control name&gt;<BR>
+</B>This is the name of an axis, button, slider, POV hat or other type of input control. A digital control (like a button) returns either an ON or an OFF state. An analog control (like the shaft of a joystick or a trackball) returns a numeric value that corresponds to the position of the control. These are described more in the section Control Names.</P>
+<B><P>&lt;low range value&gt;<BR>
+</B>This number should always be zero if you are using an analog action or if you are using a button control. Otherwise, this value is the low range of the control value that is used to activate the digital action.</P>
+<B><P>&lt;high range value&gt;<BR>
+</B>This number should always be zero if you are using an analog action or if you are using a button control. Otherwise, this value is the high range of the control value that is used to activate the digital action.</P>
+<B><P>&lt;action name&gt;<BR>
+</B>This describes the name of the action (game event) that the preceding low and high range values apply to.</P>
+<P>Special notes about the rangebind command</P>
+
+<UL>
+<LI>The &lt;low range value&gt; &lt;high range value&gt; and &lt;action name&gt; values can be repeated for multiple actions using a single rangebind command. </LI>
+<LI>If the &lt;low range value&gt; and &lt;high range value&gt; are set to zero, the rangebind command will take the exact value that is returned by the control. This value will then be passed on to the specified action. </LI>
+<LI>If the &lt;low range value&gt; and &lt;high range value&gt; are not set to zero, then the value that is returned by the control is checked to see if it falls within, or is equal to, the specified range values. If the returned value does fall within, or is equal to, the specified values, then the action is set to ON. </LI>
+<LI>Multiple digital actions (eg, Fire, NextWeapon, PrevWeapon, etc.) may be used multiple times in the same rangebind command or in different rangebind commands.</LI></UL>
+
+</FONT><P>&nbsp;</P>
+<B><I><FONT FACE="Arial"><P>rangescale commands</P>
+</B></I></FONT><FONT SIZE=2><P>An example of a rangescale command:<BR>
+rangescale "Joystick 1" "##Slider 0" 1.400000 -1.000000 1.000000 100.0</P>
+<P>rangescale commands are always formatted as:<BR>
+rangescale "&lt;device name&gt;" "&lt;control name&gt;" "&lt;scale value&gt;" "&lt;min range scale value&gt;" "&lt;max range scale value&gt;" "&lt;pre center offset value&gt;"</P>
+<P>A rangescale command always follows a rangebind command. A rangescale command uses the same &lt;device name&gt; and &lt;control name&gt; as the rangebind command above it. Rangescale is an option command and should only be used if you need to scale (multiply) the numerical value that the control returns. The rangescale values take effect before the values in the rangebind command are checked. So, you must adjust the &lt;low range value&gt; and &lt;high range value&gt; in the rangebind command to take into account any scaling or offsets that you specify with rangescale.</P>
+<P>The rangescale command first adds the &lt;pre center offset value&gt; to the numeric value returned by the control. Then, if the &lt;min range scale value&gt; and the &lt;max range scale value&gt; are not zero, the adjusted numeric value is scaled from its maximum and minimum possible values to fit in the specified range scale. The result is then multiplied by the &lt;scale value&gt; and is used by the rangebind command.</P>
+<B><P>&lt;device name&gt;<BR>
+</B>Describes the DirectInput name of the device that you are using. For joysticks this is usually "Joystick 1". The &lt;device name&gt; must be the same as the &lt;device name&gt; defined in the rangebind command.</P>
+<B><P>&lt;control name&gt;<BR>
+</B>This must be the same control name that is specified in the rangebind command. The &lt;control name&gt; is the name of an axis, button, slider, POV hat or other type of input control. A digital control (like a button) returns either an ON or an OFF state. An analog control (like the shaft of a joystick or a trackball) returns a numeric value that corresponds to the position of the control.</P>
+<B><P>&lt;scale value&gt;<BR>
+</B>The numeric value returned by the control is multiplied by this number. If you don't want to do any scaling, this value should be set to 1.0.</P>
+<B><P>&lt;min range scale value&gt;<BR>
+</B>This is the minimum value for use in doing a rangescale. If you do not want to scale the input to a range, then this value should be set to 0.0.</P>
+<B><P>&lt;max range scale value&gt;<BR>
+</B>This is the maximum value for use in doing a rangescale. If you do not want to scale the input to a range, then this value should be set to 0.0.</P>
+<B><P>&lt;pre center offset value&gt;<BR>
+</B>This offset number is added to the numeric value returned by the control before any other scaling is done. If you do not want to use an offset, this value should be set to 0.0.</P>
+<P>&nbsp;</P>
+</FONT><P ALIGN="CENTER"><HR></P>
+<B><FONT FACE="Arial" SIZE=4><P>Control Names<BR>
+</B></FONT><FONT SIZE=2>Control names are used in the rangebind and rangescale commands to specify the control (eg, button, stick, trigger, hat, etc.) that information is being read from. There are two basic types of controls: 1) special control names that begin with the characters "##", and 2) device-dependant control names that are specific names that are used by DirectInput.</P>
+</FONT><B><I><FONT FACE="Arial"><P>## Control Names</P>
+</B></I></FONT><FONT SIZE=2><P>The ## control names are not passed directly to DirectInput. They are similar to wildcards in that they allow you to ask for something generic like the x-axis of your joystick without having to know the precise name of the control (eg, x-axis vs. x axis vs. xaxis vs. x-achses). This means that ## control names should be device and manufacturer independent.</P>
+<P>The possible ## control names are:</P></FONT>
+<TABLE BORDER CELLSPACING=1 CELLPADDING=7 WIDTH=590>
+<TR><TD WIDTH="50%" VALIGN="TOP">
+<P><FONT SIZE=2>##x-axis</FONT></TD>
+<TD WIDTH="50%" VALIGN="TOP">
+<FONT SIZE=2><P>typically a horizontal axis</FONT></TD>
+</TR>
+<TR><TD WIDTH="50%" VALIGN="TOP">
+<FONT SIZE=2><P>##y-axis</FONT></TD>
+<TD WIDTH="50%" VALIGN="TOP">
+<FONT SIZE=2><P>typically a vertical axis</FONT></TD>
+</TR>
+<TR><TD WIDTH="50%" VALIGN="TOP">
+<FONT SIZE=2><P>##z-axis</FONT></TD>
+<TD WIDTH="50%" VALIGN="TOP">
+<FONT SIZE=2><P>typically a "twist" axis</FONT></TD>
+</TR>
+<TR><TD WIDTH="50%" VALIGN="TOP">
+<FONT SIZE=2><P>##button 0</FONT></TD>
+<TD WIDTH="50%" VALIGN="TOP">
+<FONT SIZE=2><P>the primary button control</FONT></TD>
+</TR>
+<TR><TD WIDTH="50%" VALIGN="TOP">
+<FONT SIZE=2><P>##button 1</FONT></TD>
+<TD WIDTH="50%" VALIGN="TOP">
+<FONT SIZE=2><P>the primary button control</FONT></TD>
+</TR>
+<TR><TD WIDTH="50%" VALIGN="TOP">
+<FONT SIZE=2><P>##button 2</FONT></TD>
+<TD WIDTH="50%" VALIGN="TOP">
+<FONT SIZE=2><P>the primary button control</FONT></TD>
+</TR>
+<TR><TD WIDTH="50%" VALIGN="TOP">
+<FONT SIZE=2><P>##slider 0</FONT></TD>
+<TD WIDTH="50%" VALIGN="TOP">
+<FONT SIZE=2><P>a slider control</FONT></TD>
+</TR>
+<TR><TD WIDTH="50%" VALIGN="TOP">
+<FONT SIZE=2><P>##slider 1</FONT></TD>
+<TD WIDTH="50%" VALIGN="TOP">
+<FONT SIZE=2><P>another slider control</FONT></TD>
+</TR>
+<TR><TD WIDTH="50%" VALIGN="TOP">
+<FONT SIZE=2><P>##POV 0</FONT></TD>
+<TD WIDTH="50%" VALIGN="TOP">
+<FONT SIZE=2><P>the primary POV hat</FONT></TD>
+</TR>
+<TR><TD WIDTH="50%" VALIGN="TOP">
+<FONT SIZE=2><P>##POV 1</FONT></TD>
+<TD WIDTH="50%" VALIGN="TOP">
+<FONT SIZE=2><P>the primary POV hat</FONT></TD>
+</TR>
+<TR><TD WIDTH="50%" VALIGN="TOP">
+<FONT SIZE=2><P>##POV 2</FONT></TD>
+<TD WIDTH="50%" VALIGN="TOP">
+<FONT SIZE=2><P>the primary POV hat</FONT></TD>
+</TR>
+<TR><TD WIDTH="50%" VALIGN="TOP">
+<FONT SIZE=2><P>##POV 3</FONT></TD>
+<TD WIDTH="50%" VALIGN="TOP">
+<FONT SIZE=2><P>the primary POV hat</FONT></TD>
+</TR>
+</TABLE>
+
+<FONT SIZE=2><P>&nbsp;</P>
+</FONT><B><I><FONT FACE="Arial"><P>Device-dependent control names</P>
+</B></I></FONT><FONT SIZE=2><P>Device-dependant control names can vary depending on the manufacturer of the device you are using. These control names are typically names such as "button a" or "button 0" or "x" or "x-axis". You may need to check with your manufacturer to get the exact control names.</P>
+<P>&nbsp;</P>
+</FONT><P ALIGN="CENTER"><HR></P>
+<B><FONT FACE="Arial" SIZE=4><P>Analog Actions<BR>
+</B></FONT><FONT SIZE=2>These action names are specified in the File Header section of a JOYSTICK.CFG file. The are four different game actions that can be controlled with analog input.</P>
+<B><P>AxisYaw<BR>
+</B>This action controls turning left or right. The higher the analog value, the faster you turn. Positive values turn to the right, negative values turn to the left. A value of zero means no movement.</P>
+<B><P>AxisPitch<BR>
+</B>This action controls looking up or down. In regular mode this works much like turning left or right. The higher the value input to the game, the faster your view moves up or down. A positive value moves the view up and a negative value moves the view down. A value of zero means no movement. In fixed mode, which can be set using the FixedAxisPitch variable, the view angle is directly tied to the analog value being read by the game.</P>
+<B><P>AxisForwardBackward<BR>
+</B>This action controls forward and backward movement. The higher the analog value the faster the movement. A positive value moves you forward, a negative value moves you backward. A value of zero means no movement. If you are in run mode your maximum speed (highest value) will be run speed. If you are in walk mode then your maximum speed (highest value) will be walk speed. This movement style is considerably different from normal movement in Shogo, which is digital (i.e., digital movement means that you are either stopped, running or walking--there is no movement speed between walking and running).</P>
+<B><P>AxisLeftRight<BR>
+</B>This action controls left strafe and right strafe movement. The higher the analog value the faster the movement. A positive value moves you to the right, a negative value moves you to the left. A value of zero means no movement.</P>
+<P>&nbsp;</P>
+</FONT><P ALIGN="CENTER"><HR></P>
+<B><FONT FACE="Arial" SIZE=4><P>Shogo Digital Actions<BR>
+</B></FONT><FONT SIZE=2>These actions can be used in a rangebind command to activate the game event described below.</P></FONT>
+<TABLE BORDER CELLSPACING=1 CELLPADDING=7 WIDTH=590>
+<TR><TD WIDTH="50%" VALIGN="TOP">
+<P><FONT SIZE=2>FragCount</FONT></TD>
+<TD WIDTH="50%" VALIGN="TOP">
+<FONT SIZE=2><P>a momentary key that displays the frag count screen</FONT></TD>
+</TR>
+<TR><TD WIDTH="50%" VALIGN="TOP">
+<FONT SIZE=2><P>MouseAim</FONT></TD>
+<TD WIDTH="50%" VALIGN="TOP">
+<FONT SIZE=2><P>a momentary key that enables mouse aiming</FONT></TD>
+</TR>
+<TR><TD WIDTH="50%" VALIGN="TOP">
+<FONT SIZE=2><P>CursorTog</FONT></TD>
+<TD WIDTH="50%" VALIGN="TOP">
+<FONT SIZE=2><P>Toggles the crosshair</FONT></TD>
+</TR>
+<TR><TD WIDTH="50%" VALIGN="TOP">
+<FONT SIZE=2><P>InterfaceToggle</FONT></TD>
+<TD WIDTH="50%" VALIGN="TOP">
+<FONT SIZE=2><P>Toggles the Heads Up Display (this was disabled in all versions except 1.0)</FONT></TD>
+</TR>
+<TR><TD WIDTH="50%" VALIGN="TOP">
+<FONT SIZE=2><P>ShowOrdinance</FONT></TD>
+<TD WIDTH="50%" VALIGN="TOP">
+<FONT SIZE=2><P>a momentary key that displays the Ordinance screen</FONT></TD>
+</TR>
+<TR><TD WIDTH="50%" VALIGN="TOP">
+<FONT SIZE=2><P>CenterView</FONT></TD>
+<TD WIDTH="50%" VALIGN="TOP">
+<FONT SIZE=2><P>Centers the view</FONT></TD>
+</TR>
+<TR><TD WIDTH="50%" VALIGN="TOP">
+<FONT SIZE=2><P>ChaseView</FONT></TD>
+<TD WIDTH="50%" VALIGN="TOP">
+<FONT SIZE=2><P>Switches the camera to "chase" or "3rd person" perspective</FONT></TD>
+</TR>
+<TR><TD WIDTH="50%" VALIGN="TOP">
+<FONT SIZE=2><P>SendMessage</FONT></TD>
+<TD WIDTH="50%" VALIGN="TOP">
+<FONT SIZE=2><P>Enter chat mode</FONT></TD>
+</TR>
+<TR><TD WIDTH="50%" VALIGN="TOP">
+<FONT SIZE=2><P>Weapon_9</FONT></TD>
+<TD WIDTH="50%" VALIGN="TOP">
+<FONT SIZE=2><P>select weapon 9</FONT></TD>
+</TR>
+<TR><TD WIDTH="50%" VALIGN="TOP">
+<FONT SIZE=2><P>Weapon_8</FONT></TD>
+<TD WIDTH="50%" VALIGN="TOP">
+<FONT SIZE=2><P>Select weapon 8</FONT></TD>
+</TR>
+<TR><TD WIDTH="50%" VALIGN="TOP">
+<FONT SIZE=2><P>Weapon_7</FONT></TD>
+<TD WIDTH="50%" VALIGN="TOP">
+<FONT SIZE=2><P>Select weapon 7</FONT></TD>
+</TR>
+<TR><TD WIDTH="50%" VALIGN="TOP">
+<FONT SIZE=2><P>Weapon_6</FONT></TD>
+<TD WIDTH="50%" VALIGN="TOP">
+<FONT SIZE=2><P>Select weapon 6</FONT></TD>
+</TR>
+<TR><TD WIDTH="50%" VALIGN="TOP">
+<FONT SIZE=2><P>Weapon_5</FONT></TD>
+<TD WIDTH="50%" VALIGN="TOP">
+<FONT SIZE=2><P>Select weapon 5</FONT></TD>
+</TR>
+<TR><TD WIDTH="50%" VALIGN="TOP">
+<FONT SIZE=2><P>Weapon_4</FONT></TD>
+<TD WIDTH="50%" VALIGN="TOP">
+<FONT SIZE=2><P>Select weapon 4</FONT></TD>
+</TR>
+<TR><TD WIDTH="50%" VALIGN="TOP">
+<FONT SIZE=2><P>Weapon_3</FONT></TD>
+<TD WIDTH="50%" VALIGN="TOP">
+<FONT SIZE=2><P>Select weapon 3</FONT></TD>
+</TR>
+<TR><TD WIDTH="50%" VALIGN="TOP">
+<FONT SIZE=2><P>Weapon_2</FONT></TD>
+<TD WIDTH="50%" VALIGN="TOP">
+<FONT SIZE=2><P>Select weapon 2</FONT></TD>
+</TR>
+<TR><TD WIDTH="50%" VALIGN="TOP">
+<FONT SIZE=2><P>Weapon_1</FONT></TD>
+<TD WIDTH="50%" VALIGN="TOP">
+<FONT SIZE=2><P>Select weapon 1</FONT></TD>
+</TR>
+<TR><TD WIDTH="50%" VALIGN="TOP">
+<FONT SIZE=2><P>Weapon_0</FONT></TD>
+<TD WIDTH="50%" VALIGN="TOP">
+<FONT SIZE=2><P>Select weapon 0</FONT></TD>
+</TR>
+<TR><TD WIDTH="50%" VALIGN="TOP">
+<FONT SIZE=2><P>NextWeapon</FONT></TD>
+<TD WIDTH="50%" VALIGN="TOP">
+<FONT SIZE=2><P>Select next weapon</FONT></TD>
+</TR>
+<TR><TD WIDTH="50%" VALIGN="TOP">
+<FONT SIZE=2><P>PrevWeapon</FONT></TD>
+<TD WIDTH="50%" VALIGN="TOP">
+<FONT SIZE=2><P>Select previous weapon</FONT></TD>
+</TR>
+<TR><TD WIDTH="50%" VALIGN="TOP">
+<FONT SIZE=2><P>VehicleModeToggle</FONT></TD>
+<TD WIDTH="50%" VALIGN="TOP">
+<FONT SIZE=2><P>Toggle vehicle mode</FONT></TD>
+</TR>
+<TR><TD WIDTH="50%" VALIGN="TOP">
+<FONT SIZE=2><P>TractorBeam</FONT></TD>
+<TD WIDTH="50%" VALIGN="TOP">
+<FONT SIZE=2><P>Use the tractor beam</FONT></TD>
+</TR>
+<TR><TD WIDTH="50%" VALIGN="TOP">
+<FONT SIZE=2><P>DoubleJump</FONT></TD>
+<TD WIDTH="50%" VALIGN="TOP">
+<FONT SIZE=2><P>execute a double jump</FONT></TD>
+</TR>
+<TR><TD WIDTH="50%" VALIGN="TOP">
+<FONT SIZE=2><P>TurnAround</FONT></TD>
+<TD WIDTH="50%" VALIGN="TOP">
+<FONT SIZE=2><P>Turn around 180 degrees</FONT></TD>
+</TR>
+<TR><TD WIDTH="50%" VALIGN="TOP">
+<FONT SIZE=2><P>Duck</FONT></TD>
+<TD WIDTH="50%" VALIGN="TOP">
+<FONT SIZE=2><P>duck.</FONT></TD>
+</TR>
+<TR><TD WIDTH="50%" VALIGN="TOP">
+<FONT SIZE=2><P>Jump</FONT></TD>
+<TD WIDTH="50%" VALIGN="TOP">
+<FONT SIZE=2><P>jump.</FONT></TD>
+</TR>
+<TR><TD WIDTH="50%" VALIGN="TOP">
+<FONT SIZE=2><P>Fire</FONT></TD>
+<TD WIDTH="50%" VALIGN="TOP">
+<FONT SIZE=2><P>Fire current weapon</FONT></TD>
+</TR>
+<TR><TD WIDTH="50%" VALIGN="TOP">
+<FONT SIZE=2><P>Right</FONT></TD>
+<TD WIDTH="50%" VALIGN="TOP">
+<FONT SIZE=2><P>Turn to the right</FONT></TD>
+</TR>
+<TR><TD WIDTH="50%" VALIGN="TOP">
+<FONT SIZE=2><P>Left</FONT></TD>
+<TD WIDTH="50%" VALIGN="TOP">
+<FONT SIZE=2><P>Turn to the left</FONT></TD>
+</TR>
+<TR><TD WIDTH="50%" VALIGN="TOP">
+<FONT SIZE=2><P>Backward</FONT></TD>
+<TD WIDTH="50%" VALIGN="TOP">
+<FONT SIZE=2><P>Move backwards</FONT></TD>
+</TR>
+<TR><TD WIDTH="50%" VALIGN="TOP">
+<FONT SIZE=2><P>Forward</FONT></TD>
+<TD WIDTH="50%" VALIGN="TOP">
+<FONT SIZE=2><P>Move forward</FONT></TD>
+</TR>
+<TR><TD WIDTH="50%" VALIGN="TOP">
+<FONT SIZE=2><P>Strafe</FONT></TD>
+<TD WIDTH="50%" VALIGN="TOP">
+<FONT SIZE=2><P>modifies Left and Right to StrafeLeft and StrafeRight</FONT></TD>
+</TR>
+<TR><TD WIDTH="50%" VALIGN="TOP">
+<FONT SIZE=2><P>Speed</FONT></TD>
+<TD WIDTH="50%" VALIGN="TOP">
+<FONT SIZE=2><P>a momentary key that enables run speed</FONT></TD>
+</TR>
+<TR><TD WIDTH="50%" VALIGN="TOP">
+<FONT SIZE=2><P>RunLock</FONT></TD>
+<TD WIDTH="50%" VALIGN="TOP">
+<FONT SIZE=2><P>Stay in run mode permanently</FONT></TD>
+</TR>
+<TR><TD WIDTH="50%" VALIGN="TOP">
+<FONT SIZE=2><P>StrafeLeft</FONT></TD>
+<TD WIDTH="50%" VALIGN="TOP">
+<FONT SIZE=2><P>side step to the left</FONT></TD>
+</TR>
+<TR><TD WIDTH="50%" VALIGN="TOP">
+<FONT SIZE=2><P>StrafeRight</FONT></TD>
+<TD WIDTH="50%" VALIGN="TOP">
+<FONT SIZE=2><P>side step to the right</FONT></TD>
+</TR>
+<TR><TD WIDTH="50%" VALIGN="TOP">
+<FONT SIZE=2><P>LookUp</FONT></TD>
+<TD WIDTH="50%" VALIGN="TOP">
+<FONT SIZE=2><P>Move view angle up</FONT></TD>
+</TR>
+<TR><TD WIDTH="50%" VALIGN="TOP">
+<FONT SIZE=2><P>LookDown</FONT></TD>
+<TD WIDTH="50%" VALIGN="TOP">
+<FONT SIZE=2><P>Move view angle down</FONT></TD>
+</TR>
+<TR><TD WIDTH="50%" VALIGN="TOP">
+<FONT SIZE=2><P>ScreenShot</FONT></TD>
+<TD WIDTH="50%" VALIGN="TOP">
+<FONT SIZE=2><P>Take a screenshot</FONT></TD>
+</TR>
+<TR><TD WIDTH="50%" VALIGN="TOP">
+<FONT SIZE=2><P>QuickSave</FONT></TD>
+<TD WIDTH="50%" VALIGN="TOP">
+<FONT SIZE=2><P>Do a quicksave</FONT></TD>
+</TR>
+<TR><TD WIDTH="50%" VALIGN="TOP">
+<FONT SIZE=2><P>QuickLoad</FONT></TD>
+<TD WIDTH="50%" VALIGN="TOP">
+<FONT SIZE=2><P>Do a quickload</FONT></TD>
+</TR>
+<TR><TD WIDTH="50%" VALIGN="TOP">
+<FONT SIZE=2><P>DecScreenRect</FONT></TD>
+<TD WIDTH="50%" VALIGN="TOP">
+<FONT SIZE=2><P>Reduce the screen size</FONT></TD>
+</TR>
+<TR><TD WIDTH="50%" VALIGN="TOP">
+<FONT SIZE=2><P>IncScreenRect</FONT></TD>
+<TD WIDTH="50%" VALIGN="TOP">
+<FONT SIZE=2><P>Increase the screen size</FONT></TD>
+</TR>
+</TABLE>
+
+<FONT SIZE=2><P>&nbsp;</P>
+</FONT><P ALIGN="CENTER"><HR></P>
+<B><FONT FACE="Arial" SIZE=4><P>How to Set Up Buttons<BR>
+</B></FONT><FONT SIZE=2>Joystick buttons are assigned to an action by using the rangebind command. Use 0.0 for &lt;low range value&gt; and &lt;high range value&gt;.</P>
+<P>An example of setting Button 0 on the joystick to the Fire action:<BR>
+rangebind "Joystick 1" "Button 0" 0.000000 0.000000 "Fire"</P>
+<P>&nbsp;</P>
+</FONT><P ALIGN="CENTER"><HR></P>
+<B><FONT FACE="Arial" SIZE=4><P>How to Set Up Analog Left/Right Turning<BR>
+</B></FONT><FONT SIZE=2>To set up analog left-right turning, use rangebind and rangescale commands to the AxisYaw analog action. The dead zone for the AxisYaw action should also be set using the AxisYawDeadzone variable.</P>
+<P>One example of how the commands could be used to set up analog left-right turning:<BR>
+rangebind "Joystick 1" "##X-axis" 0.000000 0.000000 "AxisYaw" <BR>
+rangescale "Joystick 1" "##X-axis" 0.100000 -1.000000 1.0000000 0.000000<BR>
+AxisYawDeadzone 0.01</P>
+<P>Here's the formatting for reference:<BR>
+rangebind "&lt;device name&gt;" "&lt;control name&gt;" "&lt;low range value&gt;" "&lt;high range value&gt;" "&lt;action name&gt;"<BR>
+rangescale "&lt;device name&gt;" "&lt;control name&gt;" "&lt;scale value&gt;" "&lt;min range scale value&gt;" "&lt;max range scale value&gt;" "&lt;pre center offset value&gt;"<BR>
+&lt;variable name&gt; &lt;numerical value&gt;</P>
+<P>Note that the range values passed into the rangebind command must both be 0.0. </P>
+<P>The &lt;scale value&gt; that is passed into the rangescale command should be a small number--usually between 0.05 and 0.5. The larger the scale value the more sensitive the input will be. If you are using an input device other than a Joystick (such as a track ball) you may need to use larger values (eg, 1.0 or 1.5).</P>
+<P>The &lt;min range scale value&gt; and &lt; max range scale value&gt; must be either -1.0 and 1.0 or 1.0 and -1.0, and should never be set to anything else. To invert the axis, flip the ordering to 1.0 and -1.0. If you need to swap left and right movement then try inverting the axis.</P>
+<P>The &lt;pre center offset value&gt; passed into the rangescale command should usually be 0.0. For some devices (such as track balls) this value should set to 100.0 to offset a center value that is off by 100.0.</P>
+<P>The AxisYawDeadzone is the threshold size of the input values before they are used. The dead zone should always be smaller than the &lt;scale value&gt;. A good dead zone value is usually about 10% of the &lt;scale value&gt; that is passed in. The larger the dead zone the more you will have to move the joystick before anything happens. If you are using an input device such as a trackball, the dead zone should be set to 0.0.</P>
+<P ALIGN="CENTER">&nbsp;<HR></P>
+</FONT><B><FONT FACE="Arial" SIZE=4><P>How to Set Up Digital Left/Right Turning<BR>
+</B></FONT><FONT SIZE=2>To set up digital left/right turning, use a rangebind command to the Left and Right actions. The ranges that will activate the left and right movement are used in the rangebind command. A rangescale command should be set up exactly like analog movement, although the scale should always be 1.0.</P>
+<P>An example of a command that will enable digital left/right turning:<BR>
+rangebind "Joystick 1" "##X-axis" 0.1999 1.001 "Right" -0.1999 -1.001 "Left"<BR>
+rangescale "Joystick 1" "##X-axis" 1.000000 -1.000000 1.000000 0.000000</P>
+<P>Here's the formatting for reference:<BR>
+rangebind "&lt;device name&gt;" "&lt;control name&gt;" "&lt;low range value&gt;" "&lt;high range value&gt;" "&lt;action name&gt;"<BR>
+rangescale "&lt;device name&gt;" "&lt;control name&gt;" "&lt;scale value&gt;" "&lt;min range scale value&gt;" "&lt;max range scale value&gt;" "&lt;pre center offset value&gt;"</P>
+<P>Note that there is no variable to adjust the dead zone, because the dead zone is adjusted by changing the &lt;low range value&gt; and &lt;high range value&gt;. The closer these values are to zero, the smaller the dead zone becomes.</P>
+<P ALIGN="CENTER">&nbsp;<HR></P>
+</FONT><B><FONT FACE="Arial" SIZE=4><P>How to Set Up Analog Look Up/Look Down<BR>
+</B></FONT><FONT SIZE=2>To set up analog look up/look down, use rangebind and rangescale commands to the AxisPitch analog action. The dead zone for the AxisPitch action should also be set using the AxisPitchDeadzone variable.</P>
+<P>An example of the commands that could be used to set up analog look up/look down:<BR>
+rangebind "Joystick 1" "##Y-axis" 0.000000 0.000000 "AxisPitch" <BR>
+rangescale "Joystick 1" "##Y-axis" 0.100000 -1.000000 1.0000000 0.000000<BR>
+AxisPitchDeadzone 0.01</P>
+<P>Here's the formatting for reference:<BR>
+rangebind "&lt;device name&gt;" "&lt;control name&gt;" "&lt;low range value&gt;" "&lt;high range value&gt;" "&lt;action name&gt;"<BR>
+rangescale "&lt;device name&gt;" "&lt;control name&gt;" "&lt;scale value&gt;" "&lt;min range scale value&gt;" "&lt;max range scale value&gt;" "&lt;pre center offset value&gt;"<BR>
+&lt;variable name&gt; &lt;numerical value&gt;</P>
+<P>The dead zone, rangebind and rangescale parameters are all set up the same way as described in the analog left/right turning section.</P>
+<P>There is another option available for looking up and down called the FixedAxisPitch variable. If this variable is set to 1.0, then the viewing angle for looking up and down will be hard-wired to the position of the joystick. If the joystick is moved all the way in one direction, the view will be looking straight up. If the joystick is moved all the way in the opposite direction, the view will be looking straight down. If the axis is in the center, the view will be looking straight ahead.</P>
+<P>When using the FixedAxisPitch option, the scale value passed to rangescale should always be set to 1.570796, or the view will not work properly.</P>
+<P>Here is an example of the commands to use when using the FixedAxisPitch option. Note that the dead zone is 10% of the &lt;scale value&gt;:<BR>
+FixedAxisPitch 1.0<BR>
+rangebind "Joystick 1" "##Y-axis" 0.000000 0.000000 "AxisPitch" <BR>
+rangescale "Joystick 1" "##Y-axis" 1.570796 -1.000000 1.000000<BR>
+AxisPitchDeadzone 0.157</P>
+<P>Here's the formatting for reference:<BR>
+rangebind "&lt;device name&gt;" "&lt;control name&gt;" "&lt;low range value&gt;" "&lt;high range value&gt;" "&lt;action name&gt;"<BR>
+rangescale "&lt;device name&gt;" "&lt;control name&gt;" "&lt;scale value&gt;" "&lt;min range scale value&gt;" "&lt;max range scale value&gt;" "&lt;pre center offset value&gt;"<BR>
+&lt;variable name&gt; &lt;numerical value&gt;</P>
+<P ALIGN="CENTER">&nbsp;<HR></P>
+</FONT><B><FONT FACE="Arial" SIZE=4><P>How to Set Up Digital Look Up/Down</P>
+</B></FONT><FONT SIZE=2><P>Digital Look Up/Down works just like digital left/right turning except that the action names are LookUp and LookDown. </P>
+<P>An example of how to set up digital look up/down:<BR>
+rangebind "Joystick 1" "##Y-axis" 0.1999 1.001 "LookDown" -0.1999 -1.001 "LookUp"<BR>
+rangescale "Joystick 1" "##Y-axis" 1.000000 -1.000000 1.000000 0.000000</P>
+<P>Here's the formatting for reference:<BR>
+rangebind "&lt;device name&gt;" "&lt;control name&gt;" "&lt;low range value&gt;" "&lt;high range value&gt;" "&lt;action name&gt;"<BR>
+rangescale "&lt;device name&gt;" "&lt;control name&gt;" "&lt;scale value&gt;" "&lt;min range scale value&gt;" "&lt;max range scale value&gt;" "&lt;pre center offset value&gt;"<BR>
+Note that you can invert the LookUp/LookDown by changing the ordering of the &lt;low range value&gt; and &lt;high range value&gt;.</P>
+<P ALIGN="CENTER">&nbsp;<HR></P>
+</FONT><B><FONT FACE="Arial" SIZE=4><P>How to Set Up Analog Forward/Backward Movement</P>
+</B></FONT><FONT SIZE=2><P>To set up analog forward/backward movement, use rangebind and rangescale commands to the AxisForwardBackward, Forward, and Backward actions. The dead zone for the AxisForwardBackward action should also be set using the AxisForwardBackwardDeadzone variable.</P>
+<P>The dead zone and rangescale parameters are both set up the same way as described in the analog left right turning section.</P>
+<P>The rangebind command is the same as analog left right turning, except that this rangebind has two additional actions bound to it. In this case, the Forward and Backward actions must be added to the rangebind command. Note that these actions should have low ranges equal to the dead zone value and negative the dead zone value. They should have high ranges equal to 1.0 and -1.0.</P>
+<P>An example of the commands that could be used to set up analog forward/backward movement:<BR>
+rangebind "Joystick 1" "##Y-axis" 0.000000 0.000000 "AxisForwardBackward" 0.100000 1.000000 "Forward" -0.100000 -1.00000 "Backward"<BR>
+rangescale "Joystick 1" "##Y-axis" 1.000000 1.000000 -1.000000 0.000000 <BR>
+AxisForwardBackwardDeadzone 0.10</P>
+<P>Here's the formatting for reference:<BR>
+rangebind "&lt;device name&gt;" "&lt;control name&gt;" "&lt;low range value&gt;" "&lt;high range value&gt;" "&lt;action name&gt;"<BR>
+rangescale "&lt;device name&gt;" "&lt;control name&gt;" "&lt;scale value&gt;" "&lt;min range scale value&gt;" "&lt;max range scale value&gt;" "&lt;pre center offset value&gt;"<BR>
+&lt;variable name&gt; &lt;numerical value&gt;</P>
+<P ALIGN="CENTER">&nbsp;<HR></P>
+</FONT><B><FONT FACE="Arial" SIZE=4><P>How to Set Up Digital Forward/Backward Movement</P>
+</B></FONT><FONT SIZE=2><P>Digital Forward/Backward Movement works just like digital LookUp/LookDown, except that the action names are Forward and Backward.</P>
+<P>An example of how to set up digital forward/backward movement:<BR>
+rangebind "Joystick 1" "##Y-axis" 0.1999 1.001 "Forward" -0.1999 -1.001 "Backward"<BR>
+rangescale "Joystick 1" "##Y-axis" 1.000000 -1.000000 1.000000 0.000000</P>
+<P>Here's the formatting for reference:<BR>
+rangebind "&lt;device name&gt;" "&lt;control name&gt;" "&lt;low range value&gt;" "&lt;high range value&gt;" "&lt;action name&gt;"<BR>
+rangescale "&lt;device name&gt;" "&lt;control name&gt;" "&lt;scale value&gt;" "&lt;min range scale value&gt;" "&lt;max range scale value&gt;" "&lt;pre center offset value&gt;"</P>
+<P ALIGN="CENTER">&nbsp;<HR></P>
+</FONT><B><FONT FACE="Arial" SIZE=4><P>How to Set Up Analog Left Right Strafe</P>
+</B></FONT><FONT SIZE=2><P>To set up analog left/right strafing movement, use rangebind and rangescale commands to the AxisLeftRight, StrafeLeft, and StrafeRight actions. The dead zone for the AxisLeftRight action should also be set using the AxisLeftRightDeadzone variable.</P>
+<P>All the commands work the same as the analog forward backward movement except for the different actions names and variable names.</P>
+<P>An example of the commands that could be used to set up analog left/right strafe:<BR>
+rangebind "Joystick 1" "##X-axis" 0.000000 0.000000 "AxisLeftRight" 0.1999 1.001 "StrafeRight" -0.1999 -1.001 "StrafeLeft"<BR>
+rangescale "Joystick 1" "##X-axis" 1.000000 -1.000000 1.000000<BR>
+AxisLeftRightDeadzone 0.2</P>
+<P>Here's the formatting for reference:<BR>
+rangebind "&lt;device name&gt;" "&lt;control name&gt;" "&lt;low range value&gt;" "&lt;high range value&gt;" "&lt;action name&gt;"<BR>
+rangescale "&lt;device name&gt;" "&lt;control name&gt;" "&lt;scale value&gt;" "&lt;min range scale value&gt;" "&lt;max range scale value&gt;" "&lt;pre center offset value&gt;"</P>
+<P ALIGN="CENTER">&nbsp;<HR></P>
+</FONT><B><FONT FACE="Arial" SIZE=4><P>How to Set Up Digital Left/Right Strafe</P>
+</B></FONT><FONT SIZE=2><P>To set up digital left/right strafing, use a rangebind command to the StrafeLeft and StrafeRight actions. The ranges that will activate the left and right movement are used in the rangebind command. A rangescale command should be set up exactly like analog movement, although the scale should always be 1.0.</P>
+<P>Here is an example of a command that will enable digital left/right strafing:<BR>
+rangebind "Joystick 1" "##X-axis" 0.1999 1.001 "StrafeRight" -0.1999 -1.001 "StrafeLeft"<BR>
+rangescale "Joystick 1" "##X-axis" 1.000000 -1.000000 1.000000 0.000000</P>
+<P>Here's the formatting for reference:<BR>
+rangebind "&lt;device name&gt;" "&lt;control name&gt;" "&lt;low range value&gt;" "&lt;high range value&gt;" "&lt;action name&gt;"<BR>
+rangescale "&lt;device name&gt;" "&lt;control name&gt;" "&lt;scale value&gt;" "&lt;min range scale value&gt;" "&lt;max range scale value&gt;" "&lt;pre center offset value&gt;"</P>
+<P>Note that there is no variable to adjust the dead zone, because the dead zone is adjusted by changing the &lt;low range value&gt; and &lt;high range value&gt;. The closer these values are to zero, the smaller the dead zone becomes.</P>
+<P>This works just like digital left right turning except that the action names to use are StrafeLeft and StrafeRight.</P>
+<P ALIGN="CENTER">&nbsp;<HR></P>
+</FONT><B><FONT FACE="Arial" SIZE=4><P>Using the POV Hat</P>
+</B></FONT><FONT SIZE=2><P>A POV Hat returns values between 0 - 36000. Starting from the up position (0/36000) going around in a clockwise direction (9000 at 3 o'clock, 18000 at 6 o'clock, 27000 at 9 o'clock). Using the rangebind command, you can set up various digital actions so that they are activated when the hat is placed in different positions around the clock.</P>
+<P>Some joysticks have a POV hat that returns the full range of possible numbers (eg, 17459), while others can only return four different values corresponding to the up (36000) , right (9000), down (18000) and left (27000) positions of the hat. There may also be other variations that fall in between.</P>
+<P>An example of a hat configuration that does a jump when the hat is pointing up, a NextWeapon when the hat is to the right, a Duck when the hat is down, and a PrevWeapon when the hat is to the left:<BR>
+rangebind "Joystick 1" "##pov 0" 0.0 1000.0 "Jump" 8000.0 10000.0 "NextWeapon" 17000.0 19000.0 "Duck" 26000 28000 "PrevWeapon"</P>
+<P>Here's the formatting for reference:<BR>
+rangebind "&lt;device name&gt;" "&lt;control name&gt;" "&lt;low range value&gt;" "&lt;high range value&gt;" "&lt;action name&gt;"</P>
+<P ALIGN="CENTER">&nbsp;<HR></P>
+</FONT><B><FONT FACE="Arial" SIZE=4><P>Using the Mouse Wheel</P>
+</B></FONT><FONT SIZE=2><P>Although the mouse wheel is not really a joystick control, it can be added to a JOYSTICK.CFG file.</P>
+<P>An example of a mouse wheel set up to select the next and previous weapons:<BR>
+rangebind "##mouse" "Wheel" 0.100000 10000.000000 "NextWeapon" -10000.000000 -0.100000 "PrevWeapon"</P>
+<P>Note that this uses ##mouse as the &lt;device name&gt; and "Wheel" as the &lt;control name&gt;. The control name "Wheel" should work for most mice, but may not work on all wheel mice. If Wheel doesn't work for your mouse, check out your mouse manufacturer for more information. Once you have the device and control name specified, you can then specify digital actions the same way that you would for any other control.</P>
+</FONT><P ALIGN="CENTER"><HR></P>
+<FONT SIZE=2><P>2-19-1999</P>
+<P>Monolith Productions, Inc.</P>
+<P>Where's the LUV?  You know where…</P>
+</FONT><P><A HREF="http://www.lith.com/">MONOLITH</A></P></BODY>
+</HTML>

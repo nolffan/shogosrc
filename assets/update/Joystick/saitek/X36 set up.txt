@@ -1,0 +1,7 @@
+Shogo Saitek set up for X36
+
+Open the X36 Editor and click on File, Import. Browse to this directory to find the X36 files. Import.
+
+To load the file, open X36 Launcher. Select the Shogo file. Click Play now. Press the launcher button on X36 and X36 is loaded.
+
+Use the joysaitek.cfg file for proper axis movement in shogo

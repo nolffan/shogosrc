@@ -1,0 +1,163 @@
+[VERSION]
+Version = 3.00.023
+[DEVICE]
+CurrentDevice = PS11
+[COMMANDS]
+*DESCR = Shogo Mobile Armor Division
+*DESCOLOUR = 0x00000000
+Move_Forward = MX26000000h, BX26000010h, 
+Move_Backward = MX28000000h, BX28000010h, 
+Turn_Left = MX25000000h, BX25000010h, 
+Turn_Right = MX27000000h, BX27000010h, 
+Fire = MK11000000h, BK11000010h, 
+Run = MK10000000h, BK10000010h, 
+Always_Run = MK14000000h, BK14000010h, 
+Sidestep = MK12000000h, BK12000010h, 
+Step_Left = MA2C000000h, BA2C000010h, 
+Step_Right = MA2E000000h, BA2E000010h, 
+Jump = MK20000000h, BK20000010h, 
+Super_Jump = MA5A000000h, BA5A000010h, 
+Crouch = MA43000000h, BA43000010h, 
+Turn_around = MK08000000h, BK08000010h, 
+Weapon_1 = MA31000000h, BA31000010h, 
+Weapon_2 = MA32000000h, BA32000010h, 
+Weapon_3 = MA33000000h, BA33000010h, 
+Weapon_4 = MA34000000h, BA34000010h, 
+Weapon_5 = MA35000000h, BA35000010h, 
+Weapon_6 = MA36000000h, BA36000010h, 
+Weapon_7 = MA37000000h, BA37000010h, 
+Weapon_8 = MA38000000h, BA38000010h, 
+Weapon_9 = MA39000000h, BA39000010h, 
+Tractor_Beam = MA53000000h, BA53000010h, 
+Look_Up = MX21000000h, BX21000010h, 
+Look_Down = MX22000000h, BX22000010h, 
+Next_Weapon = MA5D000000h, BA5D000010h, 
+Previous_Weapon = MA5B000000h, BA5B000010h, 
+Center_View = MX23000000h, BX23000010h, 
+Mouse_Look = MA2F000000h, BA2F000010h, 
+Inventory = MA49000000h, BA49000010h, 
+Mission_Log = MK70000000h, BK70000010h, 
+Chat = MA54000000h, BA54000010h, 
+Vehicle_Mode = MA56000000h, BA56000010h, 
+External_Camera = MA42000000h, BA42000010h, 
+Crosshair = MA58000000h, BA58000010h, 
+Frag_Count = MK09000000h, BK09000010h, 
+Screen_Shot = MK77000000h, BK77000010h, 
+Quick_Save = MK75000000h, BK75000010h, 
+Quick_Load = MK76000000h, BK76000010h, 
+[PCD]
+GG = "bground.JPG",1,1,0,0,0,0,0,0
+A1,C = COM, RD,0x00ffffff,"Arial Narrow",B,14,1,0x45,100,0x000000ff,"","",0,0,
+A1,1 = Weapon_2,,"WEAPON",0x00000000,0
+A1,2 = ,,"2",0x00000000,0
+A2,C = COM, RD,0x00ffffff,"Arial Narrow",B,14,1,0x03,100,0x000000ff,"","",0,0,
+A2,1 = Weapon_3,,"WEAPON",0x00000000,0
+A2,2 = ,,"3",0x00000000,0
+A3,C = COM, RD,0x00ffffff,"",,10,1,0x03,100,0x000000ff,"","",0,0,
+A3,1 = Weapon_4,,"WEAPON",0x00000000,0
+A3,2 = ,,"4",0x00000000,0
+A4,C = COM, RD,0x00ffffff,"",,10,1,0x03,100,0x000000ff,"","",0,0,
+A4,1 = Weapon_5,,"WEAPON",0x00000000,0
+A4,2 = ,,"5",0x00000000,0
+A5,C = COM, RD,0x00ffffff,"",,10,1,0x03,100,0x000000ff,"","",0,0,
+A5,1 = Weapon_6,,"WEAPON",0x00000000,0
+A5,2 = ,,"6",0x00000000,0
+A6,C = COM, RD,0x00ffffff,"Arial Narrow",B,14,1,0x03,100,0x000000ff,"","",0,0,
+A6,1 = Weapon_7,,"WEAPON",0x00000000,0
+A6,2 = ,,"7",0x00000000,0
+A7,C = COM, RD,0x00ffffff,"Arial Narrow",B,14,1,0x89,100,0x000000ff,"","",0,0,
+A7,1 = Weapon_8,,"WEAPON",0x00000000,0
+A7,2 = ,,"8",0x00000000,0
+B1,C = COM, RD,0x00ffffff,"Arial Narrow",B,14,1,0x0c,100,0x000000ff,"","",0,0,
+B1,1 = Weapon_1,,"WEAPON",0x00000000,0
+B1,2 = ,,"1",0x00000000,0
+B2,C = COM, CIR,0x00000000,"Arial Narrow",B,11,1,0x0f,100,0x00ffffff,"","",0,0,
+B2,1 = Mission_Log,," ",0x00000000,0
+B2,2 = ,,"MISSION",0x00000000,0
+B2,3 = ,,"LOG",0x00000000,0
+B3,C = COM, CIR,0x00000000,"",,10,1,0x0f,100,0x00ffffff,"","",0,0,
+B3,1 = Chat,," ",0x00000000,0
+B3,2 = ,,"CHAT",0x00000000,0
+B4,C = COM, CIR,0x00000000,"Arial Narrow",B,11,1,0x0f,100,0x00ffffff,"","",0,0,
+B4,1 = Crosshair,," ",0x00000000,0
+B4,2 = ,,"CROSSHAIR",0x00000000,0
+B5,C = COM, CIR,0x00000000,"",,10,1,0x0f,100,0x00ffffff,"","",0,0,
+B5,1 = External_Camera,," ",0x00000000,0
+B5,2 = ,,"EXTERNAL",0x00000000,0
+B5,3 = ,,"CAMERA",0x00000000,0
+B6,C = COM, CIR,0x00000000,"Arial Narrow",B,11,1,0x0f,100,0x00ffffff,"","",0,0,
+B6,1 = Frag_Count,," ",0x00000000,0
+B6,2 = ,,"FRAG",0x00000000,0
+B6,3 = ,,"COUNT",0x00000000,0
+B7,C = COM, RD,0x00ffffff,"Arial Narrow",B,14,1,0x0c,100,0x000000ff,"","",0,0,
+B7,1 = Weapon_9,,"WEAPON",0x00000000,0
+B7,2 = ,,"9",0x00000000,0
+C1,C = COM, RD,0x00ffffff,"",,10,1,0x0e,100,0x000000ff,"","",0,0,
+C1,1 = Previous_Weapon,,"PREVIOUS",0x00000000,0
+C1,2 = ,,"WEAPON",0x00000000,0
+C4,C = COM, RD,0x00ffffff,"Arial Narrow",B,11,1,0x0d,100,0x000080ff,"Distorted Arrow Up.bmp","",0,0,
+C4,1 = Move_Forward,,"",0x00000000,0
+C7,C = COM, RD,0x00ffffff,"",,10,1,0x0e,100,0x000000ff,"","",0,0,
+C7,1 = Next_Weapon,,"NEXT",0x00000000,0
+C7,2 = ,,"WEAPON",0x00000000,0
+D1,C = COM, CIR,0x00000000,"",,10,1,0x0f,100,0x00ffff00,"","",0,0,
+D1,1 = Vehicle_Mode,,"Vehicle Mode",0x00000000,0
+D3,C = COM, RD,0x00ffffff,"Arial Narrow",B,11,1,0x05,100,0x000080ff,"Distorted Arrow Left.bmp","",0,0,
+D3,1 = Turn_Left,,"",0x00000000,0
+D4,C = COM, RD,0x00ffffff,"Arial Narrow",B,11,1,0x30,100,0x000080ff,"","",0,0,
+D4,1 = Crouch,," ",0x00000000,0
+D4,2 = ,,"CROUCH",0x00000000,0
+D5,C = COM, RD,0x00ffffff,"Arial Narrow",B,11,1,0x09,100,0x000080ff,"Distorted Arrow Right.bmp","",0,0,
+D5,1 = Turn_Right,,"",0x00000000,0
+D7,C = COM, CIR,0x00000000,"",,10,1,0x0f,100,0x00ffff80,"","",0,0,
+D7,1 = Tractor_Beam,,"Tractor Beam",0x00000000,0
+E3,C = COM, RD,0x00ffffff,"Arial Narrow",B,11,1,0x06,100,0x000080ff,"Pointed Arrow Left.bmp","",0,0,
+E3,1 = Step_Left,,"STEP",0x00000000,0
+E3,2 = ,," ",0x00000000,0
+E4,C = COM, RD,0x00ffffff,"Arial Narrow",B,11,1,0x02,100,0x000080ff,"Distorted Arrow Down.bmp","",0,0,
+E4,1 = Move_Backward,,"",0x00000000,0
+E5,C = COM, RD,0x00ffffff,"Arial Narrow",B,11,1,0x0a,100,0x000080ff,"Pointed Arrow Right.bmp","",0,0,
+E5,1 = Step_Right,,"",0x00000000,0
+E6,C = COM, RD,0x00ffffff,"Arial Narrow",B,11,1,0x07,125,0x0000ffff,"","",0,0,
+E6,1 = Quick_Save,,"Quick Save",0x00000000,0
+E7,C = COM, RD,0x00ffffff,"Arial Narrow",B,11,1,0x0b,125,0x0000ffff,"","",0,0,
+E7,1 = Quick_Load,,"Quick Load",0x00000000,0
+F1,C = COM, RD,0x000000ff,"Arial Narrow",B,9,1,0x0f,01,0x000000ff,"","",0,0,
+F1,1 = Fire,,"FIRE WEAPON",0x0000ffff,0
+F2,C = COM, CIR,0x00400040,"Arial Narrow",B,8,1,0x0f,65,0x0000ffff,"","",0,0,
+F2,1 = Jump,,"Jump",0x00000000,0
+S1,C = COM, RD,0x00ffffff,"Arial Narrow",B,8,1,0x0f,01,0x00ffffff,"","",0,0,
+S1,1 = Screen_Shot,,"Screen",0x00000000,0
+S1,2 = ,,"Shot",0x00000000,0
+[PS11]
+[PP1]
+PP1_F1,C = MIMIC, NN,0x00000000,"",,10,0,0x0f,01,0x00010101,"","",0,0,
+PP1_F1,1 = Crouch,,"Crouch",0x00000000,0
+PP1_F2,C = MIMIC, NN,0x00000000,"",,10,0,0x0f,01,0x00010101,"","",0,0,
+PP1_F2,1 = Super_Jump,,"Super Jump",0x00000000,0
+PP1_HU,C = MIMIC, NN,0x00000000,"",,10,0,0x0f,01,0x00010101,"","",0,0,
+PP1_HU,1 = Move_Forward,,"Move Forward",0x00000000,0
+PP1_HR,C = MIMIC, NN,0x00000000,"",,10,0,0x0f,01,0x00010101,"","",0,0,
+PP1_HR,1 = Step_Right,,"Step Right",0x00000000,0
+PP1_HD,C = MIMIC, NN,0x00000000,"",,10,0,0x0f,01,0x00010101,"","",0,0,
+PP1_HD,1 = Move_Backward,,"Move Backward",0x00000000,0
+PP1_HL,C = MIMIC, NN,0x00000000,"",,10,0,0x0f,01,0x00010101,"","",0,0,
+PP1_HL,1 = Step_Left,,"Step Left",0x00000000,0
+[PCDCOMPILED0]
+0
+67
+100, 14, 185, 67, 246, 144, 63, 100, 16, 57, 68, 22, 1, 242, 134, 204, 35, 79, 200, 23, 114, 128, 28, 35, 143, 0, 217, 5, 0, 217, 9, 0, 
+249, 5, 200, 21, 64, 134, 146, 5, 228, 40, 32, 75, 0, 0, 228, 21, 249, 73, 102, 145, 131, 100, 33, 0, 0, 0, 0, 0, 32, 239, 200, 51, 
+242, 16, 0, 
+[PCDCOMPILED1]
+34
+0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 
+0, 0, 
+[PCDCOMPILED2]
+34
+0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 
+0, 0, 
+[PCDCOMPILED3]
+34
+0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 
+0, 0, 

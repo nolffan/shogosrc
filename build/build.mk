@@ -123,10 +123,14 @@ ENV_CoolServ  := $(call vc_env,$(VC5),;$(call ws,$(ROOT)/src/Shogo/AppHeaders);$
 # VC5 SP3 and its MFC, as the dedicated server (its RezFind.cpp functions
 # are the same bytes as the server's). Miles' import library is
 # out/build/launcher/miles/mss32.lib (below; libs/mss32nm.c). The art
-# (res/) is read out of the retail Shogo.exe with ext/tools/rsrc2rc.py; it
-# is not in git. Shogo.rc has the resources in the order of their data in
-# retail (rsrc2rc.py --order=image): LINK puts the data in the order of the
-# .res, which is the order of the script, so .rsrc is then byte-identical.
+# (res/: the icon, the cursors, the bitmap, its palette and the sound) is
+# the retail Shogo.exe's, committed in assets/art/launcher/ (build/art.py
+# reads it out of the retail Shogo.exe with ext/tools/rsrc2rc.py; `make
+# art-check`). The rule below copies it into res/, which is not in git, so
+# a build without the retail game (NODISCS=1) has it too. Shogo.rc has the
+# resources in the order of their data in retail (rsrc2rc.py
+# --order=image): LINK puts the data in the order of the .res, which is the
+# order of the script, so .rsrc is then byte-identical.
 LAUNCHER_DIR  := $(ROOT)/src/Shogo/Launcher
 LAUNCHER_LIB  := $(ROOT)/out/build/launcher/miles
 CL_Launcher   := $(VC5)/BIN/cl.exe
@@ -147,7 +151,7 @@ CL_RegMgr32  := $(VC42)/BIN/cl.exe
 ENV_RegMgr32 := WINEDLLOVERRIDES='mscoree,mshtml=;msvcrt40,msvcrt=n' WINEPREFIX=$(PFX) WINEPATH='$(call ws,$(VC42))\BIN' \
     INCLUDE='$(call ws,$(VC42))\INCLUDE;$(call ws,$(VC42))\MFC\INCLUDE' \
     LIB='$(call ws,$(VC42))\LIB;$(call ws,$(VC42))\MFC\LIB'
-SHOGO_EXE_RETAIL := $(ROOT)/out/reference/Shogo.exe
+LAUNCHER_ART  := $(sort $(wildcard $(ROOT)/assets/art/launcher/*))
 # Miles' import library of the launcher: the library of the Miles SDK of
 # early 1999, which Monolith linked (progress/COMPILERS.md). Retail imports
 # the decorated names (_AIL_startup@0) with the hints of the MSS32.DLL of
@@ -372,10 +376,15 @@ src/engine/client/Release/Client.exe: out/build/launcher/mss32dec.lib out/build/
 # the workspace gives it no dependency: the link waits for the library
 # here, or a build from nothing can link d3d.ren first and fail (LNK1181).
 src/engine/d3d/Release/d3d.ren: src/engine/lib/StdLith/Release/StdLith.lib
-$(eval $(call tool,out/build/launcher/res.ready,$(SHOGO_EXE_RETAIL),\
-    python3 ext/tools/rsrc2rc.py --order=image $(SHOGO_EXE_RETAIL) out/build/launcher/rc/Shogo.rc >/dev/null && \
-    mkdir -p $(LAUNCHER_DIR)/res && cp out/build/launcher/rc/res/* $(LAUNCHER_DIR)/res/ && touch out/build/launcher/res.ready))
-src/Shogo/Launcher/Release/Shogo.res: out/build/launcher/res.ready
+ifeq ($(LAUNCHER_ART),)
+$(error assets/art/launcher/ is empty: the launcher's art is missing (assets/README.md))
+endif
+# (each file of res/ is a target of its own: the release tree's sync,
+# build/env.sh, removes res/, which is not in src/ of the checkout)
+LAUNCHER_RES := $(patsubst $(ROOT)/assets/art/launcher/%,src/Shogo/Launcher/res/%,$(LAUNCHER_ART))
+$(foreach f,$(LAUNCHER_ART),$(eval $(call tool,$(patsubst $(ROOT)/assets/art/launcher/%,src/Shogo/Launcher/res/%,$(f)),$(f),\
+    cp $(f) $(patsubst $(ROOT)/assets/art/launcher/%,src/Shogo/Launcher/res/%,$(f)))))
+src/Shogo/Launcher/Release/Shogo.res: $(LAUNCHER_RES)
 src/Shogo/Launcher/Release/Shogo.exe: out/build/launcher/miles/mss32imp.lib $(LITHSHARED_LIBS)
 
 # ---------------------------------------------------------------------------

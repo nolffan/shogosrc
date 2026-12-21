@@ -46,3 +46,92 @@ REFERENCE_GAME = [("CSHELL.dll", "CShell.dll", "SHOGOP3.REZ"),
                   ("SRES.dll", "SRes.dll", "SHOGOP3.REZ")]
 
 OPEN_RUNTIME = []
+
+# --- the 2.2 patch's files in assets/update/ (build/assets.py) --------------
+# Monolith's 2.2 patch is public. The files that the game directory takes
+# from it, other than the binaries that we build, are committed in
+# assets/update/ (assets/README.md), so that the public archive's install
+# scripts need only the disc. They are: each file of build/retail-files.txt
+# that the patch gives ("W patch") and that the game directory takes (the
+# archives of REZ, the files in DATA_DIRS, THIRD_PARTY_NAMES), and the
+# files below. The archives are stored as the game directory has them: the
+# retail game DLLs inside them are zeros (ext/tools/retailextract.py
+# resources).
+#   DE_Msg.dll    the engine's message strings (resources only), which has
+#                 no project yet: every build uses the patch's
+#   console.pcx   the console's background, which Client.exe reads from
+#                 its directory (src/engine/client/console.cpp)
+UPDATE_EXTRA = ["DE_Msg.dll", "console.pcx"]
+# the patch, as Monolith released it (its name, size and SHA-256)
+UPDATE_SOURCE = ("shogo_2214_full.zip", 9588227,
+                 "d5a131c00b4ff69f5fac7e0684fdedee22797ea4949adf119300cffde02b1b8d")
+
+# --- the public archive's install scripts (build/mkinstall.py) ------------
+# The game's data is copied out of the player's own image of the disc,
+# Shogo: Mobile Armor Division (Europe) (redump ID 32031), by
+# build/game-scripts/linux-install.sh, windows-install.ps1 and
+# mac-install.command, with the list that build/mkinstall.py writes from
+# build/retail-files.txt (each file is on the disc in one piece: "W
+# copy"). The files of the 2.2 patch are in the archive (assets/update/),
+# thus the scripts ask for the disc only. Each script also has the modes
+# --prepare and --verify (docs/INSTALL.md, "Manual install").
+#
+# INSTALL_SETS: the sets of discs that the scripts install from, with the
+# ids of build/retail-files.txt's D lines. INSTALL_SECTORS: the number of
+# sectors of each disc's redump dump (redump's "Sectors": the .bin's size
+# divided by 2352). The scripts find an image by the size and the SHA-256
+# of its .iso (2048 bytes a sector): the size is this number of sectors,
+# the SHA-256 is the .iso's line in isos/SHA256SUMS. (A D line of
+# build/retail-files.txt gives the ISO 9660 volume only, which is shorter
+# than the dump.)
+INSTALL_SETS = [("Europe", ["eu"])]
+INSTALL_SECTORS = {"eu": 348591}
+# INSTALL_TAG is the word in the scripts' data markers
+# (__SHOGO_INSTALL_DATA__, #__SHOGO_PS__, SHOGOINSTALL);
+# INSTALL_BAT_HEADER is the .bat's header. The .bat gives the mode to the
+# PowerShell in SHOGOSRC_MODE, not as an argument: `powershell -File` reads
+# `--prepare` as the name of a parameter.
+INSTALL_TAG = "SHOGO"
+INSTALL_BAT_HEADER = r"""@echo off
+rem windows-install.bat -- install the game data from your Shogo disc.
+rem
+rem   Drop the image of the disc -- Shogo: Mobile Armor Division (Europe)
+rem   -- onto this file, or put it in this folder or the one above it and
+rem   double-click it. The files of the 2.2 patch are in this archive: you
+rem   need no patch. An image is a plain .iso, a raw .bin (or its .cue), or
+rem   a .zip that holds the .bin; a .bin or .zip is first converted to a
+rem   temporary .iso in this folder (0.7 GB, removed at the end).
+rem
+rem   windows-install.bat --prepare   prepares the retail files that you
+rem                                   copied here yourself: zeros over the
+rem                                   retail game DLLs in the .rez archives
+rem   windows-install.bat --verify    checks the retail files here against
+rem                                   RETAIL.sha256
+rem
+rem It checks the image's SHA-256, copies the game's data out of it into
+rem this folder and checks every file it writes. Then it does what
+rem --prepare and --verify do. Nothing is installed or run from the disc.
+rem The modern build writes nothing to the registry: its programs need
+rem nothing there.
+setlocal
+set "SHOGOSRC_SELF=%~f0"
+set "SHOGOSRC_PS1=%TEMP%\shogo-install-%RANDOM%%RANDOM%.ps1"
+set "SHOGOSRC_MODE=install"
+if /i "%~1"=="--prepare" set "SHOGOSRC_MODE=prepare"
+if /i "%~1"=="--verify" set "SHOGOSRC_MODE=verify"
+powershell -NoProfile -ExecutionPolicy Bypass -Command "$t=[IO.File]::ReadAllText($env:SHOGOSRC_SELF); $m='#'+'__SHOGO_PS__'; $a=$t.IndexOf($m); $b=$t.IndexOf($m,$a+1); [IO.File]::WriteAllText($env:SHOGOSRC_PS1,$t.Substring($a,$b-$a))"
+if errorlevel 1 goto failed
+if not "%SHOGOSRC_MODE%"=="install" goto mode
+powershell -NoProfile -ExecutionPolicy Bypass -File "%SHOGOSRC_PS1%" "%~f0" %*
+goto ran
+:mode
+powershell -NoProfile -ExecutionPolicy Bypass -File "%SHOGOSRC_PS1%" "%~f0"
+:ran
+set "SHOGOSRC_RC=%errorlevel%"
+del "%SHOGOSRC_PS1%" 2>nul
+pause
+exit /b %SHOGOSRC_RC%
+:failed
+echo Could not start PowerShell.
+pause
+exit /b 1"""

@@ -1,0 +1,5 @@
+Shogo Saitek set up for Cyborg 3D Stick and Pad
+
+Open the Saitek Command Centre and click on File, Open. Browse to this directory to find the X36 files. Review the Settings; this file will automatically load into the Cyborg.
+
+Use the joysaitek.cfg file for proper axis movement in shogo

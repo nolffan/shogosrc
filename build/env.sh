@@ -78,9 +78,8 @@ shogosrc_release_tree() {
     tar -C "$REPO" -cf - --exclude='__pycache__' --exclude=.git build ext/tools | tar -C "$tree" -xf -
     [ -L "$tree/progress" ] || ln -s ../../progress "$tree/progress"
     [ -L "$tree/ext/toolchains" ] || ln -s ../../../ext/toolchains "$tree/ext/toolchains"
-    # the retail images: the launcher's art is read out of Shogo.exe
-    mkdir -p "$tree/out"
-    [ -L "$tree/out/reference" ] || ln -s ../../reference "$tree/out/reference"
+    # the retail art the launcher is compiled with (assets/art/)
+    [ -L "$tree/assets" ] || ln -s ../../assets "$tree/assets"
     ( cd "$tree" && SHOGOSRC_IN_RELEASE_TREE=1 bash "build/$script" "$@" ) || rc=$?
     python3 "$REPO/ext/tools/releasesrc.py" outputs "$tree/src" "$REPO/src" || exit 1
     exit $rc

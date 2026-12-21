@@ -10,6 +10,8 @@
 #                 out/shogo-modern-debug/; build/variant.sh)
 #   make retail   install the retail game from your disc image and the 2.2
 #                 patch (once), and check it
+#   make ci       what CI runs: the build without the retail game
+#                 (NODISCS=1), then make progress-ci
 #   make help     everything else
 #
 # Needs only docker on the host, the submodules (`git submodule update
@@ -27,16 +29,23 @@ CONTAINER ?= shogosrc-build
 # SHOGOSRC_ISOS=<directory> (mounted read-only). SHOGOSRC_IMAGE_CHECK=0
 # accepts files that are not in isos/SHA256SUMS (every installed file is
 # still checked).
+# NODISCS=1: build without the retail game, any variant (`make ci`;
+# build/all.sh): into out/<name>-nodiscs/, which does not play, and
+# out/<name>-public.tar.gz, which installs from your disc image.
 SHOGOSRC_ISOS ?=
+NODISCS ?=
 ISO_MOUNT := $(if $(SHOGOSRC_ISOS),-v $(abspath $(SHOGOSRC_ISOS)):/isos:ro -e SHOGOSRC_ISOS=/isos)
 
 DOCKER_RUN = docker run --rm --init --name $(CONTAINER) \
 	-u $(shell id -u):$(shell id -g) -e HOME=/tmp/home \
 	$(if $(SHOGOSRC_IMAGE_CHECK),-e SHOGOSRC_IMAGE_CHECK=$(SHOGOSRC_IMAGE_CHECK)) \
 	$(if $(SHOGOSRC_SKIP_RETAIL_CHECK),-e SHOGOSRC_SKIP_RETAIL_CHECK=$(SHOGOSRC_SKIP_RETAIL_CHECK)) \
+	$(if $(SHOGOSRC_ARCHIVES),-e SHOGOSRC_ARCHIVES="$(SHOGOSRC_ARCHIVES)") \
+	$(if $(filter 1,$(NODISCS)),-e SHOGOSRC_NODISCS=1) \
 	-v $(CURDIR):/repo -w /repo $(ISO_MOUNT) $(IMAGE)
 
-.PHONY: all game debug modern modern-debug test compile image retail retail-list reference progress progress-update progress-ci \
+.PHONY: all game debug modern modern-debug test compile image retail retail-list retail-ranges reference \
+	progress progress-update progress-ci ci art art-check package \
 	check-tools check-toolchain shell clean distclean help
 
 all: game
@@ -67,6 +76,15 @@ help:
 	@echo "make retail-list  write build/retail-files.txt again from the disc image and"
 	@echo "                the patch (build/discs.py scan; only when what the install"
 	@echo "                takes changes)"
+	@echo "make retail-ranges  write build/retail-ranges.txt from the retail game: the"
+	@echo "                zeroed game DLLs in the disc's archives (for the install scripts)"
+	@echo "make art        write the retail art the launcher is compiled with into"
+	@echo "                assets/art/ again, from the retail Shogo.exe"
+	@echo "make art-check  check that assets/art/ is the retail art, and assets/update/"
+	@echo "                the 2.2 patch's files (every build with the retail game also"
+	@echo "                does this)"
+	@echo "make package    the archives of a game directory again (build/package.sh):"
+	@echo "                PACKAGE_GAME=<dir> (default out/shogo-modern-release)"
 	@echo "make reference  copy the retail binaries (the game DLLs out of SHOGOP3.REZ)"
 	@echo "                and their function tables into out/reference/"
 	@echo "make progress   score the build against the retail binaries; fails if a"
@@ -76,6 +94,8 @@ help:
 	@echo "                against in progress/hashes/"
 	@echo "make progress-ci  the check without the retail game: the build against"
 	@echo "                progress/hashes/ (finds no new matches)"
+	@echo "make ci         what CI runs: make NODISCS=1 (the legacy release build without"
+	@echo "                the retail game), then make progress-ci"
 	@echo "make check-toolchain  check that ext/toolchains/ has the compilers the build uses"
 	@echo "make shell      a shell in the build container"
 	@echo "make image      (re)build the docker image $(IMAGE)"
@@ -83,6 +103,9 @@ help:
 	@echo "make distclean  clean, and remove the docker image too"
 	@echo
 	@echo "Variables: SHOGOSRC_ISOS=<dir> (your disc image and the patch, if not in isos/)"
+	@echo "           NODISCS=1 (without them: out/<name>-nodiscs/, which does not play,"
+	@echo "           and out/<name>-public.tar.gz)"
+	@echo "           SHOGOSRC_ARCHIVES=\"private public\" (the archives build/package.sh writes)"
 	@echo "           SHOGOSRC_IMAGE_CHECK=0 (accept files not in isos/SHA256SUMS)"
 	@echo "           SHOGOSRC_SKIP_RETAIL_CHECK=1 (do not check the installed game again)"
 	@echo "           COMPLETE=1, COVERED=1, ACCEPT_LOSSES=1 (make progress; progress/README.md)"
@@ -145,11 +168,39 @@ test: image
 compile: check-tools check-toolchain image
 	$(DOCKER_RUN) bash build/compile.sh $(TARGETS)
 
+# Nothing with NODISCS=1.
 retail: image
+ifeq ($(NODISCS),1)
+	@echo "== NODISCS=1: no retail game (the build has no game data; its art is assets/art/)"
+else
 	@$(DOCKER_RUN) bash -c 'source build/retail.sh && retail_install && retail_verify'
+endif
 
 retail-list: image
 	$(DOCKER_RUN) python3 build/discs.py scan
+
+# build/retail-ranges.txt, written again from the retail game
+# (build/discs.py ranges): only needed when what the build zeroes in the
+# disc's archives changes; every build with the retail game checks the list
+retail-ranges: check-tools retail
+	$(DOCKER_RUN) bash -c 'source build/retail.sh && python3 build/discs.py ranges write "$$(retail_root)"'
+
+# The retail art the launcher is compiled with, committed in assets/art/:
+# written again from the retail Shogo.exe's resources, or checked against
+# them (build/art.py; every build with the retail game checks it).
+# art-check also checks assets/update/, the 2.2 patch's files, against the
+# retail patch (build/assets.py; build/all.sh does too).
+art: check-tools retail
+	$(DOCKER_RUN) bash -c 'source build/retail.sh && python3 build/art.py write "$$(retail_root)"'
+
+art-check: check-tools retail
+	$(DOCKER_RUN) bash -c 'source build/retail.sh && python3 build/art.py check "$$(retail_root)" && python3 build/assets.py check "$$(retail_root)"'
+
+# The archives of a game directory that a build made (build/package.sh),
+# again: PACKAGE_GAME=<dir>
+PACKAGE_GAME ?= out/shogo-modern-release
+package: image
+	$(DOCKER_RUN) bash build/package.sh $(PACKAGE_GAME)
 
 reference: check-tools retail
 	$(DOCKER_RUN) bash build/reference.sh
@@ -171,6 +222,12 @@ progress-update: check-tools retail
 
 progress-ci: check-tools image
 	$(DOCKER_RUN) bash build/progress.sh ci
+
+# What CI runs for the legacy release build (.github/workflows/ci.yml): the
+# build without the retail game, then the check without it
+ci:
+	$(MAKE) --no-print-directory NODISCS=1 game
+	$(MAKE) --no-print-directory progress-ci
 
 check-tools:
 	@[ -f ext/tools/progress.py ] || { echo "error: ext/tools/ is empty -- run git submodule update --init" >&2; exit 1; }

@@ -25,9 +25,18 @@
 #                 ShogoP.rez and SHOGOP3.REZ), the music, the joystick
 #                 configurations, the Custom/ and Save/ directories, and the
 #                 shipped autoexec.cfg as autoexec.cfg.retail. No binary.
+#   1b. update    the files of Monolith's 2.2 patch, committed in
+#                 assets/update/ (assets/README.md; build/assets.py): its
+#                 archives ShogoP.rez to SHOGOP4.REZ (game DLLs inside
+#                 zeroed), the joystick configurations, Miles, DE_Msg.dll
+#                 and console.pcx. They replace the copies that steps 1 and
+#                 2 took from the retail game, which are the same bytes:
+#                 with the retail game, assets/update/ is first checked
+#                 against it.
 #   2. third-party runtime  Smacker, Miles and the Interactive Music
 #                 Architecture runtime, from the retail game: licensed
-#                 middleware with no source.
+#                 middleware with no source. (Miles comes from the 2.2
+#                 patch: step 1b.)
 #   3. compile    every binary that has source, by build/build.mk
 #                 (build/compile.sh, or build/variant.sh for a variant):
 #                 CShell.dll, Object.lto, CRes.dll, SRes.dll, ShogoSrv.exe.
@@ -51,9 +60,27 @@
 #                 game directly) and ShogoLauncher.exe (docs/MODERN.md, M-1).
 #                 autoexec.cfg starts as the retail one (the game rewrites
 #                 it); an existing one is kept.
+#                 The run scripts (build/game-scripts/): linux-run.sh,
+#                 linux-server.sh and windows-run.bat.
 #   5. audit      every PE file in the game directory, with its origin
 #                 (retailextract.py audit); the build fails if one is
 #                 unaccounted for, or if a retail archive still holds one.
+#   6. package    out/<name>-private.tar.gz: the game directory as one
+#                 file; out/<name>-public.tar.gz: the same without the
+#                 retail game's files, with install scripts that copy
+#                 them out of the player's disc image (build/package.sh,
+#                 build/mkinstall.py). SHOGOSRC_PACKAGE=0 skips it.
+#
+# SHOGOSRC_NODISCS=1 (make NODISCS=1): without the retail game. Every
+# binary is compiled as always (the launcher's art is assets/art/'s), but
+# steps 1 and 2 copy no data: they write only its MANIFEST.txt rows
+# (build/nodiscs.py, from build/retail-files.txt), and step 1b copies
+# assets/update/ as always. The game directory is out/<name>-nodiscs/, with
+# NOT-PLAYABLE.txt in it; it does not play. Its public archive,
+# out/<name>-public.tar.gz, is the same as a build with the retail game
+# makes. The legacy release build uses retail engine binaries of the 2.2
+# patch (INTERIM), which no install script can give: it has no public
+# archive.
 set -e
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$REPO"
@@ -66,9 +93,23 @@ fi
 export WINEDEBUG=-all
 
 source build/retail.sh
-RETAIL="$(retail_dir)"
-retail_verify
-RELEASE="$(basename "$RETAIL")"
+NODISCS=
+[ "${SHOGOSRC_NODISCS:-0}" = 1 ] && NODISCS=1
+if [ -n "$NODISCS" ]; then
+    RETAIL=
+    RELEASE="$RETAIL_RELEASE"
+else
+    RETAIL="$(retail_dir)"
+    retail_verify
+    RELEASE="$(basename "$RETAIL")"
+    # build/retail-ranges.txt (what the install scripts zero), the retail
+    # art the launcher is compiled with (assets/art/) and the 2.2 patch's
+    # files (assets/update/): still what the retail game gives
+    echo "== build/retail-ranges.txt, assets/art/ and assets/update/ against the retail game"
+    python3 build/discs.py ranges check "$RETAIL"
+    python3 build/art.py check "$RETAIL"
+    python3 build/assets.py check "$RETAIL"
+fi
 
 VARIANT="${SHOGOSRC_VARIANT:-}"
 case "$VARIANT" in
@@ -78,6 +119,10 @@ case "$VARIANT" in
     modern-debug) OUT="${SHOGOSRC_GAME_OUT:-out/shogo-modern-debug}" ;;
     *) echo "error: SHOGOSRC_VARIANT=$VARIANT: not debug, modern or modern-debug" >&2; exit 2 ;;
 esac
+# the archives' name: the game directory's, without -nodiscs
+NAME="$(basename "$OUT")"
+if [ -n "$NODISCS" ] && [ -z "${SHOGOSRC_GAME_OUT:-}" ]; then OUT="$OUT-nodiscs"; fi
+NAME="${NAME%-nodiscs}"
 # a variant is built only in its build/variant.sh tree (build/env.sh)
 if [ -n "$VARIANT" ]; then
     case "$REPO" in
@@ -89,11 +134,28 @@ TREE="$REPO"
 T0=$(date +%s)
 step() { echo; echo "######## $* ($(( $(date +%s) - T0 ))s)"; }
 
-step "1. resources -> $OUT"
-python3 ext/tools/retailextract.py resources "$RETAIL" "$OUT"
+if [ -n "$NODISCS" ]; then
+    step "1. resources -> $OUT: no game data (NODISCS=1), only its MANIFEST.txt rows"
+    python3 build/nodiscs.py resources "$OUT"
+    step "2. third-party runtime: none (NODISCS=1), only its MANIFEST.txt rows"
+    python3 build/nodiscs.py thirdparty "$OUT"
+    cat > "$OUT/NOT-PLAYABLE.txt" <<'TXT'
+This game directory was built without the retail game (make NODISCS=1).
+Its binaries are complete, but it has no game data from the disc, and no
+Smacker or Interactive Music Architecture runtime: it does not play. Its
+public archive (<name>-public.tar.gz) is the one to play: unpack it, and
+its install scripts copy the game's data out of your own disc image.
+TXT
+else
+    step "1. resources -> $OUT"
+    python3 ext/tools/retailextract.py resources "$RETAIL" "$OUT"
+    step "2. third-party runtime"
+    python3 ext/tools/retailextract.py thirdparty "$RETAIL" "$OUT"
+    rm -f "$OUT/NOT-PLAYABLE.txt"
+fi
 
-step "2. third-party runtime"
-python3 ext/tools/retailextract.py thirdparty "$RETAIL" "$OUT"
+step "1b. update: the 2.2 patch's files (assets/update/) -> $OUT"
+python3 build/assets.py install "$OUT"
 
 step "3. compile${VARIANT:+ ($VARIANT)}"
 bash build/compile.sh all
@@ -111,10 +173,11 @@ mv "$OUT/ShogoSrv.exe.part" "$OUT/ShogoSrv.exe"
 # (INTERIM); in a variant ours, <built output>=<name in the game directory>.
 if [ -z "$VARIANT" ]; then
     INTERIM=(Client.exe server.dll d3d.ren soft.ren SoftSnd.dll cdaudio.dll ima.dll
-             DE_Msg.dll Launch.dll Shogo.exe)
+             Launch.dll Shogo.exe)
     BUILT=()
 else
-    INTERIM=(DE_Msg.dll)
+    # (DE_Msg.dll, which has no project yet, is the 2.2 patch's: step 1b)
+    INTERIM=()
     BUILT=(src/engine/client/Release/Client.exe=Client.exe
            src/engine/server/Release/server.dll=server.dll
            src/engine/d3d/Release/d3d.ren=d3d.ren
@@ -134,12 +197,28 @@ for b in "${BUILT[@]}"; do
         cp "$TREE/$src" "$OUT/$f.part" && mv "$OUT/$f.part" "$OUT/$f"
     fi
 done
+# (without the retail game: only their MANIFEST.txt rows)
 for f in "${INTERIM[@]}"; do
+    [ -z "$NODISCS" ] || continue
     if [ ! -f "$OUT/$f" ] || ! cmp -s "$RETAIL/$f" "$OUT/$f"; then
         cp "$RETAIL/$f" "$OUT/$f.part" && mv "$OUT/$f.part" "$OUT/$f"
     fi
 done
-[ -f "$OUT/autoexec.cfg" ] || cp "$OUT/autoexec.cfg.retail" "$OUT/autoexec.cfg"
+[ -n "$NODISCS" ] || [ -f "$OUT/autoexec.cfg" ] || cp "$OUT/autoexec.cfg.retail" "$OUT/autoexec.cfg"
+mkdir -p "$OUT/Custom" "$OUT/Save"
+# linux-run.sh: start the game with the host's Wine; linux-server.sh: the
+# dedicated server, ShogoSrv.exe; windows-run.bat: the game on Windows, as
+# the launcher starts it (usage in their headers; build/game-scripts/). The
+# legacy launcher reads the retail setup's registry values, which the
+# Linux script writes; the modern build's programs need none, so its
+# copies are marked modern.
+MODERN=0
+case "$VARIANT" in modern*) MODERN=1 ;; esac
+for sc in linux-run.sh linux-server.sh; do
+    sed -e "s|@MODERN@|$MODERN|g" "build/game-scripts/$sc" > "$OUT/$sc.part"
+    chmod +x "$OUT/$sc.part" && mv "$OUT/$sc.part" "$OUT/$sc"
+done
+sed -e "s|@MODERN@|$MODERN|g" -e 's/$/\r/' build/game-scripts/windows-run.bat > "$OUT/windows-run.bat"   # (CRLF)
 python3 - "$OUT" "$RELEASE" "${VARIANT:-legacy}" "${#INTERIM[@]}" "${INTERIM[@]}" "${BUILT[@]}" <<'PY'
 import sys
 sys.path.insert(0, "ext/tools")
@@ -147,6 +226,8 @@ from retailextract import Manifest
 out, release, variant, n = sys.argv[1], sys.argv[2], sys.argv[3], int(sys.argv[4])
 interim, built = sys.argv[5:5 + n], sys.argv[5 + n:]
 man = Manifest(out)
+for f in ("linux-run.sh", "linux-server.sh", "windows-run.bat"):
+    man.add(f, f"ours build/game-scripts/{f}")
 man.add("ShogoL.rez", f"built ({variant}) src/Shogo/Shogo/: CShell.dll, Object.lto, CRes.dll, SRes.dll")
 man.add("ShogoSrv.exe", f"built ({variant}) src/Shogo/ShogoServ/Release/ShogoSrv.exe")
 for b in built:
@@ -161,5 +242,16 @@ PY
 step "5. audit"
 python3 ext/tools/retailextract.py audit "$OUT"
 
-step "done: $OUT"
-echo "Start the game with Shogo.exe (under Wine: cd $OUT && wine Shogo.exe)."
+# (SHOGOSRC_PACKAGE=0 skips it: build/variant.sh packages its game
+# directory itself, once the symbols are in)
+if [ "${SHOGOSRC_PACKAGE:-1}" = 1 ]; then
+    step "6. package: $OUT -> $(dirname "$OUT")/$NAME-private.tar.gz, -public.tar.gz"
+    bash "$REPO/build/package.sh" "$OUT" "$NAME"
+fi
+
+if [ -n "$NODISCS" ]; then
+    step "done: $OUT -- built without the retail game: it does not play (its public archive, if it has one, does)"
+else
+    step "done: $OUT"
+    echo "Start the game with $OUT/linux-run.sh (Wine), or windows-run.bat on Windows."
+fi

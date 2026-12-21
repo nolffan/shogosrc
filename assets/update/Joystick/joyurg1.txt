@@ -1,0 +1,8 @@
+Union Reality Headset Setup for Shogo
+
+To use the Union Reality Headset, rename joyurg1.cfg to joystick.cfg, then open up
+Game Controllers, select UG Gear, and click on Properties.  Then, choose the Sensitivity
+tab, and adjust the X and Y axis sensitivity to 75, and the X and Y axis dead zone to 10.
+That done, your joystick (which should be Joystick #1 in Game Controllers) will handle
+forward, backward and side-to-side movement, while the UR Gear headset (which should be
+Joystick #2) handles turning and looking up/down.

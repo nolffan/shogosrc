@@ -9,7 +9,8 @@
 #
 # (on the host the make targets run this in the build container; in
 # `make shell` run it directly). The result is a game directory like
-# out/shogo-legacy-release/ (build/all.sh).
+# out/shogo-legacy-release/ (build/all.sh), packaged as
+# out/<name>-private.tar.gz and out/<name>-public.tar.gz (build/package.sh).
 #
 # Each variant sets two pairs of defines. The game code (src/Shogo/) tests
 # SHOGOSRC_DEBUG and SHOGOSRC_MODERN. The engine and Monolith's libraries
@@ -81,11 +82,11 @@ python3 ext/tools/releasesrc.py mirror "$REPO/src" "$TREE/src"
 rm -rf "$TREE/build" "$TREE/ext/tools"
 tar -C "$REPO" -cf - --exclude='__pycache__' --exclude=.git build ext/tools | tar -C "$TREE" -xf -
 # the compilers, the scoreboard's files (build/build.mk reads none of them,
-# but the tree is the checkout's shape), and the retail images: the
-# launcher's art is read out of the retail Shogo.exe
+# but the tree is the checkout's shape), and assets/: the retail art the
+# launcher is compiled with, and the 2.2 patch's data (assets/README.md)
 [ -L "$TREE/ext/toolchains" ] || ln -s ../../../ext/toolchains "$TREE/ext/toolchains"
 [ -L "$TREE/progress" ] || ln -s ../../progress "$TREE/progress"
-mkdir -p "$TREE/out"; [ -L "$TREE/out/reference" ] || ln -s ../../reference "$TREE/out/reference"
+[ -L "$TREE/assets" ] || ln -s ../../assets "$TREE/assets"
 
 # the retail game is the checkout's (build/retail.sh)
 source build/retail.sh
@@ -94,9 +95,12 @@ export SHOGOSRC_CFLAGS="$CFLAGS"
 export SHOGOSRC_LDFLAGS="$LDFLAGS"
 export SHOGOSRC_RCFLAGS="$RCFLAGS"
 export SHOGOSRC_VARIANT="$VARIANT"
+# (SHOGOSRC_NODISCS=1, make NODISCS=1: without the retail game, into
+# out/<name>-nodiscs/, which does not play: build/all.sh)
 GAMEDIR="out/$NAME"
+[ "${SHOGOSRC_NODISCS:-0}" != 1 ] || GAMEDIR="out/$NAME-nodiscs"
 export SHOGOSRC_GAME_OUT="$REPO/$GAMEDIR"
-bash "$TREE/build/all.sh"
+SHOGOSRC_PACKAGE=0 bash "$TREE/build/all.sh"
 
 case "$VARIANT" in *debug)
     echo
@@ -117,4 +121,9 @@ case "$VARIANT" in *debug)
         done
     done ;;
 esac
+# Last, the game directory as out/<name>-private.tar.gz and
+# -public.tar.gz (build/package.sh), with the symbols
+echo
+echo "== package: $GAMEDIR/ -> out/$NAME-private.tar.gz, -public.tar.gz"
+bash "$REPO/build/package.sh" "$SHOGOSRC_GAME_OUT" "$NAME"
 echo "== done: $GAMEDIR/"

@@ -8,3 +8,10 @@ src/Shogo/ClientRes/*.txt -text
 *.bmp binary
 *.ico binary
 *.ren binary
+# The retail art the launcher is compiled with (assets/art/, build/art.py):
+# kept byte for byte.
+assets/art/** -text -diff
+# assets/update/: the files of the 2.2 patch that the release ships
+# (assets/README.md, build/assets.py), byte for byte as published (the
+# game DLLs inside the archives zeroed)
+assets/update/** -text -diff
