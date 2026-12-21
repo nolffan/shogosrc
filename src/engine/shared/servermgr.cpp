@@ -410,8 +410,10 @@ static char *g_CompressTableNames[2] =		// server 0x10048eac
 };
 
 // Client 0x451fd0, server 0x10025c89.
-// NEAR: (Client) the same size; /O2 puts two stores of 0 after the
-// other three. The server copy is identical.
+// The integer stores of 0 come after the sky box, and the frame code and
+// the time steps among the times, in member order: the Client copy
+// (/O2) keeps this order. The server copy (/O1) moves them up between
+// its fld/fstp pairs.
 BOOL CServerMgr::Init()
 {
 	DDWORD i;
@@ -482,21 +484,21 @@ BOOL CServerMgr::Init()
 	m_Unknown_0x43c = 0;
 
 	VEC_SET(m_SkyDef.m_Min, -10.0f, -10.0f, -10.0f);
-	m_Unknown_0x1a0 = 0;
-	m_Unknown_0x1a4 = 0;
 	VEC_SET(m_SkyDef.m_Max, 10.0f, 10.0f, 10.0f);
-	m_pUnknownStream = DNULL;
-	m_nTargetTimeSteps = 0;
-	m_FrameCode = 0;
 	VEC_INIT(m_SkyDef.m_ViewMin);
 	VEC_INIT(m_SkyDef.m_ViewMax);
+	m_Unknown_0x1a0 = 0;
+	m_Unknown_0x1a4 = 0;
+	m_pUnknownStream = DNULL;
 
 	m_FrameTime = 0.0f;
 	m_LastServerFPS = 0.0f;
 	m_TargetTimeBase = 0.0f;
 	m_TargetTime = 0.0f;
+	m_nTargetTimeSteps = 0;
 	m_GameTimeBase = 0.0f;
 	m_GameTime = 0.0f;
+	m_FrameCode = 0;
 	m_TrueFrameTime = 0.0f;
 	m_TrueLastTime = 0.0f;
 	m_TimeOffset = 0.0f;
