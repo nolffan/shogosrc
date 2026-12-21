@@ -21,6 +21,10 @@
 #include "Sparam.h"
 #include "dplobby.h"
 #include "ClientRes.h"
+#ifdef SHOGOSRC_MODERN
+// M-18: the Internet server list from the master servers
+#include "../../modern/gamespy/m18_masterlist.cpp"
+#endif
 
 
 // Defines...
@@ -3621,16 +3625,40 @@ BOOL CALLBACK NetDlg_SessionsTcpIp(HWND hDlg, UINT uMsg, WPARAM wParam, LPARAM l
 			s_IpMgr.ReadIps();
 			s_IpMgr.FillListBox(GetDlgItem(hDlg, IDC_IPLIST));
 
+#ifdef SHOGOSRC_MODERN
+			// M-18: ask the master servers for the Internet servers (in a
+			// thread; the query restarts with them when they come)
+			{
+				char sMasters[M18_MASTER_LEN];
+				GetConsoleString("MasterServer", sMasters, "");
+				M18_StartMasterList(sMasters);
+			}
+#endif
 			SetTimer(hDlg, TIMER_UPDATEDIALOG, 100, NULL);
 
 			return(TRUE);
 		}
 
+#ifdef SHOGOSRC_MODERN
+		case WM_DESTROY:
+		{
+			M18_StopMasterList();
+			return(FALSE);
+		}
+#endif
 		case WM_TIMER:
 		{
 			if (bInTimer) return(TRUE);
 			bInTimer = TRUE;
 
+#ifdef SHOGOSRC_MODERN
+			// M-18: the master servers' list has come
+			{
+				const char* sList;
+				int         nCount;
+				if (M18_TakeMasterList(&sList, &nCount)) bRestartQuery = TRUE;
+			}
+#endif
 			if (wParam == TIMER_UPDATEQUERY)
 			{
 				if (bRestartQuery)
@@ -3799,7 +3827,12 @@ DBOOL NetStart_StartSessionQuery(CClientDE* pClientDE, CIpMgr* pIpMgr)
 
 	// Get the string of ips for search on...
 
+#ifdef SHOGOSRC_MODERN
+	// M-18: room for the master servers' list too
+	static char sBuf[2048 + M18_LIST_LEN + 16];
+#else
 	char sBuf[2048];
+#endif
 
 	if (!pIpMgr->GetAllIpString(sBuf, 2040))
 	{
@@ -3812,6 +3845,17 @@ DBOOL NetStart_StartSessionQuery(CClientDE* pClientDE, CIpMgr* pIpMgr)
 		strcat(sBuf, ";*");
 	}
 
+#ifdef SHOGOSRC_MODERN
+	// M-18: and the servers that the master servers list
+	{
+		const char* sList = M18_GetMasterList();
+		if (sList[0] && strlen(sBuf) + strlen(sList) + 2 < sizeof(sBuf))
+		{
+			strcat(sBuf, ";");
+			strcat(sBuf, sList);
+		}
+	}
+#endif
 
 	// Start the new query...
 

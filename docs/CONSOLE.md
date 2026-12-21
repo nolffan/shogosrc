@@ -256,6 +256,10 @@ not a problem.
 | `-gogame` | Starts the game without the launcher's window. The launcher first does its CD check. |
 | `-gomulti` | Starts a multiplayer game without the launcher's window. A command line with `NETHOST` or `CONNECT` in it (any case) does the same. |
 
+**Options of `ShogoSrv.exe` in the modern build**: `-MasterServer
+<hosts>` sets the master servers that get the heartbeat (`VARIABLES.md`,
+"Modern build"; MODERN.md M-18).
+
 The launcher always adds `+multiplayer 0` or `+multiplayer 1`. It adds
 `-rez Custom`, and `-rez` for each patch resource file that it finds
 (`ShogoP.rez`, `ShogoP2.rez` to `ShogoP9.rez`, `ShogoT.rez`,

@@ -109,6 +109,18 @@ BOOL CMyGameSpyMgr::OnRulesQuery()
 		SendResponseInfo("timelimit", 0);
 	}
 
+#ifdef SHOGOSRC_MODERN
+	// M-18: the frag limit under its own name (retail sends it as a second
+	// "timelimit": docs/RETAIL_BUGS.md)
+	if (g_NetGame.m_byEnd == NGE_FRAGS || g_NetGame.m_byEnd == NGE_FRAGSANDTIME)
+	{
+		SendResponseInfo("fraglimit", g_NetGame.m_dwEndFrags);
+	}
+	else
+	{
+		SendResponseInfo("fraglimit", 0);
+	}
+#else
 	if (g_NetGame.m_byEnd == NGE_FRAGS || g_NetGame.m_byEnd == NGE_FRAGSANDTIME)
 	{
 		SendResponseInfo("timelimit", g_NetGame.m_dwEndFrags);
@@ -117,6 +129,7 @@ BOOL CMyGameSpyMgr::OnRulesQuery()
 	{
 		SendResponseInfo("timelimit", 0);
 	}
+#endif
 
 
 	// Send the options...
@@ -177,4 +190,8 @@ BOOL CMyGameSpyMgr::OnPlayersQuery()
 	return(TRUE);
 }
 
+#ifdef SHOGOSRC_MODERN
+// M-18: the modern build's CGameSpyMgr, in place of GameSpyMgr.lib.
+#include "../../modern/gamespy/m18_gamespymgr.cpp"
+#endif
 

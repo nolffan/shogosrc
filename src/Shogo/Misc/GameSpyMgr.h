@@ -33,7 +33,13 @@
 
 #pragma comment (lib, "winmm.lib")
 
+#ifndef SHOGOSRC_MODERN
 #pragma comment (lib, "GameSpyMgr.lib")
+#else
+// M-18 (docs/MODERN.md): src/modern/gamespy/m18_gamespymgr.cpp, compiled
+// into MyGameSpyMgr.cpp, is the modern build's CGameSpyMgr. It reports to
+// a master server that is still in service.
+#endif
 
 // Classes...
 
@@ -148,6 +154,19 @@ protected:
 	CString					m_sResponseAddr;
 	DWORD					m_dwResponsePort;
 	DWORD					m_dwFlags;
+#ifdef SHOGOSRC_MODERN
+	// M-18: the state of m18_gamespymgr.cpp
+	BOOL					m_bM18Init;			// Init succeeded, Term not yet called
+	BOOL					m_bM18Beat;			// a heartbeat was sent
+	BOOL					m_bM18OnSpy;		// the response goes out through m_hM18Spy
+	SOCKET					m_hM18Spy;			// the query port (game port + 149)
+	char					m_sM18Resolved[256];// the setting that m_aM18IP was resolved from
+	DWORD					m_timeM18Resolve;	// when it was resolved
+	int						m_nM18Masters;
+	unsigned long			m_aM18IP[4];
+	int						m_aM18Port[4];
+	DWORD					m_timeM18Beat;		// when the last heartbeat was sent
+#endif
 };
 
 
@@ -187,6 +206,16 @@ inline void CGameSpyMgr::Clear()
 	m_dwResponsePort = 0;
 	m_dwFlags        = 0;
 	m_pSender        = NULL;
+#ifdef SHOGOSRC_MODERN
+	m_bM18Init         = FALSE;
+	m_bM18Beat         = FALSE;
+	m_bM18OnSpy        = FALSE;
+	m_hM18Spy          = INVALID_SOCKET;
+	m_sM18Resolved[0]  = '\0';
+	m_timeM18Resolve   = 0;
+	m_nM18Masters      = 0;
+	m_timeM18Beat      = 0;
+#endif
 }
 
 

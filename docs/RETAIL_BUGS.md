@@ -36,7 +36,7 @@ LeakFile with no file name (M-B02); the Z speed of the sky shadows
 (M-B03); the fade of the screen tint (M-B04); the night colour and the
 "Double jump" option of a hosted game (M-B05, M-B06); the window
 position of the renderers (M-6, M-B07); the times of the screen tint
-(M-B08).
+(M-B08); the two GameSpy bugs of the dedicated server (M-18).
 
 The engine and Monolith's libraries (`src/engine/`, `src/lithshared/`)
 are shared with blood2src. Their fixes go behind `#ifdef
@@ -1009,7 +1009,8 @@ the function divides by `m_fTintRampUp`, not by `m_fTintRampDown`
 0x10033350; `+0x70` is `m_fTintRampUp`, `+0x74` is `m_fTintRampDown`).
 All the callers give a ramp-up of 0.1 or 0.2 seconds (0.1 in most
 calls, because of the next bug) and a ramp-down of 0.2 to 2.5 seconds.
-Thus the tint goes to zero 0.1 or 0.2 seconds after the hold time, and then stays at zero until the ramp-down time ends. The red
+Thus the tint goes to zero 0.1 or 0.2 seconds after the hold time, and
+then stays at zero until the ramp-down time ends. The red
 flash when the player is hit (ramp-down 0.5 to 2.5 seconds, more for
 more damage) and the flashes of the weapons and the critical hits
 (0.6 seconds) are shorter than their design.
@@ -1074,6 +1075,39 @@ it loads a world. A server that does not set the variable gives the
 retail behaviour. A retail client on a modern server with
 `DoubleJump 0` can still double jump, because the client moves the
 player.
+
+### A long GameSpy "secure" challenge overflows the dedicated server's stack
+
+`ShogoSrv.exe` 0x41bd50 (`CGameSpyMgr::OnSecureQuery`, from
+`GameSpyMgr.lib`, which the source release has as a binary only; the
+bytes at this address are the library's `GameSpyMgr.obj`, the same file
+as Blood II's). The server gives each UDP packet that starts with a
+backslash and comes to its game port (and each packet to its query port,
+the game port + 149) to `CGameSpyMgr::OnQuery`, when "Communicate with
+GameSpy" is on (the default). For `\secure\<value>`, `OnSecureQuery`
+copies the value with an inline `strcpy` into a buffer of 64 bytes on
+the stack (`[esp+0x4c]` in a frame of 0x80 bytes), then encrypts its
+first 6 bytes. A value of 64 characters or more writes past the buffer,
+onto the saved registers and the return address. Any computer that can
+send a UDP packet to the server can do this. The function must copy at
+most the bytes that it uses. blood2src found the same bug in Blood II's
+servers.
+
+Fixed in the modern build: `src/modern/gamespy/m18_gamespymgr.cpp`
+(`CGameSpyMgr::OnQuery`, `OnSecureQuery`), MODERN.md M-18. The modern
+build does not link `GameSpyMgr.lib`.
+
+### The frag limit goes to GameSpy as a second time limit
+
+`ShogoSrv.exe`, `CMyGameSpyMgr::OnRulesQuery`
+(`src/Shogo/ShogoServ/MyGameSpyMgr.cpp`, the source release's code).
+The function sends `timelimit` with the time limit, then `timelimit`
+again with the frag limit. A server browser shows one of the two values
+as the time limit, and no frag limit. The second key must be
+`fraglimit`. Blood II has the same code.
+
+Fixed in the modern build: `src/Shogo/ShogoServ/MyGameSpyMgr.cpp`
+(`SHOGOSRC_MODERN`), MODERN.md M-18.
 
 ## Known from the 2.2 release notes
 

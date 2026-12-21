@@ -262,6 +262,12 @@ void NetStart_LoadConsoleVars()
 	NS_GetGameVar("MaxPlayers", s_nMaxPlayers);
 	NS_GetGameVar("UpdateInfo", s_bUpdateInfo);
 	NS_GetGameVar("ServerReg", s_bServerReg);
+#ifdef SHOGOSRC_MODERN
+	// M-18: no registration with the Shogo web site: the site is gone, and
+	// the request blocks the server's update thread (docs/MODERN.md). The
+	// master server (UseGameSpy, MasterServer) lists the server.
+	s_bServerReg = FALSE;
+#endif
 	NS_GetGameVar("UseGameSpy", s_bUseGameSpy);
 	
 	s_bDashGoInfo = 0;
@@ -723,6 +729,10 @@ BOOL CALLBACK NetDlg_Services(HWND hDlg, UINT uMsg, WPARAM wParam, LPARAM lParam
 			CheckDlgButton(hDlg, IDC_USEGAMESPY, s_bUseGameSpy ? BST_CHECKED : BST_UNCHECKED);
 			CheckDlgButton(hDlg, IDC_UPDATEINFO, s_bUpdateInfo ? BST_CHECKED : BST_UNCHECKED);
 			CheckDlgButton(hDlg, IDC_SERVERREG, s_bServerReg ? BST_CHECKED : BST_UNCHECKED);
+#ifdef SHOGOSRC_MODERN
+			// M-18: the web site registration is off (above)
+			EnableWindow(GetDlgItem(hDlg, IDC_SERVERREG), FALSE);
+#endif
 
 			return(TRUE);
 		}

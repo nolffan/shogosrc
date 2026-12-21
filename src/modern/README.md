@@ -12,6 +12,7 @@ retail game. `docs/MODERN.md` is the plan and the record of the work.
 | `smackw32/` | `smackw32.dll`, a Smacker player on FFmpeg in place of RAD's (M-13): `m13_smackw32.c`, `m13_smackw32.def` | `build/ext.sh` |
 | `dslite/` | `dslite.dll`, which forwards `DirectSoundCreate` to the system's `dsound.dll` for Microsoft's IMA runtime on Windows NT and later and under Wine (M-15): `m15_dslite.c`, `m15_dslite.def` | `build/ext.sh` |
 | `cshell/` | `m17_pad.h`: the controller in the client shell: the default bindings of `##gamepad`, the look with the right stick, the menus with the pad (M-17). The engine side (raw mouse M-16, the pad device M-17) is in `src/engine/client/` (`m16_rawmouse.h`, `m17_gamepad.h`, `m17_padread.h`) | `src/Shogo/ClientShellDLL/` (`RiotClientShell.cpp`, `RiotMenu.cpp`, `RiotSettings.cpp`) |
+| `gamespy/` | the master server (M-18): `m18_gamespymgr.cpp`, the dedicated server's `CGameSpyMgr` in place of the prebuilt `GameSpyMgr.lib`; `m18_masterlist.cpp`, the Internet server list of the client's TCP/IP join dialog; `m18_master.h`, what the two share (the protocol, the game name and key, the challenge answer). From blood2src's B-10 | `src/Shogo/ShogoServ/MyGameSpyMgr.cpp`, `src/Shogo/ClientShellDLL/NetStart.cpp` |
 | `cshell/` | `m10_frametime.h`: amounts that the client shell adds each frame, scaled by the frame time against a frame of 30 frames a second (M-10) | `src/Shogo/ClientShellDLL/` (`RiotClientShell.cpp`, `CMoveMgr.cpp`) |
 
 ## Rules

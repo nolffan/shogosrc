@@ -84,6 +84,24 @@ pre-release "nightly" at each change of `master`
   buttons. The d-pad or the left stick, A and B operate the menus. No
   real pad was used to check it (M-17).
 
+### Multiplayer
+
+- Internet play through a master server again. GameSpy closed its
+  master servers, and OpenSpy is gone too. The dedicated server
+  (`ShogoSrv.exe`) sends its heartbeat to `master.333networks.com` and
+  answers its challenge. The multiplayer TCP/IP join dialog of the game
+  gets the list of Internet servers from the same master, and shows the
+  servers that answer, with the local network and the typed addresses.
+  The `MasterServer` setting changes the master (one or more hosts, or
+  `none`): a console variable of the game (`autoexec.cfg`), and of the
+  server (its configuration file, or `-MasterServer <hosts>` on its
+  command line). `+Connect <address>` still joins a server directly.
+  Games that a player hosts from the game are not listed (as in retail)
+  (M-18).
+- The dedicated server does not register with the Shogo web site, which
+  is gone. The registration stopped the server's update while it waited
+  for the site (M-18).
+
 ### Movies, sound and music
 
 - The movies play with an open Smacker player on FFmpeg
@@ -102,6 +120,9 @@ pre-release "nightly" at each change of `master`
 ### Fixes
 
 - `RangeScale` (console) needs the six arguments that it reads (M-B01).
+- A long GameSpy "secure" challenge from the network no longer
+  overflows the dedicated server's stack, and the frag limit goes to
+  GameSpy as `fraglimit`, not as a second time limit (M-18).
 - The settings stay for a user without administrator rights (M-3).
 - The window is in the middle of the desktop (M-6).
 - The display menu does not write past its list on a card with more

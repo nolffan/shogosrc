@@ -52,8 +52,6 @@ To bring in next (each checked against Shogo's code first;
 
 * up to 8x antialiasing (a modern renderer: nolfsrc's Direct3D 9
   renderer shows the way; M-8 tells why `d3d.ren` cannot do it);
-* multiplayer again, through services such as OpenSpy, in place of the
-  closed GameSpy master servers;
 * the fixes of the other entries of `RETAIL_BUGS.md`.
 
 ## What the later steps start from
@@ -114,6 +112,12 @@ Found in the first step (M-1..M-4), for the items above:
 | M-10 | Unlocked frame rate: `FramerateLimit` (60, 120, 144, 240 by default, or 0 for no limit), a precise frame limiter, and no change of the game speed, the physics or the animations at any frame rate, multiplayer included | `src/engine/client/clientmgr.cpp`, `c_util.cpp`; `src/engine/shared/servermgr.cpp`, `s_object.cpp`, `timemgr.cpp`, `engine_vars.cpp`; `src/engine/inc/engine_vars.h`, `lt_frametime.h`; `src/modern/cshell/m10_frametime.h`; `RiotClientShell.cpp`, `CMoveMgr.cpp`, `BulletTrailFX.cpp`/`.h`, `MissionObjectives.cpp` | partial, see below |
 | M-11 | Field of view: `FieldOfView` 75..120 (90 is retail), the player's view at 4:3 | `src/modern/cshell/m9_widescreen.h`; `RiotClientShell.cpp` | the options page; a level at 110 (1280x720) |
 | M-12 | 4:3 cinematics: with `RestrictCinematicsTo4x3 1`, black bars fill the screen beside the 4:3 area while a cinematic camera is active | `src/modern/cshell/m9_widescreen.h`; `RiotClientShell.cpp` | compiled; see M-12 |
+| M-13 | The movies play with our `smackw32.dll`, a Smacker player on FFmpeg, in place of RAD's Smacker. The movies (`intro.smk`, `logo.smk`) are in the game directory | `src/modern/smackw32/`, `build/ext.sh`, `build/all.sh`, `build/retail.py`, `ext/ffmpeg` | the movies play in the game (below) |
+| M-14 | The sound plays with OpenMiles (`mss32.dll`, the Miles 5.0f export table) in place of RAD's Miles 5.0h. No Miles 3D provider (`.m3d`) and no 16-bit Miles in the game directory | `ext/openmiles` (fork commits 6b811e9, aba37a4), `build/ext.sh`, `build/all.sh`, `build/retail.py` | `make test`; the sound of a level, with and without the OpenMiles 3D provider (below) |
+| M-15 | The music plays on Windows NT and later and under Wine and Proton: the game directory has our `dslite.dll`, which forwards `DirectSoundCreate` to `dsound.dll`. Microsoft's IMA runtime loads it on an NT system, where retail has no such file and the music is silent. No registry, no engine or `ima.dll` change | `src/modern/dslite/`, `build/ext.sh`, `build/retail.py`; `build/playtest.sh` (`PLAYTEST_AUDIO`) | the music of level 1, recorded with the sound effects off (below) |
+| M-16 | Raw mouse input: the engine reads the mouse's motion from `WM_INPUT` (raw input), not from DirectInput, and gives all of the frame's motion to the mouse's axes in that frame. `OldMouseLook 1` gives the retail mouse | `src/engine/client/input.cpp`, `m16_rawmouse.h` | `make test` (the level script turns with the mouse); `build/playtest-mouse.txt` with raw input and with `OldMouseLook 1` (below) |
+| M-17 | Controllers through XInput: the engine gives an XInput pad as the device `##gamepad`, in place of the DirectInput joysticks. Default bindings for movement, look, fire, jump, weapon change and the menu; the Joystick menu changes them (16 buttons). The pad also operates the menus | `src/engine/client/input.cpp`, `m17_gamepad.h`, `m17_padread.h`; `src/modern/cshell/m17_pad.h`; `RiotClientShell.cpp`, `RiotMenu.cpp`, `RiotSettings.cpp`, `JoystickMenu.cpp`/`.h`, `BaseMenu.h`; `build/playtest.sh` | the test pad (`LITHTECH_PADTEST`): `build/playtest-pad.txt`, `build/playtest-pad-menus.txt` (below); no real pad |
+| M-18 | Internet play through a master server again: the dedicated server sends its GameSpy heartbeat to `MasterServer` (default `master.333networks.com`; OpenSpy is gone) and answers its challenge; the game's TCP/IP join dialog gets the list of Internet servers from the same master. Our own `CGameSpyMgr` in place of the prebuilt `GameSpyMgr.lib`, with its two retail bugs fixed. No registration with the Shogo web site (it is gone) | `src/modern/gamespy/`; `src/Shogo/Misc/GameSpyMgr.h`; `src/Shogo/ShogoServ/MyGameSpyMgr.cpp`, `GameServDlg.cpp`, `NetStart.cpp`; `src/Shogo/ClientShellDLL/NetStart.cpp`; `build/gamespy.py`, `build/mptest.sh`, `build/game-scripts/linux-server.sh` | `make mptest`: a local master, `ShogoSrv.exe` and a client that joins (below) |
 | M-B01 | `RangeScale` needs the six arguments that it reads (`RETAIL_BUGS.md`) | `src/engine/client/consolecommands.cpp` | compiled; the legacy function stays identical |
 | M-B02 | `LeakFile` needs a file name: retail tests `argc < 0` (`RETAIL_BUGS.md`) | `src/Shogo/ClientShellDLL/RiotClientShell.cpp` | compiled; the legacy function stays identical |
 | M-B03 | The client reads `PanSkyOffsetZ` for the Z speed of the sky shadows, not `PanSkyOffsetX` (`RETAIL_BUGS.md`). It changes 04_SHUTTLEBAY (Z 10, retail 100) and 29_AIRSHIP (Z 128, retail 0) | `src/Shogo/ClientShellDLL/RiotClientShell.cpp` | compiled; the legacy function stays identical |
@@ -122,11 +126,6 @@ Found in the first step (M-1..M-4), for the items above:
 | M-B06 | The server variable `DoubleJump` (the host's "Double jump" option) works: with `DoubleJump 0` in a multiplayer game, the double jump command makes a normal jump, on the server and in the client's movement. No variable gives the retail behaviour (`RETAIL_BUGS.md`) | `src/Shogo/ObjectDLL/PlayerObj.cpp`; `src/Shogo/ClientShellDLL/CMoveMgr.cpp` | compiled; the legacy functions stay identical |
 | M-B07 | `soft.ren`: the top of the window uses the heights of the desktop and the mode, not the widths (`RETAIL_BUGS.md`; `d3d.ren` has the fix in M-6) | `src/engine/soft/common_init.cpp` (`LITHTECH_MODERN`) | compiled; `soft_Init` is not identical in legacy, and its legacy code does not change |
 | M-B08 | The screen tint rises in its ramp-up time and holds for its hold time: the four callers of `CRiotClientShell::TintScreen` give the times in the order of its parameters (`RETAIL_BUGS.md`) | `src/Shogo/ClientShellDLL/CriticalHitFX.cpp`, `RiotClientShell.cpp`, `WeaponFX.cpp` | compiled; not seen in play |
-| M-13 | The movies play with our `smackw32.dll`, a Smacker player on FFmpeg, in place of RAD's Smacker. The movies (`intro.smk`, `logo.smk`) are in the game directory | `src/modern/smackw32/`, `build/ext.sh`, `build/all.sh`, `build/retail.py`, `ext/ffmpeg` | the movies play in the game (below) |
-| M-14 | The sound plays with OpenMiles (`mss32.dll`, the Miles 5.0f export table) in place of RAD's Miles 5.0h. No Miles 3D provider (`.m3d`) and no 16-bit Miles in the game directory | `ext/openmiles` (fork commits 6b811e9, aba37a4), `build/ext.sh`, `build/all.sh`, `build/retail.py` | `make test`; the sound of a level, with and without the OpenMiles 3D provider (below) |
-| M-15 | The music plays on Windows NT and later and under Wine and Proton: the game directory has our `dslite.dll`, which forwards `DirectSoundCreate` to `dsound.dll`. Microsoft's IMA runtime loads it on an NT system, where retail has no such file and the music is silent. No registry, no engine or `ima.dll` change | `src/modern/dslite/`, `build/ext.sh`, `build/retail.py`; `build/playtest.sh` (`PLAYTEST_AUDIO`) | the music of level 1, recorded with the sound effects off (below) |
-| M-16 | Raw mouse input: the engine reads the mouse's motion from `WM_INPUT` (raw input), not from DirectInput, and gives all of the frame's motion to the mouse's axes in that frame. `OldMouseLook 1` gives the retail mouse | `src/engine/client/input.cpp`, `m16_rawmouse.h` | `make test` (the level script turns with the mouse); `build/playtest-mouse.txt` with raw input and with `OldMouseLook 1` (below) |
-| M-17 | Controllers through XInput: the engine gives an XInput pad as the device `##gamepad`, in place of the DirectInput joysticks. Default bindings for movement, look, fire, jump, weapon change and the menu; the Joystick menu changes them (16 buttons). The pad also operates the menus | `src/engine/client/input.cpp`, `m17_gamepad.h`, `m17_padread.h`; `src/modern/cshell/m17_pad.h`; `RiotClientShell.cpp`, `RiotMenu.cpp`, `RiotSettings.cpp`, `JoystickMenu.cpp`/`.h`, `BaseMenu.h`; `build/playtest.sh` | the test pad (`LITHTECH_PADTEST`): `build/playtest-pad.txt`, `build/playtest-pad-menus.txt` (below); no real pad |
 
 ### M-1: the launchers
 
@@ -786,6 +785,153 @@ Not done:
 * Only one pad (the first connected one).
 * No look with a DirectInput joystick: the modern build has no
   DirectInput joysticks.
+
+### M-18: Internet play through a master server
+
+**Why.** The retail dedicated server (`ShogoSrv.exe`) sends a GameSpy
+heartbeat to `master0.gamespy.com`, and players found Internet servers
+with GameSpy 3D. GameSpy closed its master servers in 2014. OpenSpy
+(`master.openspy.net`), which the references use (nolfsrc M-P6-02,
+avp2src M-17, nolf2src M-E6, tron20src GS-1), is gone too: blood2src
+found (2026-12-21) that no OpenSpy master host name resolves and that
+`www.openspy.net` shows a shutdown page. **333networks**
+(`master.333networks.com`) is a master server for the GameSpy "version
+1" protocol that Shogo uses. blood2src (B-10) uses it for Blood II,
+whose dedicated servers link the same `GameSpyMgr.lib` (the two files
+are byte-identical). Thus Shogo uses the same master and the same code.
+
+**What retail has.**
+
+| Part | Retail | Our source |
+|---|---|---|
+| Heartbeat and queries | `GameSpyMgr.lib` (prebuilt, `src/Shogo/Misc/`), `CGameSpyMgr` (`ShogoSrv.exe` 0x41b1c0..0x41c190). `Init` names the master `master<location>.gamespy.com` and opens a UDP query port (game port + 149). `Update` sends `\heartbeat\<game port>\gamename\shogo` to UDP 27900 each minute, through the game's sender | `src/Shogo/Misc/GameSpyMgr.h` (header only); the legacy build links the prebuilt library |
+| The server's answers | `CMyGameSpyMgr` (`\info\`, `\rules\`, `\players\`) | `src/Shogo/ShogoServ/MyGameSpyMgr.cpp` |
+| Its use | `CGameServDlg::StartServer` (`Init` with `shogo`, `shogo 2.2`, the key `MQMhRK`), `OnProcessNetPacket` (packets that start with `\`), `UpdateGameSpyMgr`; the wizard's "Communicate with GameSpy" (`UseGameSpy`, on by default) | `GameServDlg.cpp`, `NetStart.cpp`, `CoolServ.rc` (`IDS_SPYGAMENAME`, `IDS_SPYGAMEVER`, `IDS_SPYGAMEKEY`) |
+| Web site registration | "Register server with Shogo web site" (`ServerReg`, on by default): each 400 s (`WebRegUpdate`), an HTTP GET to `http://www.shogo-mad.com/servers/server.asp` with the name, the address and the number of players. `InternetOpenUrl` is synchronous and runs in the server's update | `GameServDlg.cpp` (`UpdateServerRegistration`, `UnregisterServer`), `ServerUtils.cpp` (`SendWebInfo2`) |
+| The engine | `ServerInterface::SendTo` (a UDP packet from the game port) and `ServerAppHandler::ProcessPacket` (each packet that the engine does not know) | `src/engine/server/server_interface.cpp`, `src/engine/shared/s_net.cpp`, `tcpdriver.cpp` |
+| The client | No GameSpy code. The TCP/IP join dialog queries the typed addresses ("Add") and the local network (`*`) with the engine's own query. `+Connect <address>` on the command line, or `Connect <address>` in the console, joins a server directly | `src/Shogo/ClientShellDLL/NetStart.cpp` (`NetDlg_SessionsTcpIp`, `NetStart_StartSessionQuery`, `NetStart_DoConsoleConnect`), `IpMgr.cpp`, `RiotClientShell.cpp` (`ConnectFn`) |
+| Game-hosted games | Not listed: the game DLLs (`Object.lto`, `CShell.dll`) have no GameSpy code, and the engine gives the client no hook for the unknown packets of its local server | -- |
+
+Thus retail has a usable "join by address" path. The modern build keeps
+it and adds the list.
+
+**What the modern build does.**
+
+* **The dedicated server** links our own `CGameSpyMgr`
+  (`src/modern/gamespy/m18_gamespymgr.cpp`, compiled in
+  `MyGameSpyMgr.cpp`) in place of `GameSpyMgr.lib` (`GameSpyMgr.h`
+  names the library only in the legacy build). It has the same interface
+  and does the same work, with these differences: the heartbeat goes to
+  the master servers of the `MasterServer` setting (up to four, resolved
+  once and again each 30 minutes); `\secure\` gets its `\validate\` first
+  in the reply, and the challenge cannot overflow a buffer (RETAIL_BUGS.md);
+  each reply leaves through the port that the query came in on, in
+  packets of 1400 bytes or less; a key or a value cannot hold a
+  backslash; when the server stops, each master gets
+  `\statechanged\2`. The server writes `Master server: <hosts> (game name
+  shogo, UDP port <port>)` to its console when the game starts.
+* **The setting** of the dedicated server: `-MasterServer <hosts>` on
+  the command line, then the console variable `MasterServer` in the
+  configuration file (`ShogoSrv.cfg`, or the `-CONFIG` file), then the
+  default `master.333networks.com`. `<hosts>` is one host or more
+  (`host` or `host:port`, separated by spaces or commas). `none` sends no
+  heartbeat; the server still answers queries. The server saves the value
+  in its configuration file. "Communicate with GameSpy" in the wizard
+  must be on (it is on by default). The modern `linux-server.sh` writes
+  `UseGameSpy 1` in a new configuration (the legacy one writes 0).
+* **The client's TCP/IP join dialog** asks the master servers of the
+  client's console variable `MasterServer` (empty: the default; `none`:
+  no request) for the `shogo` servers, in a thread, when the dialog
+  opens (`src/modern/gamespy/m18_masterlist.cpp`, compiled in
+  `NetStart.cpp`). When the list comes, the dialog starts its query again
+  with the typed addresses, the local network and the listed servers (256
+  at most). The engine queries each server as it queries a typed
+  address, and the dialog shows the servers that answer. The dialog
+  waits for the thread when it closes.
+* **The rules** of a server name the frag limit `fraglimit` (retail sent
+  it as a second `timelimit`: RETAIL_BUGS.md).
+* **No web site registration.** The server does not register with the
+  Shogo web site: the "Register server" box of the wizard is off and
+  disabled, and `ServerReg` in a configuration file has no effect. The
+  server list of the site was a service of 1998; we did not send a
+  request to the site to check it. The request sends the server's name
+  and address to the owner of that domain, whoever that is now. And the
+  synchronous HTTP request stops the server's update (the game's tick and
+  the network) until it ends: with a host name that does not resolve or
+  a server that does not answer, that can be seconds.
+* **The tools**: `build/gamespy.py` (from blood2src, for `shogo`):
+  `list [master] [game] [key]` asks a master for its list as the client
+  does; `status <host:port>` sends `\status\` to a server; `stub` is a
+  local master (heartbeat, challenge, validate, `\status\`, list).
+  `make mptest` (`build/mptest.sh`, `build/mptest.txt`) runs the local
+  master, the dedicated server and a client in a container with no
+  network.
+
+**The engine.** Nothing to change: the engine already sends the
+heartbeat from the game port (`ServerInterface::SendTo`), gives the
+master's queries to the server (`ProcessPacket`), and queries any address
+that the client gives it (`StartQuery`). To list a game that a player
+hosts from the game (not a dedicated server), an engine change behind
+`LITHTECH_MODERN` is necessary: give the server shell (`ServerShellDE`)
+the packets of the game port that the engine does not know (as
+`CServerMgr::HandleUnknownPacket` gives them to the `ServerAppHandler` of
+a dedicated server), and a `SendTo` to an address on the same socket
+(`ServerDE`). This is not done (open point).
+
+**The network tick.** The dedicated server's update runs in its own
+thread (`CGameServDlg::OnUpdate`); M-10's server tick (at most one tick
+each 10 ms) applies to it as to a game that a client hosts. The heartbeat
+(each minute) and the queries are small and do not block. Retail's web
+site registration was the only thing in the update that could block it
+(above).
+
+**Tested** (2026-12-21, in the build container, under Wine; `make
+mptest`, a container with `--network none`):
+
+* The heartbeat, at the local master (`build/gamespy.py stub`), from the
+  server's game port (27999 in the test):
+  `\heartbeat\27999\gamename\shogo`; after the master's
+  `\secure\<challenge>`: `\validate\<8 characters>\final\\queryid\2.1`,
+  which the master checks with the key `MQMhRK` (correct); then the
+  answer to the master's `\status\` (`gamename` `shogo`, `gamever`
+  `shogo 2.2`, the host name, `hostport` 27999, the level, the players,
+  `timelimit` 0, `fraglimit` 25 and the three game options).
+  The next heartbeat came one minute later. When the server stopped
+  (Escape, then Yes), the master got
+  `\heartbeat\27999\gamename\shogo\statechanged\2`.
+* The server's console showed `Master server: 127.0.0.1 (game name
+  shogo, UDP port 27999)`. It answered `\status\` on the game port and on
+  the query port (27999 + 149).
+* The master's list, asked as the game asks for it (`build/gamespy.py
+  list 127.0.0.1 shogo`, with the key): one server, `127.0.0.1:27999`.
+* The direct join: a modern client with `+Connect 127.0.0.1:27999` took
+  the player set-up dialog's defaults and played in the server's level
+  (`MCA_Spires`): it moved and fired, the server showed the player and
+  its frags, and `\status\` listed `player_0\mptester`.
+* The join dialog: a second modern client with `+Multiplayer 1` went
+  through the wizard (TCP/IP, the player) to the TCP/IP join dialog. The
+  dialog listed `[49] mptest (127.0.0.1:27999)` with an empty address
+  list. The server is not on the default port, so the dialog's broadcast
+  could not find it: it came from the master's list. "Finished" joined
+  it, and `\status\` listed `mplister`.
+* `make test TEST_GAME=out/shogo-modern-release`: ALIVE (the menus and
+  the level). `make progress` (the legacy build): PASS, every function recorded as
+  byte-identical still is (`ShogoSrv.exe` 191 of 191, `CShell.dll` 1232
+  of 1232).
+
+Not tested: the public master (no traffic to `master.333networks.com`
+without approval; blood2src's test of it with Blood II passed). What the
+server would send to it: `\heartbeat\27888\gamename\shogo` (UDP, to port
+27900, each minute, from the game port); after the master's
+`\secure\<challenge>`, `\validate\<answer>\final\\queryid\<n>.1` and the
+answers to the master's `\status\`; `\heartbeat\27888\gamename\shogo\statechanged\2`
+when the server stops. What the client would send (TCP, port 28900):
+`\gamename\shogo\gamever\2.2\location\0\validate\<answer>\final\\queryid\1.1\`
+and `\list\cmp\gamename\shogo\final\`. Whether 333networks knows the game
+name `shogo` with the key `MQMhRK` is thus not known yet
+(`build/gamespy.py list` checks it in one command). Also not tested:
+two computers (all the tests ran on one), and a game behind a router
+(NAT): the master lists the address that the heartbeat comes from.
 
 ### soft.ren
 

@@ -466,5 +466,11 @@ when it stops.
 
 ## Modern build
 
-There is no modern build yet, thus there are no modern-build variables.
-[`MODERN.md`](MODERN.md) lists what is planned.
+The variables that only the modern build reads. This list is not
+complete yet: [`MODERN.md`](MODERN.md) gives each item's variables.
+
+| Variable | Default | What |
+|---|---|---|
+| `MasterServer` (game) | (empty: `master.333networks.com`) | The master servers that the TCP/IP join dialog asks for the list of Internet servers: one host or more (`host` or `host:port`, port 28900 if none), separated by spaces or commas. `none`: no request. MODERN.md M-18. |
+| `MasterServer` (dedicated server, configuration file) | `master.333networks.com` | The master servers that get the heartbeat (`host` or `host:port`, port 27900 if none). `none`: no heartbeat; the server still answers queries. `-MasterServer <hosts>` on the server's command line comes first, and the server saves the value in its configuration file. Only with `UseGameSpy 1`. MODERN.md M-18. |
+| `ServerReg` (dedicated server) | (no effect) | The modern build does not register with the Shogo web site. MODERN.md M-18. |
