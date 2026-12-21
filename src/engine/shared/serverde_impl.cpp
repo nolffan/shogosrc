@@ -2651,55 +2651,63 @@ DRESULT si_CacheFile(DDWORD fileType, char *pFilename)
 
 // Server 0x10023caa, Client 0x44e960. The high word of an HPOLY is the
 // world model (0xFFFF: the main world), the low word the node.
-// NEAR: server.dll only. The tail merge of the three error returns
-// has its `pop eax` at the first return (server 0x10023ce5), ours at
-// the last (DE_FINISHED); 3 bytes longer in retail. Client.exe is the same.
-// Tried: the DE_FINISHED test as an else branch.
+// One if/else chain in which each arm returns, also the inner tests:
+// server.dll then merges the three error returns at the first one
+// (server 0x10023ce5), as retail.
 DRESULT si_GetNextPoly(HPOLY *hPoly)
 {
 	MainWorld *pWorld;
 	DDWORD iWorld, iPoly;
 
 	if (!hPoly)
-		RETURN_ERROR(1, ServerDE::GetNextPoly, DE_INVALIDPARAMS);
-
-	pWorld = g_pServerMgr->m_pWorldData;
-	if (!pWorld)
-		RETURN_ERROR(1, ServerDE::GetNextPoly, LT_NOTINITIALIZED);
-
-	if (*hPoly == INVALID_HPOLY)
 	{
-		*hPoly = 0xFFFF0000;
+		RETURN_ERROR(1, ServerDE::GetNextPoly, DE_INVALIDPARAMS);
 	}
 	else
 	{
-		iWorld = *hPoly >> 16;
-		iPoly = (*hPoly & 0xFFFF) + 1;
-
-		if (iWorld == 0xFFFF)
+		pWorld = g_pServerMgr->m_pWorldData;
+		if (!pWorld)
 		{
-			if (iPoly >= pWorld->m_pWorldBsp->m_nNodes)
-			{
-				iWorld = 0;
-				iPoly = 0;
-			}
+			RETURN_ERROR(1, ServerDE::GetNextPoly, LT_NOTINITIALIZED);
+		}
+		else if (*hPoly == INVALID_HPOLY)
+		{
+			*hPoly = 0xFFFF0000;
+			return DE_OK;
 		}
 		else
 		{
-			if (iPoly >= pWorld->m_WorldModels[iWorld]->m_pOriginalBsp->m_nNodes)
+			iWorld = *hPoly >> 16;
+			iPoly = (*hPoly & 0xFFFF) + 1;
+
+			if (iWorld == 0xFFFF)
 			{
-				iWorld++;
-				iPoly = 0;
+				if (iPoly >= pWorld->m_pWorldBsp->m_nNodes)
+				{
+					iWorld = 0;
+					iPoly = 0;
+				}
+			}
+			else
+			{
+				if (iPoly >= pWorld->m_WorldModels[iWorld]->m_pOriginalBsp->m_nNodes)
+				{
+					iWorld++;
+					iPoly = 0;
+				}
+			}
+
+			if (iWorld != 0xFFFF && iWorld >= pWorld->m_nWorldModels)
+			{
+				return DE_FINISHED;
+			}
+			else
+			{
+				*hPoly = (iWorld << 16) | (iPoly & 0xFFFF);
+				return DE_OK;
 			}
 		}
-
-		if (iWorld != 0xFFFF && iWorld >= pWorld->m_nWorldModels)
-			return DE_FINISHED;
-
-		*hPoly = (iWorld << 16) | (iPoly & 0xFFFF);
 	}
-
-	return DE_OK;
 }
 
 
