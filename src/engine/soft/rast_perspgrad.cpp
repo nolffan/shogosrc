@@ -94,7 +94,14 @@ void CPerspGradients::GetEdgeRound(long *pRound, float dUdX, float dUdY,
 
 // ----------------------------------------------------------------------- //
 //	ROUTINE:	CPerspGradients::Setup   [0x10007d30]
-//	NEAR: 816 against 848 bytes (x87 schedule).
+//	NEAR: 816 against 848 bytes (x87 schedule). icl unrolls the vertex
+//				loop in both. Retail mixes the copies of vertex 0 and
+//				vertex 1 (it reads vertex 1 before it writes the values of
+//				vertex 0); ours does the copies one after the other.
+//				Tried, no change or worse: a local for OneOverZ, a pointer
+//				to the vertex, g_PerspZ first or in a second loop,
+//				aZ from g_PerspZ, const SpanVert *, /Oa and /Ow,
+//				0.0f - oneOverdX (retail: fsubr 0.0f; ours too).
 // ----------------------------------------------------------------------- //
 
 void CPerspGradients::Setup(SpanVert *pVerts)
