@@ -106,7 +106,7 @@ SOURCE=.\texstage.cpp
 # Begin Source File
 
 SOURCE=.\drawpsys_tri.cpp
-# ADD CPP /Qip /O2
+# ADD CPP /Qip /O2 -mIPOPT_inline_max_total_stats=2100
 # End Source File
 # Begin Source File
 

@@ -441,6 +441,20 @@ inline BOOL d3d_XFormClip(ClipVert **ppVerts, int *pnVerts)
 	return(TRUE);
 }
 
+// Copies nCount DWORDs from pSrc to pDest with inline assembly, as
+// d3d_CopyDWords in lmsurfaces.cpp. Retail has the "repnz movsd" here
+// (0x10021789), not a memcpy call.
+__inline void d3d_CopyDWords(void *pDest, void *pSrc, DWORD nCount)
+{
+	__asm
+	{
+		mov		ecx, nCount
+		mov		edi, pDest
+		mov		esi, pSrc
+		repnz movsd
+	}
+}
+
 // The copy of a texture for a texture stage, or NULL.
 inline RTexture* d3d_FindStageTexture(RTexture *pTexture, DWORD iStage)
 {
@@ -628,7 +642,7 @@ static void d3d_DrawPanPoly(WorldPoly *pPoly)
 			return;
 	}
 
-	memcpy(&g_TLVertPool[g_nTLVertPool14], pVerts, nVerts * sizeof(ClipVert));
+	d3d_CopyDWords(&g_TLVertPool[g_nTLVertPool14], pVerts, nVerts * (sizeof(ClipVert) / 4));
 	g_nTLVertPool14 += nVerts;
 	g_nWorldPoliesDrawn += 1;
 }

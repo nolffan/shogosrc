@@ -242,8 +242,8 @@ struct LMVert
 // Sets the coordinates of the first texture of a vertex.
 inline void d3d_SetUV1(LMVert *pVert, float u, float v)
 {
-	pVert->v1 = v;
 	pVert->u1 = u;
+	pVert->v1 = v;
 }
 
 #define LMVERT_FVF		(D3DFVF_XYZRHW | D3DFVF_DIFFUSE | D3DFVF_TEX2)
@@ -291,30 +291,19 @@ inline TextureData* d3d_FindTextureData(TextureData *pData, DWORD stage)
 // the texture cannot be loaded.
 inline BOOL d3d_BindTexture(SharedTexture *pTexture, DWORD stage)
 {
-	TextureData *pData, *pNew;
+	TextureData *pList, *pData, *pNew;
 	float *pScale;
 	float fUScale, fVScale;
 
-	if (pTexture->m_pRenderData)
-	{
-		pData = d3d_FindTextureData(pTexture->m_pRenderData, stage);
-		if (pData)
-		{
-			if (pData == (TextureData*)g_pCurTexture[stage])
-				return(TRUE);
+	pList = pTexture->m_pRenderData;
+	pData = pList ? d3d_FindTextureData(pList, stage) : NULL;
 
-			goto Bind;
-		}
-	}
-
-	pData = pTexture->m_pRenderData;
-	if (!pData)
+	if (pData)
 	{
-		pData = (TextureData*)d3d_SetTexture(pTexture, stage, FALSE);
-		if (!pData)
-			return(FALSE);
+		if (pData == (TextureData*)g_pCurTexture[stage])
+			return(TRUE);
 	}
-	else
+	else if (pData = pTexture->m_pRenderData)
 	{
 		pNew = (TextureData*)d3d_SetTexture(pTexture, stage, TRUE);
 		if (!pNew)
@@ -324,8 +313,13 @@ inline BOOL d3d_BindTexture(SharedTexture *pTexture, DWORD stage)
 		pData->m_pNext = pNew;
 		pData = pNew;
 	}
+	else
+	{
+		pData = (TextureData*)d3d_SetTexture(pTexture, stage, FALSE);
+		if (!pData)
+			return(FALSE);
+	}
 
-Bind:
 	g_pCurTexture[pData->m_Stage] = (RTexture*)pData;
 	if (pData->m_FrameCode != g_CurFrameCode)
 	{
@@ -582,8 +576,8 @@ inline BOOL d3d_FlushPolyQueue(DeferredPoly *pList, DrawPolyFn fn, BOOL bFree, D
 //	NEAR:		2239 bytes, retail 2240. The x87 order of the dynamic light
 //				loop (d3d_LightLMPoly) is different: retail loads the light
 //				position and 0.0 first and compares with fcomp; ours
-//				compares 0.0 from memory. In d3d_BindTexture, retail sets
-//				pData to NULL in a register when the search fails. The
+//				compares 0.0 from memory (d3d_BindTexture has the pList
+//				form, which is the retail code). The
 //				spellings that were tried are: the dot product with
 //				vLightPos or pLight->m_Pos, each operand order, and the
 //				order of the color terms and the sign test.
@@ -647,11 +641,11 @@ BOOL d3d_DrawPanLMPoly(LMWorldPoly *pPoly)
 //				of a fullbrite texture are drawn a second time with only
 //				the texture, blended.
 //
-//	NEAR:		1488 bytes, the same size as retail. Only the two
-//				d3d_BindTexture blocks are different: retail sets pData
-//				to NULL in a register when the search fails, and keeps
-//				g_CurTextureStage in edi. The loop of the groups and the
-//				d3d_FlushPolyQueue blocks are identical.
+//	NEAR:		1488 bytes, the same size as retail. With the pList form
+//				of d3d_BindTexture (found in Blood II) only one call is
+//				different: at SetRenderState(ALPHABLENDENABLE, TRUE)
+//				retail loads the method to edx and does "call edx", ours
+//				does "call [edx+0x58]".
 // ----------------------------------------------------------------------- //
 
 void d3d_DrawMultiPassPolies()

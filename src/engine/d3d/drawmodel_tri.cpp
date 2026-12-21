@@ -176,6 +176,9 @@ void	__fastcall NullVertFn(ClipVert *pDest, ClipVert *pSrc);	// 0x10009380 (draw
 void	DrawModelTrisReallyClose(int bFullbright, SetUVFn fnUV, SetUVFn fnUV2, VertFn fnVert, ClipVert *pScratch);
 void	DrawModelTrisClip(int bFullbright, SetUVFn fnUV, SetUVFn fnUV2, VertFn fnVert, ClipVert *pScratch);
 void	DrawModelTrisNoClip(int bFullbright, SetUVFn fnUV, SetUVFn fnUV2, VertFn fnVert, ClipVert *pScratch);
+// A call through this pointer is a direct call with pushed arguments, and
+// icl /Qip then makes no register entry for DrawModelTrisNoClip.
+static void (* const g_pfnDrawNoClip)(int, SetUVFn, SetUVFn, VertFn, ClipVert*) = DrawModelTrisNoClip;
 int		DrawModelIndexed(int bFullbright, ClipVert *pScratch);
 
 
@@ -475,9 +478,9 @@ void d3d_DrawModelTris(int bFullbright, int bVertUV)
 	else
 	{
 		if (bVertUV)
-			DrawModelTrisNoClip(bFullbright, SetUV_FromVert, SetUV2_FromVert, NullVertFn, &scratch);
+			g_pfnDrawNoClip(bFullbright, SetUV_FromVert, SetUV2_FromVert, NullVertFn, &scratch);
 		else
-			DrawModelTrisNoClip(bFullbright, SetUV_FromPair, SetUV2_FromPair, NullVertFn, &scratch);
+			g_pfnDrawNoClip(bFullbright, SetUV_FromPair, SetUV2_FromPair, NullVertFn, &scratch);
 	}
 }
 
@@ -490,18 +493,16 @@ void d3d_DrawModelTris(int bFullbright, int bVertUV)
 
 
 // Copies a model vertex to the draw buffer and sets its texture
-// coordinates.
-inline void SetupModelVert(ClipVert *pOut, ClipVert *pSrc, UVPair *pUV, SetUVFn fnUV, VertFn fnVert)
-{
-	pOut->m_vPos.x = pSrc->m_vPos.x;
-	pOut->m_vPos.y = pSrc->m_vPos.y;
-	pOut->m_vPos.z = pSrc->m_vPos.z;
-	pOut->m_fRHW = pSrc->m_fRHW;
-	pOut->m_Diffuse = pSrc->m_Diffuse;
-	fnUV(pOut, pSrc, pUV);
-	fnVert(pOut, pSrc);
-}
-
+// coordinates. A macro: an inline function makes copies of fnUV and
+// fnVert on the stack, retail calls them through the arguments.
+#define SETUP_MODEL_VERT(pDst, pSrc, pTexUV) \
+	(pDst)->m_vPos.x = (pSrc)->m_vPos.x; \
+	(pDst)->m_vPos.y = (pSrc)->m_vPos.y; \
+	(pDst)->m_vPos.z = (pSrc)->m_vPos.z; \
+	(pDst)->m_fRHW = (pSrc)->m_fRHW; \
+	(pDst)->m_Diffuse = (pSrc)->m_Diffuse; \
+	fnUV((pDst), (pSrc), (pTexUV)); \
+	fnVert((pDst), (pSrc));
 
 // Draws a batch of model triangles: the base pass, then the fullbright
 // pass or the added light pass. The retail code had this as a function
@@ -869,9 +870,12 @@ void DrawModelTrisClip(int bFullbright, SetUVFn fnUV, SetUVFn fnUV2, VertFn fnVe
 //	PURPOSE:	Draws the visible front triangles of the model piece
 //				without clipping.
 //
-//	NEAR: the calls and the float code are the same. The register
-//	allocation is different (retail keeps pTri in esi and the triangle
-//	count in memory) and the frame is 8 bytes larger.
+//	NEAR: the same number of instructions (532). d3d_DrawModelTris calls
+//	this function through a static const function pointer: then the call
+//	pushes the arguments and icl makes no register entry (retail has
+//	none), and the parameters are not taken by address. The differences
+//	that remain: the order of the pTri and pUV setup, and retail's "lea"
+//	of the stack address before "add esp" at the DrawPrimitive calls.
 // ----------------------------------------------------------------------- //
 
 void DrawModelTrisNoClip(int bFullbright, SetUVFn fnUV, SetUVFn fnUV2, VertFn fnVert, ClipVert *pScratch)
@@ -883,7 +887,6 @@ void DrawModelTrisNoClip(int bFullbright, SetUVFn fnUV, SetUVFn fnUV2, VertFn fn
 	UVPair *pUV;
 	long nTris;
 
-	STACK_ENTRY_ONLY(fnUV2);
 	if (g_100453c0)
 	{
 		if (DrawModelIndexed(bFullbright, pScratch))
@@ -896,7 +899,7 @@ void DrawModelTrisNoClip(int bFullbright, SetUVFn fnUV, SetUVFn fnUV2, VertFn fn
 	pOut = verts;
 	pEnd = &verts[1500];
 	ppVerts = g_10045334;
-	for (; nTris; nTris--)
+	while (nTris--)
 	{
 		if (g_10045364[pTri->m_iNode])
 		{
@@ -907,11 +910,11 @@ void DrawModelTrisNoClip(int bFullbright, SetUVFn fnUV, SetUVFn fnUV2, VertFn fn
 			if ((pTriVerts[1]->m_vPos.x - pTriVerts[0]->m_vPos.x) * (pTriVerts[2]->m_vPos.y - pTriVerts[0]->m_vPos.y) -
 				(pTriVerts[1]->m_vPos.y - pTriVerts[0]->m_vPos.y) * (pTriVerts[2]->m_vPos.x - pTriVerts[0]->m_vPos.x) > 0.7f)
 			{
-				SetupModelVert(&pOut[0], pTriVerts[0], &pUV[0], fnUV, fnVert);
+				SETUP_MODEL_VERT(&pOut[0], pTriVerts[0], &pUV[0])
 
-				SetupModelVert(&pOut[1], pTriVerts[1], &pUV[1], fnUV, fnVert);
+				SETUP_MODEL_VERT(&pOut[1], pTriVerts[1], &pUV[1])
 
-				SetupModelVert(&pOut[2], pTriVerts[2], &pUV[2], fnUV, fnVert);
+				SETUP_MODEL_VERT(&pOut[2], pTriVerts[2], &pUV[2])
 
 				pOut += 3;
 
