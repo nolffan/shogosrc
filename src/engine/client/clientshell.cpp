@@ -897,7 +897,9 @@ void CClientShell::NotifyWorldClosing()
 // Client 0x410d30.
 // NEAR: in the first loop retail has the lea operands the other way
 // (base = the list offset, index = m_pClientMgr). The pList local
-// gives the retail order only in the second loop.
+// gives the retail order only in the second loop. Tried in the first
+// loop: a pList local, m_ObjectLists + i, &(...[i]), i[m_ObjectLists],
+// byte offsets i*sizeof(DList) on either side of the add.
 void CClientShell::CloseWorlds()
 {
 	int i;
@@ -1063,6 +1065,7 @@ DDWORD cm_GetUnknown_0xd28()
 // NEAR: retail sets pRef to 0 when the bank is empty and tests pRef
 // again before the dl_Insert. Our compiler merges the two tests. The
 // same pattern is in setupobject.cpp LoadModel (Client 0x455660).
+// Tried also: an operator new of the class ModelRef.
 void clienthack_InheritModel(Model *pModel)
 {
 	FileRef ref;
