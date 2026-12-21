@@ -304,7 +304,7 @@ extern float			g_CV_MipMapDist[3];			// 0x10037130 (common_stuff.cpp)
 extern StructBank		g_ObjectLinkBank;			// 0x1003b978 (common_init.cpp)
 extern long				g_CV_DrawFlat;				// 0x1003ba00 (common_stuff.cpp ?)
 
-void	soft_GetLightGridColor(LightGridInfo *pGrid, DVector *pPos, DVector *pColor);	// 0x1000e300 (soft_model.cpp; pColor gets b, g, r)
+void	soft_GetDefaultLightColor(LightGridInfo *pGrid, DVector *pPos, unsigned char *pColor);	// 0x1000e300 (soft_model.cpp; pColor gets b, g, r)
 void	MatVMul_InPlace_3x3(DMatrix *pMat, DVector *pSrc);					// 0x1000eb50 (soft_model.cpp)
 void	soft_ProjectVert(ClipVert *pVert, ViewParams *pParams);			// 0x10012a30 (tagnodes.cpp)
 void	soft_TransformVert(ClipVert *pVert, ViewParams *pParams);				// 0x10012aa0 (tagnodes.cpp)
@@ -755,7 +755,7 @@ static void soft_GetSpriteColor(LTObject *pObject, SpriteColor *pColor)
 	pColor->a = pObject->m_ColorA;
 	if(!(pObject->m_Flags & FLAG_NOLIGHT))
 	{
-		soft_GetLightGridColor(&g_pRenderWorld->m_LightGrid, &pObject->m_Pos, (DVector*)&lightColor);
+		soft_GetDefaultLightColor(&g_pRenderWorld->m_LightGrid, &pObject->m_Pos, (unsigned char*)&lightColor);
 		soft_GetDynamicLightColor(pObject, &vAdd);
 
 		r = (float)pObject->m_ColorR * g_vLightScale.x + (float)lightColor.r + vAdd.x;
