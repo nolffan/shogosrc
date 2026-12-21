@@ -31,6 +31,7 @@
 #ifdef _CONSOLE
 #define TRACE printf
 #else
+#include "dprintf.h"
 #define TRACE dprintf
 #endif
 
@@ -1435,7 +1436,19 @@ BOOL CRezMgr::OpenAdditional(const char* FileName, BOOL bOverwriteItems) {
   ASSERT(!(ReadOnly && CreateNew)); // gee, we can't do both!
 
   // we can not open additinoal files if the original was not read only
-  if (m_bReadOnly == FALSE) return FALSE;
+  // Shogo (1998): the library calls TRACE (dprintf) in a function that
+  // nothing calls. The function and the call are not in the retail
+  // binaries, but the call makes the linker take dprintf.obj from Lith.lib:
+  // its static object (DPRINTF, FILEAPPEND, STDOUT) is in retail, after
+  // virtlist.obj (Client.exe 0x479fc0, server.dll 0x10040e60). The linker
+  // takes the Lith members in the order of the first reference, thus the
+  // call is after the first CVirtBaseList reference (~CRezMgr). Blood II
+  // has dprintf.obj after basehash.obj: there the call is earlier (as the
+  // TRACE in CRezDir::Load). The place and the text of this call are ours.
+  if (m_bReadOnly == FALSE) {
+    TRACE("CRezMgr::OpenAdditional Failed! (File is not read only!)\n");
+    return FALSE;
+  }
 
   // by definition nothing is sorted anymore because we have mutiple files
   m_bIsSorted = FALSE;
