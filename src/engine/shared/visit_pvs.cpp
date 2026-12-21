@@ -57,6 +57,10 @@ void vis_DefaultObjectFn(LTObject *pObject, void *pUser)
 {
 }
 
+void vis_DefaultLeafFn(LTObject *pObject, void *pUser)
+{
+}
+
 int vis_DefaultFilter(LTObject *pObject)
 {
 	return 1;

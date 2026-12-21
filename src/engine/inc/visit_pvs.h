@@ -29,6 +29,7 @@
 
 	// The default callbacks of a request.
 	void		vis_DefaultObjectFn(LTObject *pObject, void *pUser);	// server 0x1001d6f4 (an empty function)
+	void		vis_DefaultLeafFn(LTObject *pObject, void *pUser);		// server 0x1001d6f4 (folded with the one above)
 	int			vis_DefaultFilter(LTObject *pObject);					// server 0x10028b14 (returns 1)
 
 	// The list callbacks: they add the objects of a list to the visit.
@@ -45,7 +46,7 @@
 			m_pLeaf = DNULL;
 			m_pWorldBsp = DNULL;
 			m_ObjectCB = vis_DefaultObjectFn;
-			m_ObjectCB2 = vis_DefaultObjectFn;
+			m_ObjectCB2 = vis_DefaultLeafFn;
 			m_ListCB = vis_AddObjects;
 			m_FilterFn = vis_DefaultFilter;
 			m_pUser = DNULL;
