@@ -245,7 +245,8 @@
 
 			if (m_Pos + sizeof(T) < m_Data.GetSize() && m_Pos + sizeof(T) <= m_DataLen)
 			{
-				val = *(T*)&m_Data.GetArray()[m_Pos];
+				T *pVal = (T*)&m_Data.GetArray()[m_Pos];
+				val = *pVal;
 				m_Pos += sizeof(T);
 			}
 			else
