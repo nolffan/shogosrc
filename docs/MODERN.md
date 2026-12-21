@@ -50,9 +50,6 @@ avp2src); the items are Shogo's own.
 To bring in next (each checked against Shogo's code first;
 `docs/PLAN.md`, package 9):
 
-* unlocked frame rates (more than 60 frames per second), with limits at
-  60, 120, 144, 240 and none, and no effect on physics or animation,
-  multiplayer included;
 * up to 8x antialiasing (a modern renderer: nolfsrc's Direct3D 9
   renderer shows the way; M-8 tells why `d3d.ren` cannot do it);
 * raw mouse input;
@@ -114,6 +111,7 @@ Found in the first step (M-1..M-4), for the items above:
 | M-7 | 32-bit colour in `d3d.ren`: a 32-bit back buffer; the engine's 2D (surfaces, `LockScreen`, the movies) stays 5-6-5 and the renderer changes it to 32 bits | `src/engine/d3d/d3d_modern.cpp`, `d3d_state.h`, `d3d_surface.cpp`, `common_init.cpp`, `d3d_init.cpp` | a level screenshot has 60788 colours (2012 when cut to 5-6-5) |
 | M-8 | Texture filters: `Anisotropic` 0, 2, 4, 8 or 16 and `Trilinear` 0 or 1 (with `Bilinear` on) | `src/engine/d3d/d3d_modern.cpp`, `d3d_init.cpp`, `d3d_optimizedsurface.cpp` | a run with `+Anisotropic 16 +Trilinear 1` |
 | M-9 | Widescreen: the view is wider on a wide screen, not cut at the top and bottom (Hor+; the engine's `HorPlus`); the menus and the HUD are not stretched; the splash screen and the movies keep their shape; the modern options page | `src/engine/client/m9_horplus.h`, `clientmgr.cpp`, `clientde_impl.cpp`; `src/engine/d3d/d3d_modern.cpp`; `src/modern/cshell/`; `src/Shogo/ClientShellDLL/RiotClientShell.cpp`, `OptionsMenu.cpp`, `.h` | 1280x720 runs (below) |
+| M-10 | Unlocked frame rate: `FramerateLimit` (60, 120, 144, 240 by default, or 0 for no limit), a precise frame limiter, and no change of the game speed, the physics or the animations at any frame rate, multiplayer included | `src/engine/client/clientmgr.cpp`, `c_util.cpp`; `src/engine/shared/servermgr.cpp`, `s_object.cpp`, `timemgr.cpp`, `engine_vars.cpp`; `src/engine/inc/engine_vars.h`, `lt_frametime.h`; `src/modern/cshell/m10_frametime.h`; `RiotClientShell.cpp`, `CMoveMgr.cpp`, `BulletTrailFX.cpp`/`.h`, `MissionObjectives.cpp` | partial, see below |
 | M-11 | Field of view: `FieldOfView` 75..120 (90 is retail), the player's view at 4:3 | `src/modern/cshell/m9_widescreen.h`; `RiotClientShell.cpp` | the options page; a level at 110 (1280x720) |
 | M-12 | 4:3 cinematics: with `RestrictCinematicsTo4x3 1`, black bars fill the screen beside the 4:3 area while a cinematic camera is active | `src/modern/cshell/m9_widescreen.h`; `RiotClientShell.cpp` | compiled; see M-12 |
 | M-B01 | `RangeScale` needs the six arguments that it reads (`RETAIL_BUGS.md`) | `src/engine/client/consolecommands.cpp` | compiled; the legacy function stays identical |
@@ -323,6 +321,101 @@ in `autoexec.cfg`.
 Checked with `PLAYTEST_RES=1280x720` (`build/playtest.sh`): the menus,
 the options page, a level (the view is wider; the weapon and the HUD keep
 their size), a change of window mode in the menu.
+
+### M-10: the frame rate
+
+The settings (console variables, kept in `autoexec.cfg` when they are
+set):
+
+| Variable | Type | Default | What |
+|---|---|---|---|
+| `FramerateLimit` | long | 240 | new: the most frames a second that the client draws; 0 is no limit. The display options of the game give 60, 120, 144, 240 and no limit |
+| `MaxFPS` | float | 0 | retail: also a limit (10 to 200, 0 is none). When both are set, the lower limit applies. The host options of a multiplayer game (`NetStart.cpp`) set it |
+
+**The limiter** (`cm_HandleMaxFPS`, `clientmgr.cpp`). Retail measured
+only the time in `CClientMgr::Update` and slept in steps of a scheduler
+tick. Now the limiter measures the time from the end of the previous
+frame with the performance counter. It sleeps in steps of 1 ms
+(`timeBeginPeriod(1)`) while more than 2 ms remain, and then waits in a
+loop. A frame that is a little late does not make the next frame late
+(the cadence stays). After a long frame, the count starts again.
+
+What changed the speed of the game with the frame rate, and the fix
+(`LITHTECH_MODERN` in the engine, `SHOGOSRC_MODERN` in the game):
+
+* **The server tick** (`CServerMgr::Update`, `servermgr.cpp`). The
+  client calls the server once each frame, and each tick takes at least
+  10 ms of game time. Thus, above 100 frames a second the world (the AI,
+  the doors, the projectiles, all the server objects) went faster than
+  real time: 2.4 times at 240 frames a second. Now a tick runs only when
+  10 ms have passed since the previous tick, and it takes all that time.
+  The packets and the network go at each call. Thus the server ticks 30
+  to 100 times a second, as on a retail computer at 30 to 100 frames a
+  second. A pause or a new world works as in retail. (nolfsrc, M-P1-23,
+  found the same in NOLF.)
+* **The animations** (`c_util.cpp`: `cm_UpdateAnimations`,
+  `cm_UpdateParticleSystems`, `cm_UpdateSurfaceSprites`,
+  `cm_UpdatePolyGrids`; `s_object.cpp`: `sm_UpdateModel`). The trackers
+  get the frame time in whole milliseconds, and the fraction was lost
+  each frame: on average 0.5 ms, thus one eighth slower at 240 frames a
+  second. The weapon animations also set the rate of fire. Now the
+  fraction stays for the next frame (`lt_frametime.h`).
+* **The clock** (`time_GetTime`, `timemgr.cpp`). It was `timeGetTime`, in
+  whole milliseconds: at 240 frames a second a frame was 4 or 5 ms. Now it
+  is the performance counter. It is still a float of seconds (the
+  interfaces use it): its step is less than 0.5 ms for the first 2 hours
+  16 minutes of a run, and less than 1 ms for 4 hours 33 minutes, as in
+  retail.
+* **Amounts for each frame in the client shell.** Each is now an amount
+  for each frame of a reference rate of 30 frames a second (the engine's
+  `ServerFPS`; `m10_frametime.h`), scaled by the frame time:
+  * the look up and look down keys and the look spring (0.075 radians a
+    frame), `CalculateCameraRotation`;
+  * the head tilt while the player strafes, `UpdateHeadCant`;
+  * the rise after a duck: retail adds the speed times all the time since
+    the start of the rise, each frame, so the rise was faster with more
+    frames (a retail bug), `UpdateDuck`;
+  * the pushes of explosions, added each frame while they last,
+    `CMoveMgr::UpdatePushers`;
+  * the speed of a spectator: the velocity starts at zero each frame, so
+    the speed was proportional to the frame time,
+    `CMoveMgr::UpdateMotion`;
+  * the smallest move of the player: retail does not move 0.1 or less in
+    a frame, thus all speeds below 24 units a second at 240 frames a
+    second; now 3 units a second at all rates,
+    `CMoveMgr::MoveLocalSolidObject`.
+* **Fractions lost each frame in the client shell.** The bubble trail of
+  a bullet under water makes `(int)` particles each frame: at a high
+  frame rate, less than one, and the trail had no particles
+  (`CBulletTrailFX::Update`). The objectives screen opens and closes by
+  `(int)` pixels each frame: above 1000 frames a second it did not move
+  and did not stop (`CMissionObjectives::Draw`). Both now keep the
+  fraction.
+
+Multiplayer: the client sends its position at `CSendRate` (time, not
+frames); the server sends updates to each client at its update rate; a
+client that hosts a game has the server tick above. The weapons fire at
+the rate of their animations, which the fractions above keep. Thus no
+part of multiplayer depends on the frame rate after these fixes.
+
+Examined and not changed: the engine's physics (`CalcMotion`,
+`moveobject.cpp`: the friction is exact for any time step); the effects
+of the client shell (they use the frame time or the game time); the
+particle systems (`ParticleSystemFX.cpp`: at most one update each 10 ms,
+as in retail); the server objects (`ObjectDLL`: they use the frame time,
+and the server ticks as on a retail computer); the random jitter of the
+camera shake, which comes each frame (its size decays with time, so only
+its frequency is higher); the menus (they use the frame time).
+
+Checked: the legacy build stays byte-identical (`make progress`). The
+modern build under Xvfb and Wine (`build/playtest.sh`, 01_Ambush, the
+console written to `error.log` with `ShowFrameRate`, `ShowGameTime` and
+`ShowRunningTime`): with `FramerateLimit 20` the game draws 20.0 frames
+a second; the game time against the real time is 1.000 to 1.004 at all
+limits. The container draws only 25 to 35 frames a second in the level
+(47 in the main menu), and the 16-bit back buffer of `d3d.ren` does not start
+in a window there. Thus the high frame rates (above 100) were not
+measured: the fixes above for them come from the code.
 
 ### M-11: field of view
 

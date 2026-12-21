@@ -47,6 +47,17 @@ There is no numbered release yet.
 - An option to show the cinematics at 4:3 (M-12).
 - OPTIONS has a new "modern" page for these settings (M-9).
 
+### Frame rate
+
+- The frame rate is no longer limited by the game: `FramerateLimit`
+  holds it at 60, 120, 144 or 240 frames a second (240 by default), or
+  gives no limit. The limiter is precise (M-10).
+- The speed of the game does not change with the frame rate: the world,
+  the animations and the rate of fire stay the same above 100 frames a
+  second, and the look keys, the head tilt, the duck, the pushes of
+  explosions, the spectator speed and the bullet trails under water do
+  not depend on the frame rate. Multiplayer too (M-10).
+
 ### Fixes
 
 - `RangeScale` (console) needs the six arguments that it reads (M-B01).
