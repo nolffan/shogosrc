@@ -195,7 +195,26 @@ void CMoveMgr::UpdateControlFlags()
 		if (m_pClientDE->IsCommandOn(COMMAND_ID_DOUBLEJUMP))
 		{
 			// Can only double jump in MCA mode...
+#ifdef SHOGOSRC_MODERN
+			// M-B06. RETAIL BUG: retail never reads the server variable
+			// DoubleJump (the host's "Double jump" option). With
+			// DoubleJump 0 in a multiplayer game, a double jump is a jump.
+			// A server that does not set the variable gives the retail
+			// behaviour.
+			DBOOL bNoDoubleJump = DFALSE;
+			if (m_pClientShell->IsMultiplayerGame())
+			{
+				char *pDoubleJump = m_pClientDE->GetServerConVarValueString("DoubleJump");
+				if (pDoubleJump && atof(pDoubleJump) == 0.0)
+				{
+					bNoDoubleJump = DTRUE;
+				}
+			}
+
+			if (m_pClientShell->IsOnFoot() || bNoDoubleJump)
+#else
 			if (m_pClientShell->IsOnFoot())
+#endif
 			{
 				m_dwControlFlags |= BC_CFLG_JUMP;
 			}

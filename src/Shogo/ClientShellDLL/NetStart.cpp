@@ -3381,7 +3381,14 @@ DBOOL NetStart_RunServerOptions(CClientDE* pClientDE, ServerOptions* pServerOpti
 
 	if (pServerOptions->m_sWorldNightColor[0] != '\0')
 	{
+#ifdef SHOGOSRC_MODERN
+		// M-B05. RETAIL BUG: retail sends "WorldNightColor", but the server
+		// reads "WorldColorNight". Also, the colour ("0.5 0.5 0.5") has no
+		// quotes, so the server gets four words and sets no variable.
+		sprintf(sBuf, "serv WorldColorNight \"%s\"", pServerOptions->m_sWorldNightColor);
+#else
 		sprintf(sBuf, "serv WorldNightColor %s", pServerOptions->m_sWorldNightColor);
+#endif
 		pClientDE->RunConsoleString(sBuf);
 	}
 
