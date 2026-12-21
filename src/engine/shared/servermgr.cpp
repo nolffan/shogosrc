@@ -2127,9 +2127,6 @@ CBaseDriver* CServerMgr::GetLocalDriver()
 // ----------------------------------------------------------------------- //
 
 // Plays a sound for the game. Client 0x454390, server 0x10027a45.
-// NEAR: (server) the same size; retail goes to one shared "return
-// FALSE" exit, ours puts one exit in line. (Client) retail puts each
-// "return FALSE" in line; ours goes to a shared exit.
 DBOOL CServerMgr::PlaySound(PlaySoundInfo *pPlaySoundInfo)
 {
 	UsedFile *pFile;
@@ -2139,7 +2136,11 @@ DBOOL CServerMgr::PlaySound(PlaySoundInfo *pPlaySoundInfo)
 
 	pSoundData = DNULL;
 
-	if (!pPlaySoundInfo || !g_pServerMgr->m_pWorldData)
+	if (!pPlaySoundInfo)
+		return FALSE;
+
+	// A world is needed to compress the positions.
+	if (!g_pServerMgr->m_pWorldData)
 		return FALSE;
 
 	// An attached sound needs its object.
