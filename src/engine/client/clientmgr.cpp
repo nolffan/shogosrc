@@ -1453,9 +1453,11 @@ DRESULT cm_StartRenderFromGlobals(CClientMgr *pClientMgr)
 // Draws the scene of a camera (name ours; ClientDE::RenderCamera and
 // RenderObjects call it). Client 0x40f440.
 // The sky object loop stores each result before the test, as retail.
+// The count is set to 0 before the list pointer (retail store order).
 // NEAR: retail increments m_nSkyObjects through a register copy
 // (mov eax,ecx; inc eax); ours increments the stack slot. The order
-// of the stores at the end also differs (scheduling).
+// of the stores at the end also differs (scheduling). Tried: "= n + 1",
+// an index local, the array element as the test.
 BOOL cm_Render(CClientMgr *pClientMgr, LTObject *pCameraObj, int drawMode, LTObject **pObjects, int nObjects)
 {
 	CameraInstance *pCamera = (CameraInstance*)pCameraObj;
@@ -1521,8 +1523,8 @@ BOOL cm_Render(CClientMgr *pClientMgr, LTObject *pCameraObj, int drawMode, LTObj
 	sceneDesc.m_SkyDef = *(SkyDef*)pClientMgr->m_ShellNet_0xcf4;
 
 	// Setup the sky objects.
-	sceneDesc.m_pSkyObjects = sceneDesc.m_SkyObjects;
 	sceneDesc.m_nSkyObjects = 0;
+	sceneDesc.m_pSkyObjects = sceneDesc.m_SkyObjects;
 	for (i=0; i < MAX_SKYOBJECTS; i++)
 	{
 		pObject = cm_FindObject(pClientMgr, CM_SKYOBJECTS(pClientMgr)[i]);
