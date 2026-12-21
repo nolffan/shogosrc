@@ -17,6 +17,11 @@
 //
 //------------------------------------------------------------------
 
+// The retail code of this file is not optimized. The pragma comes
+// before the includes: the out-of-line copies of the inline functions
+// of the headers (MatVMul_H, ...) are not optimized either.
+#pragma optimize("gty", off)
+
 // Includes....
 #include "bdefs.h"
 #include "de_objects.h"
@@ -24,9 +29,6 @@
 #include "counter.h"
 #include "object_bank.h"
 
-
-// The retail code of this file is not optimized.
-#pragma optimize("gty", off)
 
 // sqrt is a call, not the intrinsic.
 #pragma function(sqrt)
