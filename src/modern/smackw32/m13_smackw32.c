@@ -1,6 +1,6 @@
 // *********************************************************************** //
 //
-//  MODULE:   M5_SMACKW32 (.C)  -- the modern build's smackw32.dll
+//  MODULE:   M13_SMACKW32 (.C)  -- the modern build's smackw32.dll
 //
 //  PURPOSE:  Plays Shogo's Smacker movies with FFmpeg's Smacker demuxer
 //            and decoders, in place of RAD Game Tools' proprietary

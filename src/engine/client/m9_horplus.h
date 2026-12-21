@@ -21,7 +21,7 @@
 // GetCameraFOV gives what the game set.
 //
 // Each project's game code sets the mode that fits it (Shogo: 2, in
-// SHOGOSRC_MODERN code). Blood II keeps 0 until its game code sets one.
+// SHOGOSRC_MODERN code; Blood II: 1).
 
 #ifndef __M9_HORPLUS_H__
 #define __M9_HORPLUS_H__

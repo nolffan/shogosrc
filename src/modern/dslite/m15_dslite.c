@@ -1,6 +1,6 @@
 // *********************************************************************** //
 //
-//  MODULE:   M13_DSLITE (.C)  -- the modern build's dslite.dll
+//  MODULE:   M15_DSLITE (.C)  -- the modern build's dslite.dll
 //
 //  PURPOSE:  Lets Microsoft's Interactive Music Architecture runtime play
 //            its music on Windows NT, 2000 and later, and under Wine and

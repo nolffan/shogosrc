@@ -223,7 +223,7 @@ if [ -f script.txt ]; then
 fi
 [ -z "$STOPPED" ] && sleep "$SECS"
 import -window root shot.png 2>/dev/null
-if grep -q -E 'Unhandled (page fault|exception)|wine: .*(crash|exception)' wine.log; then
+if grep -q -E 'Unhandled (page fault|exception)|wine: .*(crash|exception)|stack overflow' wine.log; then
     echo "CRASHED: $(grep -m1 -E 'Unhandled' wine.log)" > result.txt
 elif ! alive; then
     echo "EXITED${STOPPED:+: $STOPPED}" > result.txt
