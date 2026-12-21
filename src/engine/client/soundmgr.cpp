@@ -1548,7 +1548,11 @@ DRESULT CSoundMgr::PlaySound(PlaySoundInfo *pPlaySoundInfo, ClientFileIdent *pFi
 // m_vListenerRight gets the up vector, and m_vListenerUp (up x forward)
 // gets the right vector: Miles gets an up vector that is turned 90
 // degrees around the face vector when the game sets the listener.
-// NEAR: the compiler loads the operands of the first product of each up vector part in the opposite order.
+// NEAR: (2 instructions) the compiler loads the operands of the second
+// product of the y part in the opposite order. A parenthesised operand
+// fixes the x and z parts (as VEC_CROSS, all three parts differ). Tried
+// for y: the 16 forms of operand order and parentheses of the two
+// products.
 DRESULT CSoundMgr::SetListener(BOOL bListenerInClient, DVector *pPos, DVector *pForward, DVector *pRight, BOOL bTeleport)
 {
 	m_bListenerInClient = bListenerInClient;
@@ -1574,7 +1578,9 @@ DRESULT CSoundMgr::SetListener(BOOL bListenerInClient, DVector *pPos, DVector *p
 		// The up vector is the cross product of the right and forward vectors.
 		if (pForward && pRight)
 		{
-			VEC_CROSS(m_vListenerUp, *pForward, *pRight);
+			m_vListenerUp.x = pForward->z * (pRight->y) - pForward->y * pRight->z;
+			m_vListenerUp.y = pRight->z * pForward->x - pForward->z * (pRight->x);
+			m_vListenerUp.z = pForward->y * pRight->x - pForward->x * (pRight->y);
 		}
 	}
 
