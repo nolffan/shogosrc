@@ -947,19 +947,23 @@ inline int HandleHit(Node *pNode, CollideInfo *pInfo, ClassifyPoints *pClassify)
 // Client 0x413270, server 0x10002eb8.
 // The classify setup is in the 3.x order (points, the chained
 // m_bCalcMinMax, spheres): the server stores are then as retail.
-// NEAR: in the push-back loop retail adds g_P1 to pos (pos loaded
-// first); ours loads g_P1 first ("VEC_ADD(g_P1, pos, g_P1)" and
-// parentheses do not change it). Client: also the x87 order of the
-// move/dot product in the inline SlideBack/PushBack (retail keeps
-// move.z in st). Also tried (srv-near-4): g_P1 += pos (Client worse),
-// *&pos as the operand (no change).
+// The push direction is a local of its own (vPush), not pos: with it
+// the server copy adds the push to g_P1 as retail (srv-near-5).
+// NEAR (Client only): the same instructions. In the inline SlideBack
+// retail loads move.y and move.z and multiplies by t (fld move; fmul
+// t); ours loads t first (2 pairs). Tried (srv-near-5) in SlideBack:
+// t * (move.x), (move.x) * t and move.x * (t) (no change); t as an
+// array (no change); the products in z y x order and g_P1 = move * t
+// (worse, and the server SlideBack changes). Tried before
+// (srv-near-4): g_P1 += pos (Client worse), *&pos as the operand,
+// VEC_ADD(g_P1, pos, g_P1) and parentheses (no change).
 static int CollideBoxWithTree(D_WORD iNode, CollideInfo *pInfo, int bPushBack)
 {
 	D_WORD nodeStack[1000];
 	D_WORD *pStack;
 	ClassifyPoints classify[2];
 	DDWORD bCalcMinMax;
-	DVector pos, move;
+	DVector pos, move, vPush;
 	D_WORD *pEntry;
 	Node *pNode;
 	float dot;
@@ -1025,9 +1029,9 @@ static int CollideBoxWithTree(D_WORD iNode, CollideInfo *pInfo, int bPushBack)
 					{
 						// Push the end point back until the box is out of the polygon.
 						VEC_SUB(move, g_P1, g_P0);
-						VEC_NEGATE(pos, move);
-						VEC_NORM(pos);
-						VEC_ADD(pos, pos, pNode->m_pPlane->m_Normal);
+						VEC_NEGATE(vPush, move);
+						VEC_NORM(vPush);
+						VEC_ADD(vPush, vPush, pNode->m_pPlane->m_Normal);
 
 						DoObjectCollisionResponse(g_pRequest->m_pCollisionInfo, pInfo, g_pRequest->m_pObject,
 							g_pRequest->m_pWorld->m_WorldModels[g_pRequest->m_iWorldObj], pNode);
@@ -1038,7 +1042,7 @@ static int CollideBoxWithTree(D_WORD iNode, CollideInfo *pInfo, int bPushBack)
 							if(!ClipPolyIntoBox(pNode->m_pPoly))
 								break;
 
-							VEC_ADD(g_P1, g_P1, pos);
+							VEC_ADD(g_P1, g_P1, vPush);
 							if(!SetupBox())
 								return FALSE;
 						}
