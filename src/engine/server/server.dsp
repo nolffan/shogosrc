@@ -9,6 +9,11 @@
 # also in Client.exe (..\client\Client.dsp), compiled there with /O2.
 # Each source says its address ranges. server_interface.cpp exports
 # CreateServer and DeleteServer (__declspec(dllexport), extern "C").
+# The order of the libraries on the link line gives the import table of
+# retail most nearly (a search of library orders): the system libraries
+# in the order of retail's import directory, then StdLith, libcmt, Lith
+# and RezMgr; Miles' mss32dec.lib comes last (build/build.mk,
+# XLIBS_server).
 # TARGTYPE "Win32 (x86) Dynamic-Link Library" 0x0102
 
 CFG=server - Win32 Debug
@@ -60,7 +65,7 @@ BSC32=bscmake.exe
 # ADD BSC32 /nologo
 LINK32=link.exe
 # ADD BASE LINK32 kernel32.lib user32.lib gdi32.lib /nologo /subsystem:windows /dll /machine:I386
-# ADD LINK32 winmm.lib dplayx.lib kernel32.lib user32.lib ole32.lib wsock32.lib dxguid.lib /nologo /subsystem:windows /dll /machine:I386 /out:"Release/server.dll"
+# ADD LINK32 winmm.lib dplayx.lib kernel32.lib user32.lib ole32.lib wsock32.lib dxguid.lib StdLith.lib libcmt.lib Lith.lib RezMgr.lib /nologo /subsystem:windows /dll /machine:I386 /out:"Release/server.dll" /libpath:"..\lib\StdLith\Release" /libpath:"..\lib\RezMgr\Release" /libpath:"..\lib\Lith\Release"
 
 !ELSEIF  "$(CFG)" == "server - Win32 Debug"
 
@@ -86,7 +91,7 @@ BSC32=bscmake.exe
 # ADD BSC32 /nologo
 LINK32=link.exe
 # ADD BASE LINK32 kernel32.lib user32.lib gdi32.lib /nologo /subsystem:windows /dll /machine:I386
-# ADD LINK32 winmm.lib dplayx.lib kernel32.lib user32.lib ole32.lib wsock32.lib dxguid.lib /nologo /subsystem:windows /dll /debug /machine:I386 /out:"Debug/server.dll"
+# ADD LINK32 winmm.lib dplayx.lib kernel32.lib user32.lib ole32.lib wsock32.lib dxguid.lib StdLith.lib libcmtd.lib Lith.lib RezMgr.lib /nologo /subsystem:windows /dll /debug /machine:I386 /out:"Debug/server.dll" /libpath:"..\lib\StdLith\Debug" /libpath:"..\lib\RezMgr\Debug" /libpath:"..\lib\Lith\Debug"
 
 !ENDIF 
 

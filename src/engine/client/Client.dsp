@@ -7,8 +7,12 @@
 # the retail image (the link order: alphabetical). The 42 files in
 # ..\shared are also in server.dll (..\server\server.dsp): this project
 # compiles them with /O2, that one with /O1. Each source says its address
-# ranges. Miles' import library (mss32dec.lib, the decorated names) comes
-# from build/build.mk (XLIBS_Client), as for the launcher.
+# ranges. The order of the libraries on the link line gives the import
+# table of retail most nearly (a search of library orders): first the
+# Miles import libraries (build/build.mk makes them: mss32old.lib,
+# mss32dec.lib with the decorated names, mss32.lib with the import
+# descriptor), then the system libraries in the order of retail's import
+# directory, then StdLith, libcmt, Lith and RezMgr (as server.dsp).
 # TARGTYPE "Win32 (x86) Application" 0x0101
 
 CFG=Client - Win32 Debug
@@ -60,7 +64,7 @@ BSC32=bscmake.exe
 # ADD BSC32 /nologo
 LINK32=link.exe
 # ADD BASE LINK32 kernel32.lib user32.lib gdi32.lib /nologo /subsystem:windows /machine:I386
-# ADD LINK32 kernel32.lib user32.lib gdi32.lib winmm.lib ole32.lib wsock32.lib dinput.lib dplayx.lib dxguid.lib /nologo /subsystem:windows /machine:I386 /out:"Release/Client.exe"
+# ADD LINK32 mss32old.lib mss32dec.lib mss32.lib winmm.lib dplayx.lib dinput.lib kernel32.lib user32.lib gdi32.lib ole32.lib wsock32.lib dxguid.lib StdLith.lib libcmt.lib Lith.lib RezMgr.lib /nologo /subsystem:windows /machine:I386 /out:"Release/Client.exe" /libpath:"..\lib\StdLith\Release" /libpath:"..\lib\RezMgr\Release" /libpath:"..\lib\Lith\Release"
 
 !ELSEIF  "$(CFG)" == "Client - Win32 Debug"
 
@@ -86,7 +90,7 @@ BSC32=bscmake.exe
 # ADD BSC32 /nologo
 LINK32=link.exe
 # ADD BASE LINK32 kernel32.lib user32.lib gdi32.lib /nologo /subsystem:windows /machine:I386
-# ADD LINK32 kernel32.lib user32.lib gdi32.lib winmm.lib ole32.lib wsock32.lib dinput.lib dplayx.lib dxguid.lib /nologo /subsystem:windows /debug /machine:I386 /out:"Debug/Client.exe"
+# ADD LINK32 mss32old.lib mss32dec.lib mss32.lib winmm.lib dplayx.lib dinput.lib kernel32.lib user32.lib gdi32.lib ole32.lib wsock32.lib dxguid.lib StdLith.lib libcmtd.lib Lith.lib RezMgr.lib /nologo /subsystem:windows /debug /machine:I386 /out:"Debug/Client.exe" /libpath:"..\lib\StdLith\Debug" /libpath:"..\lib\RezMgr\Debug" /libpath:"..\lib\Lith\Debug"
 
 !ENDIF 
 

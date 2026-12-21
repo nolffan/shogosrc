@@ -209,7 +209,12 @@ ENV_soft := WINEPREFIX=$(PFX) ICLCFG='$(call ws,$(ROOT)/build/icl30.cfg)' WINEPA
 # Client.exe also imports one function by its older decoration (an older
 # Miles than the launcher's): _AIL_set_3D_sample_distances@20, where
 # mss32.def has @12 (mss32old.lib). mss32.lib gives the import descriptor.
-XLIBS_Client := out/build/launcher/mss32dec.lib out/build/engine/mss32old.lib out/build/launcher/mss32.lib
+# Client.dsp names these three libraries by name, before the system
+# libraries: LINK puts the DLLs of the import directory in the order of
+# the libraries on the link line, and the order of the libraries also
+# changes the order of the imports in each DLL (progress/COMPILERS.md).
+# Thus their directories are on LIB, and the link waits for them (below).
+ENV_Client := $(call vc_env,$(HYBRID),,;$(call ws,$(ROOT)/out/build/launcher);$(call ws,$(ROOT)/out/build/engine))
 XLIBS_server := out/build/launcher/mss32dec.lib
 
 # The prefix: made the first time, then only checked; every tool run waits
@@ -329,6 +334,7 @@ $(IMA_DIR)/Release/ima.dll: $(IMA_DIR)/libs/imusic25.lib $(IMA_DIR)/libs/msynth2
 $(eval $(call tool,out/build/softsnd/dsoundnm.lib,,\
     python3 ext/tools/mkimplib.py out/build/softsnd/dsoundnm.lib DSOUND.dll _DirectSoundCreate@12 >/dev/null))
 src/engine/softsnd/Release/SoftSnd.dll: out/build/softsnd/dsoundnm.lib
+src/engine/client/Release/Client.exe: out/build/launcher/mss32dec.lib out/build/engine/mss32old.lib out/build/launcher/mss32.lib
 $(eval $(call tool,out/build/launcher/res.ready,$(SHOGO_EXE_RETAIL),\
     python3 ext/tools/rsrc2rc.py --order=image $(SHOGO_EXE_RETAIL) out/build/launcher/rc/Shogo.rc >/dev/null && \
     mkdir -p $(LAUNCHER_DIR)/res && cp out/build/launcher/rc/res/* $(LAUNCHER_DIR)/res/ && touch out/build/launcher/res.ready))
