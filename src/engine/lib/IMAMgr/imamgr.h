@@ -45,7 +45,10 @@ public:
 	CIMALinkList()	{ m_nCount = 0; m_pHead = NULL; }
 	~CIMALinkList()	{ m_pHead = NULL; m_nCount = 0; }
 
-	// Each use of p is a new conversion to CIMALink*.
+	// Each use of p is a new conversion to CIMALink*. Each branch
+	// increments m_nCount: with one increment after the branches, VC5
+	// moves the next load of the caller between its load and its store
+	// (CIMAMgr::AddSong, 0x100022f0).
 	void AddTail(T *p)
 	{
 		if (m_pHead)
@@ -55,6 +58,7 @@ public:
 			((CIMALink*)p)->m_pNext = pTail->m_pNext;
 			((CIMALink*)p)->m_pPrev = pTail;
 			pTail->m_pNext = p;
+			m_nCount++;
 		}
 		else
 		{
@@ -62,9 +66,8 @@ public:
 			pLink->m_pNext = p;
 			pLink->m_pPrev = p;
 			m_pHead = p;
+			m_nCount++;
 		}
-
-		m_nCount++;
 	}
 
 	CIMALink* GetNext(CIMALink *pLink)
