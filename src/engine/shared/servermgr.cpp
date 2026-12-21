@@ -1447,9 +1447,8 @@ void CServerMgr::ResizeUpdateInfos(DDWORD nAllocatedIDs)
 
 // Makes and sets up the SObjData of an object. Client 0x4534e0,
 // server 0x10026ec1.
-// NEAR: (server) retail stores m_hName = 0 after the test of the first
-// character of the name; ours stores it before the test. (Client) the
-// same, and the Client order of two other stores is different.
+// The class is stored after the two file pointers: Client.exe then
+// stores them in the retail order.
 DRESULT sm_CreateServerData(CServerMgr *pServerMgr, ObjectCreateStruct *pStruct, ClassDef *pClass,
 	LTObject *pObject, LPBASECLASS pBaseClass, SObjData **ppData)
 {
@@ -1465,9 +1464,9 @@ DRESULT sm_CreateServerData(CServerMgr *pServerMgr, ObjectCreateStruct *pStruct,
 
 	// Init all the data.
 	pRet->m_pObject = DNULL;
-	pRet->m_pClass = pClass;
 	pRet->m_pSkinFile = DNULL;
 	pRet->m_pModelFile = DNULL;
+	pRet->m_pClass = pClass;
 	pRet->m_pClient = DNULL;
 	pRet->m_NextUpdate = pStruct->m_NextUpdate;
 	pRet->m_DeactivationTime = pStruct->m_fDeactivationTime;
