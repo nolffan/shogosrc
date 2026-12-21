@@ -1217,49 +1217,49 @@ void DoObjectCollisionResponse(CollisionInfo *pCollisionInfo, CollideInfo *pInfo
 // plane (if its blocking priority is not higher), and each one with
 // FLAG_TOUCH_NOTIFY gets the force.
 // Client 0x414220, server 0x10003c2e.
-// NEAR: frame slots only (dot1/dot2 go to parameter slots; retail frame
-// is 8 bytes larger).
+// The dot products and the velocity changes are arrays (the 3.x form):
+// with two scalar locals the compiler puts them in parameter slots.
 void DoInterObjectCollisionResponse(MoveAbstract *pAbstract, LTObject *pObj1,
 	LTObject *pObj2, DVector *pPlane, float fPlaneDist)
 {
 	CollisionInfo *pCollisionInfo;
-	float forceMagSqr, forceMag, dot1, dot2;
-	DVector velOffset1, velOffset2, diff, temp;
+	float vDotN[2], forceMagSqr, forceMag;
+	DVector velOffset[2], diff, temp;
 
 	pCollisionInfo = pAbstract->GetCollisionInfo();
 
-	dot1 = VEC_DOT(pObj1->m_Velocity, *pPlane);
-	VEC_MULSCALAR(velOffset1, *pPlane, -dot1);
+	vDotN[0] = VEC_DOT(pObj1->m_Velocity, *pPlane);
+	VEC_MULSCALAR(velOffset[0], *pPlane, -vDotN[0]);
 
 	VEC_NEGATE(temp, *pPlane);
-	dot2 = VEC_DOT(temp, pObj2->m_Velocity);
-	VEC_MULSCALAR(velOffset2, temp, -dot2);
+	vDotN[1] = VEC_DOT(temp, pObj2->m_Velocity);
+	VEC_MULSCALAR(velOffset[1], temp, -vDotN[1]);
 
 	VEC_COPY(pCollisionInfo->m_Plane.m_Normal, *pPlane);
 	pCollisionInfo->m_Plane.m_Dist = fPlaneDist;
 	pCollisionInfo->m_hPoly = 0;
 
 	// The force of the hit.
-	VEC_SUB(diff, velOffset1, velOffset2);
+	VEC_SUB(diff, velOffset[0], velOffset[1]);
 	VEC_MULSCALAR(temp, diff, (pObj1->m_Mass + pObj2->m_Mass) * IMPULSE_TIME_CONSTANT);
 	forceMagSqr = VEC_MAGSQR(temp);
 	forceMag = (float)sqrt(forceMagSqr);
 
 	if((pObj1->m_Flags & FLAG_TOUCH_NOTIFY) && forceMagSqr >= pObj1->m_ForceIgnoreLimitSqr)
-		pAbstract->DoTouchNotify(pObj1, pObj2, velOffset1, forceMag);
+		pAbstract->DoTouchNotify(pObj1, pObj2, velOffset[0], forceMag);
 
 	if((pObj2->m_Flags & FLAG_TOUCH_NOTIFY) && forceMagSqr >= pObj2->m_ForceIgnoreLimitSqr)
-		pAbstract->DoTouchNotify(pObj2, pObj1, velOffset2, -forceMag);
+		pAbstract->DoTouchNotify(pObj2, pObj1, velOffset[1], -forceMag);
 
-	if(dot1 < 0.0f && pObj1->m_BPriority <= pObj2->m_BPriority)
+	if(vDotN[0] < 0.0f && pObj1->m_BPriority <= pObj2->m_BPriority)
 	{
-		VEC_ADD(pObj1->m_Velocity, pObj1->m_Velocity, velOffset1);
+		VEC_ADD(pObj1->m_Velocity, pObj1->m_Velocity, velOffset[0]);
 		pObj1->m_InternalFlags |= IFLAG_APPLYPHYSICS;
 	}
 
-	if(dot2 < 0.0f && pObj2->m_BPriority <= pObj1->m_BPriority)
+	if(vDotN[1] < 0.0f && pObj2->m_BPriority <= pObj1->m_BPriority)
 	{
-		VEC_ADD(pObj2->m_Velocity, pObj2->m_Velocity, velOffset2);
+		VEC_ADD(pObj2->m_Velocity, pObj2->m_Velocity, velOffset[1]);
 		pObj2->m_InternalFlags |= IFLAG_APPLYPHYSICS;
 	}
 }
