@@ -1561,6 +1561,8 @@ Client.exe	sub_407f20
 Client.exe	sub_407f60
 Client.exe	sub_407f90
 Client.exe	sub_407fc0
+Client.exe	sub_407ff0
+Client.exe	sub_408080
 Client.exe	sub_4080a0
 Client.exe	sub_4080f0
 Client.exe	sub_408120
@@ -1870,6 +1872,7 @@ Client.exe	sub_415b80
 Client.exe	sub_415b90
 Client.exe	sub_415bd0
 Client.exe	sub_415c20
+Client.exe	sub_415ed0
 Client.exe	sub_415fe0
 Client.exe	sub_4160f0
 Client.exe	sub_416140
@@ -2187,6 +2190,7 @@ Client.exe	sub_421f90
 Client.exe	sub_421fd0
 Client.exe	sub_422010
 Client.exe	sub_422020
+Client.exe	sub_422030
 Client.exe	sub_422170
 Client.exe	sub_4221a0
 Client.exe	sub_422220
@@ -2285,10 +2289,12 @@ Client.exe	sub_428c70
 Client.exe	sub_428cf0
 Client.exe	sub_428ef0
 Client.exe	sub_429140
+Client.exe	sub_429400
 Client.exe	sub_429720
 Client.exe	sub_4299d0
 Client.exe	sub_429fa0
 Client.exe	sub_42a050
+Client.exe	sub_42a210
 Client.exe	sub_42a290
 Client.exe	sub_42a330
 Client.exe	sub_42a5a0
@@ -2423,6 +2429,7 @@ Client.exe	sub_432230
 Client.exe	sub_432270
 Client.exe	sub_4322d0
 Client.exe	sub_4324e0
+Client.exe	sub_432520
 Client.exe	sub_432600
 Client.exe	sub_432750
 Client.exe	sub_4328b0
@@ -2438,6 +2445,7 @@ Client.exe	sub_433100
 Client.exe	sub_433120
 Client.exe	sub_433380
 Client.exe	sub_433390
+Client.exe	sub_4333c0
 Client.exe	sub_433600
 Client.exe	sub_433620
 Client.exe	sub_433640
@@ -2507,6 +2515,8 @@ Client.exe	sub_4397f0
 Client.exe	sub_43a6f0
 Client.exe	sub_43a720
 Client.exe	sub_43a880
+Client.exe	sub_43ab20
+Client.exe	sub_43bb40
 Client.exe	sub_43bc30
 Client.exe	sub_43bc50
 Client.exe	sub_43bc70
@@ -2538,6 +2548,7 @@ Client.exe	sub_43c410
 Client.exe	sub_43c440
 Client.exe	sub_43c470
 Client.exe	sub_43c490
+Client.exe	sub_43c4c0
 Client.exe	sub_43c890
 Client.exe	sub_43c8c0
 Client.exe	sub_43c8d0
@@ -2547,6 +2558,8 @@ Client.exe	sub_43cbe0
 Client.exe	sub_43cdb0
 Client.exe	sub_43cee0
 Client.exe	sub_43cf10
+Client.exe	sub_43cf90
+Client.exe	sub_43cfa0
 Client.exe	sub_43cfb0
 Client.exe	sub_43d1e0
 Client.exe	sub_43d230
@@ -2557,7 +2570,9 @@ Client.exe	sub_43d4f0
 Client.exe	sub_43d530
 Client.exe	sub_43d550
 Client.exe	sub_43d770
+Client.exe	sub_43d8a0
 Client.exe	sub_43dd20
+Client.exe	sub_43e050
 Client.exe	sub_43e600
 Client.exe	sub_43e610
 Client.exe	sub_43e690
@@ -2654,6 +2669,8 @@ Client.exe	sub_440fb0
 Client.exe	sub_4410f0
 Client.exe	sub_441230
 Client.exe	sub_441280
+Client.exe	sub_4412b0
+Client.exe	sub_441420
 Client.exe	sub_441590
 Client.exe	sub_4418f0
 Client.exe	sub_441910
@@ -2682,9 +2699,12 @@ Client.exe	sub_442a40
 Client.exe	sub_442a60
 Client.exe	sub_442aa0
 Client.exe	sub_442b00
+Client.exe	sub_442e90
+Client.exe	sub_4430b0
 Client.exe	sub_4434d0
 Client.exe	sub_443a40
 Client.exe	sub_443a60
+Client.exe	sub_443a90
 Client.exe	sub_443d60
 Client.exe	sub_443d70
 Client.exe	sub_443da0
@@ -2694,16 +2714,20 @@ Client.exe	sub_4441a0
 Client.exe	sub_444290
 Client.exe	sub_444300
 Client.exe	sub_444390
+Client.exe	sub_444630
 Client.exe	sub_4446e0
 Client.exe	sub_444730
 Client.exe	sub_444750
 Client.exe	sub_444a90
+Client.exe	sub_444d70
 Client.exe	sub_444fb0
 Client.exe	sub_445d70
+Client.exe	sub_445e00
 Client.exe	sub_446000
 Client.exe	sub_446030
 Client.exe	sub_446070
 Client.exe	sub_4460a0
+Client.exe	sub_446280
 Client.exe	sub_4462f0
 Client.exe	sub_4463b0
 Client.exe	sub_4463c0
@@ -2733,8 +2757,10 @@ Client.exe	sub_447b40
 Client.exe	sub_447bc0
 Client.exe	sub_447d80
 Client.exe	sub_447de0
+Client.exe	sub_447f10
 Client.exe	sub_448450
 Client.exe	sub_4484d0
+Client.exe	sub_4484f0
 Client.exe	sub_448c70
 Client.exe	sub_448cd0
 Client.exe	sub_448df0
@@ -2832,8 +2858,11 @@ Client.exe	sub_44c050
 Client.exe	sub_44c070
 Client.exe	sub_44c090
 Client.exe	sub_44c110
+Client.exe	sub_44c180
 Client.exe	sub_44c200
 Client.exe	sub_44c230
+Client.exe	sub_44c2b0
+Client.exe	sub_44c320
 Client.exe	sub_44c410
 Client.exe	sub_44c570
 Client.exe	sub_44c590
@@ -2842,6 +2871,7 @@ Client.exe	sub_44c7e0
 Client.exe	sub_44c810
 Client.exe	sub_44c840
 Client.exe	sub_44c8c0
+Client.exe	sub_44c910
 Client.exe	sub_44c930
 Client.exe	sub_44c970
 Client.exe	sub_44c9c0
@@ -2908,6 +2938,7 @@ Client.exe	sub_44ed40
 Client.exe	sub_44eda0
 Client.exe	sub_44edf0
 Client.exe	sub_44ee30
+Client.exe	sub_44ee60
 Client.exe	sub_44ee80
 Client.exe	sub_44eeb0
 Client.exe	sub_44eed0
@@ -2993,6 +3024,7 @@ Client.exe	sub_452a90
 Client.exe	sub_452cc0
 Client.exe	sub_452d10
 Client.exe	sub_452d40
+Client.exe	sub_452d70
 Client.exe	sub_452e20
 Client.exe	sub_452e60
 Client.exe	sub_4532b0
@@ -3023,6 +3055,7 @@ Client.exe	sub_454b50
 Client.exe	sub_454bf0
 Client.exe	sub_454c50
 Client.exe	sub_454db0
+Client.exe	sub_454e10
 Client.exe	sub_454fb0
 Client.exe	sub_455170
 Client.exe	sub_4551d0
@@ -3044,6 +3077,8 @@ Client.exe	sub_455c50
 Client.exe	sub_455c60
 Client.exe	sub_455d30
 Client.exe	sub_455f70
+Client.exe	sub_455f90
+Client.exe	sub_456e40
 Client.exe	sub_456f60
 Client.exe	sub_4577f0
 Client.exe	sub_457800
@@ -3060,6 +3095,7 @@ Client.exe	sub_458730
 Client.exe	sub_4587e0
 Client.exe	sub_459310
 Client.exe	sub_4593e0
+Client.exe	sub_459710
 Client.exe	sub_459800
 Client.exe	sub_459890
 Client.exe	sub_459910
@@ -3101,11 +3137,13 @@ Client.exe	sub_45b4f0
 Client.exe	sub_45b500
 Client.exe	sub_45b520
 Client.exe	sub_45b620
+Client.exe	sub_45b670
 Client.exe	sub_45b6e0
 Client.exe	sub_45b740
 Client.exe	sub_45b790
 Client.exe	sub_45b7b0
 Client.exe	sub_45b7d0
+Client.exe	sub_45b7e0
 Client.exe	sub_45b9c0
 Client.exe	sub_45ba70
 Client.exe	sub_45ba90
@@ -3113,6 +3151,7 @@ Client.exe	sub_45baf0
 Client.exe	sub_45bb20
 Client.exe	sub_45bc40
 Client.exe	sub_45bd40
+Client.exe	sub_45bea0
 Client.exe	sub_45c120
 Client.exe	sub_45c1b0
 Client.exe	sub_45c210
@@ -3215,6 +3254,7 @@ Client.exe	sub_4617e0
 Client.exe	sub_461820
 Client.exe	sub_461870
 Client.exe	sub_461940
+Client.exe	sub_461970
 Client.exe	sub_461e10
 Client.exe	sub_461e50
 Client.exe	sub_461fe0
@@ -3228,6 +3268,7 @@ Client.exe	sub_4623c0
 Client.exe	sub_462910
 Client.exe	sub_462960
 Client.exe	sub_462a50
+Client.exe	sub_462cb0
 Client.exe	sub_4633e0
 Client.exe	sub_463450
 Client.exe	sub_4634d0
@@ -7006,6 +7047,7 @@ SoftSnd.dll	sub_10001be0
 SoftSnd.dll	sub_10001c10
 SoftSnd.dll	sub_10001c60
 SoftSnd.dll	sub_10001cd0
+SoftSnd.dll	sub_10001d00
 SoftSnd.dll	sub_10001fb0
 SoftSnd.dll	sub_100020d0
 SoftSnd.dll	sub_10002fb0
@@ -7028,6 +7070,7 @@ SoftSnd.dll	sub_1000eac0
 SoftSnd.dll	sub_1000eb10
 SoftSnd.dll	sub_1000eb40
 SoftSnd.dll	sub_1000eb80
+SoftSnd.dll	sub_1000eb90
 SoftSnd.dll	sub_1000ebf0
 SoftSnd.dll	sub_1000ec50
 SoftSnd.dll	sub_1000ece0
@@ -7197,9 +7240,11 @@ d3d.ren	sub_1000c3f0
 d3d.ren	sub_1000c610
 d3d.ren	sub_1000c6c0
 d3d.ren	sub_1000c7a0
+d3d.ren	sub_1000c7c0
 d3d.ren	sub_1000c8f0
 d3d.ren	sub_1000cdf0
 d3d.ren	sub_1000d0e4
+d3d.ren	sub_1000d130
 d3d.ren	sub_1000d190
 d3d.ren	sub_1000d1c0
 d3d.ren	sub_1000d1d0
@@ -7248,11 +7293,13 @@ d3d.ren	sub_10013f40
 d3d.ren	sub_10014230
 d3d.ren	sub_100142a0
 d3d.ren	sub_100142a8
+d3d.ren	sub_100142f0
 d3d.ren	sub_10014420
 d3d.ren	sub_10014450
 d3d.ren	sub_10014510
 d3d.ren	sub_10014530
 d3d.ren	sub_10014650
+d3d.ren	sub_10014660
 d3d.ren	sub_100146a0
 d3d.ren	sub_100146e0
 d3d.ren	sub_100146f0
@@ -7274,6 +7321,7 @@ d3d.ren	sub_100165d0
 d3d.ren	sub_10016710
 d3d.ren	sub_10016760
 d3d.ren	sub_10016a40
+d3d.ren	sub_10016a50
 d3d.ren	sub_10016be0
 d3d.ren	sub_10016c30
 d3d.ren	sub_10016e60
@@ -7296,6 +7344,8 @@ d3d.ren	sub_10019a90
 d3d.ren	sub_10019ac0
 d3d.ren	sub_10019ae0
 d3d.ren	sub_10019bd0
+d3d.ren	sub_10019c10
+d3d.ren	sub_10019c80
 d3d.ren	sub_1001a0b0
 d3d.ren	sub_1001a0c0
 d3d.ren	sub_1001ab70
@@ -7328,6 +7378,7 @@ d3d.ren	sub_10021ad0
 d3d.ren	sub_10021af0
 d3d.ren	sub_10021b10
 d3d.ren	sub_10021b40
+d3d.ren	sub_10021c30
 d3d.ren	sub_10021c60
 d3d.ren	sub_10021cf0
 d3d.ren	sub_10021d50
@@ -7341,6 +7392,7 @@ d3d.ren	sub_100243f0
 d3d.ren	sub_10025ea0
 d3d.ren	sub_100260a0
 d3d.ren	sub_10027640
+d3d.ren	sub_10027690
 d3d.ren	sub_100276c0
 d3d.ren	sub_10029e30
 d3d.ren	sub_10029e50
@@ -7353,6 +7405,7 @@ d3d.ren	sub_1002ade0
 d3d.ren	sub_1002b280
 d3d.ren	sub_1002b900
 d3d.ren	sub_1002b9f0
+d3d.ren	sub_1002cf60
 d3d.ren	sub_1002d440
 d3d.ren	sub_1002dff0
 d3d.ren	sub_1002e000
@@ -7592,7 +7645,9 @@ server.dll	sub_10005a6a
 server.dll	sub_10005a89
 server.dll	sub_10005ab0
 server.dll	sub_10005b56
+server.dll	sub_10005b5b
 server.dll	sub_10005b74
+server.dll	sub_10005b79
 server.dll	sub_10005b92
 server.dll	sub_10006cc4
 server.dll	sub_10006f48
@@ -7860,6 +7915,7 @@ server.dll	sub_100100b7
 server.dll	sub_1001011c
 server.dll	sub_1001039f
 server.dll	sub_100103fa
+server.dll	sub_10010481
 server.dll	sub_100104e8
 server.dll	sub_10010562
 server.dll	sub_10010776
@@ -7940,6 +7996,7 @@ server.dll	sub_10012add
 server.dll	sub_10012afb
 server.dll	sub_10012b2c
 server.dll	sub_10012b85
+server.dll	sub_10012ba3
 server.dll	sub_10012c4f
 server.dll	sub_10012c60
 server.dll	sub_10012c71
@@ -7999,7 +8056,10 @@ server.dll	sub_100148c6
 server.dll	sub_10014913
 server.dll	sub_10014964
 server.dll	sub_100149a6
+server.dll	sub_100149ec
 server.dll	sub_10014c78
+server.dll	sub_10014d8d
+server.dll	sub_10014d8e
 server.dll	sub_10014fa0
 server.dll	sub_10015002
 server.dll	sub_1001504c
@@ -8012,8 +8072,10 @@ server.dll	sub_1001599c
 server.dll	sub_100159d0
 server.dll	sub_10015a05
 server.dll	sub_10015a46
+server.dll	sub_10015a72
 server.dll	sub_10015cb6
 server.dll	sub_10015cdb
+server.dll	sub_10015d53
 server.dll	sub_10016204
 server.dll	sub_10016214
 server.dll	sub_1001623c
@@ -8028,6 +8090,9 @@ server.dll	sub_10017060
 server.dll	sub_100175ed
 server.dll	sub_10017621
 server.dll	sub_1001775b
+server.dll	sub_10017943
+server.dll	sub_10017b47
+server.dll	sub_10018130
 server.dll	sub_1001820c
 server.dll	sub_1001823f
 server.dll	sub_10018244
@@ -8191,7 +8256,9 @@ server.dll	sub_1001c7d3
 server.dll	sub_1001c8b7
 server.dll	sub_1001c8ff
 server.dll	sub_1001c9c4
+server.dll	sub_1001ce6f
 server.dll	sub_1001cee7
+server.dll	sub_1001cf2a
 server.dll	sub_1001d0d5
 server.dll	sub_1001d131
 server.dll	sub_1001d145
@@ -8199,6 +8266,7 @@ server.dll	sub_1001d17e
 server.dll	sub_1001d1ab
 server.dll	sub_1001d1da
 server.dll	sub_1001d1fe
+server.dll	sub_1001d289
 server.dll	sub_1001d2ec
 server.dll	sub_1001d361
 server.dll	sub_1001d39b
@@ -8234,6 +8302,7 @@ server.dll	sub_1001e30e
 server.dll	sub_1001e32c
 server.dll	sub_1001e33d
 server.dll	sub_1001e3ae
+server.dll	sub_1001e3c9
 server.dll	sub_1001e5ef
 server.dll	sub_1001e6cd
 server.dll	sub_1001e728
@@ -8317,6 +8386,7 @@ server.dll	sub_1002098c
 server.dll	sub_100209a7
 server.dll	sub_100209c2
 server.dll	sub_100209cf
+server.dll	sub_10020a14
 server.dll	sub_10020a42
 server.dll	sub_10020a51
 server.dll	sub_10020a70
@@ -8356,6 +8426,7 @@ server.dll	sub_1002172c
 server.dll	sub_10021741
 server.dll	sub_100217e1
 server.dll	sub_10021828
+server.dll	sub_1002183e
 server.dll	sub_1002185b
 server.dll	sub_100218e3
 server.dll	sub_10021933
@@ -8381,8 +8452,11 @@ server.dll	sub_10021c17
 server.dll	sub_10021c2d
 server.dll	sub_10021c47
 server.dll	sub_10021cae
+server.dll	sub_10021d11
 server.dll	sub_10021d7c
 server.dll	sub_10021da3
+server.dll	sub_10021e13
+server.dll	sub_10021e6e
 server.dll	sub_10021ec7
 server.dll	sub_10021eeb
 server.dll	sub_10021fe3
@@ -8391,6 +8465,7 @@ server.dll	sub_1002206a
 server.dll	sub_100220d8
 server.dll	sub_100220f6
 server.dll	sub_1002211c
+server.dll	sub_10022187
 server.dll	sub_100221a3
 server.dll	sub_100221d0
 server.dll	sub_100221ed
@@ -8461,6 +8536,7 @@ server.dll	sub_10023fdc
 server.dll	sub_10024033
 server.dll	sub_1002407e
 server.dll	sub_100240b4
+server.dll	sub_100240da
 server.dll	sub_100240ed
 server.dll	sub_10024118
 server.dll	sub_10024134
@@ -8534,6 +8610,7 @@ server.dll	sub_10025842
 server.dll	sub_10025864
 server.dll	sub_100258bf
 server.dll	sub_1002591d
+server.dll	sub_10025943
 server.dll	sub_10025a76
 server.dll	sub_10025a97
 server.dll	sub_10025af5
@@ -8557,6 +8634,7 @@ server.dll	sub_100265c2
 server.dll	sub_100267c0
 server.dll	sub_100267f8
 server.dll	sub_10026823
+server.dll	sub_1002684e
 server.dll	sub_100268e2
 server.dll	sub_1002691c
 server.dll	sub_10026995
@@ -8751,6 +8829,7 @@ soft.ren	sub_10003f30
 soft.ren	sub_10003f70
 soft.ren	sub_10004000
 soft.ren	sub_10004110
+soft.ren	sub_10004160
 soft.ren	sub_10004168
 soft.ren	sub_10004240
 soft.ren	sub_100042f0
@@ -8788,6 +8867,7 @@ soft.ren	sub_100074a0
 soft.ren	sub_100074ac
 soft.ren	sub_10007630
 soft.ren	sub_10007660
+soft.ren	sub_10007730
 soft.ren	sub_10007760
 soft.ren	sub_10007770
 soft.ren	sub_10007780
@@ -8804,11 +8884,14 @@ soft.ren	sub_10008080
 soft.ren	sub_100083e0
 soft.ren	sub_100084e0
 soft.ren	sub_100095a0
+soft.ren	sub_100096a0
 soft.ren	sub_100096d0
 soft.ren	sub_100096e0
+soft.ren	sub_100096f0
 soft.ren	sub_10009720
 soft.ren	sub_10009730
 soft.ren	sub_10009740
+soft.ren	sub_10009960
 soft.ren	sub_10009c60
 soft.ren	sub_10009c90
 soft.ren	sub_10009d00
@@ -8826,6 +8909,7 @@ soft.ren	sub_1000eb50
 soft.ren	sub_1000eb90
 soft.ren	sub_1000ebe0
 soft.ren	sub_1000f180
+soft.ren	sub_1000f190
 soft.ren	sub_1000f210
 soft.ren	sub_1000f230
 soft.ren	sub_1000f390
@@ -8847,8 +8931,12 @@ soft.ren	sub_10012aa0
 soft.ren	sub_10012b34
 soft.ren	sub_10013590
 soft.ren	sub_10013600
+soft.ren	sub_10013620
 soft.ren	sub_10013650
+soft.ren	sub_10013660
+soft.ren	sub_10013664
 soft.ren	sub_10013680
+soft.ren	sub_100137a0
 soft.ren	sub_100141c0
 soft.ren	sub_100141d0
 soft.ren	sub_10014210
@@ -8863,9 +8951,13 @@ soft.ren	sub_10014340
 soft.ren	sub_10014350
 soft.ren	sub_10014700
 soft.ren	sub_10014ef0
+soft.ren	sub_10014f30
+soft.ren	sub_10014f40
 soft.ren	sub_10014f50
 soft.ren	sub_10015a80
 soft.ren	sub_10015cd0
+soft.ren	sub_10015d10
+soft.ren	sub_10015d20
 soft.ren	sub_10015d30
 soft.ren	sub_10015d38
 soft.ren	sub_10015de0
@@ -8880,6 +8972,7 @@ soft.ren	sub_10019a20
 soft.ren	sub_10019a40
 soft.ren	sub_1001a400
 soft.ren	sub_1001a410
+soft.ren	sub_1001a420
 soft.ren	sub_1001a550
 soft.ren	sub_1001ac30
 soft.ren	sub_1001ac70
@@ -8887,10 +8980,13 @@ soft.ren	sub_1001acf0
 soft.ren	sub_1001ae20
 soft.ren	sub_1001aee0
 soft.ren	sub_1001aeec
+soft.ren	sub_1001b120
 soft.ren	sub_1001b150
 soft.ren	sub_1001b1d0
 soft.ren	sub_1001b240
 soft.ren	sub_1001d4f0
+soft.ren	sub_1001d500
+soft.ren	sub_1001d5b0
 soft.ren	sub_1001d660
 soft.ren	sub_1001d66c
 soft.ren	sub_1001d6a0
@@ -8903,16 +8999,21 @@ soft.ren	sub_10021880
 soft.ren	sub_10021900
 soft.ren	sub_10021990
 soft.ren	sub_10021a20
+soft.ren	sub_10022740
+soft.ren	sub_100227b0
+soft.ren	sub_100227b8
 soft.ren	sub_10022820
 soft.ren	sub_10022a10
 soft.ren	sub_10023e70
 soft.ren	sub_10023ea0
 soft.ren	sub_10024000
 soft.ren	sub_100240b0
+soft.ren	sub_100240d0
 soft.ren	sub_100246f0
 soft.ren	sub_10024790
 soft.ren	sub_10024840
 soft.ren	sub_10024980
+soft.ren	sub_10024aa0
 soft.ren	sub_10024aa8
 soft.ren	sub_10024c00
 soft.ren	sub_10024f20
@@ -8928,6 +9029,7 @@ soft.ren	sub_10025e50
 soft.ren	sub_10026820
 soft.ren	sub_10026850
 soft.ren	sub_10026b60
+soft.ren	sub_10026b70
 soft.ren	sub_10026ba0
 soft.ren	sub_10026ea0
 soft.ren	sub_10027b90
