@@ -396,13 +396,18 @@ void model_CalcTriUVs(Model *pModel, DDWORD iAnim, DDWORD iKey)
 
 
 // Client 0x434ad0, server 0x10013d26. The Geometry chunk.
-// NEAR: register allocation of the m_Tris / m_nTris loads before the
-// triangle loop (Client.exe), and the order of the operands of the
-// texture coordinate clamps (server.dll). DCLAMP, two if statements,
-// if / else and the reverse operand order do not give the shipped code.
+// The count of the last loop is a local (the shipped code loads it one
+// time and counts down), and pTri is set before pUV.
+// NEAR (Client): two vtable loads in the first inner loop use eax and
+// edx the other way around (register allocation).
+// NEAR (server): the v clamp: the shipped code loads pUV->v and
+// compares it with the constant kept on the FPU stack (fld; fcomp
+// st(1)); ours compares the constant with memory (fcom). DCLAMP, two if
+// statements, if / else if and the reverse operand order do not give
+// the shipped code.
 void model_LoadGeometry(Model *pModel, DStream *pStream)
 {
-	DDWORD i, j, size;
+	DDWORD i, j, size, nTris;
 	ModelTri *pTri;
 	UVPair *pUV;
 	ModelVert *pVert;
@@ -421,8 +426,8 @@ void model_LoadGeometry(Model *pModel, DStream *pStream)
 	// m_TriUVs. The memory statistics of the model are too small.
 	pModel->m_TriUVs = (ModelTriUVs*)dalloc(pModel->m_nTris * sizeof(ModelTriUVs));
 
-	pUV = (UVPair*)pModel->m_TriUVs;
 	pTri = pModel->m_Tris;
+	pUV = (UVPair*)pModel->m_TriUVs;
 	for(i=0; i < pModel->m_nTris; i++)
 	{
 		for(j=0; j < 3; j++)
@@ -464,8 +469,9 @@ void model_LoadGeometry(Model *pModel, DStream *pStream)
 	}
 
 	// Each triangle is in the node of its first vertex.
+	nTris = pModel->m_nTris;
 	pTri = pModel->m_Tris;
-	for(i=0; i < pModel->m_nTris; i++)
+	for(i=0; i < nTris; i++)
 	{
 		pTri->m_iNode = pModel->m_Verts[pTri->m_Indices[0]].m_iNode;
 		pTri++;
