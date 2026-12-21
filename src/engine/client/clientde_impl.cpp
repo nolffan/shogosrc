@@ -3994,7 +3994,7 @@ DRESULT			cis_DrawSurfaceToSurface(CisSurface *pDest, CisSurface *pSrc, DRect *p
 					DRESULT (*fn)(D_WORD*, D_WORD*, DDWORD, DDWORD, DRect*, struct CisPoint*));
 DRESULT			cis_ScaleSurfaceToSurface(CisSurface *pDest, CisSurface *pSrc, DRect *pDestRect, DRect *pSrcRect, int mode, HDECOLOR hTransColor, HDECOLOR hFillColor);
 DRESULT			cis_WarpSurfaceToSurface(CisSurface *pDest, CisSurface *pSrc, DWarpPt *pCoords, int nCoords, WarpFn fn);
-DRESULT			cis_TransformSurfaceToSurface(CisSurface *pDest, CisSurface *pSrc, DFloatPt *pOrigin, int destX, int destY, float angle, float scaleX, float scaleY, DBOOL bTransparent, HDECOLOR hColor);
+DRESULT			cis_TransformSurfaceToSurface(CisSurface *pDest, CisSurface *pSrc, DFloatPt *pOrigin, int destX, int destY, float angle, float scaleX, float scaleY, BOOL bTransparent, HDECOLOR hColor);
 BOOL			cis_Restore(CisSurface *pSurface);
 BOOL			cis_Backup(CisSurface *pSurface);
 void			cis_FreeAll();
@@ -5127,15 +5127,18 @@ DRESULT ci_TransformSurfaceToSurface(HSURFACE hDest, HSURFACE hSrc, DFloatPt *pO
 }
 
 
-// Client 0x40ce90.
-// NEAR: the x87 order of the corner calculation (retail is 57 bytes
-// larger).
-DRESULT cis_TransformSurfaceToSurface(CisSurface *pDest, CisSurface *pSrc, DFloatPt *pOrigin, int destX, int destY, float angle, float scaleX, float scaleY, DBOOL bTransparent, HDECOLOR hColor)
+// Client 0x40ce90. The NOLF form (fLeft, fTop, and the center from
+// them); bTransparent is a 32-bit BOOL (retail compares it as a dword).
+// NEAR: only the stack slots of origin and of the two integer-to-float
+// temporaries are exchanged (same size and instructions). The order of
+// the declarations and a component copy of *pOrigin do not change it.
+DRESULT cis_TransformSurfaceToSurface(CisSurface *pDest, CisSurface *pSrc, DFloatPt *pOrigin, int destX, int destY, float angle, float scaleX, float scaleY, BOOL bTransparent, HDECOLOR hColor)
 {
 	DFloatPt origin;
 	DFloatPt corners[4];
 	DWarpPt coords[4];
-	float cosA, sinA, x, y;
+	float fDestX, fDestY, fLeft, fTop;
+	float cosA, sinA, centerX, centerY;
 	int i;
 
 	if (!pSrc || !pDest)
@@ -5151,31 +5154,42 @@ DRESULT cis_TransformSurfaceToSurface(CisSurface *pDest, CisSurface *pSrc, DFloa
 		origin.y = (float)pSrc->m_Height * 0.5f + destY;
 	}
 
-	corners[0].x = (float)destX - origin.x;
-	corners[0].y = (float)destY - origin.y;
-	corners[1].x = corners[0].x + (float)pSrc->m_Width;
-	corners[1].y = corners[0].y;
-	corners[2].x = corners[1].x;
-	corners[2].y = corners[0].y + (float)pSrc->m_Height;
-	corners[3].x = corners[0].x;
-	corners[3].y = corners[2].y;
+	// The corners, with the origin at (0,0).
+	fDestX = (float)destX;
+	fLeft = fDestX - origin.x;
+	fDestY = (float)destY;
+	fTop = fDestY - origin.y;
 
+	corners[0].x = fLeft;
+	corners[0].y = fTop;
+	corners[1].x = fLeft + (float)pSrc->m_Width;
+	corners[1].y = fTop;
+	corners[2].x = fLeft + (float)pSrc->m_Width;
+	corners[2].y = fTop + (float)pSrc->m_Height;
+	corners[3].x = fLeft;
+	corners[3].y = fTop + (float)pSrc->m_Height;
+
+	// Scale, rotate, and move them back.
 	cosA = (float)cos(angle);
 	sinA = (float)sin(angle);
+
+	centerX = fDestX - fLeft;
+	centerY = fDestY - fTop;
+
 	for (i=0; i < 4; i++)
 	{
 		corners[i].x *= scaleX;
 		corners[i].y *= scaleY;
-		x = corners[i].x;
-		y = corners[i].y;
-		coords[i].dest_x = cosA * x - y * sinA;
-		coords[i].dest_y = y * cosA + sinA * x;
-		coords[i].dest_x += origin.x;
-		coords[i].dest_y += origin.y;
+
+		coords[i].dest_x = cosA * corners[i].x - corners[i].y * sinA;
+		coords[i].dest_y = corners[i].y * cosA + sinA * corners[i].x;
+
+		coords[i].dest_x += centerX;
+		coords[i].dest_y += centerY;
 	}
 
-	coords[0].source_x = 0.0f;
 	coords[0].source_y = 0.0f;
+	coords[0].source_x = 0.0f;
 	coords[1].source_x = (float)(pSrc->m_Width - 1);
 	coords[1].source_y = 0.0f;
 	coords[2].source_x = (float)(pSrc->m_Width - 1);
