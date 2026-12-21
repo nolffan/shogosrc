@@ -863,12 +863,11 @@ DRESULT CSoundMgr::FreeSWSamples()
 
 
 // Gives the sound buffer of the file. The buffer is made and loaded
-// if the file does not have one. Client 0x45e640.
-// NEAR: register allocation (ebx/ebp) and retail keeps bStream in a stack slot.
+// if the file does not have one. Client 0x45e640. The two tests of
+// the stream flag give retail's spilled common value.
 CSoundBuffer* CSoundMgr::GetSoundBuffer(ClientFileIdent *pFileIdent, DDWORD dwFlags)
 {
 	CSoundBuffer *pBuffer;
-	DDWORD bStream;
 
 	if (!m_bValid)
 		return DNULL;
@@ -885,8 +884,7 @@ CSoundBuffer* CSoundMgr::GetSoundBuffer(ClientFileIdent *pFileIdent, DDWORD dwFl
 		return DNULL;
 	}
 
-	bStream = dwFlags & SOUNDBUFFERFLAG_STREAM;
-	if (bStream)
+	if (dwFlags & SOUNDBUFFERFLAG_STREAM)
 		pBuffer = m_StreamingSoundBufferBank.Allocate();
 	else
 		pBuffer = m_SoundBufferBank.Allocate();
@@ -896,7 +894,7 @@ CSoundBuffer* CSoundMgr::GetSoundBuffer(ClientFileIdent *pFileIdent, DDWORD dwFl
 
 	if (pBuffer->Init(pFileIdent, dwFlags))
 	{
-		if (bStream)
+		if (dwFlags & SOUNDBUFFERFLAG_STREAM)
 			m_StreamingSoundBufferBank.Free((CStreamingSoundBuffer*)pBuffer);
 		else
 			m_SoundBufferBank.Free(pBuffer);
@@ -1222,9 +1220,13 @@ int CompareSoundInstances(const void *pElem1, const void *pElem2)
 // sounds that are done. The packet m_SoundUpdatePacket gets the IDs of
 // the server sounds that are done (name ours). Client 0x45e9e0.
 // NEAR: retail loads the 32-bit m_hSound into ebx for the D_WORD
-// write (ours loads 16 bits into bx, one byte more). With a DDWORD
-// local for the ID, the load agrees, but then the compiler subtracts
-// the orientation parts in the opposite order.
+// write (ours loads 16 bits into bx, one byte more), and two byte
+// copies of the inline CMoArray insert have base and index swapped.
+// A DDWORD value for the ID (a new local in four places, a block local,
+// or the loop counter j) gives the 32-bit load and fixes the third
+// copy, but then the compiler subtracts the orientation parts in the
+// opposite order (x first; 14 instructions differ, not 4). No effect:
+// casts through HSOUNDDE, << 0, + 0. The operator- form is much worse.
 DRESULT CSoundMgr::Update()
 {
 	DDWORD i, j;

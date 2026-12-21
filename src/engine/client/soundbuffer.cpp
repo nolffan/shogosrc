@@ -129,8 +129,9 @@ CSoundBuffer::~CSoundBuffer()
 
 
 // Loads the whole wave data of the file. Returns 0, or 1 on an
-// error. Client 0x45a410.
-// NEAR: register allocation in the GetWaveInfo arguments and the 16 to 8 bit block.
+// error. Client 0x45a410. The statement order of the 16 to 8 bit block
+// and of the m_SoundInfo block (the two pointers last) decides the
+// registers.
 DRESULT CSoundBuffer::Init(ClientFileIdent *pFileIdent, DDWORD dwFlags)
 {
 	DStream *pStream;
@@ -169,11 +170,11 @@ DRESULT CSoundBuffer::Init(ClientFileIdent *pFileIdent, DDWORD dwFlags)
 	{
 		if (m_WaveFormat.wBitsPerSample == 16 && m_WaveFormat.wFormatTag == WAVE_FORMAT_PCM)
 		{
-			m_WaveFormat.nBlockAlign >>= 1;
 			m_dwDataSize >>= 1;
-			m_WaveFormat.nAvgBytesPerSec >>= 1;
 			m_dwBufferSize = m_dwDataSize;
 			m_WaveFormat.wBitsPerSample = 8;
+			m_WaveFormat.nAvgBytesPerSec >>= 1;
+			m_WaveFormat.nBlockAlign >>= 1;
 			pNewData = new DBYTE[m_dwBufferSize];
 			CopySoundData16to8(pNewData, m_pSoundData, m_dwBufferSize);
 			delete m_pSoundData;
@@ -195,13 +196,13 @@ DRESULT CSoundBuffer::Init(ClientFileIdent *pFileIdent, DDWORD dwFlags)
 	}
 
 	m_SoundInfo.format = m_WaveFormat.wFormatTag;
-	m_SoundInfo.data_ptr = m_pSoundData;
 	m_SoundInfo.data_len = m_dwDataSize;
 	m_SoundInfo.rate = m_WaveFormat.nSamplesPerSec;
 	m_SoundInfo.bits = m_WaveFormat.wBitsPerSample;
 	m_SoundInfo.channels = m_WaveFormat.nChannels;
 	m_SoundInfo.samples = m_dwDataSize / m_WaveFormat.nBlockAlign;
 	m_SoundInfo.block_size = m_WaveFormat.nBlockAlign;
+	m_SoundInfo.data_ptr = m_pSoundData;
 	m_SoundInfo.initial_ptr = m_pSoundData;
 
 	m_dwDuration = (DDWORD)((float)m_dwDataSize * 1000.0f / (float)m_WaveFormat.nAvgBytesPerSec + 0.5f);
@@ -275,7 +276,6 @@ DRESULT CSoundBuffer::Unload()
 
 
 // Loads the wave data again after Unload. Client 0x45a7a0.
-// NEAR: register allocation and order in the 16 to 8 bit block.
 DRESULT CSoundBuffer::Reload()
 {
 	DStream *pStream;
@@ -314,11 +314,11 @@ DRESULT CSoundBuffer::Reload()
 	{
 		if (m_WaveFormat.wBitsPerSample == 16 && m_WaveFormat.wFormatTag == WAVE_FORMAT_PCM)
 		{
-			m_WaveFormat.nBlockAlign >>= 1;
 			m_dwDataSize >>= 1;
-			m_WaveFormat.nAvgBytesPerSec >>= 1;
 			m_dwBufferSize = m_dwDataSize;
 			m_WaveFormat.wBitsPerSample = 8;
+			m_WaveFormat.nAvgBytesPerSec >>= 1;
+			m_WaveFormat.nBlockAlign >>= 1;
 			pNewData = new DBYTE[m_dwBufferSize];
 			CopySoundData16to8(pNewData, m_pSoundData, m_dwBufferSize);
 			delete m_pSoundData;
@@ -340,13 +340,13 @@ DRESULT CSoundBuffer::Reload()
 	}
 
 	m_SoundInfo.format = m_WaveFormat.wFormatTag;
-	m_SoundInfo.data_ptr = m_pSoundData;
 	m_SoundInfo.data_len = m_dwDataSize;
 	m_SoundInfo.rate = m_WaveFormat.nSamplesPerSec;
 	m_SoundInfo.bits = m_WaveFormat.wBitsPerSample;
 	m_SoundInfo.channels = m_WaveFormat.nChannels;
 	m_SoundInfo.samples = m_dwDataSize / m_WaveFormat.nBlockAlign;
 	m_SoundInfo.block_size = m_WaveFormat.nBlockAlign;
+	m_SoundInfo.data_ptr = m_pSoundData;
 	m_SoundInfo.initial_ptr = m_pSoundData;
 
 	m_dwDuration = (DDWORD)((float)m_dwDataSize * 1000.0f / (float)m_WaveFormat.nAvgBytesPerSec + 0.5f);
@@ -454,13 +454,13 @@ DRESULT CStreamingSoundBuffer::Init(ClientFileIdent *pFileIdent, DDWORD dwFlags)
 	m_dwDataEnd = m_dwDataStart + m_dwDataSize;
 
 	m_SoundInfo.format = m_WaveFormat.wFormatTag;
-	m_SoundInfo.data_ptr = m_pSoundData;
 	m_SoundInfo.data_len = m_dwDataSize;
 	m_SoundInfo.rate = m_WaveFormat.nSamplesPerSec;
 	m_SoundInfo.bits = m_WaveFormat.wBitsPerSample;
 	m_SoundInfo.channels = m_WaveFormat.nChannels;
 	m_SoundInfo.samples = m_dwDataSize / m_WaveFormat.nBlockAlign;
 	m_SoundInfo.block_size = m_WaveFormat.nBlockAlign;
+	m_SoundInfo.data_ptr = m_pSoundData;
 	m_SoundInfo.initial_ptr = m_pSoundData;
 
 	if (g_DebugLevel >= 2)
@@ -558,13 +558,13 @@ DRESULT CStreamingSoundBuffer::Reload()
 	m_dwDataEnd = m_dwDataStart + m_dwDataSize;
 
 	m_SoundInfo.format = m_WaveFormat.wFormatTag;
-	m_SoundInfo.data_ptr = m_pSoundData;
 	m_SoundInfo.data_len = m_dwDataSize;
 	m_SoundInfo.rate = m_WaveFormat.nSamplesPerSec;
 	m_SoundInfo.bits = m_WaveFormat.wBitsPerSample;
 	m_SoundInfo.channels = m_WaveFormat.nChannels;
 	m_SoundInfo.samples = m_dwDataSize / m_WaveFormat.nBlockAlign;
 	m_SoundInfo.block_size = m_WaveFormat.nBlockAlign;
+	m_SoundInfo.data_ptr = m_pSoundData;
 	m_SoundInfo.initial_ptr = m_pSoundData;
 
 	if (g_DebugLevel >= 2)
