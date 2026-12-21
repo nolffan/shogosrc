@@ -843,27 +843,22 @@ DRESULT CDPlayDriver2::JoinSession(NetSession *pNetSession)
 
 
 // Client 0x41efa0, server 0x10009c11.
-// NEAR (server, same size): retail puts the error return after the first
-// test and the other tests jump back to it; ours puts it at the end.
-// Tried: one combined test (the Client copy then goes near).
+// One if/else chain in which each arm returns: server.dll then puts the
+// shared error return after the first test, as retail.
 DRESULT CDPlayDriver2::UpdateSessionName(char *pName)
 {
 	if(!pName)
 		return LT_ERROR;
-
-	if(!m_bSessionSet)
+	else if(!m_bSessionSet)
 		return LT_ERROR;
-
-	if(!m_pDP)
+	else if(!m_pDP)
 		return LT_ERROR;
-
-	if(!m_bHost)
+	else if(!m_bHost)
 		return LT_ERROR;
-
-	if(!m_Session.SetName(pName))
+	else if(!m_Session.SetName(pName))
 		return LT_ERROR;
-
-	return m_pDP->SetSessionDesc(&m_Session.m_Desc, 0) != DP_OK;
+	else
+		return m_pDP->SetSessionDesc(&m_Session.m_Desc, 0) != DP_OK;
 }
 
 
