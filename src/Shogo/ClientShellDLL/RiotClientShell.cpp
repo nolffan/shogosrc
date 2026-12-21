@@ -41,6 +41,9 @@
 
 #include <stdarg.h>
 #include <stdio.h>
+#ifdef SHOGOSRC_MODERN
+#include "../../modern/cshell/m10_frametime.h"
+#endif
 
 #define min(a,b)	(a < b ? a : b)
 #define max(a,b)	(a > b ? a : b)
@@ -3103,6 +3106,19 @@ void CRiotClientShell::CalculateCameraRotation()
 			}
 		}
 
+#ifdef SHOGOSRC_MODERN
+		// M-10: 0.075 radians for each frame of the reference rate, not
+		// for each frame.
+		if (m_dwPlayerFlags & CS_MFLG_LOOKUP)
+		{
+			m_fPitch -= M10_PerFrame(0.075f, pClientDE->GetFrameTime());
+		}
+
+		if (m_dwPlayerFlags & CS_MFLG_LOOKDOWN)
+		{
+			m_fPitch += M10_PerFrame(0.075f, pClientDE->GetFrameTime());
+		}
+#else
 		if (m_dwPlayerFlags & CS_MFLG_LOOKUP)
 		{
 			m_fPitch -= 0.075f;
@@ -3112,6 +3128,7 @@ void CRiotClientShell::CalculateCameraRotation()
 		{
 			m_fPitch += 0.075f;
 		}
+#endif
 
 		// Don't allow much movement up/down if 3rd person...
 
@@ -3125,8 +3142,16 @@ void CRiotClientShell::CalculateCameraRotation()
 	}
 	else if (m_fPitch != 0.0f && pSettings->Lookspring())
 	{
+#ifdef SHOGOSRC_MODERN
+		// M-10: the view goes back to level at the speed of the reference
+		// rate.
+		DFLOAT fSpring = M10_PerFrame(0.075f, pClientDE->GetFrameTime());
+		if (m_fPitch > 0.0f) m_fPitch -= min (fSpring, m_fPitch);
+		if (m_fPitch < 0.0f) m_fPitch += min (fSpring, -m_fPitch);
+#else
 		if (m_fPitch > 0.0f) m_fPitch -= min (0.075f, m_fPitch);
 		if (m_fPitch < 0.0f) m_fPitch += min (0.075f, -m_fPitch);
+#endif
 	}
 
 	DFLOAT fMinY = MATH_HALFPI - 0.1f;
@@ -5724,6 +5749,59 @@ void CRiotClientShell::UpdateHeadBob()
 //
 // ----------------------------------------------------------------------- //
 
+#ifdef SHOGOSRC_MODERN
+void CRiotClientShell::UpdateHeadCant()
+{
+	// M-10: m_fCantIncrement is an amount for each frame of the reference
+	// rate, not for each frame.
+	CClientDE* pClientDE = GetClientDE();
+	if (!pClientDE) return;
+
+	DFLOAT fStep = M10_PerFrame(m_fCantIncrement, pClientDE->GetFrameTime());
+	DFLOAT fMaxCantDist = m_fCantMaxDist;
+	
+	if (IsVehicleMode())
+	{
+		fMaxCantDist *= 1.5f;
+	}
+	else if (IsOnFoot())
+	{
+		fMaxCantDist *= 0.5f;
+	}
+
+		// If we are strafing, cant our head as we move..
+
+	if (m_dwPlayerFlags & CS_MFLG_STRAFE_RIGHT)
+	{
+		m_fCamCant -= fStep;
+		if (m_fCamCant < -fMaxCantDist)
+			m_fCamCant = -fMaxCantDist;
+	}
+	else if (m_dwPlayerFlags & CS_MFLG_STRAFE_LEFT)
+	{
+		m_fCamCant += fStep;
+		if (m_fCamCant > fMaxCantDist)
+			m_fCamCant = fMaxCantDist;
+	}
+	else 
+	{
+		// We are not canting so move us toward zero...
+		if (m_fCamCant != 0.0f)
+		{
+			if (m_fCamCant < 0.0f) 
+			{
+				m_fCamCant += fStep;
+			} 
+			else 
+			{
+				m_fCamCant -= fStep;
+			}
+			if (fabs(m_fCamCant) < fStep)
+				m_fCamCant = 0.0f;
+ 		}
+	}
+}
+#else
 void CRiotClientShell::UpdateHeadCant()
 {
 	DFLOAT fMaxCantDist = m_fCantMaxDist;
@@ -5769,6 +5847,7 @@ void CRiotClientShell::UpdateHeadCant()
  		}
 	}
 }
+#endif
 
 
 // ----------------------------------------------------------------------- //
@@ -5822,7 +5901,16 @@ void CRiotClientShell::UpdateDuck()
 			m_bStartedDuckingUp = DTRUE;
 		}
 
+#ifdef SHOGOSRC_MODERN
+		// M-10. RETAIL BUG: retail adds the speed times all the time since the start
+		// of the rise, each frame. Thus the rise is faster when there are
+		// more frames (at 240 frames a second, 8 times as fast as at 30).
+		// Here each frame adds its part of what a frame of the reference
+		// rate adds, so the rise is as at 30 frames a second.
+		m_fCamDuck += M10_PerFrame(m_fDuckUpV * (fTime - m_fStartDuckTime), pClientDE->GetFrameTime());
+#else
 		m_fCamDuck += m_fDuckUpV * (fTime - m_fStartDuckTime);
+#endif
 
 		if (m_fCamDuck > 0.0f)
 		{
