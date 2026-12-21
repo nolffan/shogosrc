@@ -1184,8 +1184,8 @@ void CServerMgr::RemoveSounds()
 
 // Runs one server frame: the network, the time steps, the objects.
 // FALSE if the network fails. Client 0x452ef0, server 0x100269b7.
-// NEAR: (Client) the same size; one instruction is different in the
-// FP code. The server copy is identical.
+// The counter resets and the time base stores are in the order of the
+// Client.exe stores.
 BOOL CServerMgr::Update(long flags, float curTime)
 {
 	int nSteps, nUpdates, i;
@@ -1220,10 +1220,10 @@ BOOL CServerMgr::Update(long flags, float curTime)
 
 	// Reset the counters.
 	g_Ticks_MoveObject = 0;
-	g_SphereFindTime = 0.0f;
 	g_nMoveObjectCalls = 0;
-	g_Ticks_Intersect = 0;
 	g_nIntersectCalls = 0;
+	g_Ticks_Intersect = 0;
+	g_SphereFindTime = 0.0f;
 	g_SphereFindTicks = 0;
 	g_SphereFindCount = 0;
 
@@ -1245,9 +1245,9 @@ BOOL CServerMgr::Update(long flags, float curTime)
 			// Do the game time steps.
 			if (g_ServerFPS != m_LastServerFPS)
 			{
-				m_nTargetTimeSteps = 0;
 				m_GameTimeBase = m_GameTime;
 				m_TargetTimeBase = m_TargetTime;
+				m_nTargetTimeSteps = 0;
 				m_FrameCode = 0;
 			}
 
