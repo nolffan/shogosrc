@@ -342,7 +342,9 @@ static DRESULT OnYourIDPacket(CClientShell *pShell, CPacket *pPacket)
 // Tried: DoWriteType, m_Data.GetArray()[0], the WriteType before the
 // message ID store, a cast of the written value, the 3.x early return
 // (8 bytes shorter), and in packet.h `m_MaxDataLen > m_Pos + sizeof(T)`
-// (the registers stay; the jump becomes jbe).
+// (the registers stay; the jump becomes jbe). Also (cs-near-7): the
+// operator CPacket* for the store, the WriteType or both, an inline
+// helper for the ID store, a DBYTE local for the written value.
 static DRESULT OnLoadWorldPacket(CClientShell *pShell, CPacket *pPacket)
 {
 	DRESULT dResult;

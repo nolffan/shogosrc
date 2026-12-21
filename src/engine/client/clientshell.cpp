@@ -899,7 +899,9 @@ void CClientShell::NotifyWorldClosing()
 // (base = the list offset, index = m_pClientMgr). The pList local
 // gives the retail order only in the second loop. Tried in the first
 // loop: a pList local, m_ObjectLists + i, &(...[i]), i[m_ObjectLists],
-// byte offsets i*sizeof(DList) on either side of the add.
+// byte offsets i*sizeof(DList) on either side of the add. Also
+// (cs-near-7): a DDWORD i, an inline accessor for the list (with a
+// return) or for m_pClientMgr, a pList local before the call.
 void CClientShell::CloseWorlds()
 {
 	int i;
