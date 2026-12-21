@@ -674,9 +674,18 @@ void CSpanDrawer::DrawLine(CActiveEdgeList *pList, int y)
 //				value. Writes the z values of the span (or clears them if
 //				the surface has no gradients).
 //
-//	NEAR:		The same size (1696 bytes) and the same blocks. The order
-//				of the integer instructions in the setup before the pixel
-//				loops and some register choices differ.
+//	NEAR:		1664 bytes, retail 1696. The blocks are in the retail
+//				order. The order of the integer instructions in the setup
+//				before the pixel loops, the x87 schedule and the register
+//				choices differ. Found (ren-rows): "if(m_bGradients) ...
+//				else ..." (not "if(!m_bGradients)") puts the blocks in the
+//				retail order; the z values with a running z; the steps
+//				and 8-pixel values are float (icl keeps them in x87
+//				registers and spills them as QWORDs). Tried with no
+//				change: the order of count/fInv; the edges read through
+//				pSurf->m_pEdges[] in place of the pLeft/pRight locals; 40
+//				orders of the statements of the no-gradients block (this
+//				order is one of the best).
 // ----------------------------------------------------------------------- //
 
 void CSpanDrawer::DrawSpan(long xStart, long xEnd, int y, SSurf *pSurf)
@@ -695,7 +704,7 @@ void CSpanDrawer::DrawSpan(long xStart, long xEnd, int y, SSurf *pSurf)
 	long u, v, du, dv, u2, v2;
 	DWORD t1, t2;
 	float fDX, fInv, fU, fV;
-	double fUStep8, fVStep8, fU8, fV8, fUNext, fVNext, fZ8;
+	float fUStep8, fVStep8, fU8, fV8, fUNext, fVNext, fZ8;
 	float fZ;
 
 	if(((xEnd - xStart) >> 16) <= 0)
@@ -728,18 +737,7 @@ void CSpanDrawer::DrawSpan(long xStart, long xEnd, int y, SSurf *pSurf)
 		return;
 
 	// The values at the start of the span and their steps.
-	if(!pSurf->m_bGradients)
-	{
-		fU = (pRight->m_U - pLeft->m_U) * fInv;
-		fV = (pRight->m_V - pLeft->m_V) * fInv;
-		wStep = (long)((float)(pRight->m_W - pLeft->m_W) * fInv);
-		w = pLeft->m_W + wStep * dx;
-		fUStep8 = fU * 8.0f;
-		fVStep8 = fV * 8.0f;
-		fV = pLeft->m_V + fV * fDX;
-		fU = pLeft->m_U + fU * fDX;
-	}
-	else
+	if(pSurf->m_bGradients)
 	{
 		wStep = pSurf->m_ZIStepUFixed;
 		w = x * wStep + pLeft->m_W;
@@ -747,6 +745,17 @@ void CSpanDrawer::DrawSpan(long xStart, long xEnd, int y, SSurf *pSurf)
 		fVStep8 = pSurf->m_TStepU8;
 		fV = (float)x * pSurf->m_TStepU + pLeft->m_V;
 		fU = (float)x * pSurf->m_SStepU + pLeft->m_U;
+	}
+	else
+	{
+		wStep = (long)((float)(pRight->m_W - pLeft->m_W) * fInv);
+		fU = (pRight->m_U - pLeft->m_U) * fInv;
+		fV = (pRight->m_V - pLeft->m_V) * fInv;
+		w = pLeft->m_W + wStep * dx;
+		fUStep8 = fU * 8.0f;
+		fVStep8 = fV * 8.0f;
+		fV = pLeft->m_V + fV * fDX;
+		fU = pLeft->m_U + fU * fDX;
 	}
 
 	fUNext = fU8 = fU + fUStep8;
@@ -764,22 +773,21 @@ void CSpanDrawer::DrawSpan(long xStart, long xEnd, int y, SSurf *pSurf)
 	light = pLeft->m_Light + lightStep * dx;
 
 	// The z values.
-	pZ = &m_pZLine[x];
-	if(!pSurf->m_bGradients)
+	if(pSurf->m_bGradients)
 	{
-		FillDWords(pZ, 0xFFFFFFFF, count);
-	}
-	else
-	{
+		pZ = &m_pZLine[x];
 		n = count >> 2;
 		nLeft = count - (n << 2);
 		while(n)
 		{
 			pZ[0] = z;
-			pZ[1] = z + zStep;
-			pZ[2] = z + zStep*2;
-			pZ[3] = z + zStep*3;
-			z += zStep*4;
+			z += zStep;
+			pZ[1] = z;
+			z += zStep;
+			pZ[2] = z;
+			z += zStep;
+			pZ[3] = z;
+			z += zStep;
 			pZ += 4;
 			n--;
 		}
@@ -791,6 +799,10 @@ void CSpanDrawer::DrawSpan(long xStart, long xEnd, int y, SSurf *pSurf)
 			z += zStep;
 			pZ++;
 		}
+	}
+	else
+	{
+		FillDWords(&m_pZLine[x], 0xFFFFFFFF, count);
 	}
 
 	// The pixels: 8 for each divide.

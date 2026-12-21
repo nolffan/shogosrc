@@ -194,6 +194,14 @@ static PaletteLookup* soft_GetPaletteLookup(void *pTexture)
 
 
 // 0x10024fd0 (RenderStruct 0x5c): makes the RTexture of a texture.
+// NEAR: 1508 bytes, retail 1528. The blocks are in the retail order:
+// icl puts the else block first, so the tests are "if(m_AlphaData)",
+// "if(width < 4 || height < 4)" and "if(alpha < alphaRef)", and each
+// branch of the alpha test has its own store (as retail). Retail keeps
+// more addresses of the mip arrays in stack slots and has a second index
+// (iMip*3) for the RTexture mips. Tried with no gain: pData->m_Mips[iMip]
+// in place of the pMip local; DMIN(DCLAMP(...), m_nMipmaps) for the mip
+// count.
 void soft_BindTexture(void *pTexture)
 {
 	TextureData *pData;
@@ -244,36 +252,7 @@ void soft_BindTexture(void *pTexture)
 				pRTex->m_Mips[iMip].m_Height = pMip->m_Height;
 				pSrc = pMip->m_Data;
 
-				if(!pMip->m_AlphaData)
-				{
-					if(pRTex->m_Mips[iMip].m_Width >= 4 && pRTex->m_Mips[iMip].m_Height >= 4)
-					{
-						// Put the texels in 4x4 tiles.
-						shift = (BYTE)g_TexWidthShift[pRTex->m_Mips[iMip].m_Width];
-						for(y=0; y < pMip->m_Height; y++)
-						{
-							for(x=0; x < pRTex->m_Mips[iMip].m_Width; x++)
-							{
-								pDest[((y >> 2) << shift) + ((x >> 2) << 4) + (x & 3) + ((y & 3) << 2)] =
-									pSrc[y*pRTex->m_Mips[iMip].m_Width + x];
-							}
-						}
-					}
-					else
-					{
-						// RETAIL BUG: The destination goes forward by the pitch
-						// of the source, and the source by the width.
-						pDestLine = pDest;
-						pSrcLine = pSrc;
-						for(y=0; y < pMip->m_Height; y++)
-						{
-							memcpy(pDestLine, pSrcLine, pMip->m_Width);
-							pDestLine += pMip->m_Pitch;
-							pSrcLine += pMip->m_Width;
-						}
-					}
-				}
-				else
+				if(pMip->m_AlphaData)
 				{
 					// A texel with an alpha below the reference is 0.
 					shift = (BYTE)g_TexWidthShift[pRTex->m_Mips[iMip].m_Width];
@@ -286,19 +265,19 @@ void soft_BindTexture(void *pTexture)
 						{
 							alpha = *pAlpha & 0xf;
 							alphaTotal += alpha;
-							if(alpha >= alphaRef)
-								texel = pSrc[y*pRTex->m_Mips[iMip].m_Width + x];
+							if(alpha < alphaRef)
+								pDest[((y >> 2) << shift) + ((x >> 2) << 4) + (x & 3) + ((y & 3) << 2)] = 0;
 							else
-								texel = 0;
-							pDest[((y >> 2) << shift) + ((x >> 2) << 4) + (x & 3) + ((y & 3) << 2)] = texel;
+								pDest[((y >> 2) << shift) + ((x >> 2) << 4) + (x & 3) + ((y & 3) << 2)] =
+									pSrc[y*pRTex->m_Mips[iMip].m_Width + x];
 
 							alpha = *pAlpha >> 4;
 							alphaTotal += alpha;
-							if(alpha >= alphaRef)
-								texel = pSrc[y*pRTex->m_Mips[iMip].m_Width + x + 1];
+							if(alpha < alphaRef)
+								pDest[((y >> 2) << shift) + (((x+1) >> 2) << 4) + ((x+1) & 3) + ((y & 3) << 2)] = 0;
 							else
-								texel = 0;
-							pDest[((y >> 2) << shift) + (((x+1) >> 2) << 4) + ((x+1) & 3) + ((y & 3) << 2)] = texel;
+								pDest[((y >> 2) << shift) + (((x+1) >> 2) << 4) + ((x+1) & 3) + ((y & 3) << 2)] =
+									pSrc[y*pRTex->m_Mips[iMip].m_Width + x + 1];
 
 							pAlpha++;
 						}
@@ -311,6 +290,35 @@ void soft_BindTexture(void *pTexture)
 						pRTex->m_Alpha = alphaTotal / (pRTex->m_Mips[iMip].m_Width * pRTex->m_Mips[iMip].m_Height);
 						if(pData->m_Alpha)
 							pRTex->m_Alpha = DCLAMP((int)pData->m_Alpha, 0, 15);
+					}
+				}
+				else
+				{
+					if(pRTex->m_Mips[iMip].m_Width < 4 || pRTex->m_Mips[iMip].m_Height < 4)
+					{
+						// RETAIL BUG: The destination goes forward by the pitch
+						// of the source, and the source by the width.
+						pDestLine = pDest;
+						pSrcLine = pSrc;
+						for(y=0; y < pMip->m_Height; y++)
+						{
+							memcpy(pDestLine, pSrcLine, pMip->m_Width);
+							pDestLine += pMip->m_Pitch;
+							pSrcLine += pMip->m_Width;
+						}
+					}
+					else
+					{
+						// Put the texels in 4x4 tiles.
+						shift = (BYTE)g_TexWidthShift[pRTex->m_Mips[iMip].m_Width];
+						for(y=0; y < pMip->m_Height; y++)
+						{
+							for(x=0; x < pRTex->m_Mips[iMip].m_Width; x++)
+							{
+								pDest[((y >> 2) << shift) + ((x >> 2) << 4) + (x & 3) + ((y & 3) << 2)] =
+									pSrc[y*pRTex->m_Mips[iMip].m_Width + x];
+							}
+						}
 					}
 				}
 
