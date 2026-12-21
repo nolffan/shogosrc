@@ -94,11 +94,14 @@ This project builds on the work of others:
   releasing the game's source code (version 2.2, 1999), which
   `src/Shogo/` is ([`docs/LICENSE_NOTES.md`](docs/LICENSE_NOTES.md)
   tells which code is whose).
-- **blood2src**, the reconstruction of *Blood II: The Chosen*, the same
-  engine generation: a second witness for each engine function.
-- **nolfsrc**, whose reconstruction of the later LithTech engine of *No
-  One Lives Forever* gives names, structures and forms for the parts that
-  stayed the same.
-- **Wine**, which runs the compilers and the game on Linux.
+- **OpenMiles** (<https://github.com/maci0/openmiles>), the open
+  reimplementation of the Miles Sound System that the modern build uses in
+  place of Miles, with the miniaudio and TinySoundFont libraries it vendors.
+- **FFmpeg** (<https://ffmpeg.org>), on which the modern build's Smacker
+  player is built; and **Capstone**, which the tools use to read the
+  retail machine code.
+- **Wine** and **Proton**, which run the compilers and the game on Linux,
+  and **333networks** (<https://333networks.com>), whose master server
+  replaces GameSpy's for the modern build's Internet games.
 - **redump.org**, for the verified disc images that the install checks
   against.
