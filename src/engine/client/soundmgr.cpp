@@ -1153,8 +1153,15 @@ void CSoundMgr::SetVolume(DBYTE nVolume)
 // local sounds first, high priority first, playing sounds first, then
 // the sounds with more time played. Client 0x45f260.
 // The inline GetModifiedPriority gives the fld/fld/fcompp of retail.
-// NEAR: retail jumps to the return 1 block of the type test when the
-//       priorities are not equal; our compiler makes a second block.
+// NEAR: (1 byte) retail jumps to the return 1 block of the type test
+//       when the priorities are not equal; with the empty statement for
+//       equal priorities our compiler jumps to the return 1 block of
+//       nA < 0. Tried: != (a second return 1 block), else if !=, !(==),
+//       the != test around the > test (merged, but the tests in the
+//       other order), !(>) around !=, {} for the empty statement, if/else
+//       without else if, the rest of the function in the == block with
+//       return 1 at the end, the same form for the type test, an early
+//       return for !pA.
 int CompareSoundInstances(const void *pElem1, const void *pElem2)
 {
 	CSoundInstance *pA, *pB;
@@ -1180,7 +1187,9 @@ int CompareSoundInstances(const void *pElem1, const void *pElem2)
 
 		if (pA->GetModifiedPriority() > pB->GetModifiedPriority())
 			return -1;
-		if (pA->GetModifiedPriority() != pB->GetModifiedPriority())
+		else if (pA->GetModifiedPriority() == pB->GetModifiedPriority())
+			;
+		else
 			return 1;
 
 		if (pA->m_dwSoundInstanceFlags & SOUNDINSTANCEFLAG_PLAYING)
