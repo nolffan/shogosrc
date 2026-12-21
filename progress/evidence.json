@@ -93,20 +93,20 @@
   },
   "soft.ren": {
    "cmd": "11d899ea3a5b5313aee7399c7409adf571be41e9e7a19e75eb87ddb0ca2d676b",
-   "image": "db36d844e6f2290724cbbafaa3eacc13020af9acd00e27ede903916f7457963a",
+   "image": "5f395b2d4650e42db13bb525a70277f9ab51276b00f9b03480bedf4e07bc2f79",
    "link_command": "cd src/engine/soft && { printf '%s\\n' 'ddraw.lib' 'dxguid.lib' 'kernel32.lib' 'user32.lib' 'StdLith.lib' '/nologo' '/libpath:..\\..\\lithshared\\StdLith\\Release' '/subsystem:windows' '/dll' '/machine:I386' '/out:Release/soft.ren' '/def:.\\soft.def' '/map:s:\\engine\\soft\\Release\\soft.map' 'Release\\common_draw.obj' 'Release\\common_init.obj' 'Release\\common_stuff.obj' 'Release\\conparse.obj' 'Release\\counter.obj' 'Release\\soft_surface.obj' 'Release\\drawlight.obj' 'Release\\drawsky.obj' 'Release\\gdenum.obj' 'Release\\rast_gradients.obj' 'Release\\rast_affgrad.obj' 'Release\\rast_perspgrad.obj' 'Release\\intersect_line.obj' 'Release\\modelanim.obj' 'Release\\soft_transform.obj' 'Release\\rast_edge.obj' 'Release\\rast_affedge.obj' 'Release\\rast_perspedge.obj' 'Release\\rast_draw.obj' 'Release\\soft_model.obj' 'Release\\tagnodes.obj' 'Release\\soft_context.obj' 'Release\\soft_frame.obj' 'Release\\drawmodel.obj' 'Release\\drawmodel_tri.obj' 'Release\\drawobjects.obj' 'Release\\drawparticles.obj' 'Release\\drawpolygrid.obj' 'Release\\drawskyobjects.obj' 'Release\\drawsprite.obj' 'Release\\drawworldmodel.obj' 'Release\\soft_display.obj' 'Release\\soft_clip.obj' 'Release\\soft_texture.obj' 'Release\\soft_dither.obj' 'Release\\worldtree.obj' 'Release\\soft.res' > /repo/src/engine/soft/Release/soft.ren.rsp; } && WINEPREFIX=/repo/out/wine-build ICLCFG='z:\\repo\\build\\icl30.cfg' WINEPATH='t:\\icl-3.0\\BIN;t:\\msvc-5.00-7303\\BIN' INCLUDE='t:\\dxsdk-6.0\\include;t:\\msvc-5.00-7303\\INCLUDE' LIB='t:\\dxsdk-6.0\\lib;t:\\icl-3.0\\LIB;t:\\msvc-5.00-7303\\LIB' WINEDLLOVERRIDES='mscoree,mshtml=;msvcrt=n' wine /repo/ext/toolchains/msvc-5.00-7303/BIN/link.exe '@s:\\engine\\soft\\Release\\soft.ren.rsp'",
-   "map": "f762c1df5c2dce345707ecdf18113752845743fe8e5ddd601f1fb7faf3bfb100",
+   "map": "d158ff08d2f93b29be857eb88107d08bf04a8ec423f166e97978b3303a71391b",
    "rsp": "90ab22d0f99a4b3fa6f50e3e82a710e51dd8adf11b363259d01e229a325adc28"
   }
  },
  "config": {
   "progress/COMPILERS.md": "842a3b85db0baf30a1e38bba7d35f4dba461a3e6022979ad5dfd40a848f8ff75",
-  "progress/d3d-screen-exclude.csv": "ffc62a8597faf55ecdc5df37aeac9435d5e5da68ce3ef4f79120e1fdd5e083eb",
+  "progress/d3d-screen-exclude.csv": "e02b8fc7be2310ed6bc08dbd9a8730e1673f101d100d36d829c3108de86b55a3",
   "progress/data-known.txt": "da1a71d60465f55e0ae142ae9f431abb21d414aca0a09c7161a6edb648ea1698",
-  "progress/extent-splits.csv": "74d1c0b06abe927c86f77707c39312af2b10a995290f05dfe42884e6d047c059",
+  "progress/extent-splits.csv": "7d1a8a42c44fe3252ce7a082ca58c99605b705406c3238e32ebf576deada5045",
   "progress/reference.sha256": "9b067908a9770371efee18cc93830fbb350f30f42cb8f5ee7d8ed05b9aa63945",
-  "progress/soft-screen-exclude.csv": "f8f7b65432bbcc5271cf4267041a4c5c65cc85e451a060483cf99ad0e6e7f196",
-  "progress/targets.py": "9ba94e953951faf624edc024ddc37a90413f53426ec016483445be4fddc4cd19"
+  "progress/soft-screen-exclude.csv": "0c9a3ef51ae15fc746174f6ad3aa5c40ef18d9e39cac89a02afdd87f94873d7f",
+  "progress/targets.py": "057f6adcfbfa2271569fdb9866c3488fe57e921b6805de2af9be7d4a8d14766a"
  },
  "reference": {
   "out/reference/CRes.dll": "20218210d4af2528efb734470df44e5b2a3bd6c758aa8398cfd9491b5ebfd211",
@@ -126,8 +126,8 @@
   "out/reference/soft.ren": "4a4d5c2bc070ea6cb38213c269c3a89d87a565bb1065229c3b09a81a49cf7e3e"
  },
  "result": {
-  "out/progress/functions.csv": "eb1c85f6b72197ecfab4677e65db9b75eb77c354befa3e79801b61b49c6c1593",
-  "out/progress/summary.json": "ffd8ff6c9922dda61010d00cc3b33ee1266b10788248e2072b67882e3f31e03b"
+  "out/progress/functions.csv": "78124d1e320aec5f9a0402920dd7a413a7784c814eee0efec50d14adc2aef7b7",
+  "out/progress/summary.json": "d31af355608297ff803a0a3c7d3ea49241e5a166484cc887b0b07b9fa8499ccb"
  },
  "source": {
   "revision": null
