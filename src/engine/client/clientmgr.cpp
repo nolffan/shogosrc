@@ -48,6 +48,9 @@
 #include "soundmgr.h"
 #include "input.h"
 #include "sprite.h"
+#ifdef LITHTECH_MODERN
+#include "m9_horplus.h"
+#endif
 
 
 // ------------------------------------------------------------------ //
@@ -369,7 +372,14 @@ void _GetRModeFromConsoleVariables(RMode *pMode)
 	memset(pMode, 0, sizeof(*pMode));
 	pMode->m_Width = g_ScreenWidth;
 	pMode->m_Height = g_ScreenHeight;
+#ifdef LITHTECH_MODERN
+	// M-5 (docs/MODERN.md): the bit depth of "ScreenDepth" (the launcher
+	// writes it), 32 if it is not 16. Retail always asks for 16.
+	pVar = cc_FindConsoleVar(&g_ClientConsoleState, "screendepth");
+	pMode->m_BitDepth = (pVar && (int)pVar->floatVal == 16) ? 16 : 32;
+#else
 	pMode->m_BitDepth = 16;
+#endif
 
 	// The render DLL.
 	pVar = cc_FindConsoleVar(&g_ClientConsoleState, "renderdll");
@@ -1487,6 +1497,10 @@ BOOL cm_Render(CClientMgr *pClientMgr, LTObject *pCameraObj, int drawMode, LTObj
 	ROT_COPY(sceneDesc.m_Rotation, pCamera->m_Rotation);
 	sceneDesc.m_xFov = pCamera->m_xFov;
 	sceneDesc.m_yFov = pCamera->m_yFov;
+#ifdef LITHTECH_MODERN
+	// M-9: Hor+ on a wide screen.
+	m9_HorPlus(&sceneDesc.m_xFov, &sceneDesc.m_yFov, screenWidth, screenHeight);
+#endif
 
 	if (pCamera->m_bFullScreen)
 	{
