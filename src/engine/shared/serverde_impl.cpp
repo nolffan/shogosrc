@@ -501,7 +501,7 @@ static float		g_ConeRadius2;			// server 0x1004e534
 // NEAR: the same size and the same instructions in the two binaries.
 // Only the stack slots are different: retail keeps iy and iz in locals,
 // ours puts them in the dead parameter slots (NOLF has the same
-// difference).
+// difference). Tried: ix, iy, iz declared first.
 static void w_DoLightLookup(LightTable *pTable, DVector *pPos, DBYTE *pRGB)
 {
 	DVector vSample[8];
@@ -2148,6 +2148,9 @@ static inline BOOL si_AnyPointBehind(DVector *pPoints, DDWORD nPoints, DPlane *p
 
 // NEAR: the same size in the two binaries. The operand order of the dot
 // products is different (server: x, z, y; Client: the inline point tests).
+// Tried: VEC_DOT with the operands swapped, the terms in other orders,
+// parentheses on each operand (they change the order, not to retail's),
+// and DVector::Dot (it copies the vector).
 static void si_ConeFindRecurse(ObjectTreeNode *pNode)
 {
 	DLink *pCur;
@@ -2651,6 +2654,7 @@ DRESULT si_CacheFile(DDWORD fileType, char *pFilename)
 // NEAR: server.dll only. The tail merge of the three error returns
 // has its `pop eax` at the first return (server 0x10023ce5), ours at
 // the last (DE_FINISHED); 3 bytes longer in retail. Client.exe is the same.
+// Tried: the DE_FINISHED test as an else branch.
 DRESULT si_GetNextPoly(HPOLY *hPoly)
 {
 	MainWorld *pWorld;
@@ -3327,7 +3331,8 @@ DRESULT si_FindAttachment(HOBJECT hParent, HOBJECT hChild, HATTACHMENT *hAttachm
 // of the next quat_ConvertToMatrix call one FPU instruction later.
 // Client: 1633 bytes, retail 2218. Retail expands quat_ConvertToMatrix
 // and quat_ConvertFromMatrix here (they are inline functions in a
-// header, as in ltquatbase.cpp) and does not expand MatMul.
+// header, as in ltquatbase.cpp) and does not expand MatMul. That needs a
+// header change (inline quat functions), not made here.
 DRESULT si_GetAttachedModelNodeTransform(HATTACHMENT hAttachment, char *pChildNodeName, DVector *pPos, DRotation *pRot)
 {
 	Attachment *pAttach;
@@ -3835,7 +3840,8 @@ void si_SetBlockingPriority(HOBJECT hObj, DBYTE pri)
 // object so that it is in the plane.
 // NEAR: Client.exe (/O2) only: 334 bytes, retail 320. Retail adds the
 // squares of the magnitude in a different order (it keeps y*y + z*z
-// for the next component). server.dll is the same as retail.
+// for the next component). server.dll is the same as retail. Tried:
+// DVector::Mag and a grouped (y*y + z*z): both change the server copy.
 void si_TiltToPlane(HOBJECT hObj, DVector *pNormal)
 {
 	DVector vAxis, vNew;
