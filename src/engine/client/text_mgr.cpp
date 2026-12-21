@@ -205,19 +205,25 @@ void cf_SetupTextBitmap(SIZE *pSize)
 // not 0 gets the fore color; a pixel that is 0 gets the back color. A
 // color with the high bit set is transparent. Client 0x463db0.
 //
-// NEAR: (933 of 938 bytes) the register allocation differs. Retail
-// keeps the destination line in memory and addresses the source
-// pixel relative to the destination pointer (one induction variable,
-// a compare with the end pointer); this source gives a counted loop.
-// Ten forms of the inner loop (index, pointer, pointer difference)
-// and of the color type were tried.
+// NEAR: (954 bytes, retail 973; 12 mnemonic blocks, was 22) the
+// register allocation and the inner loops differ. Retail keeps one
+// induction variable (the destination pointer, compared with an end
+// pointer) and reads the source at a fixed byte offset from it
+// (2 * left - pDestLine + pSrcLine). The source index left + x with
+// left in a local (as here) gives two pointers and a count-down loop.
+// Tried (cs-near-7): a pointer loop on the destination with the
+// source as pSrc[pCur - pDestLine] (sar), a source pointer that moves
+// with the destination pointer (in the for or in the body; with or
+// without the left local), the source index with srcRect.left (not
+// strength-reduced), an int x. Earlier: ten forms of the inner loop
+// (index, pointer, pointer difference) and of the color type.
 void cf_CopyText(CisSurface *pDest, DRect *pSrcRect, DRect *pDestRect, HDECOLOR hForeColor, HDECOLOR hBackColor)
 {
 	DRect srcRect;
 	DRect destRect;
-	D_WORD *pData, *pDestLine, *pSrc;
+	D_WORD *pData, *pDestLine;
 	DBYTE *pSrcLine;
-	DDWORD pitch, width, height, x, y;
+	DDWORD pitch, width, height, x, y, left;
 	D_WORD foreColor, backColor;
 
 	if (!g_pTextBits)
@@ -232,6 +238,7 @@ void cf_CopyText(CisSurface *pDest, DRect *pSrcRect, DRect *pDestRect, HDECOLOR 
 		return;
 
 	pSrcLine = g_pTextBits + g_TextPitch * srcRect.top;
+	left = srcRect.left;
 	pDestLine = &pData[destRect.top * pitch + destRect.left];
 
 	if ((hForeColor & 0x80000000) && (hBackColor & 0x80000000))
@@ -246,10 +253,9 @@ void cf_CopyText(CisSurface *pDest, DRect *pSrcRect, DRect *pDestRect, HDECOLOR 
 		height = srcRect.bottom - srcRect.top;
 		for (y=0; y < height; y++)
 		{
-			pSrc = (D_WORD*)pSrcLine + srcRect.left;
 			for (x=0; x < width; x++)
 			{
-				if (pSrc[x] == 0)
+				if (((D_WORD*)pSrcLine)[left + x] == 0)
 					pDestLine[x] = backColor;
 			}
 
@@ -266,10 +272,9 @@ void cf_CopyText(CisSurface *pDest, DRect *pSrcRect, DRect *pDestRect, HDECOLOR 
 		height = srcRect.bottom - srcRect.top;
 		for (y=0; y < height; y++)
 		{
-			pSrc = (D_WORD*)pSrcLine + srcRect.left;
 			for (x=0; x < width; x++)
 			{
-				if (pSrc[x] != 0)
+				if (((D_WORD*)pSrcLine)[left + x] != 0)
 					pDestLine[x] = foreColor;
 			}
 
@@ -286,10 +291,9 @@ void cf_CopyText(CisSurface *pDest, DRect *pSrcRect, DRect *pDestRect, HDECOLOR 
 		height = srcRect.bottom - srcRect.top;
 		for (y=0; y < height; y++)
 		{
-			pSrc = (D_WORD*)pSrcLine + srcRect.left;
 			for (x=0; x < width; x++)
 			{
-				if (pSrc[x] != 0)
+				if (((D_WORD*)pSrcLine)[left + x] != 0)
 					pDestLine[x] = foreColor;
 				else
 					pDestLine[x] = backColor;
