@@ -84,8 +84,8 @@
 		void			DrawPerspTriangle(SpanVert *pVerts);					// 0x1000a650 (EH)
 		inline void		DrawPerspSpan(CPerspGradients &gradients,
 							CPerspEdge *pLeft, CPerspEdge *pRight);
-		void			DrawPerspSpanTrans(CPerspGradients &gradients,
-							CPerspEdge *pLeft, CPerspEdge *pRight);			// 0x1000c140
+		inline void		DrawPerspSpanTrans(CPerspGradients &gradients,
+							CPerspEdge *pLeft, CPerspEdge *pRight);			// 0x1000c140 (the copy that is not inline)
 
 		// The affine mapper.
 		void			DrawAffineTriangle(SpanVert *pVerts);				// 0x1000c680 (register entry 0x1000c684)

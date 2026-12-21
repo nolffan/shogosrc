@@ -129,7 +129,6 @@ ICL_STUBS_SOFT = [
     "drawworldmodel.obj:?soft_LightWMPoly@@YAXPAUWorldPoly@@PAUClipVert@@K@Z",   # 12 bytes
     "drawworldmodel.obj:?soft_DrawWMPoly@@YAXPAUWorldPoly@@PAUViewParams@@HHP6AXPAUSpanEdge@@HHGEHPAUSpanGradients@@@Z@Z",   # 12 bytes
     "gdenum.obj:?soft_EnumDDrawCallback@@YGHPAU_GUID@@PAD1PAX@Z",   # 12 bytes
-    "rast_draw.obj:?DrawPerspSpanTrans@CRasterizer@@QAEXAAVCPerspGradients@@PAVCPerspEdge@@1@Z",   # 4 bytes
     "rast_draw.obj:?DrawAffineTriangle@CRasterizer@@QAEXPAUSpanVert@@@Z",   # 4 bytes
     "rast_perspgrad.obj:?GetEdgeRound@CPerspGradients@@QAEXPAJMMMM@Z",   # 4 bytes
     "soft_clip.obj:?soft_DrawNodes@@YAXPAUNode@@K@Z",   # 8 bytes

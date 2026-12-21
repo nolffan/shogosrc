@@ -1160,6 +1160,43 @@ float soft_MatVMul_H(DVector *pDest, DMatrix *pMat, DVector *pSrc)
 }
 
 
+// Walks one edge of the polygon of soft_DrawPoly into the span array.
+static void soft_ScanEdge(ClipVert *pTop, ClipVert *pBottom, int top, int bottom,
+	float *pDest, int *pYMin, int *pYMax)
+{
+	int n;
+	float x, xStep, light, lightStep, invDY, topY, topX;
+
+	if(top < *pYMin)
+		*pYMin = top;
+
+	if(bottom > *pYMax)
+		*pYMax = bottom;
+
+	invDY = 1.0f / (pBottom->m_vPos.y - pTop->m_vPos.y);
+	xStep = (pBottom->m_vPos.x - pTop->m_vPos.x) * invDY;
+	topY = pTop->m_vPos.y;
+	topX = pTop->m_vPos.x;
+	x = (ceil(topY) - topY) * xStep + topX;
+
+	light = (BYTE)(((pTop->m_Color[2] + pTop->m_Color[1] + pTop->m_Color[0]) >> 2) + 32);
+	lightStep = ((BYTE)(((pBottom->m_Color[2] + pBottom->m_Color[1] + pBottom->m_Color[0]) >> 2) + 32) - light) * invDY;
+
+	if(bottom >= g_BufHeight)
+		bottom = g_BufHeight - 1;
+
+	n = bottom - top;
+	while(n--)
+	{
+		pDest[0] = (float)DMIN(DMAX(0.0f, x), (float)(g_ScreenWidth - 1));
+		x += xStep;
+		pDest[1] = (float)light;
+		light += lightStep;
+		pDest += 4;
+	}
+}
+
+
 // ----------------------------------------------------------------------- //
 //	ROUTINE:	soft_DrawPoly   [0x10014780]
 //
@@ -1169,11 +1206,19 @@ float soft_MatVMul_H(DVector *pDest, DMatrix *pMat, DVector *pSrc)
 //				and the right span arrays (x and the light at each line)
 //				and calls the fill function for the lines.
 //
-//	NEAR:		1936 bytes, retail 1904. Retail loads the vertex values
-//				again for each subtraction and normalizes N in the order
-//				x, z, y; our icl keeps the values of vertex 0 in registers.
-//				The formulas give the values of an x87 model of the retail
-//				code (random vertices).
+//	NEAR:		The same size (1904 bytes). Retail loads the vertex
+//				values again for each subtraction and keeps N in memory
+//				(it reloads N.z and divides two times, where our icl
+//				multiplies by 1/N.z); our icl keeps the values of vertex 0
+//				in registers. The formulas give the values of an x87 model
+//				of the retail code (random vertices). Found (ren-rows):
+//				retail reads and writes yMin and yMax through pointers
+//				(lea of the stack slot at each use), thus the edge walk is
+//				an inline helper with &yMin, &yMax (soft_ScanEdge); its
+//				values are float (the 0.0f of the clamp is a DWORD
+//				constant); DMAX(0.0f, x) gives the retail branch order.
+//				Tried with no gain: a helper for the gradients (static:
+//				not inlined; inline: 2240 bytes); NormVec(&N).
 // ----------------------------------------------------------------------- //
 
 void soft_DrawPoly(ClipVert *pVerts, int nVerts, WORD id, BYTE alpha, int bAlpha, PolyFillFn fn)
@@ -1182,8 +1227,7 @@ void soft_DrawPoly(ClipVert *pVerts, int nVerts, WORD id, BYTE alpha, int bAlpha
 	float uw[3], vw[3];
 	ClipVert *pPrev, *pCur, *pTop, *pBottom;
 	float *pDest;
-	int i, k, yMin, yMax, y1, y2, top, bottom, n;
-	double x, xStep, light, lightStep, invDY, topY, topX;
+	int i, k, yMin, yMax, y1, y2, top, bottom;
 
 	// The z gradients.
 	VEC_SUB(e1, pVerts[1].m_vPos, pVerts[0].m_vPos);
@@ -1266,33 +1310,7 @@ void soft_DrawPoly(ClipVert *pVerts, int nVerts, WORD id, BYTE alpha, int bAlpha
 			continue;
 		}
 
-		if(top < yMin)
-			yMin = top;
-
-		if(bottom > yMax)
-			yMax = bottom;
-
-		invDY = 1.0f / (pBottom->m_vPos.y - pTop->m_vPos.y);
-		xStep = (pBottom->m_vPos.x - pTop->m_vPos.x) * invDY;
-		topY = pTop->m_vPos.y;
-		topX = pTop->m_vPos.x;
-		x = (ceil(topY) - topY) * xStep + topX;
-
-		light = (BYTE)(((pTop->m_Color[2] + pTop->m_Color[1] + pTop->m_Color[0]) >> 2) + 32);
-		lightStep = ((BYTE)(((pBottom->m_Color[2] + pBottom->m_Color[1] + pBottom->m_Color[0]) >> 2) + 32) - light) * invDY;
-
-		if(bottom >= g_BufHeight)
-			bottom = g_BufHeight - 1;
-
-		n = bottom - top;
-		while(n--)
-		{
-			pDest[0] = (float)DMIN(DMAX(x, 0.0f), (float)(g_ScreenWidth - 1));
-			x += xStep;
-			pDest[1] = (float)light;
-			light += lightStep;
-			pDest += 4;
-		}
+		soft_ScanEdge(pTop, pBottom, top, bottom, pDest, &yMin, &yMax);
 
 		pPrev = pCur;
 	}
