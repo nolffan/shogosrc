@@ -337,11 +337,13 @@ BOOL model_LoadFile(Model *pModel, DStream *pStream)
 // the triangles from their position in one key frame: the front
 // triangles (as seen down the Z axis) go to the left half of the
 // texture, the back triangles to the right half.
-// NEAR: the shipped code keeps two of the four edge values on the FPU
-// stack after the cross product and pops them (fstp st(0)). Ours does
-// not load them. The loops and the stores are the same. Retail
-// server.dll sets bFront in an if/else (jbe; mov 1; jmp; and 0); the
-// Client copy sets TRUE before the test, as this code.
+// The full VEC_CROSS gives the shipped x87 code: the compiler keeps the
+// four x and y edge values on the FPU stack and pops them after the
+// z part (fstp st(0)). DVector pts[3] gives the order of the inline
+// MatVMul products. Client: identical.
+// NEAR (server): pTri is in a stack slot and the index pointers of the
+// inner loops are in ebx; the shipped code has the opposite (register
+// allocation). Tried: the order of the declarations.
 void model_CalcTriUVs(Model *pModel, DDWORD iAnim, DDWORD iKey)
 {
 	ModelAnim *pAnim;
@@ -349,9 +351,9 @@ void model_CalcTriUVs(Model *pModel, DDWORD iAnim, DDWORD iKey)
 	ModelTri *pTri, *pEnd;
 	ModelVert *pVert;
 	UVPair *pUV;
-	float pts[3][3];
+	DVector pts[3];
 	BOOL bFront;
-	float e1x, e1y, e2x, e2y;
+	DVector e1, e2, normal;
 	float u, v;
 	DDWORD i;
 
@@ -366,22 +368,22 @@ void model_CalcTriUVs(Model *pModel, DDWORD iAnim, DDWORD iKey)
 		for(i=0; i < 3; i++)
 		{
 			pVert = &pModel->m_Verts[pTri->m_Indices[i]];
-			MatVMul((DVector*)pts[i], &pModel->m_Transforms[pVert->m_iNode], &pVert->m_Vec);
+			MatVMul(&pts[i], &pModel->m_Transforms[pVert->m_iNode], &pVert->m_Vec);
 		}
 
-		e1x = pts[2][0] - pts[0][0];
-		e1y = pts[2][1] - pts[0][1];
-		e2x = pts[1][0] - pts[0][0];
-		e2y = pts[1][1] - pts[0][1];
+		VEC_SUB(e1, pts[2], pts[0]);
+		VEC_SUB(e2, pts[1], pts[0]);
+		VEC_CROSS(normal, e1, e2);
 
-		bFront = TRUE;
-		if((e2x * e1y - e2y * e1x) <= 0.0f)
+		if(normal.z > 0.0f)
+			bFront = TRUE;
+		else
 			bFront = FALSE;
 
 		for(i=0; i < 3; i++)
 		{
-			v = (pts[i][1] - pFrame->m_vMin.y) / (pFrame->m_vMax.y - pFrame->m_vMin.y);
-			u = (pts[i][0] - pFrame->m_vMin.x) / (pFrame->m_vMax.x - pFrame->m_vMin.x) * 0.5f;
+			v = (pts[i].y - pFrame->m_vMin.y) / (pFrame->m_vMax.y - pFrame->m_vMin.y);
+			u = (pts[i].x - pFrame->m_vMin.x) / (pFrame->m_vMax.x - pFrame->m_vMin.x) * 0.5f;
 			if(!bFront)
 				u += 0.5f;
 
