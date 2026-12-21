@@ -115,6 +115,12 @@ Found in the first step (M-1..M-4), for the items above:
 | M-11 | Field of view: `FieldOfView` 75..120 (90 is retail), the player's view at 4:3 | `src/modern/cshell/m9_widescreen.h`; `RiotClientShell.cpp` | the options page; a level at 110 (1280x720) |
 | M-12 | 4:3 cinematics: with `RestrictCinematicsTo4x3 1`, black bars fill the screen beside the 4:3 area while a cinematic camera is active | `src/modern/cshell/m9_widescreen.h`; `RiotClientShell.cpp` | compiled; see M-12 |
 | M-B01 | `RangeScale` needs the six arguments that it reads (`RETAIL_BUGS.md`) | `src/engine/client/consolecommands.cpp` | compiled; the legacy function stays identical |
+| M-B02 | `LeakFile` needs a file name: retail tests `argc < 0` (`RETAIL_BUGS.md`) | `src/Shogo/ClientShellDLL/RiotClientShell.cpp` | compiled; the legacy function stays identical |
+| M-B03 | The client reads `PanSkyOffsetZ` for the Z speed of the sky shadows, not `PanSkyOffsetX` (`RETAIL_BUGS.md`). It changes 04_SHUTTLEBAY (Z 10, retail 100) and 29_AIRSHIP (Z 128, retail 0) | `src/Shogo/ClientShellDLL/RiotClientShell.cpp` | compiled; the legacy function stays identical |
+| M-B04 | The screen tint fades out in its ramp-down time: the ramp-down divides by `m_fTintRampDown`, not `m_fTintRampUp` (`RETAIL_BUGS.md`) | `src/Shogo/ClientShellDLL/RiotClientShell.cpp` | compiled; the legacy function stays identical |
+| M-B05 | A game hosted from the game sends `serv WorldColorNight "<colour>"`, the name that the server reads, in quotes (`RETAIL_BUGS.md`) | `src/Shogo/ClientShellDLL/NetStart.cpp` | compiled; the legacy function stays identical |
+| M-B06 | The server variable `DoubleJump` (the host's "Double jump" option) works: with `DoubleJump 0` in a multiplayer game, the double jump command makes a normal jump, on the server and in the client's movement. No variable gives the retail behaviour (`RETAIL_BUGS.md`) | `src/Shogo/ObjectDLL/PlayerObj.cpp`; `src/Shogo/ClientShellDLL/CMoveMgr.cpp` | compiled; the legacy functions stay identical |
+| M-B07 | `soft.ren`: the top of the window uses the heights of the desktop and the mode, not the widths (`RETAIL_BUGS.md`; `d3d.ren` has the fix in M-6) | `src/engine/soft/common_init.cpp` (`LITHTECH_MODERN`) | compiled; `soft_Init` is not identical in legacy, and its legacy code does not change |
 | M-13 | The movies play with our `smackw32.dll`, a Smacker player on FFmpeg, in place of RAD's Smacker. The movies (`intro.smk`, `logo.smk`) are in the game directory | `src/modern/smackw32/`, `build/ext.sh`, `build/all.sh`, `build/retail.py`, `ext/ffmpeg` | the movies play in the game (below) |
 | M-16 | Raw mouse input: the engine reads the mouse's motion from `WM_INPUT` (raw input), not from DirectInput, and gives all of the frame's motion to the mouse's axes in that frame. `OldMouseLook 1` gives the retail mouse | `src/engine/client/input.cpp`, `m16_rawmouse.h` | `make test` (the level script turns with the mouse); `build/playtest-mouse.txt` with raw input and with `OldMouseLook 1` (below) |
 | M-17 | Controllers through XInput: the engine gives an XInput pad as the device `##gamepad`, in place of the DirectInput joysticks. Default bindings for movement, look, fire, jump, weapon change and the menu; the Joystick menu changes them (16 buttons). The pad also operates the menus | `src/engine/client/input.cpp`, `m17_gamepad.h`, `m17_padread.h`; `src/modern/cshell/m17_pad.h`; `RiotClientShell.cpp`, `RiotMenu.cpp`, `RiotSettings.cpp`, `JoystickMenu.cpp`/`.h`, `BaseMenu.h`; `build/playtest.sh` | the test pad (`LITHTECH_PADTEST`): `build/playtest-pad.txt`, `build/playtest-pad-menus.txt` (below); no real pad |
@@ -786,7 +792,7 @@ Not done:
 and draws in 16 bits. It needs no change for widescreen: Hor+ and the
 game's changes are in the engine and the game, not in the renderer. It
 stays a 16-bit renderer (the engine asks for 32 bits, `soft.ren` sets 16).
-Its window has the retail top bug. No texture filters or 32-bit colour.
+Its window is at the center of the desktop (M-B07). No texture filters or 32-bit colour.
 Checked: a level at 1280x720 with `soft.ren` (Hor+ view, HUD at the
 corners).
 
@@ -795,6 +801,12 @@ corners).
 | Id | Bug (`RETAIL_BUGS.md`) | Files |
 |---|---|---|
 | M-B01 | RangeScale reads an argument that it did not check | `src/engine/client/consolecommands.cpp` (`LITHTECH_MODERN`) |
+| M-B02 | LeakFile with no file name uses a pointer that is not set | `src/Shogo/ClientShellDLL/RiotClientShell.cpp` |
+| M-B03 | The Z speed of the sky shadows is the X speed | `src/Shogo/ClientShellDLL/RiotClientShell.cpp` |
+| M-B04 | The screen tint fades out in the ramp-up time | `src/Shogo/ClientShellDLL/RiotClientShell.cpp` |
+| M-B05 | The night colour of a game hosted from the game has no effect | `src/Shogo/ClientShellDLL/NetStart.cpp` |
+| M-B06 | The "Double jump" option of a multiplayer game has no effect | `src/Shogo/ObjectDLL/PlayerObj.cpp`, `src/Shogo/ClientShellDLL/CMoveMgr.cpp` |
+| M-B07 | Direct3D: the window rectangle uses the desktop width for its top (the `soft.ren` part; M-6 fixes `d3d.ren`) | `src/engine/soft/common_init.cpp` (`LITHTECH_MODERN`) |
 
 M-3 also fixes "The settings are lost for a user without administrator
 rights" and "CRegMgr::Init leaks registry keys when it fails partway".

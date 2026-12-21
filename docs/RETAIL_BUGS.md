@@ -31,7 +31,11 @@ that it did not check (M-B01); the settings are lost for a user without
 administrator rights, and CRegMgr::Init leaks registry keys (M-3); the
 frame-rate bugs (the world above 100 frames a second, the animations,
 the duck, the movements for each frame, whole particles or pixels each
-frame; M-10); the music is silent on Windows NT and later (M-15).
+frame; M-10); the music is silent on Windows NT and later (M-15);
+LeakFile with no file name (M-B02); the Z speed of the sky shadows
+(M-B03); the fade of the screen tint (M-B04); the night colour and the
+"Double jump" option of a hosted game (M-B05, M-B06); the window
+position of the renderers (M-6, M-B07).
 
 The engine and Monolith's libraries (`src/engine/`, `src/lithshared/`)
 are shared with blood2src. Their fixes go behind `#ifdef
@@ -403,9 +407,17 @@ Fixed in the modern build: not yet (package 9).
 `d3d.ren` 0x1000fd10 (`d3d_Init`, `src/engine/d3d/common_init.cpp`).
 `rect.top` is calculated from the width of the desktop, not from its height.
 
-The software renderer has the same bug (`soft_Init`, `soft.ren` 0x10004580).
+The software renderer has the same bug (`soft_Init`, `soft.ren` 0x10004580,
+`src/engine/soft/common_init.cpp`; retail calculates `(right - left - width) / 2`
+at 0x100049c1 and stores it in `rect.left` and in `rect.top`). In a
+window, the top of the window is at the distance of the left side from
+the top of the desktop. On a 1920x1080 desktop a 640x480 window starts
+640 pixels from the top, and its bottom is below the screen.
 
-Fixed in the modern build: not yet (package 9).
+Fixed in the modern build: `d3d.ren` in `src/engine/d3d/d3d_modern.cpp`,
+MODERN.md M-6 (`d3dm_PlaceWindow`); `soft.ren` in
+`src/engine/soft/common_init.cpp`, MODERN.md M-B07 (`LITHTECH_MODERN`).
+The top uses the heights.
 
 ### Direct3D: the sky polygon light loop uses the wrong count
 
@@ -957,6 +969,92 @@ code bug: Shogo's own code (`ima.dll`) is correct.
 Fixed in the modern build: `src/modern/dslite/`, MODERN.md M-15. The
 game directory has our `dslite.dll`, which forwards `DirectSoundCreate`
 to the system's `dsound.dll`.
+
+### LeakFile with no file name uses a pointer that is not set
+
+`CShell.dll` 0x1002e730 (`LeakFileFn`,
+`src/Shogo/ClientShellDLL/RiotClientShell.cpp`). The console command
+tests `argc < 0`, which is never true (retail: `test eax,eax; jge`).
+When the command has no file name, it gives `argv[0]` to `fopen`. The
+engine's argument array is on the stack and is not cleared, so this
+pointer is not set. The game can stop with an error, or it can open a
+different file. The test must be `argc < 1`.
+
+Fixed in the modern build: `RiotClientShell.cpp`, MODERN.md M-B02. With
+no file name, the command shows its usage.
+
+### The Z speed of the sky shadows is the X speed
+
+`CShell.dll` 0x10039680 (`CRiotClientShell::FirstUpdate`,
+`src/Shogo/ClientShellDLL/RiotClientShell.cpp`). The function reads the
+server variable `PanSkyOffsetX` into `m_fPanSkyOffsetX` and also into
+`m_fPanSkyOffsetZ` (retail pushes the string "PanSkyOffsetX" at
+0x100396ed and at 0x10039702). The `WorldProperties` object of the
+level sets `PanSkyOffsetZ` correctly, but the client does not read it.
+Thus the moving shadow texture of the sky goes along Z at the X speed.
+Two retail levels have different values: `Worlds/04_SHUTTLEBAY.dat`
+(X 100, Z 10; the shadows go along Z 10 times too fast) and
+`Worlds/29_AIRSHIP.dat` (X 0, Z 128; the shadows do not move).
+
+Fixed in the modern build: `RiotClientShell.cpp`, MODERN.md M-B03. The
+function reads `PanSkyOffsetZ`.
+
+### The screen tint fades out in the ramp-up time
+
+`CShell.dll` 0x10033210 (`CRiotClientShell::UpdateScreenTint`,
+`src/Shogo/ClientShellDLL/RiotClientShell.cpp`). In the ramp-down part,
+the function divides by `m_fTintRampUp`, not by `m_fTintRampDown`
+(retail: `fdiv DWORD PTR [esi+0x70]` at 0x1003332f, 0x1003333e and
+0x10033350; `+0x70` is `m_fTintRampUp`, `+0x74` is `m_fTintRampDown`).
+All the callers give a ramp-up of 0.2 seconds and a ramp-down of 0.2 to
+2.5 seconds. Thus the tint goes to zero 0.2 seconds after the hold
+time, and then stays at zero until the ramp-down time ends. The red
+flash when the player is hit (ramp-down 0.5 to 2.5 seconds, more for
+more damage) and the flashes of the weapons and the critical hits
+(0.6 seconds) are shorter than their design.
+
+Fixed in the modern build: `RiotClientShell.cpp`, MODERN.md M-B04. The
+ramp-down divides by `m_fTintRampDown`.
+
+### The night colour of a game hosted from the game has no effect
+
+`CShell.dll` 0x10023560 (`NetStart_RunServerOptions`,
+`src/Shogo/ClientShellDLL/NetStart.cpp`). The host's options go to the
+server with the console command `serv`. For the night colour, the
+function sends `serv WorldNightColor %s` (string at 0x10075ed0). The
+server reads `WorldColorNight` (`CRiotServerShell::Update`, `Object.lto`
+0x1004df40). Also, the colour ("0.5 0.5 0.5") has no quotes. Thus the
+server gets four words, and the console sets no variable. The server
+always uses its default night colour, ".3 .3 .3". The player sees this
+only when the host also sets a time speed (the day and night cycle).
+The dedicated server (`ShogoSrv.exe` 0x407670) sends
+`WorldColorNight "%s"` correctly.
+
+Fixed in the modern build: `NetStart.cpp`, MODERN.md M-B05. The function
+sends `serv WorldColorNight "<colour>"`.
+
+### The "Double jump" option of a multiplayer game has no effect
+
+`ShogoSrv.exe` 0x407670 and `CShell.dll` 0x10023560
+(`NetStart_RunServerOptions`, `src/Shogo/ShogoServ/NetStart.cpp`,
+`src/Shogo/ClientShellDLL/NetStart.cpp`). The host dialogs have a
+"Double jump" check box. Its value goes into the server variable
+`DoubleJump`, and GameSpy shows it ("doublejump"). But no code reads
+the variable: `Object.lto` has no "DoubleJump" string, and `CShell.dll`
+does not ask the server for it. `CPlayerObj::UpdateControlFlags`
+(`Object.lto` 0x1003d4c0, `src/Shogo/ObjectDLL/PlayerObj.cpp`) and
+`CMoveMgr::UpdateControlFlags` (`CShell.dll` 0x100122e0,
+`src/Shogo/ClientShellDLL/CMoveMgr.cpp`) always permit the double jump.
+When the host clears the box, the players can double jump all the same.
+
+Fixed in the modern build: `PlayerObj.cpp`, `CMoveMgr.cpp`, MODERN.md
+M-B06. In a multiplayer game with `DoubleJump 0`, the double jump
+command makes a normal jump. The client reads the variable from the
+server's console variables, which the engine sends to each client when
+it loads a world. A server that does not set the variable gives the
+retail behaviour. A retail client on a modern server with
+`DoubleJump 0` can still double jump, because the client moves the
+player.
 
 ## Known from the 2.2 release notes
 
