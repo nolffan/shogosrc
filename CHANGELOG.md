@@ -108,3 +108,16 @@ pre-release "nightly" at each change of `master`
   than 12 modes (M-5).
 - The view is not stretched after a change of player mode on a screen
   that is not 4:3 (M-9).
+- `LeakFile` (console) with no file name shows its usage, and does not
+  open a file at a pointer that is not set (M-B02).
+- The sky shadows move along Z at the speed that the level gives
+  (`PanSkyOffsetZ`), not at the X speed. This changes two levels:
+  04_SHUTTLEBAY and 29_AIRSHIP (M-B03).
+- The screen tint (the red flash when the player is hit, the flashes of
+  explosions) fades out in its ramp-down time, not in 0.2 seconds (M-B04).
+- A game hosted from the game uses the night colour of the host's
+  options (M-B05).
+- The "Double jump" option of a multiplayer game works: with it off, the
+  double jump command makes a normal jump (M-B06).
+- The software renderer's window is at the center of the desktop, and
+  its bottom is not below the screen (M-B07).

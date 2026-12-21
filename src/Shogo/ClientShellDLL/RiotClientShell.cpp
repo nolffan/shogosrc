@@ -154,7 +154,13 @@ static DBOOL LoadLeakFile(ClientDE *pClientDE, char *pFilename);
 
 void LeakFileFn(int argc, char **argv)
 {
+#ifdef SHOGOSRC_MODERN
+	// M-B02. RETAIL BUG: retail tests argc < 0, which is never true. With
+	// no file name, it gives argv[0] (a pointer that is not set) to fopen.
+	if (argc < 1)
+#else
 	if (argc < 0)
+#endif
 	{
 		g_pRiotClientShell->GetClientDE()->CPrint("LeakFile <filename>");
 		return;
@@ -3427,9 +3433,18 @@ void CRiotClientShell::UpdateScreenTint()
 	{
 		DFLOAT fDelta = (fTime - (m_fTintStart + m_fTintRampUp + m_fTintTime));
 
+#ifdef SHOGOSRC_MODERN
+		// M-B04. RETAIL BUG: retail divides by the ramp-up time, so the
+		// tint goes to zero in the ramp-up time (0.2 seconds), not in the
+		// ramp-down time.
+		vLightAdd.x = m_vTintColor.x - (fDelta * (m_vTintColor.x) / m_fTintRampDown);
+		vLightAdd.y = m_vTintColor.y - (fDelta * (m_vTintColor.y) / m_fTintRampDown);
+		vLightAdd.z = m_vTintColor.z - (fDelta * (m_vTintColor.z) / m_fTintRampDown);
+#else
 		vLightAdd.x = m_vTintColor.x - (fDelta * (m_vTintColor.x) / m_fTintRampUp);
 		vLightAdd.y = m_vTintColor.y - (fDelta * (m_vTintColor.y) / m_fTintRampUp);
 		vLightAdd.z = m_vTintColor.z - (fDelta * (m_vTintColor.z) / m_fTintRampUp);
+#endif
 	}
 	else
 	{
@@ -7985,7 +8000,13 @@ void CRiotClientShell::FirstUpdate()
 
 	m_bPanSky = (DBOOL) pClientDE->GetServerConVarValueFloat("PanSky");
 	m_fPanSkyOffsetX = pClientDE->GetServerConVarValueFloat("PanSkyOffsetX");
+#ifdef SHOGOSRC_MODERN
+	// M-B03. RETAIL BUG: retail reads PanSkyOffsetX here too, so the Z
+	// speed of the sky shadows is the X speed.
+	m_fPanSkyOffsetZ = pClientDE->GetServerConVarValueFloat("PanSkyOffsetZ");
+#else
 	m_fPanSkyOffsetZ = pClientDE->GetServerConVarValueFloat("PanSkyOffsetX");
+#endif
 	m_fPanSkyScaleX = pClientDE->GetServerConVarValueFloat("PanSkyScaleX");
 	m_fPanSkyScaleZ = pClientDE->GetServerConVarValueFloat("PanSkyScaleZ");
 	char* pTexture  = pClientDE->GetServerConVarValueString("PanSkyTexture");

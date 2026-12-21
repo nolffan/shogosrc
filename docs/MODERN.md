@@ -115,6 +115,12 @@ Found in the first step (M-1..M-4), for the items above:
 | M-11 | Field of view: `FieldOfView` 75..120 (90 is retail), the player's view at 4:3 | `src/modern/cshell/m9_widescreen.h`; `RiotClientShell.cpp` | the options page; a level at 110 (1280x720) |
 | M-12 | 4:3 cinematics: with `RestrictCinematicsTo4x3 1`, black bars fill the screen beside the 4:3 area while a cinematic camera is active | `src/modern/cshell/m9_widescreen.h`; `RiotClientShell.cpp` | compiled; see M-12 |
 | M-B01 | `RangeScale` needs the six arguments that it reads (`RETAIL_BUGS.md`) | `src/engine/client/consolecommands.cpp` | compiled; the legacy function stays identical |
+| M-B02 | `LeakFile` needs a file name: retail tests `argc < 0` (`RETAIL_BUGS.md`) | `src/Shogo/ClientShellDLL/RiotClientShell.cpp` | compiled; the legacy function stays identical |
+| M-B03 | The client reads `PanSkyOffsetZ` for the Z speed of the sky shadows, not `PanSkyOffsetX` (`RETAIL_BUGS.md`). It changes 04_SHUTTLEBAY (Z 10, retail 100) and 29_AIRSHIP (Z 128, retail 0) | `src/Shogo/ClientShellDLL/RiotClientShell.cpp` | compiled; the legacy function stays identical |
+| M-B04 | The screen tint fades out in its ramp-down time: the ramp-down divides by `m_fTintRampDown`, not `m_fTintRampUp` (`RETAIL_BUGS.md`) | `src/Shogo/ClientShellDLL/RiotClientShell.cpp` | compiled; the legacy function stays identical |
+| M-B05 | A game hosted from the game sends `serv WorldColorNight "<colour>"`, the name that the server reads, in quotes (`RETAIL_BUGS.md`) | `src/Shogo/ClientShellDLL/NetStart.cpp` | compiled; the legacy function stays identical |
+| M-B06 | The server variable `DoubleJump` (the host's "Double jump" option) works: with `DoubleJump 0` in a multiplayer game, the double jump command makes a normal jump, on the server and in the client's movement. No variable gives the retail behaviour (`RETAIL_BUGS.md`) | `src/Shogo/ObjectDLL/PlayerObj.cpp`; `src/Shogo/ClientShellDLL/CMoveMgr.cpp` | compiled; the legacy functions stay identical |
+| M-B07 | `soft.ren`: the top of the window uses the heights of the desktop and the mode, not the widths (`RETAIL_BUGS.md`; `d3d.ren` has the fix in M-6) | `src/engine/soft/common_init.cpp` (`LITHTECH_MODERN`) | compiled; `soft_Init` is not identical in legacy, and its legacy code does not change |
 | M-13 | The movies play with our `smackw32.dll`, a Smacker player on FFmpeg, in place of RAD's Smacker. The movies (`intro.smk`, `logo.smk`) are in the game directory | `src/modern/smackw32/`, `build/ext.sh`, `build/all.sh`, `build/retail.py`, `ext/ffmpeg` | the movies play in the game (below) |
 | M-14 | The sound plays with OpenMiles (`mss32.dll`, the Miles 5.0f export table) in place of RAD's Miles 5.0h. No Miles 3D provider (`.m3d`) and no 16-bit Miles in the game directory | `ext/openmiles` (fork commits 6b811e9, aba37a4), `build/ext.sh`, `build/all.sh`, `build/retail.py` | `make test`; the sound of a level, with and without the OpenMiles 3D provider (below) |
 | M-15 | The music plays on Windows NT and later and under Wine and Proton: the game directory has our `dslite.dll`, which forwards `DirectSoundCreate` to `dsound.dll`. Microsoft's IMA runtime loads it on an NT system, where retail has no such file and the music is silent. No registry, no engine or `ima.dll` change | `src/modern/dslite/`, `build/ext.sh`, `build/retail.py`; `build/playtest.sh` (`PLAYTEST_AUDIO`) | the music of level 1, recorded with the sound effects off (below) |
@@ -786,7 +792,7 @@ Not done:
 and draws in 16 bits. It needs no change for widescreen: Hor+ and the
 game's changes are in the engine and the game, not in the renderer. It
 stays a 16-bit renderer (the engine asks for 32 bits, `soft.ren` sets 16).
-Its window has the retail top bug. No texture filters or 32-bit colour.
+Its window is at the center of the desktop (M-B07). No texture filters or 32-bit colour.
 Checked: a level at 1280x720 with `soft.ren` (Hor+ view, HUD at the
 corners).
 
@@ -795,6 +801,12 @@ corners).
 | Id | Bug (`RETAIL_BUGS.md`) | Files |
 |---|---|---|
 | M-B01 | RangeScale reads an argument that it did not check | `src/engine/client/consolecommands.cpp` (`LITHTECH_MODERN`) |
+| M-B02 | LeakFile with no file name uses a pointer that is not set | `src/Shogo/ClientShellDLL/RiotClientShell.cpp` |
+| M-B03 | The Z speed of the sky shadows is the X speed | `src/Shogo/ClientShellDLL/RiotClientShell.cpp` |
+| M-B04 | The screen tint fades out in the ramp-up time | `src/Shogo/ClientShellDLL/RiotClientShell.cpp` |
+| M-B05 | The night colour of a game hosted from the game has no effect | `src/Shogo/ClientShellDLL/NetStart.cpp` |
+| M-B06 | The "Double jump" option of a multiplayer game has no effect | `src/Shogo/ObjectDLL/PlayerObj.cpp`, `src/Shogo/ClientShellDLL/CMoveMgr.cpp` |
+| M-B07 | Direct3D: the window rectangle uses the desktop width for its top (the `soft.ren` part; M-6 fixes `d3d.ren`) | `src/engine/soft/common_init.cpp` (`LITHTECH_MODERN`) |
 
 M-3 also fixes "The settings are lost for a user without administrator
 rights" and "CRegMgr::Init leaks registry keys when it fails partway".

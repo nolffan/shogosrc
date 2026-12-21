@@ -784,7 +784,24 @@ void CPlayerObj::UpdateControlFlags()
 			// Can only double jump in MCA mode...
 
 			GameType eGameType = g_pRiotServerShellDE->GetGameType();
+#ifdef SHOGOSRC_MODERN
+			// M-B06. RETAIL BUG: the host's "Double jump" option sets the
+			// server variable DoubleJump, but retail never reads it. With
+			// DoubleJump 0 in a multiplayer game, a double jump is a jump.
+			DBOOL bNoDoubleJump = DFALSE;
+			if (eGameType != SINGLE)
+			{
+				HCONVAR hVar = pServerDE->GetGameConVar("DoubleJump");
+				if (hVar && pServerDE->GetVarValueFloat(hVar) == 0.0f)
+				{
+					bNoDoubleJump = DTRUE;
+				}
+			}
+
+			if ((eGameType == SINGLE && m_playerMode.IsOnFoot()) || bNoDoubleJump)
+#else
 			if (eGameType == SINGLE && m_playerMode.IsOnFoot())
+#endif
 			{
 				m_dwControlFlags |= BC_CFLG_JUMP;
 			}

@@ -558,7 +558,12 @@ int soft_Init(RenderStructInit *pInit)
 		// of the mode (not the heights). The window is not at the vertical
 		// center of the desktop.
 		rect.left = ((wndRect.right - wndRect.left) - pInit->m_Mode.m_Width) / 2;
+#ifdef LITHTECH_MODERN
+		// M-B07: the heights, so that the window is at the center.
+		rect.top = ((int)(wndRect.bottom - wndRect.top) - (int)pInit->m_Mode.m_Height) / 2;
+#else
 		rect.top = ((wndRect.right - wndRect.left) - pInit->m_Mode.m_Width) / 2;
+#endif
 		rect.right = rect.left + pInit->m_Mode.m_Width;
 		rect.bottom = rect.top + pInit->m_Mode.m_Height;
 		AdjustWindowRect(&rect, WS_OVERLAPPEDWINDOW, FALSE);
