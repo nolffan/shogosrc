@@ -149,7 +149,27 @@
 	DRESULT		dsi_SetupMessage(char *pMsg, int maxMsgLen, DRESULT dResult, va_list marker);
 
 	// s_client.cpp: the leaf of a point (name ours). Server 0x1001ce6f.
-	Leaf*		FindLeaf(Node *pRoot, DVector *pPos);
+	// It is inline: Client.exe has no copy of it (each caller has it in
+	// line); server.dll calls the copy of s_client.cpp. The same body is
+	// in s_client.cpp (to a header at integration).
+	inline Leaf* FindLeaf(Node *pRoot, DVector *pPos)
+	{
+		Leaf *pRet;
+
+		pRet = DNULL;
+		while (TRUE)
+		{
+			if (pRoot->m_Flags & (NF_IN|NF_OUT))
+				break;
+
+			if (pRoot->m_pLeaf)
+				pRet = pRoot->m_pLeaf;
+
+			pRoot = pRoot->m_Sides[DIST_TO_PLANE(*pPos, *pRoot->m_pPlane) >= -0.0001f];
+		}
+
+		return pRet;
+	}
 
 	// visit_pvs.cpp: VisitPVSRequest (visit_pvs.h).
 

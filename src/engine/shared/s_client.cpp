@@ -507,12 +507,13 @@ int sm_FTCantOpenFileFn(FTServ *hServ, char *pFilename);
 
 
 // A new client. Server 0x1001b8b3, Client 0x4434f0.
-// NEAR: server: the loop registers and the ID search are different (15 blocks). Client: the inline expansion of WriteType is different.
 Client* sm_OnNewConnection(CServerMgr *pServerMgr, CBaseConn *connID, int bIsLocal)
 {
 	CPacketRef packet;
 	Client *pClient;
-	int i, j;
+	DDWORD i;
+	int j;
+	DDWORD flags;
 	ClientPacketSlot *pSlot;
 	FTSInitStruct initStruct;
 	D_WORD testID;
@@ -559,12 +560,16 @@ Client* sm_OnNewConnection(CServerMgr *pServerMgr, CBaseConn *connID, int bIsLoc
 	}
 
 	// Set up their file transfer.
+	flags = 0;
+	if (bIsLocal)
+		flags |= FTSFLAG_LOCAL;
+
 	initStruct.m_OpenFn = sm_FTOpenFn;
 	initStruct.m_CloseFn = sm_FTCloseFn;
 	initStruct.m_CantOpenFileFn = sm_FTCantOpenFileFn;
 	initStruct.m_pNetMgr = &pServerMgr->m_NetMgr;
 	initStruct.m_ConnID = connID;
-	pClient->m_hFTServ = fts_Init(&initStruct, bIsLocal ? FTSFLAG_LOCAL : 0);
+	pClient->m_hFTServ = fts_Init(&initStruct, flags);
 	fts_SetUserData((FTServ*)pClient->m_hFTServ, pServerMgr);
 
 	// Add us to the list of clients.
@@ -573,9 +578,9 @@ Client* sm_OnNewConnection(CServerMgr *pServerMgr, CBaseConn *connID, int bIsLoc
 	pClient->m_ObjInfos = (ObjInfo*)dalloc(sizeof(ObjInfo) * pServerMgr->m_nObjInfos);
 	memset(pClient->m_ObjInfos, 0, sizeof(ObjInfo) * pServerMgr->m_nObjInfos);
 
-	pClient->m_Unknown_0x2ae = 0xFFFF;
 	pClient->m_ConnectionID = connID;
 	pClient->m_pObject = DNULL;
+	pClient->m_Unknown_0x2ae = 0xFFFF;
 	pClient->m_Unknown_0x24 = 35.0f;
 
 	// Find a free ID. The client is in the list already with the ID 0,
@@ -625,21 +630,26 @@ Client* sm_OnNewConnection(CServerMgr *pServerMgr, CBaseConn *connID, int bIsLoc
 		hElement = hs_GetNextElement(hIterator);
 		pUsedFile = (UsedFile*)hs_GetElementUserData(hElement);
 
-		fts_AddFile((FTServ*)pClient->m_hFTServ, (char*)hs_GetElementKey(pUsedFile->m_hElement, DNULL),
+		fts_AddFile((FTServ*)pClient->m_hFTServ, pUsedFile->GetFilename(),
 			pUsedFile->m_FileSize, pUsedFile->m_FileID, (short)(pUsedFile->m_Flags | 2));
 	}
 	fts_FlushAddedFiles((FTServ*)pClient->m_hFTServ);
 
 	sm_SendCompressionTables(pServerMgr, pClient);
 
-	// A local client: a walk of the models that does nothing.
+	// A local client uses the models of the server. In server.dll the
+	// walk does nothing.
 	if (pClient->m_ClientFlags & CFLAG_LOCAL)
 	{
 		hIterator = hs_GetFirstElement(pServerMgr->m_hUnknownTable);
 		while (hIterator)
 		{
 			hElement = hs_GetNextElement(hIterator);
+#ifdef LT_CLIENT_BUILD
+			clienthack_InheritModel((Model*)hs_GetElementUserData(hElement));
+#else
 			hs_GetElementUserData(hElement);
+#endif
 		}
 	}
 
@@ -1462,7 +1472,12 @@ inline BOOL sm_IsClientInTrouble(Client *pClient);
 void sm_TellClientAboutSky(CServerMgr *pServerMgr, Client *pClient);
 
 // Server 0x1001cab1, Client 0x445660.
-// NEAR: Client: the inline expansion is different (server identical).
+// NEAR: Client: the destructor of updateInfo at the return for a missing
+// world is expanded less than retail (retail: the vector destructor
+// iterator for m_pPackets and one ~CPacketRef in line); the x term of the
+// FindLeaf plane distance has its operands swapped; the two default
+// callbacks of VisitPVSRequest go through eax (see visit_pvs.h: retail has
+// two different functions that the linker folds).
 void sm_UpdateClientInWorld(CServerMgr *pServerMgr, Client *pClient)
 {
 	UpdateInfo updateInfo;
@@ -1618,9 +1633,10 @@ void sm_UpdateClientInWorld(CServerMgr *pServerMgr, Client *pClient)
 
 
 // The leaf of a point: the last leaf on the way down the tree (3.x
-// name). Server 0x1001ce6f, Client 0x445d70.
+// name). Server 0x1001ce6f. It is inline: Client.exe has no copy (each
+// caller has it in line; servermgr.cpp has the same body).
 // The loop test is a break at the top: retail does not rotate the loop.
-Leaf* FindLeaf(Node *pRoot, DVector *pPos)
+inline Leaf* FindLeaf(Node *pRoot, DVector *pPos)
 {
 	Leaf *pRet;
 
