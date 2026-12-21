@@ -162,9 +162,6 @@ DRESULT CLTCommonShared::GetModelAnimUserDims(HOBJECT hObject, DVector *pDims, H
 
 
 // Client 0x426b60, server 0x1000ea41.
-// NEAR (Client): the expanded quat_ConvertToMatrix has the operands of
-// some FPU instructions in a different order. Same size. The server copy
-// is the same as retail.
 DRESULT CLTCommonShared::GetRotationVectors(DRotation &rot, DVector &up, DVector &right, DVector &forward)
 {
 	gr_GetRotationVectors(&rot, &right, &up, &forward);
@@ -724,9 +721,6 @@ void ci_GetRotationVectorsFromMatrix(DMatrix *pMat, DVector *pUp, DVector *pRigh
 
 
 // Client 0x427fe0, server 0x1000f940.
-// NEAR (Client): the expanded quat_ConvertToMatrix has the operands of
-// some FPU instructions in a different order. Same size. The server copy
-// is the same as retail.
 void ci_RotateAroundAxis(DRotation *pRotation, DVector *pAxis, float amount)
 {
 	DMatrix mat;
@@ -742,9 +736,6 @@ void ci_RotateAroundAxis(DRotation *pRotation, DVector *pAxis, float amount)
 
 
 // Client 0x4283e0, server 0x1000f9a6.
-// NEAR (Client): the expanded quat_ConvertToMatrix has the operands of
-// some FPU instructions in a different order. Same size. The server copy
-// is the same as retail.
 void ci_EulerRotateX(DRotation *pRotation, float amount)
 {
 	DVector up, right, forward;
@@ -765,9 +756,6 @@ void ci_EulerRotateY(DRotation *pRotation, float amount)
 
 
 // Client 0x428530, server 0x1000fa0e.
-// NEAR (Client): the expanded quat_ConvertToMatrix has the operands of
-// some FPU instructions in a different order. Same size. The server copy
-// is the same as retail.
 void ci_EulerRotateZ(DRotation *pRotation, float amount)
 {
 	DVector up, right, forward;
@@ -1063,7 +1051,7 @@ void ic_WriteCompPosition(CPacket *pPacket, DVector *pPos, MainWorld *pWorld)
 void ic_ReadCompPos(CPacket *pPacket, DVector *pPos, MainWorld *pWorld)
 {
 	DDWORD xVal, yVal, zVal;
-	float fx, fy, fz;
+	DVector vScale;
 
 	if (!pWorld)
 	{
@@ -1078,15 +1066,19 @@ void ic_ReadCompPos(CPacket *pPacket, DVector *pPos, MainWorld *pWorld)
 	yVal = pPacket->ReadType((D_WORD)0);
 	zVal = pPacket->ReadType((D_WORD)0);
 
-	fx = (float)xVal / 65536.0f;
-	fy = (float)yVal / 65536.0f;
-	fz = (float)zVal / 65536.0f;
+	vScale.x = (float)xVal / 65536.0f;
+	vScale.y = (float)yVal / 65536.0f;
+	vScale.z = (float)zVal / 65536.0f;
 
-	// NEAR: the server copy stores fx and fy on the stack, and loads
-	// both box values before the subtraction (204 bytes, ours 184).
-	pPos->x = pWorld->m_MinBox.x + (pWorld->m_MaxBox.x - pWorld->m_MinBox.x) * fx;
-	pPos->y = pWorld->m_MinBox.y + (pWorld->m_MaxBox.y - pWorld->m_MinBox.y) * fy;
-	pPos->z = pWorld->m_MinBox.z + (pWorld->m_MaxBox.z - pWorld->m_MinBox.z) * fz;
+	// DLERP loads both box values before the subtraction and the
+	// minimum again for the add, as retail. The frame has the vector
+	// (0x14 bytes, as retail).
+	// NEAR (both): server.dll reads all three values before it converts
+	// them and uses no register for 0 (206 bytes, retail 204); Client.exe
+	// keeps one value in a stack slot (530 bytes, retail 534).
+	pPos->x = DLERP(pWorld->m_MinBox.x, pWorld->m_MaxBox.x, vScale.x);
+	pPos->y = DLERP(pWorld->m_MinBox.y, pWorld->m_MaxBox.y, vScale.y);
+	pPos->z = DLERP(pWorld->m_MinBox.z, pWorld->m_MaxBox.z, vScale.z);
 }
 
 
@@ -1108,8 +1100,6 @@ inline void ic_UncompressSuperRotation(char *bytes, DVector *pUp, DVector *pForw
 
 
 // Client 0x429140, server 0x1000fe3e.
-// NEAR (Client): same size, some FPU operands in a different order.
-// The server copy is the same as retail.
 void ic_CompressRotation(DRotation *pRot, CompRot *pCompRot)
 {
 	DMatrix mat;
@@ -1257,10 +1247,12 @@ void ic_ReadCompRotation(CPacket *pPacket, DRotation *pRot)
 }
 
 
-// NEAR (Client): same size, some FPU operands in a different order.
-// The server copy is the same as retail.
 // Client 0x429e80, server 0x1001039f. Only the rotation around the Y
 // axis, in one byte.
+// NEAR (Client): same size. In the expanded WriteType, retail loads
+// m_Pos into ecx and m_MaxDataLen into eax; ours uses the registers the
+// other way around. The server copy is the same as retail. Tried: no
+// angle local, a DBYTE or int angle.
 void ic_WriteYRotation(CPacket *pPacket, DRotation *pRot)
 {
 	DMatrix mat;
@@ -1308,23 +1300,19 @@ void ci_AlignRotation(DRotation *pRotation, DVector *pVector, DVector *pUp)
 // Client 0x42a210, server 0x10010481.
 DRESULT ci_GetNextModelNode(HOBJECT hObject, HMODELNODE hNode, HMODELNODE *pNext)
 {
+	DDWORD iNode;
 	Model *pModel;
 
 	if (hObject && hObject->m_ObjectType == OT_MODEL)
 	{
 		pModel = OBJ_MODEL(hObject);
 
-		// NEAR: the server copy loads pModel before hNode and has no
-		// jump in the increment (103 bytes, ours 105).
-		if (hNode == INVALID_MODEL_NODE)
-			hNode = 0;
-		else
-			hNode++;
+		iNode = ((hNode == INVALID_MODEL_NODE) ? (DDWORD)-1 : hNode) + 1;
 
-		if (hNode >= pModel->m_nNodes)
+		if (iNode >= pModel->m_nNodes)
 			return DE_FINISHED;
 
-		*pNext = hNode;
+		*pNext = iNode;
 		return DE_OK;
 	}
 
@@ -1399,7 +1387,8 @@ DRESULT ic_SetModelNodeHideStatus(HOBJECT hObj, char *pNodeName, DBOOL bHidden)
 
 			memcpy(pInstance->m_pHiddenNodes, pOldList, nHidden);
 			// NEAR: the retail code has the base and index registers of
-			// these two stores the other way around.
+			// these two stores the other way around. Tried: nHidden[p],
+			// an int nHidden.
 			pInstance->m_pHiddenNodes[nHidden] = (DBYTE)iNode;
 			pInstance->m_pHiddenNodes[nHidden+1] = 0xFF;
 

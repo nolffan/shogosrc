@@ -375,7 +375,10 @@ ClassifyFn g_ClassifyFns[] =
 // from g_P0 to g_P1. FALSE if it does not move enough.
 // Client 0x411fb0, server 0x10001feb.
 // NEAR (server only): the operand order of the fadd in the box points.
-// The Client copy is identical.
+// The Client copy is identical. Retail server.dll loads p->x and p->y
+// first and g_pRequest->m_Dims.z first; ours loads the dims first in
+// all six. "(p->y) + g_pRequest->m_Dims.y" fixes the server copy but
+// changes the Client copy. A form without p (offsetPos[i]) is worse.
 static int SetupBox()
 {
 	DVector offsetPos[2];
@@ -622,6 +625,9 @@ static void DoPointCollision(CollideRequest *pRequest, CollideInfo *pInfo)
 // Client 0x4129b0, server 0x1000290e.
 // NEAR: server frame slots only (pOldRequest/pOldInfo swapped, x and y
 // in the parameter slots). Client: the error path shares the epilogue.
+// In both images retail puts x and y in the slots of oldP0 (their live
+// ranges do not overlap). Tried: the order of the declarations, oldP0
+// in the stair step block, x, y and z in the else block.
 void CollideWithWorld(CollideRequest *pRequest, CollideInfo *pInfo)
 {
 	CollideInfo *pOldInfo;
@@ -1154,6 +1160,10 @@ static void StairStep(D_WORD iNode, CollideInfo *pInfo)
 // the object does not move into the plane.
 // Client: in DoObjectCollisionResponse. Server 0x10003b6a.
 // NEAR (server copy): the x87 stack of the -0.05 push (5 blocks).
+// VEC_MULSCALAR(temp, pPlane->m_Normal, -0.05f) makes the server copy
+// identical, but then the Client copy in DoObjectCollisionResponse is
+// near (the order of the fadd operands). Tried also: an initialized
+// local, temp *= -0.05f, operator+=, VEC_ADDSCALED; none fits both.
 inline int CalculateCollisionResponse(LTObject *pObj, DVector *pVel, DPlane *pPlane,
 	DVector *pVelOffset, DVector *pForce)
 {

@@ -271,9 +271,6 @@ void obj_UnlinkFromWorld(LTObject *pObj)
 // Client 0x41bf00, server 0x10008340. The transform of a world model
 // and its inverse. Client.exe expands quat_ConvertToMatrix and
 // MatTranspose3x3 here and calls its MatMul (0x41c2e0).
-// NEAR (Client only): in the expanded quat_ConvertToMatrix, retail
-// schedules the arguments of the first MatMul call and the zero stores
-// one product earlier. The size and the operations are the same.
 void obj_SetupWorldModelTransform(WorldModelInstance *pWorldModel)
 {
 	DVector *pTrans, pos;

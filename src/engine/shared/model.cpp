@@ -339,7 +339,9 @@ BOOL model_LoadFile(Model *pModel, DStream *pStream)
 // texture, the back triangles to the right half.
 // NEAR: the shipped code keeps two of the four edge values on the FPU
 // stack after the cross product and pops them (fstp st(0)). Ours does
-// not load them. The loops and the stores are the same.
+// not load them. The loops and the stores are the same. Retail
+// server.dll sets bFront in an if/else (jbe; mov 1; jmp; and 0); the
+// Client copy sets TRUE before the test, as this code.
 void model_CalcTriUVs(Model *pModel, DDWORD iAnim, DDWORD iKey)
 {
 	ModelAnim *pAnim;
@@ -967,12 +969,17 @@ void model_SetupNodeTransforms(Model *pModel, ModelAnim *pAnim1, ModelAnim *pAni
 // the node (the one of its parent, pParent, times its own) and the
 // next ones to the ones of its children. Returns the matrix after
 // the last child's.
-// NEAR: Client.exe expands the first MatMul (the inline budget). Ours
-// calls it: one more dead local in this function is sufficient to
-// expand it, thus the original source was a little larger. The
-// register allocation is then also different. In server.dll pNext is
-// in the stack slot of pMat (add [ebp+0x14],0x40); ours uses lea/mov.
-DMatrix* model_SetupNodeTransform(AnimNode *pNode1, AnimNode *pNode2, DMatrix *pParent, DMatrix *pMat)
+// The parameter is the next free matrix; pMat keeps the matrix of this
+// node. Then server.dll keeps the next matrix in the parameter slot
+// (add [ebp+0x14],0x40), as retail: identical.
+// NEAR (Client): Client.exe expands the first MatMul (the inline
+// budget). Ours calls it: one more assigned dead local in this
+// function is sufficient to expand it, thus the original source was
+// a little larger. With the expansion, two differences stay: the
+// operand order of one fmul in quat_Slerp, and the sums of the
+// expanded MatMul (retail adds the products of columns 1 and 2 first,
+// then column 0; ours adds column 2 and 0 first).
+DMatrix* model_SetupNodeTransform(AnimNode *pNode1, AnimNode *pNode2, DMatrix *pParent, DMatrix *pNext)
 {
 	static DVector vScale;					// Client 0x48be00
 	static DVector vTranslation;			// Client 0x48be28
@@ -980,7 +987,7 @@ DMatrix* model_SetupNodeTransform(AnimNode *pNode1, AnimNode *pNode2, DMatrix *p
 	static float quat[4];					// Client 0x48be34
 	static DMatrix tempMat;					// Client 0x48be48
 	DMatrix mat;
-	DMatrix *pNext;
+	DMatrix *pMat;
 	DDWORD i;
 
 	pKey1 = &pNode1->m_KeyFrames[g_iTransformKey1];
@@ -993,11 +1000,14 @@ DMatrix* model_SetupNodeTransform(AnimNode *pNode1, AnimNode *pNode2, DMatrix *p
 	mat.m[1][3] = pKey1->m_Translation.y + (pKey2->m_Translation.y - pKey1->m_Translation.y) * g_TransformPercent;
 	mat.m[2][3] = pKey1->m_Translation.z + (pKey2->m_Translation.z - pKey1->m_Translation.z) * g_TransformPercent;
 
+	pMat = pNext;
 	MatMul(pMat, pParent, &mat);
 
-	pNext = pMat + 1;
+	pNext++;
 	for(i=0; i < pNode1->m_pNode->m_nChildren; i++)
+	{
 		pNext = model_SetupNodeTransform(&pNode1->m_Children[i], &pNode2->m_Children[i], pMat, pNext);
+	}
 
 	// The vertices of a deformation node are bytes: scale and
 	// translate them first.
@@ -1024,7 +1034,9 @@ DMatrix* model_SetupNodeTransform(AnimNode *pNode1, AnimNode *pNode2, DMatrix *p
 // time between two key frames: pMat is the transform of the model,
 // pOut gets the transform of the node.
 // NEAR: at the end of the loop, the shipped code loads
-// g_iTransformKey2 before g_iTransformKey1 (two instructions).
+// g_iTransformKey2 before g_iTransformKey1 (two instructions). Tried:
+// pKey2 before pKey1 in the else block, pKey2 = pKey1 in the if block
+// (both worse).
 void model_GetNodeTransform(Model *pModel, ModelAnim *pAnim1, ModelAnim *pAnim2,
 	DDWORD iKey1, DDWORD iKey2, float t, DDWORD iNode, DMatrix *pMat, DMatrix *pOut)
 {
