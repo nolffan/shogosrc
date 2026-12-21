@@ -218,10 +218,10 @@ Model* model_Load(DStream *pStream)
 
 
 // Client 0x4343e0, server 0x10013763.
-// NEAR: in both images the radius store comes after the arguments of
-// the next model_FindChunk call (ours stores it first). In Client.exe
-// three scale-1 lea instructions also have base and index swapped (the
-// m_Anims[i] address). This is register allocation.
+// VEC_MAG (not (float)sqrt(VEC_MAGSQR)) gives the late radius store.
+// NEAR: three scale-1 lea instructions have base and index swapped (the
+// m_Anims[i].m_vDims and m_Verts[i] addresses) in both images. Tried:
+// (p + i)->, i[p], an int index.
 BOOL model_LoadFile(Model *pModel, DStream *pStream)
 {
 	char fileType[100];
@@ -289,9 +289,9 @@ BOOL model_LoadFile(Model *pModel, DStream *pStream)
 	}
 
 	if(VEC_MAGSQR(pModel->m_vMin) > VEC_MAGSQR(pModel->m_vMax))
-		pModel->m_Radius = (float)sqrt(VEC_MAGSQR(pModel->m_vMin));
+		pModel->m_Radius = VEC_MAG(pModel->m_vMin);
 	else
-		pModel->m_Radius = (float)sqrt(VEC_MAGSQR(pModel->m_vMax));
+		pModel->m_Radius = VEC_MAG(pModel->m_vMax);
 
 	// The dimensions of the animations.
 	if(model_FindChunk(pStream, "AnimDims"))
@@ -515,9 +515,7 @@ void model_LoadNode(Model *pModel, ModelNode *pNode, DStream *pStream)
 
 // Client 0x434ef0, server 0x100140a0. An animation (the Animation
 // chunk).
-// NEAR: as model_LoadFile, the radius store is late in server.dll.
-// In Client.exe two loads (pAnim->m_nKeyFrames and a stack slot) use
-// edi / edx the other way round.
+// VEC_MAG gives the late radius store, as in model_LoadFile.
 void model_LoadAnim(Model *pModel, ModelAnim *pAnim, DStream *pStream)
 {
 	char str[501];
@@ -531,9 +529,9 @@ void model_LoadAnim(Model *pModel, ModelAnim *pAnim, DStream *pStream)
 	pStream->Read(&pAnim->m_vMax, sizeof(DVector));
 
 	if(VEC_MAGSQR(pAnim->m_vMin) > VEC_MAGSQR(pAnim->m_vMax))
-		pAnim->m_Radius = (float)sqrt(VEC_MAGSQR(pAnim->m_vMin));
+		pAnim->m_Radius = VEC_MAG(pAnim->m_vMin);
 	else
-		pAnim->m_Radius = (float)sqrt(VEC_MAGSQR(pAnim->m_vMax));
+		pAnim->m_Radius = VEC_MAG(pAnim->m_vMax);
 
 	// The key frames.
 	pStream->Read(&pAnim->m_nKeyFrames, 4);
