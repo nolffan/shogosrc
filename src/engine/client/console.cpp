@@ -273,13 +273,19 @@ static int con_GetTextWidth(char *pStr, D_WORD *pWidths)
 
 
 // Client 0x4153b0.
-// NEAR: 441 bytes, retail 446: the color conversion and the register
-// choice of the inner loops differ.
+// The pitch is unsigned: retail halves it with shr.
+// NEAR: 441 bytes, retail 446. Our compiler merges the two right shifts
+// of CON_CONVERTCOLOR into one (shr 0xd; and; or; shr 6); retail does
+// each shift alone and uses `mov dh,cl` for the << 8. Five forms of the
+// macro (byte casts, masks before the shifts, other order) give the
+// same merged code. Retail keeps fontHeight in ebx and reloads pStruct;
+// ours keeps pStruct in ebx.
 static void con_DrawText(RenderStruct *pStruct, char *pStr, DRect *pRect, CONCOLOR color,
 	D_WORD *pFontData, DDWORD fontPitch, D_WORD *pOffsets, D_WORD *pWidths, D_WORD fontHeight)
 {
 	D_WORD *pScreen, *pLine, *pDest, *pSrc;
-	long pitch, screenPitch, srcPitch;
+	DDWORD pitch;
+	long screenPitch, srcPitch;
 	int len, i, x, y, xx, charWidth, newX, srcOffset;
 	char c;
 
@@ -292,7 +298,7 @@ static void con_DrawText(RenderStruct *pStruct, char *pStr, DRect *pRect, CONCOL
 	if((pRect->top + fontHeight) >= (int)pStruct->m_Data38)
 		return;
 
-	if(!pStruct->LockScreen(pRect->left, pRect->top, pRect->right, pRect->bottom, (void**)&pScreen, &pitch))
+	if(!pStruct->LockScreen(pRect->left, pRect->top, pRect->right, pRect->bottom, (void**)&pScreen, (long*)&pitch))
 		return;
 
 	screenPitch = pitch >> 1;
