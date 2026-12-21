@@ -535,27 +535,40 @@ static void sm_SaveInterlinks(CServerMgr *pServerMgr, LTObject *pObj, DStream *p
 // Restoring.
 // ------------------------------------------------------------------ //
 
+// The first object of the list (name ours). As an inline function it
+// changes the server code of sav_RestoreObjects.
+inline LTObject* gs_GetFirstObject(LTObject **pObjects)
+{
+	return pObjects[0];
+}
+
+
 // Restores the objects that sav_SaveObjects saved. First it makes all
 // the objects (sm_CreateNextObject), then it gives the game data to
 // each object (sm_RestoreNextObject), then it makes the attachments
 // and the links. Client 0x424d20, server 0x1000d406.
 // The named loop test (bMore) stops the rotation of the loop of the
 // console variables, as in retail.
-// NEAR: server: retail loads pObjects before it pushes dwParam for the
-// first sm_RestoreNextObject call (one block). Client: the order of the
-// loads for the RestoreAttachments/RestoreInterlinks calls (size-exact).
-// Tried (srv-near-4): *pObjects; ppCur = pObjects then *ppCur or
-// ppCur[0]; a second pointer for the restore loop; ppCur =
-// &pObjects[1]; *ppCur++ in the first call (worse); streamPos in a block
-// of its own (NOLF's form: the Client slots move, not to retail's); a
-// while loop with the call in its test (worse).
+// The first object of the second pass comes from an inline accessor
+// (gs_GetFirstObject): with it, the server copy loads pObjects before it
+// pushes dwParam, as retail (srv-near-5). The block-scoped locals are
+// NOLF's form (sm_RestoreObjects, saveio.cpp).
+// NEAR (Client only): the same instructions; the frame slots of
+// nPortals, streamPos and ppCur differ (10 instructions). Retail puts
+// streamPos in the slot of pBsp and i (0x14), ppCur at 0x20, nPortals at
+// 0x24. Tried (srv-near-5): the 16 combinations of block scope for
+// pBsp/iPortal, streamPos, i and ppCur (24, 14 or 10 differences); the
+// order of the function-scope declarations (no change). Tried before
+// (srv-near-4): *pObjects; ppCur = pObjects then *ppCur or ppCur[0]; a
+// second pointer for the restore loop; ppCur = &pObjects[1]; *ppCur++
+// in the first call (worse); a while loop with the call in its test
+// (worse).
 DRESULT sav_RestoreObjects(CServerMgr *pServerMgr, DStream *pStream, DDWORD dwParam, DDWORD flags)
 {
-	DDWORD version, nPortals, iPortal, streamPos;
-	int nObjects, i;
+	DDWORD version, nPortals;
+	int nObjects;
 	float dummy1, dummy2, dummy3, dummy4, dummy5, dummy6, dummy7;
-	WorldBsp *pBsp;
-	LTObject **pObjects, **ppCur;
+	LTObject **pObjects;
 	DRESULT dResult;
 	char bAnyMore, bMore;
 	char varName[201], varValue[201];
@@ -590,6 +603,9 @@ DRESULT sav_RestoreObjects(CServerMgr *pServerMgr, DStream *pStream, DDWORD dwPa
 	pStream->Read(&nPortals, 4);
 	if (nPortals != (DDWORD)-1)
 	{
+		WorldBsp *pBsp;
+		DDWORD iPortal;
+
 		if (!pServerMgr->m_pWorldData ||
 			nPortals != (pBsp = pServerMgr->m_pWorldData->m_pWorldBsp)->m_nUnknown_0x60)
 		{
@@ -632,6 +648,9 @@ DRESULT sav_RestoreObjects(CServerMgr *pServerMgr, DStream *pStream, DDWORD dwPa
 	}
 
 	// Make the objects.
+	{
+	DDWORD streamPos;
+
 	pStream->GetPos(&streamPos);
 	pObjects = (LTObject**)dalloc_z(nObjects * sizeof(LTObject*));
 	pStream->SeekTo(streamPos);
@@ -639,6 +658,8 @@ DRESULT sav_RestoreObjects(CServerMgr *pServerMgr, DStream *pStream, DDWORD dwPa
 	dResult = sm_CreateNextObject(pServerMgr, pStream, pObjects, dwParam);
 	if (dResult == SAV_MORE)
 	{
+		LTObject **ppCur;
+
 		ppCur = pObjects + 1;
 		do
 		{
@@ -649,6 +670,8 @@ DRESULT sav_RestoreObjects(CServerMgr *pServerMgr, DStream *pStream, DDWORD dwPa
 
 	if (dResult == SAV_DONE)
 	{
+		int i;
+
 		om_ClearSerializeIDs(&pServerMgr->m_ObjectMgr);
 		for (i=0; i < nObjects; i++)
 			pObjects[i]->m_SerializeID = (D_WORD)i;
@@ -658,9 +681,11 @@ DRESULT sav_RestoreObjects(CServerMgr *pServerMgr, DStream *pStream, DDWORD dwPa
 		// Give the data to the objects.
 		pStream->SeekTo(streamPos);
 
-		dResult = sm_RestoreNextObject(pServerMgr, pStream, pObjects[0], dwParam);
+		dResult = sm_RestoreNextObject(pServerMgr, pStream, gs_GetFirstObject(pObjects), dwParam);
 		if (dResult == SAV_MORE)
 		{
+			LTObject **ppCur;
+
 			ppCur = pObjects + 1;
 			do
 			{
@@ -682,6 +707,8 @@ DRESULT sav_RestoreObjects(CServerMgr *pServerMgr, DStream *pStream, DDWORD dwPa
 					break;
 			}
 		}
+	}
+
 	}
 
 	dfree(pObjects);
