@@ -4412,24 +4412,24 @@ void ci_SetupSurfaceFunctions(ClientDE *pClientDE)
 
 
 // Client 0x40b570.
-// NEAR: (80 bytes, retail 79) ours sets the transparency bit before the
-// copy of the result to eax; retail copies, then sets it in eax. The
-// two SETRGB forms in an if/else keep the three ftol results in
-// registers as retail. Tried: one expression, SETRGB_F with |=, three
-// locals with |=, return in each branch (also the test negated, also
-// the float forms), ?:, ret set then set again.
+// The three ftol results go in an array (the srv-near-4 form): this
+// keeps them in registers and sets the transparency bit after the copy
+// to eax, as retail. Blood II's copy (VC5) is the same expression with
+// casts in place of the array. Earlier forms (separate DDWORD locals,
+// SETRGB_T and SETRGB in an if/else) were one byte longer.
 HDECOLOR ci_CreateColor(float r, float g, float b, DBOOL bTransparent)
 {
-	DDWORD ir, ig, ib, ret;
+	DDWORD c[3];
+	HDECOLOR ret;
 
-	ir = (DDWORD)(r * 255.0f);
-	ig = (DDWORD)(g * 255.0f);
-	ib = (DDWORD)(b * 255.0f);
+	c[0] = (DDWORD)(r * 255.0f);
+	c[1] = (DDWORD)(g * 255.0f);
+	c[2] = (DDWORD)(b * 255.0f);
+	ret = (((c[0] << 8) | c[1]) << 8) | c[2];
 	if (bTransparent)
-		ret = SETRGB_T(ir, ig, ib);
-	else
-		ret = SETRGB(ir, ig, ib);
+		ret |= 0x80000000;
 	return ret;
+
 }
 
 
