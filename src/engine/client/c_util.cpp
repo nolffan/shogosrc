@@ -33,6 +33,9 @@
 #include "moveobject.h"
 #include "render.h"
 #include "sprite.h"
+#ifdef LITHTECH_MODERN
+#include "lt_frametime.h"
+#endif
 
 
 // Defined in other files (to headers at integration)
@@ -225,7 +228,13 @@ static void cm_UpdateParticleSystems(CClientMgr *pClientMgr)
 	DDWORD flags;
 	int bChanged;
 
+#ifdef LITHTECH_MODERN
+	// M-10 (docs/MODERN.md): keep the fraction of a millisecond.
+	static float s_Carry = 0.0f;
+	msFrameTime = (int)lt_FrameMs(pClientMgr->m_FrameTime, &s_Carry);
+#else
 	msFrameTime = (int)(pClientMgr->m_FrameTime * 1000.0f);
+#endif
 	if (msFrameTime > 0)
 	{
 		pListHead = &CM_OBJECTMGR(pClientMgr)->m_ObjectLists[OT_PARTICLESYSTEM].m_Head;
@@ -274,7 +283,13 @@ static void cm_UpdateAnimations(CClientMgr *pClientMgr)
 	LTAnimTracker *pTracker;
 	int msFrameTime;
 
+#ifdef LITHTECH_MODERN
+	// M-10 (docs/MODERN.md): keep the fraction of a millisecond.
+	static float s_Carry = 0.0f;
+	msFrameTime = (int)lt_FrameMs(pClientMgr->m_FrameTime, &s_Carry);
+#else
 	msFrameTime = (int)(pClientMgr->m_FrameTime * 1000.0f);
+#endif
 	if (msFrameTime > 0)
 	{
 		// The models.
@@ -335,7 +350,13 @@ static void cm_UpdateSurfaceSprites(CClientMgr *pClientMgr)
 
 	if (pClientMgr->m_pCurShell)
 	{
+#ifdef LITHTECH_MODERN
+		// M-10 (docs/MODERN.md): keep the fraction of a millisecond.
+		static float s_Carry = 0.0f;
+		msFrameTime = (DDWORD)lt_FrameMs(pClientMgr->m_pCurShell->m_FrameTime, &s_Carry);
+#else
 		msFrameTime = (DDWORD)(pClientMgr->m_pCurShell->m_FrameTime * 1000.0f);
+#endif
 		if (msFrameTime > 0)
 		{
 			for (pSprite=CM_SURFACESPRITES(pClientMgr); pSprite; pSprite=pSprite->m_pNext)
@@ -356,7 +377,13 @@ static void cm_UpdatePolyGrids(CClientMgr *pClientMgr)
 	LTPolyGrid *pGrid;
 	DDWORD flags, msFrameTime;
 
+#ifdef LITHTECH_MODERN
+	// M-10 (docs/MODERN.md): keep the fraction of a millisecond.
+	static float s_Carry = 0.0f;
+	msFrameTime = (DDWORD)lt_FrameMs(pClientMgr->m_FrameTime, &s_Carry);
+#else
 	msFrameTime = (DDWORD)(pClientMgr->m_FrameTime * 1000.0f);
+#endif
 	if (msFrameTime)
 	{
 		pListHead = &CM_OBJECTMGR(pClientMgr)->m_ObjectLists[OT_POLYGRID].m_Head;

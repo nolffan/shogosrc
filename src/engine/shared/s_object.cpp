@@ -36,6 +36,9 @@
 #include "dhashtable.h"
 #include "smoveabstract.h"
 #include "interlink.h"
+#ifdef LITHTECH_MODERN
+#include "lt_frametime.h"
+#endif
 
 
 // ------------------------------------------------------------------ //
@@ -384,7 +387,14 @@ inline void sm_UpdateModel(CServerMgr *pServerMgr, LTObject *pObj)
 	DDWORD msDelta;
 	LTAnimTracker *pTracker;
 
+#ifdef LITHTECH_MODERN
+	// M-10 (docs/MODERN.md): keep the fraction of a millisecond from one
+	// tick to the next.
+	static LTTickMs s_TickMs = {0, 0, 0.0f, 0};
+	msDelta = (DDWORD)lt_TickMs(&s_TickMs, pServerMgr->m_FrameTime, pServerMgr->m_FrameCode);
+#else
 	msDelta = (DDWORD)(pServerMgr->m_FrameTime * 1000.0f);
+#endif
 	if (pObj->m_ObjectType == OT_MODEL)
 	{
 		pTracker = &((ModelInstance*)pObj)->m_AnimTracker;
