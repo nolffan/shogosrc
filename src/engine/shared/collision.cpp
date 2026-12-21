@@ -624,7 +624,10 @@ static void DoPointCollision(CollideRequest *pRequest, CollideInfo *pInfo)
 
 // Client 0x4129b0, server 0x1000290e.
 // NEAR: server frame slots only (pOldRequest/pOldInfo swapped, x and y
-// in the parameter slots). Client: the error path shares the epilogue.
+// in the parameter slots). Client: same size; the frame is 4 bytes
+// larger, the order of the zero stores to pInfo and of two loads
+// differs. The error path has its own restore and return (retail
+// Client 0x412d8c has a second epilogue).
 // In both images retail puts x and y in the slots of oldP0 (their live
 // ranges do not overlap). Tried: the order of the declarations, oldP0
 // in the stair step block, x, y and z in the else block.
@@ -730,6 +733,9 @@ void CollideWithWorld(CollideRequest *pRequest, CollideInfo *pInfo)
 		else
 		{
 			dsi_PrintToConsole("World %s doesn't have PBlocks!", pWorld->m_WorldName);
+			g_pRequest = pOldRequest;
+			g_pInfo = pOldInfo;
+			return;
 		}
 
 		g_pRequest = pOldRequest;
