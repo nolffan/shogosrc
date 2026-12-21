@@ -86,10 +86,12 @@ inline BOOL InsideConvex(WorldPoly *pPoly, DVector *pPt)
 // not recurse: it keeps the far part of each crossed segment on a stack.
 // Client 0x42f840, server 0x10011206.
 //
-// NEAR: (both) the same size and instructions. In the plane test at
-// the end, the x term loads pPoint1->x first (retail: the plane first).
-// Some registers of the copies of point2 differ (Client: the stack
-// entry; server: the copy from the stack entry).
+// The parenthesized plane operand of the x term of the plane test at
+// the end makes the compiler load the plane first, as retail does.
+// NEAR: (both) the same size and instructions. Some registers of the
+// copies of point2 differ (Client: the stack entry; server: the copy
+// from the stack entry). A struct copy to the stack entry fixes the
+// Client copy (one block left) but breaks the server copy.
 // ----------------------------------------------------------------------- //
 
 Node* i_IntersectLine(Node *pRoot, DVector *pPoint1, DVector *pPoint2,
@@ -165,7 +167,7 @@ Node* i_IntersectLine(Node *pRoot, DVector *pPoint1, DVector *pPoint2,
 	{
 		VEC_COPY(*pIPos, point1);
 
-		if(DIST_TO_PLANE(*pPoint1, *pHit->m_pPlane) > 0.0f)
+		if((pPoint1->x * (pHit->m_pPlane->m_Normal.x) + pHit->m_pPlane->m_Normal.y*pPoint1->y + pHit->m_pPlane->m_Normal.z*pPoint1->z - pHit->m_pPlane->m_Dist) > 0.0f)
 		{
 			pIPlane->m_Normal.x = pHit->m_pPlane->m_Normal.x;
 			pIPlane->m_Normal.y = pHit->m_pPlane->m_Normal.y;
