@@ -1582,8 +1582,11 @@ WorldData* w_FindWorldModel(DLink *pListHead, char *pName)
 // Moves the BSP of a world model to its transform. Client 0x41b3a0,
 // server 0x10007b19 (the server calls MatVMul 0x10007c6a and MatVMul_3x3
 // 0x10007cc6; the Client inlines them).
-// NEAR: server: one add has its operands the other way around; Client:
-// the inline matrix multiplies load the operands in a different order.
+// The parentheses around m_Dist give the shipped x87 order of planePt
+// (and, in server.dll, the order of the add of the plane address).
+// NEAR (Client): in the inline matrix multiplies the x term loads its
+// two operands the other way around, and the first loop addresses the
+// source y through [edi+ecx+0x1c] (ours makes a pointer first).
 void w_TransformWorldModel(WorldModelInstance *pInst, DMatrix *pMat)
 {
 	DDWORD i;
@@ -1613,9 +1616,9 @@ void w_TransformWorldModel(WorldModelInstance *pInst, DMatrix *pMat)
 	// The planes.
 	for (i=0; i < pDest->m_nPlanes; i++)
 	{
-		planePt.x = pSrc->m_Planes[i].m_Dist * pSrc->m_Planes[i].m_Normal.x;
-		planePt.y = pSrc->m_Planes[i].m_Dist * pSrc->m_Planes[i].m_Normal.y;
-		planePt.z = pSrc->m_Planes[i].m_Dist * pSrc->m_Planes[i].m_Normal.z;
+		planePt.x = (pSrc->m_Planes[i].m_Dist) * pSrc->m_Planes[i].m_Normal.x;
+		planePt.y = (pSrc->m_Planes[i].m_Dist) * pSrc->m_Planes[i].m_Normal.y;
+		planePt.z = (pSrc->m_Planes[i].m_Dist) * pSrc->m_Planes[i].m_Normal.z;
 		MatVMul_InPlace(pMat, &planePt);
 
 		MatVMul_3x3(&pDest->m_Planes[i].m_Normal, pMat, &pSrc->m_Planes[i].m_Normal);
