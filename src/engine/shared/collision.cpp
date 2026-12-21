@@ -776,7 +776,11 @@ static void SetupStairStepBox(DVector *pMin, DVector *pMax)
 // Client 0x413b20, server 0x100034e9.
 // NEAR: same size; the operand order of one product and the frame slots.
 // At the end retail loads g_P1 first in "g_P1 += move"; ours loads move
-// first. VEC_ADD for "pts[j] += move" is worse.
+// first. VEC_ADD for "pts[j] += move" is worse. Tried (srv-near-5):
+// VEC_DOT of the normal and of the point in place of DIST_TO_PLANE
+// (one block more in each), g_P1 += move, g_P1 = g_P1 + move,
+// g_P1 = move + g_P1 (worse), VEC_ADD(g_P1, move, g_P1) and three
+// component += (no change).
 inline void PushOutOfPlanes()
 {
 	DVector center, move;
