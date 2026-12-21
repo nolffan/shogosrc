@@ -104,6 +104,8 @@ fi
 # Only what Shogo's two movies need: the Smacker demuxer, its video and
 # audio decoders, and the PCM decoders of an uncompressed Smacker track.
 # The player converts the 8-bit palette frames itself (no libswscale).
+# The image has no gcc: `zig cc` is also the host compiler (--host-cc) of
+# the tools that configure builds and runs.
 if fresh ffmpeg ext/ffmpeg build/ext.sh; then
     echo "== FFmpeg: up to date ($OUT/ffmpeg)"
 else
@@ -114,7 +116,7 @@ else
       "$REPO/ext/ffmpeg/configure" --prefix="$OUT/ffmpeg" \
           --enable-cross-compile --target-os=mingw32 --arch=x86 \
           --cc="zig cc -target $TARGET" --ar="zig ar" --ranlib="zig ranlib" \
-          --nm=nm --disable-stripping \
+          --host-cc="zig cc" --nm=nm --disable-stripping \
           --disable-everything --disable-autodetect --disable-programs \
           --disable-doc --disable-network --disable-x86asm \
           --disable-avdevice --disable-avfilter --disable-swresample --disable-swscale \
