@@ -1107,8 +1107,7 @@ HMESSAGEWRITE CLTServer::StartMessageToObject(LPBASECLASS pSender, HOBJECT hSend
 		return pMsg;
 	}
 
-	GENERATE_ERROR(2, ServerDE::StartMessageToObject, 0, "NULL");
-	return DNULL;
+	RETURN_ERROR(2, ServerDE::StartMessageToObject, NULL);
 }
 
 
@@ -1151,8 +1150,7 @@ HMESSAGEWRITE CLTServer::StartInstantSpecialEffectMessage(DVector *pPos)
 
 	if (!pPos)
 	{
-		GENERATE_ERROR(2, ServerDE::StartInstantSpecialEffectMessage, 0, "NULL");
-		return DNULL;
+		RETURN_ERROR(2, ServerDE::StartInstantSpecialEffectMessage, NULL);
 	}
 
 	pMsg = &m_pServerMgr->CreatePacket()->m_Msg;
@@ -1169,8 +1167,7 @@ HMESSAGEWRITE CLTServer::StartSpecialEffectMessage(LPBASECLASS pObject)
 
 	if (!pObject)
 	{
-		GENERATE_ERROR(2, ServerDE::StartSpecialEffectMessage, 0, "NULL");
-		return DNULL;
+		RETURN_ERROR(2, ServerDE::StartSpecialEffectMessage, NULL);
 	}
 
 	pMsg = &m_pServerMgr->CreatePacket()->m_Msg;
