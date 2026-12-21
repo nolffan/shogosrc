@@ -56,12 +56,13 @@ CSoundStream::CSoundStream()
 
 // Makes the two stream buffers. Returns 0, or 1 on an error.
 // Client 0x45b530.
-// NEAR: 8 bytes shorter; not examined.
+// NEAR: the arguments of AIL_minimum_sample_buffer_size (in the inline
+//       GetStreamBufferSize) load in a different register order.
 DRESULT CSoundStream::Init(CStreamingSoundBuffer *pSoundBuffer, CSoundInstance *pInstance)
 {
 	Term();
 
-	m_dwBufferSize = GetStreamBufferSize(&pSoundBuffer->m_WaveFormat, pSoundBuffer->m_nSampleType);
+	m_dwBufferSize = GetStreamBufferSize(pSoundBuffer);
 	if (!m_dwBufferSize)
 		return 1;
 
@@ -95,15 +96,15 @@ void CSoundStream::Term()
 
 // Reads the wave data of the file, not past the end of the data.
 // Returns the number of bytes read. Client 0x45b670.
-// NEAR: retail loads m_pSoundBuffer before m_dwFilePos (two mov instructions in the opposite order).
 DDWORD CSoundStream::ReadData(DBYTE *pDest, DDWORD dwSize)
 {
-	DDWORD dwPos;
+	DDWORD dwPos, dwEnd;
 
-	if (m_dwFilePos + dwSize > m_pSoundBuffer->m_dwDataEnd)
+	dwEnd = m_pSoundBuffer->m_dwDataEnd;
+	if (m_dwFilePos + dwSize > dwEnd)
 	{
-		if (m_dwFilePos < m_pSoundBuffer->m_dwDataEnd)
-			dwSize = m_pSoundBuffer->m_dwDataEnd - m_dwFilePos;
+		if (m_dwFilePos < dwEnd)
+			dwSize = dwEnd - m_dwFilePos;
 		else
 			return 0;
 	}
@@ -195,7 +196,6 @@ CSoundInstance::~CSoundInstance()
 
 
 // Returns 0, or 1 on an error. Client 0x45b7e0.
-// NEAR: 3 bytes longer; not examined.
 DRESULT CSoundInstance::Init(CSoundBuffer *pSoundBuffer, PlaySoundInfo *pPlaySoundInfo, DDWORD dwOffsetTime)
 {
 	ObjectIDEntry *pEntry;
@@ -258,12 +258,12 @@ DRESULT CSoundInstance::Init(CSoundBuffer *pSoundBuffer, PlaySoundInfo *pPlaySou
 	// Check if there is an offset into the sound.
 	if (m_dwOffsetTime > 0)
 	{
-		if (m_dwOffsetTime > m_pSoundBuffer->m_dwDuration)
+		if (m_dwOffsetTime > m_dwTimer)
 		{
 			// Check if it should wrap.
 			if (m_dwPlaySoundFlags & PLAYSOUND_LOOP)
 			{
-				m_dwTimer = m_pSoundBuffer->m_dwDuration - (m_dwOffsetTime - m_pSoundBuffer->m_dwDuration) % m_pSoundBuffer->m_dwDuration;
+				m_dwTimer = m_dwTimer - (m_dwOffsetTime - m_dwTimer) % m_dwTimer;
 			}
 			else
 			{
@@ -273,7 +273,7 @@ DRESULT CSoundInstance::Init(CSoundBuffer *pSoundBuffer, PlaySoundInfo *pPlaySou
 		}
 		else
 		{
-			m_dwTimer = m_pSoundBuffer->m_dwDuration - m_dwOffsetTime;
+			m_dwTimer = m_dwTimer - m_dwOffsetTime;
 		}
 	}
 
@@ -441,10 +441,10 @@ BOOL CSoundInstance::UpdateTimer(DDWORD dwFrameTime)
 		// A looped sound stays in the loop period.
 		if (m_dwPlaySoundFlags & PLAYSOUND_LOOP)
 		{
-			if (m_dwTimer + dwDuration > dwFrameTime)
-				m_dwTimer = m_dwTimer - dwFrameTime + dwDuration;
-			else
+			if (m_dwTimer + dwDuration <= dwFrameTime)
 				m_dwTimer = dwDuration - (dwFrameTime - m_dwTimer) % dwDuration;
+			else
+				m_dwTimer = m_dwTimer - dwFrameTime + dwDuration;
 		}
 		else
 		{
@@ -555,7 +555,6 @@ DRESULT CSoundInstance::Set3DSample(H3DSAMPLE h3DSample)
 
 // Starts the output of the sample at the time of the timer. Returns
 // 0, or 1 on an error. Client 0x45bea0.
-// NEAR: one cmp has its operands in the opposite order (m_dwTimer and m_dwDuration).
 DRESULT CSoundInstance::StartRendering()
 {
 	CStreamingSoundBuffer *pBuffer;
@@ -592,7 +591,7 @@ DRESULT CSoundInstance::StartRendering()
 		GetSoundMgr()->Lock();
 
 		// At the start, the buffer has the first data.
-		if (pBuffer->m_dwDuration == m_dwTimer)
+		if (m_dwTimer == pBuffer->GetDuration())
 		{
 			AIL_lock();
 			iBuffer = AIL_sample_buffer_ready(m_hSample);

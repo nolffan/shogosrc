@@ -273,13 +273,19 @@ static int con_GetTextWidth(char *pStr, D_WORD *pWidths)
 
 
 // Client 0x4153b0.
-// NEAR: 441 bytes, retail 446: the color conversion and the register
-// choice of the inner loops differ.
+// The pitch is unsigned: retail halves it with shr.
+// NEAR: 441 bytes, retail 446. Our compiler merges the two right shifts
+// of CON_CONVERTCOLOR into one (shr 0xd; and; or; shr 6); retail does
+// each shift alone and uses `mov dh,cl` for the << 8. Five forms of the
+// macro (byte casts, masks before the shifts, other order) give the
+// same merged code. Retail keeps fontHeight in ebx and reloads pStruct;
+// ours keeps pStruct in ebx.
 static void con_DrawText(RenderStruct *pStruct, char *pStr, DRect *pRect, CONCOLOR color,
 	D_WORD *pFontData, DDWORD fontPitch, D_WORD *pOffsets, D_WORD *pWidths, D_WORD fontHeight)
 {
 	D_WORD *pScreen, *pLine, *pDest, *pSrc;
-	long pitch, screenPitch, srcPitch;
+	DDWORD pitch;
+	long screenPitch, srcPitch;
 	int len, i, x, y, xx, charWidth, newX, srcOffset;
 	char c;
 
@@ -292,7 +298,7 @@ static void con_DrawText(RenderStruct *pStruct, char *pStr, DRect *pRect, CONCOL
 	if((pRect->top + fontHeight) >= (int)pStruct->m_Data38)
 		return;
 
-	if(!pStruct->LockScreen(pRect->left, pRect->top, pRect->right, pRect->bottom, (void**)&pScreen, &pitch))
+	if(!pStruct->LockScreen(pRect->left, pRect->top, pRect->right, pRect->bottom, (void**)&pScreen, (long*)&pitch))
 		return;
 
 	screenPitch = pitch >> 1;
@@ -813,8 +819,6 @@ static void con_DrawBox(RenderStruct *pStruct, CONCOLOR fillColor, CONCOLOR bord
 
 
 // Client 0x415ed0. Draws the last nLines text lines.
-// NEAR: 257 bytes, retail 259: the order of the y position calculation
-// differs.
 static void con_DrawTextLines(CConsole *pConsole, int nLines)
 {
 	GPOS pos;
@@ -835,8 +839,7 @@ static void con_DrawTextLines(CConsole *pConsole, int nLines)
 		pLine = pConsole->m_TextLines.GetNext(pos);
 
 		rect.top = (iLine * pConsole->m_LineHeight) + pConsole->m_ScrRect.top + 5;
-		iLine++;
-		rect.bottom = (iLine * pConsole->m_LineHeight) + pConsole->m_ScrRect.top + 1;
+		rect.bottom = ((iLine+1) * pConsole->m_LineHeight) + pConsole->m_ScrRect.top + 1;
 		rect.left = pConsole->m_ScrRect.left + 8;
 		rect.right = pConsole->m_ScrRect.right - 1;
 
@@ -845,6 +848,8 @@ static void con_DrawTextLines(CConsole *pConsole, int nLines)
 			con_DrawText(pConsole->m_pStruct, pLine->m_Text, &rect, pLine->m_Color, pConsole->m_pFontBitmapData,
 				pConsole->m_FontPitch, pConsole->m_CharOffsets, pConsole->m_CharWidths, pConsole->m_FontHeight);
 		}
+
+		iLine++;
 	}
 }
 

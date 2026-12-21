@@ -375,7 +375,6 @@ static DRESULT OnMessageGroupPacket(CClientShell *pShell, CPacket *pPacket)
 {
 	D_WORD subLen;
 	DBYTE packetID;
-	ShellPacketHandler handler;
 	DRESULT dResult;
 	CPacketRef pSubPacket = (CPacket*)packet_Get();
 
@@ -397,10 +396,9 @@ static DRESULT OnMessageGroupPacket(CClientShell *pShell, CPacket *pPacket)
 		pSubPacket->m_Pos = 1;
 
 		packetID = pSubPacket->m_Data[0] & PACKETID_MASK;
-		handler = g_ShellHandlers[packetID];
-		if (handler)
+		if (g_ShellHandlers[packetID])
 		{
-			dResult = handler(pShell, pSubPacket);
+			dResult = g_ShellHandlers[packetID](pShell, pSubPacket);
 			if (dResult != DE_OK)
 				return dResult;
 		}
@@ -716,9 +714,9 @@ static DRESULT UnpackObjectChange(CClientShell *pShell, D_WORD changeFlags, LTOb
 }
 
 
-// Client 0x456e40.
-// NEAR: retail masks the index with `and cl,0x7f` and has another
-//       register order.
+// Client 0x456e40. Bit 7 of animIndex is the loop flag. `& ~0x80`
+// gives the `and cl,0x7f` of retail (Blood II has the same code); the
+// DBYTE cast keeps the shift of the loop test.
 static DRESULT SwitchModelAnim(CClientShell *pShell, LTObject *pObject, DDWORD animIndex, DDWORD animTime, BOOL bAllowTransition, BOOL bAllowReset)
 {
 	LTAnimTracker *pTracker;
@@ -733,7 +731,7 @@ static DRESULT SwitchModelAnim(CClientShell *pShell, LTObject *pObject, DDWORD a
 	bTransition = (pObject->m_Flags & FLAG_ANIMTRANSITION) && bAllowTransition;
 
 	pModel = (ModelView*)pTracker->m_pModel;
-	iAnim = animIndex & 0x7F;
+	iAnim = animIndex & ~0x80;
 	if (iAnim >= pModel->m_nAnims)
 	{
 		cm_SetupError(pShell->m_pClientMgr, DE_INVALIDSERVERPACKET);
@@ -746,7 +744,7 @@ static DRESULT SwitchModelAnim(CClientShell *pShell, LTObject *pObject, DDWORD a
 	if (!bAllowReset && iAnim == (DDWORD)((ModelAnimView*)pTracker->m_Unknown_0x30 - pModel->m_Anims))
 		return DE_OK;
 
-	if ((animIndex >> 7) & 1)
+	if ((DBYTE)(animIndex >> 7) & 1)
 		pTracker->m_wFlags |= 2;
 	else
 		pTracker->m_wFlags &= ~2;
@@ -1656,14 +1654,11 @@ static DRESULT OnCTablePacket(CClientShell *pShell, CPacket *pPacket)
 // CClientShell functions.
 // ------------------------------------------------------------------ //
 
-// Client 0x459710.
-// NEAR: retail calls CNetMgr::StartGettingPackets/EndGettingPackets out
-//       of line (0x43cf90, 0x43cfa0; netmgr.h has them inline) and
-//       CNetMgr::GetPacket returns a 32-bit value (netmgr.h: DBOOL).
+// Client 0x459710. The handler comes from the table twice (no local):
+// then the compiler keeps packetID in a stack slot, as retail.
 DRESULT CClientShell::ProcessPackets()
 {
 	DBYTE packetID;
-	ShellPacketHandler handler;
 	DRESULT dResult;
 	CPacketRef pPacket = (CPacket*)packet_Get();
 
@@ -1671,10 +1666,9 @@ DRESULT CClientShell::ProcessPackets()
 	while (CLIENT_NETMGR(m_pClientMgr)->GetPacket(pPacket))
 	{
 		packetID = pPacket->m_Data[0] & PACKETID_MASK;
-		handler = g_ShellHandlers[packetID];
-		if (handler)
+		if (g_ShellHandlers[packetID])
 		{
-			dResult = handler(this, pPacket);
+			dResult = g_ShellHandlers[packetID](this, pPacket);
 			if (dResult != DE_OK)
 			{
 				CLIENT_NETMGR(m_pClientMgr)->EndGettingPackets();
