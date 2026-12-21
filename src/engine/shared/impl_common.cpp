@@ -1453,17 +1453,22 @@ BOOL ic_IsFileInList(FileEntry *pList, char *pName);
 // Client 0x42a600, server 0x100107c0 (the 3.x name). The files and
 // directories in a directory of all the trees. A name that is in more
 // than one tree is in the list one time.
-// The body is the 3.x form (one test of the list, the type before the
-// link). NEAR (server): the retail code keeps pList in ebx, ours
-// pDirName. NEAR (Client): retail computes m_pFullFilename into eax and
-// clears eax again for the strlen (2 bytes more). Tried: (pEntry + 1)
-// and &m_pBaseFilename[...] for the full name.
+// The body is the 3.x form (one test of the list), with NOLF's nType
+// local that is stored after the link: this gives the server.dll copy
+// (pList in ebx). NEAR (Client): retail computes m_pFullFilename into
+// eax and clears eax again for the strlen (2 bytes more), and it puts
+// the type in ecx (ours: eax). The type stored before the link (no
+// local, or nType) gives the Client type code but not the server copy.
+// Tried: (pEntry + 1) and &m_pBaseFilename[...] for the full name; the
+// full name from m_pBaseFilename (server worse); (char*)pEntry +
+// sizeof(FileEntry) for the base name (no change); the m_Type store
+// between the two link stores (as the nType form).
 FileEntry* ic_GetFileList(HLTFileTree *pTrees, int nTrees, char *pDirName)
 {
 	FileEntry *pList, *pEntry;
 	LTFindInfo info;
 	char fullName[256];
-	int i;
+	int i, nType;
 
 	pList = DNULL;
 	for (i=0; i < nTrees; i++)
@@ -1484,10 +1489,12 @@ FileEntry* ic_GetFileList(HLTFileTree *pTrees, int nTrees, char *pDirName)
 				memcpy(pEntry->m_pBaseFilename, info.m_Name, strlen(info.m_Name)+1);
 				memcpy(pEntry->m_pFullFilename, fullName, strlen(fullName)+1);
 
-				pEntry->m_Type = (info.m_Type == DIRECTORY_TYPE) ? TYPE_DIRECTORY : TYPE_FILE;
+				nType = (info.m_Type == DIRECTORY_TYPE) ? TYPE_DIRECTORY : TYPE_FILE;
 
 				pEntry->m_pNext = pList;
 				pList = pEntry;
+
+				pEntry->m_Type = nType;
 			}
 		}
 	}
