@@ -1165,6 +1165,11 @@ BOOL CDPlayDriver2::IsLobbyLaunched()
 // layout is right, but ebx and edi change places); an if/else chain in
 // which each arm returns; nested tests of the buffer and the second
 // call. The Client copy always merges the two Release blocks.
+// Retail Client keeps them apart because their registers differ (edx
+// and ecx for the vtable); in ours both use edx. Also tried
+// (srv-near-4): the early return for a bad hResult before the new
+// buffer, the failure test first with the success return at the end
+// (at function level and inside the hResult block): no change.
 BOOL CDPlayDriver2::GetLobbyLaunchInfo(void **ppLobbyLaunchData)
 {
 	HRESULT hResult;

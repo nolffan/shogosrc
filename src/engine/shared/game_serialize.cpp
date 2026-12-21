@@ -290,7 +290,11 @@ inline char* gs_GetUsedFilename(CServerMgr *pServerMgr, void *pFile)
 // retail. Tried with no change: inline wrappers around hs_GetElementKey,
 // net_Checksum and CPacket::Init; GetPos into dummy (other code). The
 // server copy is identical. The header forms tried for this are listed
-// at CPacket::Init (packet.h).
+// at CPacket::Init (packet.h). Also tried (srv-near-4): pPacket->GetMsg()
+// for the MID_SAVEOBJECT message, and the CPacketRef operators (-> and
+// CPacket*) for the four uses of the special effect packet (the forms
+// that fixed CLTServer::StartHMessageWrite and
+// sm_SetObjectSpecialEffectMessage): no change.
 
 static void sm_SaveObjectData(CServerMgr *pServerMgr, LTObject *pObj, DStream *pStream, DDWORD dwParam)
 {
@@ -544,6 +548,11 @@ static void sm_SaveInterlinks(CServerMgr *pServerMgr, LTObject *pObj, DStream *p
 // NEAR: server: retail loads pObjects before it pushes dwParam for the
 // first sm_RestoreNextObject call (one block). Client: the order of the
 // loads for the RestoreAttachments/RestoreInterlinks calls (size-exact).
+// Tried (srv-near-4): *pObjects; ppCur = pObjects then *ppCur or
+// ppCur[0]; a second pointer for the restore loop; ppCur =
+// &pObjects[1]; *ppCur++ in the first call (worse); streamPos in a block
+// of its own (NOLF's form: the Client slots move, not to retail's); a
+// while loop with the call in its test (worse).
 DRESULT sav_RestoreObjects(CServerMgr *pServerMgr, DStream *pStream, DDWORD dwParam, DDWORD flags)
 {
 	DDWORD version, nPortals, iPortal, streamPos;
