@@ -335,6 +335,10 @@ $(eval $(call tool,out/build/softsnd/dsoundnm.lib,,\
     python3 ext/tools/mkimplib.py out/build/softsnd/dsoundnm.lib DSOUND.dll _DirectSoundCreate@12 >/dev/null))
 src/engine/softsnd/Release/SoftSnd.dll: out/build/softsnd/dsoundnm.lib
 src/engine/client/Release/Client.exe: out/build/launcher/mss32dec.lib out/build/engine/mss32old.lib out/build/launcher/mss32.lib
+# d3d.dsp names the engine's StdLith.lib on its link line by its path, and
+# the workspace gives it no dependency: the link waits for the library
+# here, or a build from nothing can link d3d.ren first and fail (LNK1181).
+src/engine/d3d/Release/d3d.ren: src/engine/lib/StdLith/Release/StdLith.lib
 $(eval $(call tool,out/build/launcher/res.ready,$(SHOGO_EXE_RETAIL),\
     python3 ext/tools/rsrc2rc.py --order=image $(SHOGO_EXE_RETAIL) out/build/launcher/rc/Shogo.rc >/dev/null && \
     mkdir -p $(LAUNCHER_DIR)/res && cp out/build/launcher/rc/res/* $(LAUNCHER_DIR)/res/ && touch out/build/launcher/res.ready))
