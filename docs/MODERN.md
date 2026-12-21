@@ -56,8 +56,6 @@ To bring in next (each checked against Shogo's code first;
 * controllers through XInput, in place of DirectInput joysticks;
 * multiplayer again, through services such as OpenSpy, in place of the
   closed GameSpy master servers;
-* the music under Wine and Proton: the Interactive Music Architecture
-  (`ima.dll`) is silent there, in the legacy and the modern build (M-X1);
 * the fixes of the other entries of `RETAIL_BUGS.md`.
 
 ## What the later steps start from
@@ -80,7 +78,7 @@ Found in the first step (M-1..M-4), for the items above:
   (`src/Shogo/Launcher/dlgsound.cpp`) lists the Miles 3D providers. The
   game DLLs call Miles only through the engine. OpenMiles
   (`ext/openmiles`) as in nolfsrc and avp2src.
-* **Music** (examined, M-X1..M-X3): `ima.dll` (`src/engine/ima/`, `src/engine/lib/IMAMgr/`) plays
+* **Music** (done, M-15; examined, M-X1..M-X3): `ima.dll` (`src/engine/ima/`, `src/engine/lib/IMAMgr/`) plays
   the music with Microsoft's Interactive Music Architecture
   (`IMUSIC25.DLL` and the others); `cdaudio.dll` plays CD audio through
   MCI. No MP3 code is in the game or the engine.
@@ -117,6 +115,7 @@ Found in the first step (M-1..M-4), for the items above:
 | M-B01 | `RangeScale` needs the six arguments that it reads (`RETAIL_BUGS.md`) | `src/engine/client/consolecommands.cpp` | compiled; the legacy function stays identical |
 | M-13 | The movies play with our `smackw32.dll`, a Smacker player on FFmpeg, in place of RAD's Smacker. The movies (`intro.smk`, `logo.smk`) are in the game directory | `src/modern/smackw32/`, `build/ext.sh`, `build/all.sh`, `build/retail.py`, `ext/ffmpeg` | the movies play in the game (below) |
 | M-14 | The sound plays with OpenMiles (`mss32.dll`, the Miles 5.0f export table) in place of RAD's Miles 5.0h. No Miles 3D provider (`.m3d`) and no 16-bit Miles in the game directory | `ext/openmiles` (fork commits 6b811e9, aba37a4), `build/ext.sh`, `build/all.sh`, `build/retail.py` | `make test`; the sound of a level, with and without the OpenMiles 3D provider (below) |
+| M-15 | The music plays on Windows NT and later and under Wine and Proton: the game directory has our `dslite.dll`, which forwards `DirectSoundCreate` to `dsound.dll`. Microsoft's IMA runtime loads it on an NT system, where retail has no such file and the music is silent. No registry, no engine or `ima.dll` change | `src/modern/dslite/`, `build/ext.sh`, `build/retail.py`; `build/playtest.sh` (`PLAYTEST_AUDIO`) | the music of level 1, recorded with the sound effects off (below) |
 
 ### M-1: the launchers
 
@@ -280,11 +279,101 @@ with 16 3D samples (`AIL_allocate_3D_sample_handle`). OpenMiles' own
 tests pass for 5.0f and 6.0 (557 pass, 2 skipped), with a new test for the
 provider handle and the listener.
 
+### M-15: the music
+
+**What plays the music.** `ima.dll` (`src/engine/ima/`,
+`src/engine/lib/IMAMgr/`) gives the engine's music interface to
+Microsoft's Interactive Music Architecture 2.5. The runtime is a chain of
+DLLs: `IMUSIC25.DLL` composes the music from the section (`.sec`), style
+(`.sty`) and personality (`.per`) files of `Music/<theme>/`, with
+`IMRT25.DLL` as its clock; `MSynth25.dll` is a software synthesizer that
+plays the theme's DLS collection (`.dls`); `AM18.dll` ("AudioMan") mixes
+the synthesizer's output and sends it to DirectSound. IMA does not use
+`midiOut` or the MIDI mapper of Windows, so the MIDI configuration of
+Wine (builtin or native `winmm`, `midimap`) has no effect on it.
+
+**Why the music was silent.** A test program loaded the retail
+`ima.dll` as the engine does (`MusicDLLSetup`, `Init`,
+`SetDataDirectory("Music\\Shogo")`, `InitInstruments("shopop.dls",
+"spopinit.sty")`, a play list of sections). All the calls were
+successful, but there was no sound. Wine's `+relay` showed the cause in
+`AM18.dll`, when the synthesizer makes its output sink:
+
+1. AM18 calls `GetVersionExA` (`AM18.dll` 0x353e466d).
+2. When `dwPlatformId` is not `VER_PLATFORM_WIN32_NT` (Windows 95/98), it
+   loads `dsound.dll`, and `dslite.dll` only if that fails (0x353e4010,
+   0x353e4040 with the argument 1).
+3. When `dwPlatformId` is `VER_PLATFORM_WIN32_NT`, it loads only
+   `dslite.dll` (0x353e40c0, 0x353e4040 with the argument 0), then gets
+   `DirectSoundCreate` from it.
+
+The game does not include a `dslite.dll`, and Windows NT and Wine do not
+have one. Thus, on an NT system, `LoadLibraryA("dslite.dll")` fails, the
+sink is not made, `MSynth25.dll` releases the synthesizer, and IMA plays
+to no output. Nothing reports the error. Wine reports an NT system (by
+default, Windows 10), so the music is silent under Wine and Proton, in
+the legacy and the modern build. Windows 2000, XP and later are also NT
+systems: the same cause applies there.
+
+The registry is not the cause. `IMUSIC25.DLL` and `MSynth25.dll` open
+`HKLM\Software\Microsoft\InteractiveMusic` (`InteractiveMusicPath`;
+not HKCU). Without the key, they use their defaults
+(`%WINDIR%\iMusic\`), which the game does not need: the music plays with
+no value in the registry.
+
+**What was examined.**
+
+| Route | Result |
+|---|---|
+| Wine's Windows version "win98" for the program (`HKCU\Software\Wine\AppDefaults\<program>`, `Version`) | AM18 loads Wine's `dsound.dll` and the music plays. But it is a registry value, only for Wine, and it changes what the whole program sees. Not used |
+| A `dslite.dll` that gives `DirectSoundCreate` of the system's `dsound.dll` | The music plays, under Wine and (by the same code path) on Windows NT and later. One small file in the game directory; no registry; no change of `ima.dll`, the engine or Microsoft's DLLs. **Chosen** |
+| A new back end in `ima.dll` (an open composer for sections, styles and personalities, and a DLS synthesizer, for example TinySoundFont after a DLS conversion) | Not necessary. IMA composes the music at run time from the styles and the chords of each section; a new composer must do the same to give the same music. Much more work and risk |
+
+The references keep Microsoft's music runtimes too: nolfsrc puts
+Microsoft's DirectMusic in the game directory (M-P4-12), and avp2src
+documents Wine's silent DirectMusic (M-X4). Blood II uses the same IMA
+runtime and the same `ima.dll` (shared engine code): the same
+`dslite.dll` applies to it.
+
+**The fix.** `src/modern/dslite/` is `dslite.dll`. It has one export,
+`DirectSoundCreate`, which the loader forwards to `dsound.dll`
+(`m15_dslite.def`), and no code except an empty entry point.
+`build/ext.sh` builds it with Zig, without the C runtime (2,560 bytes),
+and `retailextract.py openruntime` installs it in the modern game
+directory (`build/retail.py`, `OPEN_RUNTIME`). The legacy game directory
+does not get it: it stays the retail game. For the music of the legacy
+build under Wine, copy `dslite.dll` from a modern game directory into it,
+or set the Windows version of `Client.exe` to "win98" (`winecfg`).
+
+**iMusic.ini.** `IMUSIC25.DLL` writes `iMusic.ini` (its list of the
+styles and personalities, with a checksum, `Magic`) in the music directory
+that it plays. When the test program first ran, it rewrote
+`Music/Shogo/iMusic.ini` (the `[Personalities]` section was removed and
+`Magic` changed). The game directories had the retail file as a hard
+link, so the write changed the retail install and every game directory.
+Now each game directory has its own copy (`ext/tools` 3ea5c78,
+`retailextract.py resources`), and `build/playtest.sh` gives each run its
+own `Music/` directories, with copies of `iMusic.ini` and links to the
+other files. The file is not related to the silence: the music plays with
+the retail file and with the rewritten one.
+
+Checked (Wine 9.0, `build/playtest.sh` with `PLAYTEST_AUDIO=1`, which
+captures the sound output with ALSA's file plugin): the modern build in
+`Worlds\01_Ambush` for 60 seconds, with `+soundenable 0` (no sound
+effects). `+loaddll` shows `dslite.dll` and then Wine's `dsound.dll`
+loaded by the IMA runtime. The output has 12,334,848 samples that are not
+zero, of 19,983,552 (peak 0.73), and its level changes from one second to
+the next, as music does. The same game directory without `dslite.dll`:
+7,664,580 samples, all zero. `make test` (menu and level) is ALIVE.
+The legacy game directory (the retail engine and Miles), the same test:
+all zero as it is; with a copy of `dslite.dll` added, 17,292,086 samples
+of 20,097,216 are not zero.
+
 ### Examined and not changed (M-X1..M-X3)
 
 | Id | What | Why not changed |
 |---|---|---|
-| M-X1 | Microsoft's Interactive Music Architecture 2.5 (`IMUSIC25.DLL`, `IMRT25.DLL`, `IMRT3225.DLL`, `IMRT1625.DLL`, `MSynth25.dll`, `AM18.dll`), which `ima.dll` plays the music with (the default, `musictype ima`) | It is Microsoft's runtime, which the game redistributes (as the references keep Microsoft's DirectMusic, nolfsrc M-P4-12, avp2src M-X4). There is no open implementation of IMA, and Wine has none of its own: the game's DLLs load (`+loaddll`). But under Wine 9.0 the music is silent, in the legacy build (retail binaries) and in the modern build the same: with `+soundenable 0`, the ALSA stream of the first level is all zeros, and IMA calls no `waveOut` or `midiOut` function (`+winmm`) and does not load DirectSound. IMA reads `Software\Microsoft\InteractiveMusic` (`IMUSIC25.DLL`, `MSynth25.dll`). The cause is not found yet. Possible next steps: find why IMA does not play under Wine; or replace `ima.dll`'s back end (an `IMAMgr` that plays the `.sec`/`.sty`/`.dls` music with an open synthesizer) |
+| M-X1 | Microsoft's Interactive Music Architecture 2.5 (`IMUSIC25.DLL`, `IMRT25.DLL`, `IMRT3225.DLL`, `IMRT1625.DLL`, `MSynth25.dll`, `AM18.dll`), which `ima.dll` plays the music with (the default, `musictype ima`) | It is Microsoft's runtime, which the game redistributes (as the references keep Microsoft's DirectMusic: nolfsrc M-P4-12, avp2src M-X4). There is no open implementation of IMA. The silence under Wine had one cause, which M-15 removes; with it, the retail runtime plays the music. A replacement (an open composer for the `.sec`/`.sty`/`.per` music and a DLS synthesizer) is much more work and risk, for no gain that we know of. See M-15 |
 | M-X2 | `cdaudio.dll`, the CD music driver (MCI) | The Shogo disc has one data track and no audio track (the redump `.cue`: `TRACK 01 MODE1/2352` only). So there is no CD music to extract, and `musictype cdaudio` plays nothing in retail either. MCI is part of Windows, not a third-party library |
 | M-X3 | MP3 | No MP3 is in the game or the engine: no MP3 decoder is imported or loaded, and the music is IMA's |
 

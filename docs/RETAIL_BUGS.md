@@ -31,7 +31,7 @@ that it did not check (M-B01); the settings are lost for a user without
 administrator rights, and CRegMgr::Init leaks registry keys (M-3); the
 frame-rate bugs (the world above 100 frames a second, the animations,
 the duck, the movements for each frame, whole particles or pixels each
-frame; M-10).
+frame; M-10); the music is silent on Windows NT and later (M-15).
 
 The engine and Monolith's libraries (`src/engine/`, `src/lithshared/`)
 are shared with blood2src. Their fixes go behind `#ifdef
@@ -942,6 +942,21 @@ above 1000 frames a second it does not move and does not stop.
 
 Fixed in the modern build: the same files, MODERN.md M-10. The fraction
 stays for the next frame.
+
+### The music is silent on Windows NT and later
+
+The game ships Microsoft's Interactive Music Architecture 2.5 runtime
+without `dslite.dll`. Its mixer, `AM18.dll`, calls `GetVersionExA`. On
+Windows 95 and 98 it loads `dsound.dll`; on an NT system (Windows NT,
+2000, XP and later, and Wine) it loads only `dslite.dll` (`AM18.dll`
+0x353e466d, 0x353e40c0, 0x353e4040). That file is not in the game and
+not in Windows. The load fails, the synthesizer is released, and the
+music plays to no device. No error shows. This is a packaging bug, not a
+code bug: Shogo's own code (`ima.dll`) is correct.
+
+Fixed in the modern build: `src/modern/dslite/`, MODERN.md M-15. The
+game directory has our `dslite.dll`, which forwards `DirectSoundCreate`
+to the system's `dsound.dll`.
 
 ## Known from the 2.2 release notes
 

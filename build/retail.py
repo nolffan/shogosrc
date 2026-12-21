@@ -36,6 +36,8 @@ THIRD_PARTY_NAMES = THIRD_PARTY_SMACKER | THIRD_PARTY_MILES | THIRD_PARTY_IMA
 # the IMA runtime from the retail game: OpenMiles and our Smacker player
 # (OPEN_RUNTIME, build/ext.sh) take the place of Miles and Smacker, and
 # OpenMiles has its own 3D provider (docs/MODERN.md, M-13, M-14, M-X1).
+# The IMA runtime gets our dslite.dll (OPEN_RUNTIME, M-15), without which
+# it is silent on Windows NT and later and under Wine.
 import os as _os
 if _os.environ.get("SHOGOSRC_MIDDLEWARE") == "open":
     THIRD_PARTY_NAMES = THIRD_PARTY_IMA
@@ -59,4 +61,5 @@ REFERENCE_GAME = [("CSHELL.dll", "CShell.dll", "SHOGOP3.REZ"),
 OPEN_RUNTIME = [
     ("smackw32.dll", "src/modern/smackw32 + ext/ffmpeg: our Smacker player"),
     ("mss32.dll", "ext/openmiles: OpenMiles (Miles 5.0f exports)"),
+    ("dslite.dll", "src/modern/dslite: DirectSoundCreate for the IMA runtime (M-15)"),
 ]

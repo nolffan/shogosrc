@@ -58,6 +58,9 @@
 # default 640x480); PLAYTEST_SCREEN=WxH the Xvfb screen's size, if it is
 # not the mode's (for a window); PLAYTEST_DEPTH=16 or 32 its bit depth (default 32 in a
 # modern game directory, else 16);
+# PLAYTEST_AUDIO=1: the sound output goes to audio.raw (ALSA's file
+# plugin; 32-bit float samples) and audio.txt gives its number of samples
+# that are not zero (docs/MODERN.md, M-15);
 # PLAYTEST_EXE=Client.exe or Shogo.exe: the program to start (default:
 # Shogo.exe in a modern game directory, else Client.exe).
 set -u
@@ -83,6 +86,25 @@ REL="$(python3 -c 'import os,sys; print(os.path.relpath(sys.argv[1], sys.argv[2]
 for f in "$GAME"/*; do
     b=$(basename "$f")
     case "$b" in autoexec.cfg|Save) continue ;; esac
+    # Music/: the Interactive Music Architecture writes iMusic.ini in the
+    # music directory that it plays (IMUSIC25.DLL, its style cache). The
+    # run gets its own directories, with its own copies of iMusic.ini and
+    # links to the other files, so that the game directory (and the
+    # retail files that it hard-links) never change.
+    if [ "$b" = Music ] && [ -d "$f" ]; then
+        for d in "$f"/*/; do
+            sub="$(basename "$d")"
+            mkdir -p "$RUN/Music/$sub"
+            for m in "$d"*; do
+                mb="$(basename "$m")"
+                case "$(echo "$mb" | tr '[:upper:]' '[:lower:]')" in
+                    imusic.ini) cp "$m" "$RUN/Music/$sub/$mb" ;;
+                    *) ln -s "../../$REL/Music/$sub/$mb" "$RUN/Music/$sub/$mb" ;;
+                esac
+            done
+        done
+        continue
+    fi
     if [ -f "$f" ] && { [ "$(head -c 2 "$f" | tr -d '\0')" = MZ ] || [ "$(stat -c %s "$f")" -lt 1048576 ]; }; then
         cp "$f" "$RUN/$b"
     else
@@ -187,9 +209,31 @@ if [ ! -d "$WINEPREFIX" ]; then
     wineboot -i >/dev/null 2>&1; wineserver -w
 fi
 cd "$RUN"
-printf '</usr/share/alsa/alsa.conf>\npcm.!default { type null }\n' > asound.conf
+if [ -n "${PLAYTEST_AUDIO:-}" ]; then
+    # the game's sound output, written to audio.raw as ALSA gets it
+    printf '</usr/share/alsa/alsa.conf>\npcm.!default { type file slave.pcm "null" file "%s" format "raw" }\n' \
+        "$RUN/audio.raw" > asound.conf
+else
+    printf '</usr/share/alsa/alsa.conf>\npcm.!default { type null }\n' > asound.conf
+fi
 export ALSA_CONFIG_PATH="$RUN/asound.conf"
 echo "== $NAME: $EXE $(tr '\n' ' ' < argv.txt)"
 xvfb-run -a -s "-screen 0 ${PLAYTEST_SCREEN:-${RES_W}x${RES_H}}x24" bash runner.sh "$SECS"
 cat result.txt
+if [ -n "${PLAYTEST_AUDIO:-}" ]; then
+    # Wine's ALSA driver writes 32-bit float samples here
+    python3 - "$RUN/audio.raw" <<'PY' | tee audio.txt
+import array, sys
+a = array.array("f")
+try:
+    with open(sys.argv[1], "rb") as f:
+        d = f.read()
+except FileNotFoundError:
+    d = b""
+a.frombytes(d[:len(d) // 4 * 4])
+nz = sum(1 for x in a if x != 0.0)
+peak = max((abs(x) for x in a), default=0.0)
+print(f"audio: {len(a)} samples, {nz} not zero, peak {peak:.3f}")
+PY
+fi
 grep -q '^ALIVE' result.txt

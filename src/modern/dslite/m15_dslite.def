@@ -1,0 +1,6 @@
+; m15_dslite.c: the one function that AM18.dll (Microsoft's Interactive
+; Music Architecture) gets from dslite.dll on Windows NT. The loader
+; forwards it to the DirectSound of the system (docs/MODERN.md, M-15).
+LIBRARY dslite.dll
+EXPORTS
+	DirectSoundCreate = dsound.DirectSoundCreate

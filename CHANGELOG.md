@@ -67,8 +67,11 @@ There is no numbered release yet.
 - The sound plays with OpenMiles (`mss32.dll`), in place of RAD's Miles
   Sound System. OpenMiles has its own 3D provider, "OpenMiles Software
   3D" (M-14).
-- The music still uses Microsoft's Interactive Music Architecture, as in
-  retail. Under Wine and Proton it is silent, as in retail (M-X1).
+- The music plays under Wine and Proton, and on Windows NT, 2000 and
+  later: the game directory has our `dslite.dll`, which gives Microsoft's
+  Interactive Music Architecture the DirectSound that it looks for on
+  those systems. In retail, the music is silent there. The music itself
+  is still played by Microsoft's runtime, as in retail (M-15, M-X1).
 
 ### Fixes
 
