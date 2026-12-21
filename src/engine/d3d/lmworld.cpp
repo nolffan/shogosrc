@@ -239,13 +239,12 @@ inline TextureData* d3d_FindTextureData(TextureData *pData, DWORD stage)
 // the texture cannot be loaded.
 inline BOOL d3d_BindTexture(SharedTexture *pTexture, DWORD stage)
 {
-	TextureData *pData, *pNew;
+	TextureData *pList, *pData, *pNew;
 	float *pScale;
 	float fUScale, fVScale;
 
-	pData = pTexture->m_pRenderData;
-	if (pData)
-		pData = d3d_FindTextureData(pData, stage);
+	pList = pTexture->m_pRenderData;
+	pData = pList ? d3d_FindTextureData(pList, stage) : NULL;
 
 	if (pData)
 	{
@@ -320,8 +319,8 @@ LMVert			*g_pLMClipBuffer;		// 0x10047f10: the clip output of the lightmapped po
 // Sets the coordinates of the first texture of a vertex.
 inline void d3d_SetUV1(LMVert *pVert, float u, float v)
 {
-	pVert->v1 = v;
 	pVert->u1 = u;
+	pVert->v1 = v;
 }
 
 // Sets the scaled texture coordinates of a vertex (the last loop of
@@ -788,13 +787,15 @@ inline BOOL d3d_SetPolyLMTexture(LMWorldPoly *pPoly)
 //	RETAIL BUG:	The vertices go to a 64-entry local array without a test
 //				of the vertex count.
 //
-//	NEAR:		2960 bytes, retail 2976. The x87 order of the u2 dot
-//				product is different. In d3d_BindTexture, retail sets
-//				pData to NULL in a register when the search fails; ours
-//				does not. The last (texture scale) loop is the same as
-//				retail with the local pScale (found in Blood II): with
-//				g_TextureScale in the expression, icl loads the scale
-//				before v1. d3d_ScaleUV1 gives the retail store order.
+//	NEAR:		2976 bytes, the same as retail, and the same instructions.
+//				Only the stack places of pVerts and nVerts are exchanged
+//				(retail: pVerts at ebp-0x88, nVerts at ebp-0x84). Tried:
+//				the order of the declarations, the order of the two
+//				assignments, int nVerts, the load order in
+//				d3d_XFormClipLM. The forms that made the rest the same:
+//				the local pScale for the scale loop, the pList form of
+//				d3d_BindTexture, the u2 dot product in x, y, z order, and
+//				u before v in d3d_SetUV1 (icl stores v first, as retail).
 // ----------------------------------------------------------------------- //
 
 BOOL d3d_DrawLMPoly(LMWorldPoly *pPoly)
@@ -847,7 +848,7 @@ BOOL d3d_DrawLMPoly(LMWorldPoly *pPoly)
 					d.x = pVert->m_pVec[0] - pPoly->m_LMOrigin.x;
 					d.y = pVert->m_pVec[1] - pPoly->m_LMOrigin.y;
 					d.z = pVert->m_pVec[2] - pPoly->m_LMOrigin.z;
-					pOut->u2 = ((d.y*pPoly->m_pSurface->m_LMP.y + d.x*pPoly->m_pSurface->m_LMP.x + d.z*pPoly->m_pSurface->m_LMP.z) * 0.05f + 0.5f) * g_TextureScale[1][0];
+					pOut->u2 = ((d.x*pPoly->m_pSurface->m_LMP.x + d.y*pPoly->m_pSurface->m_LMP.y + d.z*pPoly->m_pSurface->m_LMP.z) * 0.05f + 0.5f) * g_TextureScale[1][0];
 					pOut->v2 = ((pPoly->m_pSurface->m_LMQ.z*d.z + pPoly->m_pSurface->m_LMQ.y*d.y + d.x*pPoly->m_pSurface->m_LMQ.x) * 0.05f + 0.5f) * g_TextureScale[1][1];
 					pOut++;
 					pVert++;
@@ -873,7 +874,7 @@ BOOL d3d_DrawLMPoly(LMWorldPoly *pPoly)
 					d.x = pVert->m_pVec[0] - pPoly->m_LMOrigin.x;
 					d.y = pVert->m_pVec[1] - pPoly->m_LMOrigin.y;
 					d.z = pVert->m_pVec[2] - pPoly->m_LMOrigin.z;
-					pOut->u2 = ((d.y*pPoly->m_pSurface->m_LMP.y + d.x*pPoly->m_pSurface->m_LMP.x + d.z*pPoly->m_pSurface->m_LMP.z) * 0.05f + 0.5f) * g_TextureScale[1][0];
+					pOut->u2 = ((d.x*pPoly->m_pSurface->m_LMP.x + d.y*pPoly->m_pSurface->m_LMP.y + d.z*pPoly->m_pSurface->m_LMP.z) * 0.05f + 0.5f) * g_TextureScale[1][0];
 					pOut->v2 = ((pPoly->m_pSurface->m_LMQ.z*d.z + pPoly->m_pSurface->m_LMQ.y*d.y + d.x*pPoly->m_pSurface->m_LMQ.x) * 0.05f + 0.5f) * g_TextureScale[1][1];
 					pOut++;
 					pVert++;
