@@ -502,7 +502,14 @@ inline DRESULT ReadObjectSubPacket(CClientShell *pShell, CPacket *pPacket, D_WOR
 //       ReadObjectSubPacket, as an argument, the 3.x reads of the
 //       sound sub-packet, flags & CF_NEWOBJECT tested two times,
 //       BytesLeft() for the loop test. DoReadType for the object id
-//       expands more, not less.
+//       expands more, not less. Tried (cs-near-7): an inline
+//       pShell->m_pClientMgr accessor in the cm_SetupError call of this
+//       function (1204 bytes, but the ObjectCreateStruct constructor
+//       and the temporary's Release are then expanded, not called), the
+//       same accessor at all uses, the first use, the last use or the
+//       error use in ReadObjectSubPacket (no change or worse),
+//       pSFXData->GetMsg(), BytesLeft() for the pSFXData test, an inline
+//       m_GameTime accessor (no change).
 static DRESULT OnUpdatePacket(CClientShell *pShell, CPacket *pPacket)
 {
 	D_WORD flags, objectID;

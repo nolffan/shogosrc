@@ -4429,7 +4429,6 @@ HDECOLOR ci_CreateColor(float r, float g, float b, DBOOL bTransparent)
 	if (bTransparent)
 		ret |= 0x80000000;
 	return ret;
-
 }
 
 

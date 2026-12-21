@@ -1161,7 +1161,11 @@ void CSoundMgr::SetVolume(DBYTE nVolume)
 //       other order), !(>) around !=, {} for the empty statement, if/else
 //       without else if, the rest of the function in the == block with
 //       return 1 at the end, the same form for the type test, an early
-//       return for !pA.
+//       return for !pA. Tried (cs-near-7): the nA < 0 test inverted around
+//       the rest (the return 1 blocks merge: 8 bytes shorter), 1L,
+//       braces on the last return 1. Blood II (VC5) has the same source
+//       and is identical there, so the form is probably correct; the
+//       Shogo compiler picks another of the equal return 1 blocks.
 int CompareSoundInstances(const void *pElem1, const void *pElem2)
 {
 	CSoundInstance *pA, *pB;
@@ -1560,7 +1564,8 @@ DRESULT CSoundMgr::PlaySound(PlaySoundInfo *pPlaySoundInfo, ClientFileIdent *pFi
 // product of the y part in the opposite order. A parenthesised operand
 // fixes the x and z parts (as VEC_CROSS, all three parts differ). Tried
 // for y: the 16 forms of operand order and parentheses of the two
-// products.
+// products. Also (cs-near-7): the VEC_CROSS y part only, a float array
+// for the three parts. Blood II's copy needs VEC_CROSS (blood2src).
 DRESULT CSoundMgr::SetListener(BOOL bListenerInClient, DVector *pPos, DVector *pForward, DVector *pRight, BOOL bTeleport)
 {
 	m_bListenerInClient = bListenerInClient;
