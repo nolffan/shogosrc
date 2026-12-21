@@ -1478,9 +1478,16 @@ DRESULT sm_CreateServerData(CServerMgr *pServerMgr, ObjectCreateStruct *pStruct,
 	pObject->m_Radius = 1.0f;
 
 	// Add its name to the hash table.
-	pRet->m_hName = DNULL;
-	if (pStruct->m_Name[0] != 0)
+	if (pStruct->m_Name[0] == 0)
 	{
+		// Most objects have no name.
+		pRet->m_hName = DNULL;
+	}
+	else
+	{
+		// (The NULL store in both branches gives retail's merged store
+		// before the test, server 0x10026ec1.)
+		pRet->m_hName = DNULL;
 		pRet->m_hName = hs_AddElement(pServerMgr->m_hNameTable, pStruct->m_Name, strlen(pStruct->m_Name)+1);
 		hs_SetElementUserData((HHashElement*)pRet->m_hName, pObject);
 	}
