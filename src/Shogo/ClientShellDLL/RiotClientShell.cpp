@@ -44,6 +44,9 @@
 #ifdef SHOGOSRC_MODERN
 #include "../../modern/cshell/m10_frametime.h"
 #endif
+#ifdef SHOGOSRC_MODERN
+#include "../../modern/cshell/m17_pad.h"
+#endif
 
 #define min(a,b)	(a < b ? a : b)
 #define max(a,b)	(a > b ? a : b)
@@ -1723,6 +1726,39 @@ void CRiotClientShell::Update()
 	{
 		FirstUpdate();
 	}
+#ifdef SHOGOSRC_MODERN
+
+	// M-17: the pad in the menus (the arrow keys, Enter and Escape), and
+	// Start in play (Escape).
+	{
+		int nPadMode = M17PAD_MODE_MENU;
+		int nYesKey = VK_Y, nNoKey = VK_N;
+
+		if (m_pMessageBox)
+		{
+			if (m_pMessageBox->IsYesNo())
+			{
+				nPadMode = M17PAD_MODE_YESNO;
+				nYesKey = TextHelperGetIntValFromStringID(pClientDE, IDS_YES_VK_CODE, VK_Y);
+				nNoKey = TextHelperGetIntValFromStringID(pClientDE, IDS_NO_VK_CODE, VK_N);
+			}
+		}
+		else if (m_nGameState == GS_PLAYING && !m_messageMgr.GetEditingState())
+		{
+			nPadMode = M17PAD_MODE_PLAY;
+		}
+
+		M17PadKey padKeys[M17_MAX_KEYS];
+		int nPadKeys = M17Pad_Update(nPadMode, nYesKey, nNoKey, padKeys);
+		for (int iPadKey = 0; iPadKey < nPadKeys; iPadKey++)
+		{
+			if (padKeys[iPadKey].bDown)
+				OnKeyDown(padKeys[iPadKey].nCode, padKeys[iPadKey].nRepeat);
+			else
+				OnKeyUp(padKeys[iPadKey].nCode);
+		}
+	}
+#endif
 
 
 	// Update tint if applicable (always do this to make sure tinting
@@ -2986,6 +3022,11 @@ void CRiotClientShell::CalculateCameraRotation()
 
 	float offsets[3];
 	pClientDE->GetAxisOffsets(offsets);
+#ifdef SHOGOSRC_MODERN
+
+	// M-17: the look of the right stick of the pad.
+	M17Pad_AddLook(pClientDE, offsets, pSettings->MouseInvertY(), pSettings->JoyInvertY());
+#endif
 
 	// update offsets with values from console variables
 

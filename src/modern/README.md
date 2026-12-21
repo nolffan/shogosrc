@@ -11,6 +11,7 @@ retail game. `docs/MODERN.md` is the plan and the record of the work.
 | `launcher/` | the entry points of `ShogoLauncher.exe` (the launcher) and `Shogo.exe` (the game directly, as if Launch had been clicked): `m1_entry.cpp`, compiled two times; `m1_launch.h`, the start of the game and the wait for it (M-1) | `build/build.mk` |
 | `smackw32/` | `smackw32.dll`, a Smacker player on FFmpeg in place of RAD's (M-13): `m13_smackw32.c`, `m13_smackw32.def` | `build/ext.sh` |
 | `dslite/` | `dslite.dll`, which forwards `DirectSoundCreate` to the system's `dsound.dll` for Microsoft's IMA runtime on Windows NT and later and under Wine (M-15): `m15_dslite.c`, `m15_dslite.def` | `build/ext.sh` |
+| `cshell/` | `m17_pad.h`: the controller in the client shell: the default bindings of `##gamepad`, the look with the right stick, the menus with the pad (M-17). The engine side (raw mouse M-16, the pad device M-17) is in `src/engine/client/` (`m16_rawmouse.h`, `m17_gamepad.h`, `m17_padread.h`) | `src/Shogo/ClientShellDLL/` (`RiotClientShell.cpp`, `RiotMenu.cpp`, `RiotSettings.cpp`) |
 | `cshell/` | `m10_frametime.h`: amounts that the client shell adds each frame, scaled by the frame time against a frame of 30 frames a second (M-10) | `src/Shogo/ClientShellDLL/` (`RiotClientShell.cpp`, `CMoveMgr.cpp`) |
 
 ## Rules

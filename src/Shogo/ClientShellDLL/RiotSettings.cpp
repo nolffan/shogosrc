@@ -1059,3 +1059,10 @@ void CRiotSettings::ImplementBitDepth()
 
 	m_pClientDE->RunConsoleString ("rebindtextures");
 }
+#ifdef SHOGOSRC_MODERN
+
+// M-17: the code of the controller in the client shell (this file
+// includes windows.h).
+#define M17_PAD_IMPLEMENTATION
+#include "..\..\modern\cshell\m17_pad.h"
+#endif

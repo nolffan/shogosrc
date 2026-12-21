@@ -1,0 +1,45 @@
+# The controller (docs/MODERN.md, M-17), with the test pad (`pad`, `tap`:
+# build/playtest.sh): in the first level, look with the right stick, move
+# with the left stick, fire, jump, and go to the menu and back with Start
+# and B.
+#   PLAYTEST_SCRIPT=build/playtest-pad.txt build/playtest.sh out/shogo-modern-release
+window
+wait 20
+pad
+wait 1
+shot 1-start
+# look: the right stick fully right 0.5 s, then fully up 0.3 s
+pad rx=100
+wait 0.5
+pad
+wait 0.5
+shot 2-looked-right
+pad ry=100
+wait 0.3
+pad
+wait 0.5
+shot 3-looked-up
+# the right stick click (CenterView) levels the view
+tap rs
+wait 0.5
+shot 4-centered
+# move: the left stick forward 2 s
+pad ly=100
+wait 2
+pad
+wait 0.5
+shot 5-moved
+# fire (the right trigger) and jump (A)
+pad rt=100
+wait 1
+pad
+tap a
+wait 1
+shot 6-fired-jumped
+# Start: the menu; B: back to the game
+tap start
+wait 2
+shot 7-menu
+tap b
+wait 2
+shot 8-back-in-game

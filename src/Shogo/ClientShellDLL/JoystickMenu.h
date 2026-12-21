@@ -4,7 +4,12 @@
 #include "BaseMenu.h"
 #include "Slider.h"
 
+#ifdef SHOGOSRC_MODERN
+// M-17: all 16 buttons of the pad (##gamepad).
+#define NUM_JOYBUTTONS		16
+#else
 #define NUM_JOYBUTTONS		10
+#endif
 
 class CJoystickMenu : public CBaseMenu
 {
@@ -65,6 +70,9 @@ protected:
 	int					m_nJoyLeftSelection;
 	int					m_nJoyRightSelection;
 	int					m_nButtonSelections[NUM_JOYBUTTONS];
+#ifdef SHOGOSRC_MODERN
+	char				m_strButtonNames[NUM_JOYBUTTONS][64];	// M-17: the names that the device gives
+#endif
 
 	GENERIC_ITEM		m_JoySettings[7 + NUM_JOYBUTTONS];
 };

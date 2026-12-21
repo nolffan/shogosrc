@@ -72,6 +72,18 @@ pre-release "nightly" at each change of `master`
   explosions, the spectator speed and the bullet trails under water do
   not depend on the frame rate. Multiplayer too (M-10).
 
+### Input
+
+- Raw mouse input: the mouse's motion comes from raw input (`WM_INPUT`),
+  not from DirectInput, and all of it is used in the frame that it comes
+  in. `OldMouseLook 1` gives the retail mouse (M-16).
+- XInput controllers in place of DirectInput joysticks. The pad has
+  default bindings: the left stick moves, the right stick looks, the
+  right trigger fires, A jumps, the bumpers change the weapon, and Start
+  opens the menu. The Joystick menu changes them and shows all 16
+  buttons. The d-pad or the left stick, A and B operate the menus. No
+  real pad was used to check it (M-17).
+
 ### Movies, sound and music
 
 - The movies play with an open Smacker player on FFmpeg

@@ -9,7 +9,11 @@
 
 extern CommandID g_CommandArray[];
 
+#ifdef SHOGOSRC_MODERN
+#define NUM_JOYBUTTONS		16		// M-17 (JoystickMenu.h)
+#else
 #define NUM_JOYBUTTONS		10
+#endif
 
 #define ID_JOYLOOK			0
 #define ID_INVERTYAXIS		1
@@ -67,6 +71,9 @@ CJoystickMenu::CJoystickMenu() : CBaseMenu()
 	m_nJoyLeftSelection = 0;
 	m_nJoyRightSelection = 0;
 	memset (m_nButtonSelections, 0, NUM_JOYBUTTONS * sizeof(int));
+#ifdef SHOGOSRC_MODERN
+	memset (m_strButtonNames, 0, sizeof(m_strButtonNames));
+#endif
 }
 
 DBOOL CJoystickMenu::Init (CClientDE* pClientDE, CRiotMenu* pRiotMenu, CBaseMenu* pParent, int nScreenWidth, int nScreenHeight)
@@ -177,6 +184,15 @@ DBOOL CJoystickMenu::Init (CClientDE* pClientDE, CRiotMenu* pRiotMenu, CBaseMenu
 		pObj = pObj->m_pNext;
 	}
 	pClientDE->FreeDeviceObjects (pObjects);
+#ifdef SHOGOSRC_MODERN
+
+	// M-17: the menu shows the names of the buttons ("a button", ...).
+	for (i = 0; i < NUM_JOYBUTTONS; i++)
+	{
+		SAFE_STRCPY(m_strButtonNames[i], strButton[i]);
+		strlwr (m_strButtonNames[i]);
+	}
+#endif
 	
 	// load the current bindings
 
@@ -482,10 +498,30 @@ DBOOL CJoystickMenu::LoadSurfaces()
 	m_GenericItem[ID_JOYDOWN].hMenuItem = CTextHelper::CreateSurfaceFromString (m_pClientDE, pFontNormal, IDS_JOY_DOWN);
 	m_GenericItem[ID_JOYLEFT].hMenuItem = CTextHelper::CreateSurfaceFromString (m_pClientDE, pFontNormal, IDS_JOY_LEFT);
 	m_GenericItem[ID_JOYRIGHT].hMenuItem = CTextHelper::CreateSurfaceFromString (m_pClientDE, pFontNormal, IDS_JOY_RIGHT);
+#ifdef SHOGOSRC_MODERN
+	// M-17: the name that the device gives, else "button <n>".
+	char strButtonLabel[NUM_JOYBUTTONS][64];
+	for (int i = 0; i < NUM_JOYBUTTONS; i++)
+	{
+		if (m_strButtonNames[i][0])
+		{
+			SAFE_STRCPY(strButtonLabel[i], m_strButtonNames[i]);
+		}
+		else
+		{
+			sprintf (strButtonLabel[i], "button %d", i + 1);
+		}
+	}
+	for (i = ID_JOYBUTTONZERO; i < ID_JOYBUTTONZERO + NUM_JOYBUTTONS; i++)
+	{
+		m_GenericItem[i].hMenuItem = CTextHelper::CreateSurfaceFromString (m_pClientDE, pFontNormal, strButtonLabel[i - ID_JOYBUTTONZERO]);
+	}
+#else
 	for (int i = ID_JOYBUTTONZERO; i < ID_JOYBUTTONZERO + NUM_JOYBUTTONS; i++)
 	{
 		m_GenericItem[i].hMenuItem = CTextHelper::CreateSurfaceFromString (m_pClientDE, pFontNormal, IDS_JOY_BUTTON1 + (i - ID_JOYBUTTONZERO));
 	}
+#endif
 	m_GenericItem[ID_BACK].hMenuItem = CTextHelper::CreateSurfaceFromString (m_pClientDE, pFontNormal, IDS_BACK);
 
 	m_GenericItem[ID_JOYLOOK].hMenuItemSelected = CTextHelper::CreateSurfaceFromString (m_pClientDE, pFontSelected, IDS_JOY_JOYLOOK);
@@ -496,7 +532,11 @@ DBOOL CJoystickMenu::LoadSurfaces()
 	m_GenericItem[ID_JOYRIGHT].hMenuItemSelected = CTextHelper::CreateSurfaceFromString (m_pClientDE, pFontSelected, IDS_JOY_RIGHT);
 	for (i = ID_JOYBUTTONZERO; i < ID_JOYBUTTONZERO + NUM_JOYBUTTONS; i++)
 	{
+#ifdef SHOGOSRC_MODERN
+		m_GenericItem[i].hMenuItemSelected = CTextHelper::CreateSurfaceFromString (m_pClientDE, pFontSelected, strButtonLabel[i - ID_JOYBUTTONZERO]);
+#else
 		m_GenericItem[i].hMenuItemSelected = CTextHelper::CreateSurfaceFromString (m_pClientDE, pFontSelected, IDS_JOY_BUTTON1 + (i - ID_JOYBUTTONZERO));
+#endif
 	}
 	m_GenericItem[ID_BACK].hMenuItemSelected = CTextHelper::CreateSurfaceFromString (m_pClientDE, pFontSelected, IDS_BACK);
 	

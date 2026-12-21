@@ -1,5 +1,5 @@
-# The first level, played a little: move, turn, fire, quick save, move on,
-# quick load. build/playtest.sh's default world is Worlds\01_Ambush.
+# The first level, played a little: move, turn (keys, then the mouse),
+# fire, quick save, move on, quick load. build/playtest.sh's default world is Worlds\01_Ambush.
 #   PLAYTEST_SCRIPT=build/playtest-level.txt build/playtest.sh
 window
 wait 20
@@ -7,6 +7,9 @@ shot 1-start
 hold Up 2
 hold Left 1
 shot 2-moved
+turn 300 0
+wait 1
+shot 2b-mouse-turned
 key Control_L
 hold Control_L 1
 shot 3-fired
