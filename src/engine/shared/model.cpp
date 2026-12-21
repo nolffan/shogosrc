@@ -404,7 +404,12 @@ void model_CalcTriUVs(Model *pModel, DDWORD iAnim, DDWORD iKey)
 // compares it with the constant kept on the FPU stack (fld; fcomp
 // st(1)); ours compares the constant with memory (fcom). DCLAMP, two if
 // statements, if / else if and the reverse operand order do not give
-// the shipped code.
+// the shipped code. Also tried (srv-near-5): an inline clamp helper
+// that returns the value (?: or a return in each arm; for u and v or
+// for v only: worse in both); a helper that clamps through a pointer
+// (no change); the reverse operand order for v only or u only; the
+// tests inverted (>=, <=) for v (no change). Retail also loads the v
+// pointer before it stores u.
 void model_LoadGeometry(Model *pModel, DStream *pStream)
 {
 	DDWORD i, j, size, nTris;
