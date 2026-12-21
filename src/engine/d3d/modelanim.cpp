@@ -171,10 +171,16 @@ static float		g_fPercent;				// 0x10047f24
 // ----------------------------------------------------------------------- //
 //	ROUTINE:	quat_ConvertToMatrix   [0x10030870]
 //
-//	NEAR: same size (256 bytes). The FPU schedule differs in 6 places.
+//	The NOLF form (ltquatbase.cpp: a float[4][4] argument, not a
+//	DMatrix pointer). With it, the inline copy in
+//	d3d_SetupModelTransforms has the retail x87 order (733 of 838
+//	instructions match; with a DMatrix pointer 435).
+//
+//	NEAR: same size (256 bytes). The FPU schedule differs in 4 places
+//	(retail spills a double and loads it again with fldl).
 // ----------------------------------------------------------------------- //
 
-__inline void quat_ConvertToMatrix(float *pQuat, DMatrix *pMat)
+__inline void quat_ConvertToMatrix(const float *pQuat, float mat[4][4])
 {
 	float s, xs, ys, zs, wx, wy, wz, xx, xy, xz, yy, yz, zz;
 
@@ -197,20 +203,20 @@ __inline void quat_ConvertToMatrix(float *pQuat, DMatrix *pMat)
 
 	zz = pQuat[2] * zs;
 
-	pMat->m[0][0] = 1.0f - (yy + zz);
-	pMat->m[0][1] = xy - wz;
-	pMat->m[0][2] = xz + wy;
+	mat[0][0] = 1.0f - (yy + zz);
+	mat[0][1] = xy - wz;
+	mat[0][2] = xz + wy;
 
-	pMat->m[1][0] = xy + wz;
-	pMat->m[1][1] = 1.0f - (xx + zz);
-	pMat->m[1][2] = yz - wx;
+	mat[1][0] = xy + wz;
+	mat[1][1] = 1.0f - (xx + zz);
+	mat[1][2] = yz - wx;
 
-	pMat->m[2][0] = xz - wy;
-	pMat->m[2][1] = yz + wx;
-	pMat->m[2][2] = 1.0f - (xx + yy);
+	mat[2][0] = xz - wy;
+	mat[2][1] = yz + wx;
+	mat[2][2] = 1.0f - (xx + yy);
 
-	pMat->m[0][3] = pMat->m[1][3] = pMat->m[2][3] = pMat->m[3][0] = pMat->m[3][1] = pMat->m[3][2] = 0.0f;
-	pMat->m[3][3] = 1.0f;
+	mat[0][3] = mat[1][3] = mat[2][3] = mat[3][0] = mat[3][1] = mat[3][2] = 0.0f;
+	mat[3][3] = 1.0f;
 }
 
 
@@ -220,9 +226,10 @@ __inline void quat_ConvertToMatrix(float *pQuat, DMatrix *pMat)
 //	PURPOSE:	Makes the transform of a node and of its children.
 //				Returns the next free matrix.
 //
-//	NEAR: 1136 vs 1120. Retail calls acos(float) and sin(float) out of
-//		line here (0x10030840, 0x10030860); ours inlines them, so the
-//		out-of-line copies are not in our object. Retail also keeps
+//	NEAR: 1136 vs 1120. Here and in retail, acos(float) and sin(float)
+//		are calls (0x10030840, 0x10030860): mcpcom -mIPOPT_trace=8 says
+//		"stmt(8) + expr(12) > inline_min_stats(15)" once _sinf is inline
+//		in them. Retail also keeps
 //		g_pToKey in a register in the loops, and compares cosom with a
 //		0.0 that it loads early. Tried: static, not static, __inline
 //		(__inline gives the retail shape: the root function gets the
@@ -282,7 +289,7 @@ static __inline DMatrix* d3d_TransformNode(AnimNode *pFrom, AnimNode *pTo, DMatr
 	for (i=0; i < 4; i++)
 		quat[i] = (float)(scale0 * g_pFromKey->m_Quaternion[i] + scale1 * rot1q[i]);
 
-	quat_ConvertToMatrix(quat, &mat);
+	quat_ConvertToMatrix(quat, mat.m);
 
 	mat.m[0][3] = g_pFromKey->m_Translation.x + (g_pToKey->m_Translation.x - g_pFromKey->m_Translation.x) * g_fPercent;
 	mat.m[1][3] = g_pFromKey->m_Translation.y + (g_pToKey->m_Translation.y - g_pFromKey->m_Translation.y) * g_fPercent;
@@ -327,9 +334,10 @@ static __inline DMatrix* d3d_TransformNode(AnimNode *pFrom, AnimNode *pTo, DMatr
 //	ModelInstance +0x20 (pFromAnim), +0x30 (pToAnim), +0x2c (iFromKey),
 //	+0x3c (iToKey) and +0x40 (fPercent).
 //
-//	NEAR: 2672 vs 2832. It has the inline copy of d3d_TransformNode (with
-//		acos, sin, quat_ConvertToMatrix and MatMul inline), as in retail;
-//		the FPU schedule and the stack slots differ.
+//	NEAR: 2848 vs 2816. It has the inline copy of d3d_TransformNode (with
+//		acos, sin, quat_ConvertToMatrix and MatMul inline), as in retail.
+//		Retail compares cosom with "fcomp st(1)" (a 0.0 that it loads
+//		early); the register of pAnimNode and some stack slots differ.
 // ----------------------------------------------------------------------- //
 
 void d3d_SetupModelTransforms(Model *pModel, ModelAnim *pFromAnim, ModelAnim *pToAnim,

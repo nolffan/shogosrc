@@ -588,6 +588,17 @@ inline long RoundF(float f)
 }
 
 
+// RoundF, but the result is a WORD. The DirectDraw palette loop of
+// d3d_GetPaletteData uses it: then icl compares the WORD without the
+// extra "and eax,0xffff" (as retail). The 16-bit loop uses RoundF.
+inline WORD RoundW(float f)
+{
+	long n;
+	__asm fld f
+	__asm fistp n
+	return (WORD)n;
+}
+
 // ----------------------------------------------------------------------- //
 //	ROUTINE:	d3d_GetPaletteData   [0x100175e0]
 //
@@ -596,9 +607,14 @@ inline long RoundF(float f)
 //				also makes the DirectDraw palette.
 // ----------------------------------------------------------------------- //
 
-// NEAR: the DirectDraw palette loop keeps pPalette and i in memory and
-// clears the high word of each color with "and". Retail keeps them in
-// edi and ebx and has no "and".
+// NEAR: same size (1112 bytes), 4 small blocks. Only the zero of peFlags
+// differs: here icl uses one "xor ecx,ecx" for peFlags and for the high
+// word of the next fild, and stores peFlags after peGreen. Retail stores
+// peFlags with "xor dl,dl" at the end of the loop. Tried: peFlags at the
+// end, first, before or after each color (at the end or first, icl keeps
+// the zero in bh for all of the loop and the registers change).
+// The "if" around the palette part and RoundW give the retail block
+// order and registers (pPalette in edi, i in ebx).
 PaletteData* d3d_GetPaletteData(void *pTexture, BOOL bCreateDDPalette)
 {
 	PaletteData *pData;
@@ -671,9 +687,7 @@ PaletteData* d3d_GetPaletteData(void *pTexture, BOOL bCreateDDPalette)
 		g_pStruct->SetTextureRenderData(pTexture, pData);
 	}
 
-	if(!bCreateDDPalette || pData->m_pDDPalette)
-		return(pData);
-
+	if(bCreateDDPalette && !pData->m_pDDPalette)
 	{
 		pPalette = (PaletteColor*)g_pStruct->GetTextureRect(pTexture);
 		if(!pPalette)
@@ -681,22 +695,21 @@ PaletteData* d3d_GetPaletteData(void *pTexture, BOOL bCreateDDPalette)
 
 		for(i=0; i < 256; i++)
 		{
-			val = (WORD)RoundF((float)(DWORD)pPalette[i].r * g_CV_ColorScale);
+			val = RoundW((float)(DWORD)pPalette[i].r * g_CV_ColorScale);
 			if(val > 255)
 				val = 255;
 			entries[i].peRed = (BYTE)val;
 
-			val = (WORD)RoundF((float)(DWORD)pPalette[i].g * g_CV_ColorScale);
+			val = RoundW((float)(DWORD)pPalette[i].g * g_CV_ColorScale);
 			if(val > 255)
 				val = 255;
 			entries[i].peGreen = (BYTE)val;
+			entries[i].peFlags = 0;
 
-			val = (WORD)RoundF((float)(DWORD)pPalette[i].b * g_CV_ColorScale);
+			val = RoundW((float)(DWORD)pPalette[i].b * g_CV_ColorScale);
 			if(val > 255)
 				val = 255;
 			entries[i].peBlue = (BYTE)val;
-
-			entries[i].peFlags = 0;
 		}
 
 		// RETAIL BUG: If CreatePalette fails, the palette data stays on
@@ -1017,7 +1030,10 @@ static BOOL d3d_UploadTexture(TextureData *pData, LPDIRECTDRAWSURFACE4 pSurface,
 // ----------------------------------------------------------------------- //
 
 // NEAR: retail keeps pointers to the width and the height of mipmap 0
-// and puts the two counters at other frame offsets.
+// and puts the two counters at other frame offsets. Retail gets the
+// local addresses with "lea" before the "add esp" of the call (ours:
+// "mov reg,N; add reg,esp"). The memcpy of the pixel format gives the
+// retail copy (through a pointer register); a struct copy does not.
 static BOOL d3d_CreateTextureSurface(TextureData *pData, TextureSurfaceInfo *pInfo,
 	DWORD iFormat, DWORD startMip, long nMips, DWORD stage)
 {
@@ -1048,7 +1064,7 @@ static BOOL d3d_CreateTextureSurface(TextureData *pData, TextureSurfaceInfo *pIn
 	desc.ddsCaps.dwCaps = DDSCAPS_TEXTURE | DDSCAPS_MIPMAP | DDSCAPS_COMPLEX;
 	desc.ddsCaps.dwCaps2 = DDSCAPS2_TEXTUREMANAGE | DDSCAPS2_HINTSTATIC;
 	desc.dwTextureStage = stage;
-	desc.ddpfPixelFormat = g_TextureFormats[iFormat]->m_PF;
+	memcpy(&desc.ddpfPixelFormat, &g_TextureFormats[iFormat]->m_PF, sizeof(DDPIXELFORMAT));
 
 	if(g_D3DCaps.m_TriCaps.dwTextureCaps & D3DPTEXTURECAPS_SQUAREONLY)
 	{
@@ -1280,17 +1296,23 @@ static RTexture* d3d_CreateRTexture(void *pSharedTexture, TextureData *pData,
 }
 
 
-// Makes one lightmap texture.
-static inline RTexture* d3d_CreateLMTexture(long size, DWORD caps)
+// Makes one lightmap texture. iSize indexes g_LMSizes: retail reads the
+// size after the format test. pFormat is the pointer of the test and of
+// the copy (retail does not read g_TextureFormats again).
+static inline RTexture* d3d_CreateLMTexture(DWORD iSize, DWORD caps)
 {
 	DDSURFACEDESC2 desc;
 	LPDIRECTDRAWSURFACE4 pSurface;
 	LPDIRECT3DTEXTURE2 pD3DTexture;
 	RTexture *pTexture;
+	TextureFormat *pFormat;
+	long size;
 
-	if(!g_TextureFormats[TF_LIGHTMAP])
+	pFormat = g_TextureFormats[TF_LIGHTMAP];
+	if(!pFormat)
 		return(NULL);
 
+	size = g_LMSizes[iSize];
 	memset(&desc, 0, sizeof(desc));
 	desc.dwSize = sizeof(desc);
 	desc.dwFlags = DDSD_CAPS | DDSD_HEIGHT | DDSD_WIDTH | DDSD_PIXELFORMAT | DDSD_TEXTURESTAGE;
@@ -1298,7 +1320,7 @@ static inline RTexture* d3d_CreateLMTexture(long size, DWORD caps)
 	desc.dwTextureStage = g_b1PassLightmaps;
 	desc.dwWidth = size;
 	desc.dwHeight = size;
-	desc.ddpfPixelFormat = g_TextureFormats[TF_LIGHTMAP]->m_PF;
+	memcpy(&desc.ddpfPixelFormat, &pFormat->m_PF, sizeof(DDPIXELFORMAT));
 
 	if(g_pDirectDraw->CreateSurface(&desc, &pSurface, NULL) != DD_OK)
 		return(NULL);
@@ -1326,7 +1348,7 @@ static inline RTexture* d3d_CreateLMTexture(long size, DWORD caps)
 	pTexture->m_bFullbrite = FALSE;
 	pTexture->m_FrameCode = 0;
 	pTexture->m_Height = (WORD)size;
-	pTexture->m_fInvWidth = pTexture->m_fInvHeight = 1.0f / (float)size;
+	pTexture->m_fInvHeight = pTexture->m_fInvWidth = 1.0f / (float)size;
 	return(pTexture);
 }
 
@@ -1338,7 +1360,16 @@ static inline RTexture* d3d_CreateLMTexture(long size, DWORD caps)
 //				lightmap textures in system memory.
 // ----------------------------------------------------------------------- //
 
-// NEAR: 16 bytes larger; other code for the inlined d3d_CreateLMTexture.
+// NEAR: 1184 bytes, retail 1232. The two inline d3d_CreateLMTexture have
+// the retail code for the most part. The differences: (1) retail does
+// not thread the NULL returns of the inline code to the end of
+// "if(pTexture)": each failure path sets eax and jumps to one test.
+// Here icl jumps past the test. A form with one return at the end
+// (nested ifs) is worse. (2) Retail puts pSurface of the first copy
+// after its desc on the stack (0x110); here it is at 0x10. (3) The
+// stores of the zero members of the RTexture are in source order in
+// retail; icl puts them in another order here, and the source order
+// has no effect.
 static void d3d_CreateLMTextures()
 {
 	DWORD i, j;
@@ -1351,7 +1382,7 @@ static void d3d_CreateLMTextures()
 	{
 		for(j=0; j < g_LMCounts[i]; j++)
 		{
-			pTexture = d3d_CreateLMTexture(g_LMSizes[i], DDSCAPS_TEXTURE | DDSCAPS_VIDEOMEMORY);
+			pTexture = d3d_CreateLMTexture(i, DDSCAPS_TEXTURE | DDSCAPS_VIDEOMEMORY);
 			if(pTexture)
 			{
 				pTexture->m_Link.m_pData = pTexture;
@@ -1361,7 +1392,7 @@ static void d3d_CreateLMTextures()
 			// RETAIL BUG: This is in the loop. It makes g_LMCounts[i]
 			// system memory textures and keeps only the last one. The
 			// others are not freed.
-			g_pLMTextures[i] = d3d_CreateLMTexture(g_LMSizes[i], DDSCAPS_TEXTURE | DDSCAPS_SYSTEMMEMORY);
+			g_pLMTextures[i] = d3d_CreateLMTexture(i, DDSCAPS_TEXTURE | DDSCAPS_SYSTEMMEMORY);
 		}
 	}
 }
