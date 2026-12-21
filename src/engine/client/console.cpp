@@ -813,8 +813,6 @@ static void con_DrawBox(RenderStruct *pStruct, CONCOLOR fillColor, CONCOLOR bord
 
 
 // Client 0x415ed0. Draws the last nLines text lines.
-// NEAR: 257 bytes, retail 259: the order of the y position calculation
-// differs.
 static void con_DrawTextLines(CConsole *pConsole, int nLines)
 {
 	GPOS pos;
@@ -835,8 +833,7 @@ static void con_DrawTextLines(CConsole *pConsole, int nLines)
 		pLine = pConsole->m_TextLines.GetNext(pos);
 
 		rect.top = (iLine * pConsole->m_LineHeight) + pConsole->m_ScrRect.top + 5;
-		iLine++;
-		rect.bottom = (iLine * pConsole->m_LineHeight) + pConsole->m_ScrRect.top + 1;
+		rect.bottom = ((iLine+1) * pConsole->m_LineHeight) + pConsole->m_ScrRect.top + 1;
 		rect.left = pConsole->m_ScrRect.left + 8;
 		rect.right = pConsole->m_ScrRect.right - 1;
 
@@ -845,6 +842,8 @@ static void con_DrawTextLines(CConsole *pConsole, int nLines)
 			con_DrawText(pConsole->m_pStruct, pLine->m_Text, &rect, pLine->m_Color, pConsole->m_pFontBitmapData,
 				pConsole->m_FontPitch, pConsole->m_CharOffsets, pConsole->m_CharWidths, pConsole->m_FontHeight);
 		}
+
+		iLine++;
 	}
 }
 
