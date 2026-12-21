@@ -4,6 +4,9 @@
 #include "vkdefs.h"
 #include "WinUtil.h"
 #include <stdio.h>
+#ifdef SHOGOSRC_MODERN
+#include "..\..\modern\cshell\m17_pad.h"
+#endif
 
 CRiotMenu::CRiotMenu()
 {
@@ -409,6 +412,11 @@ DBOOL CRiotMenu::InitControls()
 			sprintf (strConsole, "EnableDevice \"%s\"", strJoystick);
 			m_pClientDE->RunConsoleString (strConsole);
 		}
+#ifdef SHOGOSRC_MODERN
+
+		// M-17: the default bindings of the pad, one time.
+		M17Pad_DefaultBindings (m_pClientDE, strJoystick);
+#endif
 	}
 
 	return DTRUE;

@@ -11,7 +11,12 @@
 class CRiotMenu;
 class CBaseMenu;
 
+#ifdef SHOGOSRC_MODERN
+// M-17: the Joystick menu has 6 + 16 + 1 items (the 16 buttons of the pad).
+#define MAX_GENERIC_ITEMS		24
+#else
 #define MAX_GENERIC_ITEMS		20
+#endif
 
 struct GENERIC_ITEM
 {
