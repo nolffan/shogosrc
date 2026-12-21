@@ -1158,7 +1158,16 @@ inline void sm_MeasurePacket(CPacketMeasure *pMeasure, CPacket *pPacket);
 // end (WriteType, Append, Insert: operator new and the copy loops,
 // Client 0x44498d). Here Insert is a call: the inline budget is spent.
 // Tried with no change: DoWriteType and CalcSpaceLeft called directly.
-// Server is identical.
+// Server is identical. Tried (srv-near-5), no change: Reset() written
+// as two stores (also with DoWriteType); one-call inline wrappers
+// around sm_MeasurePacket and Reset; sm_MeasurePacket defined before
+// this function. A finding: with the body of sm_MeasurePacket written
+// in this function (not an inline call), Client.exe expands Insert and
+// is 587 bytes as retail, with only the order of the iMeasure and
+// compressedID stores different. So the inline call of
+// sm_MeasurePacket (its five calls) spends the budget that Insert
+// needs. But server.dll calls sm_MeasurePacket (0x1001c61e), so the
+// body cannot be in this function in both builds.
 BOOL sm_FlushUpdate(UpdateInfo *pInfo, CPacket *pPacket, DBYTE packetID, int roomNeeded)
 {
 	BOOL bCompressed;
