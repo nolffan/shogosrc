@@ -375,7 +375,6 @@ static DRESULT OnMessageGroupPacket(CClientShell *pShell, CPacket *pPacket)
 {
 	D_WORD subLen;
 	DBYTE packetID;
-	ShellPacketHandler handler;
 	DRESULT dResult;
 	CPacketRef pSubPacket = (CPacket*)packet_Get();
 
@@ -397,10 +396,9 @@ static DRESULT OnMessageGroupPacket(CClientShell *pShell, CPacket *pPacket)
 		pSubPacket->m_Pos = 1;
 
 		packetID = pSubPacket->m_Data[0] & PACKETID_MASK;
-		handler = g_ShellHandlers[packetID];
-		if (handler)
+		if (g_ShellHandlers[packetID])
 		{
-			dResult = handler(pShell, pSubPacket);
+			dResult = g_ShellHandlers[packetID](pShell, pSubPacket);
 			if (dResult != DE_OK)
 				return dResult;
 		}
