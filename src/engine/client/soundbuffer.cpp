@@ -400,7 +400,6 @@ CStreamingSoundBuffer::~CStreamingSoundBuffer()
 
 // Opens the file and loads the first part of the data. The stream
 // stays open. Client 0x45ac60.
-// NEAR: 12 bytes longer; not examined.
 DRESULT CStreamingSoundBuffer::Init(ClientFileIdent *pFileIdent, DDWORD dwFlags)
 {
 	Term();
@@ -504,7 +503,6 @@ DRESULT CStreamingSoundBuffer::Unload()
 
 
 // Opens the file again after Unload. Client 0x45afa0.
-// NEAR: 12 bytes longer; not examined.
 DRESULT CStreamingSoundBuffer::Reload()
 {
 	Unload();

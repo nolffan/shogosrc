@@ -574,6 +574,7 @@
 		CSoundMgr *pSoundMgr;
 		WAVEFORMATEX *pWaveFormat;
 		DDWORD dwSize, dwTimeSize;
+		long nFormat;
 
 		pSoundMgr = GetSoundMgr();
 		pWaveFormat = &pBuffer->m_WaveFormat;
@@ -581,7 +582,10 @@
 			return 0;
 
 		AIL_lock();
-		dwSize = AIL_minimum_sample_buffer_size(pSoundMgr->m_hDigDriver, pWaveFormat->nSamplesPerSec, pBuffer->m_nSampleType);
+		// The format in a local gives the retail load order of the
+		// arguments (Client 0x45b554).
+		nFormat = pBuffer->m_nSampleType;
+		dwSize = AIL_minimum_sample_buffer_size(pSoundMgr->m_hDigDriver, pWaveFormat->nSamplesPerSec, nFormat);
 		AIL_unlock();
 
 		if (dwSize <= SOUNDMGR_MINSTREAMBUFFERSIZE)

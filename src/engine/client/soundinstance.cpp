@@ -56,8 +56,6 @@ CSoundStream::CSoundStream()
 
 // Makes the two stream buffers. Returns 0, or 1 on an error.
 // Client 0x45b530.
-// NEAR: the arguments of AIL_minimum_sample_buffer_size (in the inline
-//       GetStreamBufferSize) load in a different register order.
 DRESULT CSoundStream::Init(CStreamingSoundBuffer *pSoundBuffer, CSoundInstance *pInstance)
 {
 	Term();
