@@ -497,12 +497,23 @@ void d3d_QueueGouraudPoly(WorldPoly *pPoly)
 //				a fullbrite texture a second time in white, with alpha
 //				blend.
 //
-//	NEAR:		(/Qip) 2588 bytes, retail 2540 (register entry 0x1001a184).
-//				Retail keeps pPoly on the stack and copies the position with
-//				three integer moves (ours: rep movsd). With /Qip, icl puts
-//				this function after d3d_FlushGouraudPolies; retail has it
-//				first.
+//	NEAR:		(/Qip) 2780 bytes, retail 2540 (register entry 0x1001a184).
+//				The vertex copy loop is the same as retail: the inline
+//				d3d_CopyVec copies the position with three integer moves
+//				through one pointer (a struct copy gives rep movsd). The
+//				light part (the inline d3d_LightGouraudPoly) is different:
+//				retail compares with "fcomp st(1)" and has another x87
+//				order. With /Qip, icl puts this function after
+//				d3d_FlushGouraudPolies; retail has it first.
 // ----------------------------------------------------------------------- //
+
+// Copies a vector member by member through the two pointers.
+inline void d3d_CopyVec(DVector *pDest, DVector *pSrc)
+{
+	pDest->x = pSrc->x;
+	pDest->y = pSrc->y;
+	pDest->z = pSrc->z;
+}
 
 void d3d_DrawGouraudPoly(WorldPoly *pPoly)
 {
@@ -516,7 +527,7 @@ void d3d_DrawGouraudPoly(WorldPoly *pPoly)
 	pOut = verts;
 	for(i=nVerts; i > 0; i--)
 	{
-		pOut->m_vPos = *pSrc->m_pVert;
+		d3d_CopyVec(&pOut->m_vPos, pSrc->m_pVert);
 		pOut->m_Color[2] = g_LightTableR[pSrc->m_ColorR];
 		pOut->m_Color[1] = g_LightTableG[pSrc->m_ColorG];
 		pOut->m_Color[0] = g_LightTableB[pSrc->m_ColorB];
