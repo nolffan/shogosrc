@@ -900,11 +900,21 @@ static DRESULT sm_CreateNextObject(CServerMgr *pServerMgr, DStream *pStream, LTO
 }
 
 
+// Sets the NOREWIND flag of a packet (name ours).
+inline void gs_SetNoRewind(CPacket *pPacket)
+{
+	pPacket->m_Flags |= PACKETFLAG_NOREWIND;
+}
+
+
 // Gives the game data of the next object to the object
 // (MID_LOADOBJECT). The checksum and the size of the data must be
 // correct. Client 0x4259e0, server 0x1000de25.
-// NEAR (Client): the store of m_Unknown3a comes before the store of
-// m_Flags in retail (the server copy is identical).
+// The NOREWIND flag is set through an inline helper (gs_SetNoRewind):
+// with it, Client.exe stores m_Unknown3a before m_Flags, as retail
+// (srv-near-5). With the store written in the caller, or with both
+// stores in the helper (server worse), or with the helper given
+// cPacket.m_pPacket (Client worse), the code is different.
 static DRESULT sm_RestoreNextObject(CServerMgr *pServerMgr, DStream *pStream, LTObject *pObj, DDWORD dwParam)
 {
 	CPacketRef cPacket;
@@ -919,7 +929,7 @@ static DRESULT sm_RestoreNextObject(CServerMgr *pServerMgr, DStream *pStream, LT
 	cPacket = pServerMgr->CreatePacket();
 	cPacket->Release();
 	cPacket->Init(0x2000, 0x400);
-	cPacket->m_Flags |= PACKETFLAG_NOREWIND;
+	gs_SetNoRewind(cPacket);
 	cPacket->m_Unknown3a = 0;
 
 	pStream->Read(&dataPos, 4);
