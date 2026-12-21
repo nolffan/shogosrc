@@ -123,9 +123,9 @@ Architecture (`IMUSIC25.DLL`, `IMRT*.DLL`, `MSynth25.dll`, `AM18.dll`).
 | 2 | `import`: the source release into `src/`, as it is, with its EULA, and `docs/LICENSE_NOTES.md`, as nolfsrc's | 1 | done (below) |
 | 3 | `build`: `build/env.sh`, `build/build.mk` and `build/compile.sh` for `msvc-5.00-7303` under Wine, `build/all.sh` assembling a game directory, `build/variant.sh` (debug, modern); the hybrid compiler (`msvc-6.00-8168-c1xx7307`) for the 2.2 objects | 2 | done (below) |
 | 4 | `game`: `CShell.dll`, `Object.lto`, `CRes.dll`, `SRes.dll` and `ShogoSrv.exe` from the release; the 2.2 objects' compiler (found: the hybrid); `GameSpyMgr.lib` placed | 3 | the four game DLLs done: all their sections are retail's; `ShogoSrv.exe` to do (below) |
-| 5 | `engine`: `Client.exe`, `server.dll`, `d3d.ren`, `soft.ren`, `SoftSnd.dll`, `cdaudio.dll`, `ima.dll`, `DE_Msg.dll`, `Launch.dll` from the retail disassembly, with the SDK headers, `ltsdk242`'s and the 1.0 binaries as witnesses, Blood II's engine beside it, and nolfsrc's engine for what stayed the same | 3 | surveys running (below) |
+| 5 | `engine`: `Client.exe`, `server.dll`, `d3d.ren`, `soft.ren`, `SoftSnd.dll`, `cdaudio.dll`, `ima.dll`, `DE_Msg.dll`, `Launch.dll` from the retail disassembly, with the SDK headers, `ltsdk242`'s and the 1.0 binaries as witnesses, Blood II's engine beside it, and nolfsrc's engine for what stayed the same | 3 | all functions written, all binaries link, the game plays on them; near functions in progress (below) |
 | 6 | `launcher`: `Shogo.exe` (MFC) from the retail disassembly | 3 | in progress: the project and `RezFind.cpp` done (below) |
-| 7 | `boot`: the built binaries in the game under Wine, to the menu, a level, saving and loading (`make test`, `build/playtest.sh`) | 4-6 | the game DLLs done, with the retail engine; again when 5 and 6 are built (below) |
+| 7 | `boot`: the built binaries in the game under Wine, to the menu, a level, saving and loading (`make test`, `build/playtest.sh`) | 4-6 | done with the retail engine and with ours (d3d.ren and soft.ren; `out/shogo-ours-engine`) |
 | 8 | `match`: byte-matching, module by module, held by `make progress` | 4-6 | |
 | 9 | `modern`: the modern build (`SHOGOSRC_MODERN`, `docs/MODERN.md`) | 7 | |
 | 10 | `release`: `-private`/`-public` archives, install scripts from the player's own disc and patch (`ext/tools/mkinstall.py`), and the GitHub Actions workflow that builds the public archives with `make progress` on the legacy release | 7, 9 | |
@@ -264,11 +264,21 @@ The layout of `src/engine/`:
 | Directory | Binary | Status |
 |---|---|---|
 | `launch/` | `Launch.dll` | all code bytes the same as retail |
-| `softsnd/`, `cdaudio/`, `ima/` | the sound DLLs | being written |
-| `d3d/` | `d3d.ren` (Intel C 2.4) | 36 files in link order; four ranges being written (`d3d/SPLIT.md`) |
-| `soft/` | `soft.ren` (Intel C 3.0) | not started; it shares code with `d3d.ren` |
-| `shared/`, `client/`, `server/`, `inc/` | `Client.exe`, `server.dll` | all files in link order, both link; 11 packages (`SPLIT.md`), three being written |
+| `softsnd/`, `cdaudio/`, `ima/` | the sound DLLs | written, link; SoftSnd 144 identical, cdaudio 50, ima 67 (near functions left) |
+| `d3d/` | `d3d.ren` (Intel C 2.4) | written, links; about 232 identical, 89 near (most of them need an older 2.4 build that is not held: progress/COMPILERS.md) |
+| `soft/` | `soft.ren` (Intel C 3.0) | written, links; about 214 identical, 62 near |
+| `shared/`, `client/`, `server/`, `inc/` | `Client.exe`, `server.dll` | written, both link; Client 1899+ identical, server 1285+ (baseline a10b2b4); near functions in progress |
 | `lib/` | StdLith, RezMgr, Lith | every function the same as retail |
+
+Runtime: `make test GAME=out/shogo-ours-engine` (the retail game with our
+eight engine binaries) gives ALIVE for the menu and the level, with
+`d3d.ren` and with `soft.ren` (`PLAYTEST_RENDERER=soft.ren`); quick save
+and quick load work, and the level draws as retail. The faults found on
+the way were all ours (commits 7acb2e8, a708a54).
+
+Near functions are worked in worktrees (`ext/tools/agentwt.sh`), one
+agent for each group of files; the coordinator merges the branches. The
+brief is `out/engine/BRIEF-wt.md`, with the source forms found so far.
 
 ### 6. launcher
 
