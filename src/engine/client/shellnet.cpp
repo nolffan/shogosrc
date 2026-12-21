@@ -817,13 +817,11 @@ static void PrintPacketDebugInfo(LTObject *pObject, DDWORD flags)
 }
 
 
-// Client 0x457070.
-// NEAR: the ReadType calls and copies are at the retail sites. The
-//       register use of the flag tests and the last stores is
-//       different (6 blocks).
+// Client 0x457070. bSFXMessage is a DDWORD (retail tests it as a dword).
 static DRESULT ReadNewObjectInfo(CPacket *pPacket, InternalObjectSetup *pStruct, CPacket *pSFXData)
 {
-	DBYTE objectType, bSFXMessage, longSFXMark;
+	DBYTE objectType, longSFXMark;
+	DDWORD bSFXMessage;
 
 	objectType = pPacket->ReadType((DBYTE)0);
 	bSFXMessage = objectType & 0x40;
@@ -867,8 +865,8 @@ static DRESULT ReadNewObjectInfo(CPacket *pPacket, InternalObjectSetup *pStruct,
 	}
 	else if (objectType == OT_SPRITE)
 	{
-		pStruct->m_Filename.m_FileType = FILE_SERVERFILE;
 		FILEREF_ID(pStruct->m_Filename) = pPacket->ReadType((D_WORD)0);
+		pStruct->m_Filename.m_FileType = FILE_SERVERFILE;
 	}
 
 	pStruct->m_pSetup->m_ObjectType = objectType;
@@ -921,7 +919,7 @@ static DRESULT ReadPlaySound(CClientShell *pShell, CPacket *pPacket)
 		}
 
 		playSoundInfo.m_fOuterRadius = (float)pFileIDInfo->m_nSoundOuterRadius;
-		playSoundInfo.m_fInnerRadius = (float)pFileIDInfo->m_nSoundInnerRadius * playSoundInfo.m_fOuterRadius * (1.0f / 255.0f);
+		playSoundInfo.m_fInnerRadius = (float)pFileIDInfo->m_nSoundInnerRadius * playSoundInfo.m_fOuterRadius / 255.0f;
 	}
 
 	if (playSoundInfo.m_dwFlags & PLAYSOUND_CTRL_VOL)
@@ -1047,7 +1045,7 @@ static DRESULT ReadNewSoundInfo(CClientShell *pShell, CPacket *pPacket, PlaySoun
 		}
 
 		pPlaySoundInfo->m_fOuterRadius = (float)pFileIDInfo->m_nSoundOuterRadius;
-		pPlaySoundInfo->m_fInnerRadius = (float)pFileIDInfo->m_nSoundInnerRadius * pPlaySoundInfo->m_fOuterRadius * (1.0f / 255.0f);
+		pPlaySoundInfo->m_fInnerRadius = (float)pFileIDInfo->m_nSoundInnerRadius * pPlaySoundInfo->m_fOuterRadius / 255.0f;
 	}
 
 	if (pPlaySoundInfo->m_dwFlags & PLAYSOUND_CTRL_VOL)
@@ -1226,21 +1224,14 @@ static DRESULT OnUnguaranteedUpdatePacket_C(CClientShell *pShell, CPacket *pPack
 
 
 // Client 0x4582a0.
-// NEAR: register order only (eax/ecx) at the OnMessage call.
+// NEAR: register order only (eax/ecx) at the OnMessage call. Tried: a
+// ClientShellDE local for the call.
 static DRESULT OnMessagePacket(CClientShell *pShell, CPacket *pPacket)
 {
 	DBYTE msgID;
 
 	// The message ID is the last byte.
-	if ((DDWORD)(pPacket->m_DataLen - pPacket->m_Pos) >= sizeof(DBYTE))
-	{
-		msgID = pPacket->m_Data.GetArray()[pPacket->m_DataLen - 1];
-		pPacket->m_DataLen--;
-	}
-	else
-	{
-		msgID = 0;
-	}
+	msgID = pPacket->ReadTypeFromEnd((DBYTE)0);
 
 	pShell->m_pClientMgr->SetupPacketIO(pPacket);
 	CLIENT_SHELLDE(pShell->m_pClientMgr)->OnMessage(CLIENT_SHELLDE(pShell->m_pClientMgr), msgID, (HMESSAGEREAD)&pPacket->m_Msg);
