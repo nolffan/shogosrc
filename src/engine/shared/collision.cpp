@@ -170,7 +170,10 @@ float g_BoxPlaneSigns[6] = {1.0f, -1.0f, 1.0f, -1.0f, 1.0f, -1.0f};	// server 0x
 // Clips the polygon with the box (g_BoxPlanes). TRUE if some of it is
 // in the box. Client 0x4111f0, server 0x10001a2f.
 // NEAR: register and frame allocation (server same size, 24 blocks;
-// Client 740 against 701 bytes).
+// Client 740 against 701 bytes). Client retail has one "return FALSE"
+// epilogue that the two early returns jump to; ours has three. Tried: a
+// bRet local (no change), nested ifs with one return at the end (683
+// bytes, one epilogue, but the tests are inverted).
 int ClipPolyIntoBox(WorldPoly *pPoly)
 {
 	DVector newPoints[200];
@@ -560,6 +563,8 @@ static void StairStep(D_WORD iNode, CollideInfo *pInfo);
 // The physics of an object with FLAG_POINTCOLLIDE: a segment, not a box.
 // Client 0x4127e0, server 0x10002770.
 // NEAR: the x87 operand order in the clip of the move (4 to 7 blocks).
+// Retail sums the dot product y, x, z; ours z, y, x. Tried:
+// VEC_DOT(pRequest->m_OriginalPos, pPlane->m_Normal) (no change).
 static void DoPointCollision(CollideRequest *pRequest, CollideInfo *pInfo)
 {
 	LineQuery query;
@@ -770,6 +775,8 @@ static void SetupStairStepBox(DVector *pMin, DVector *pMax)
 // plane after each move, 10 moves at most.
 // Client 0x413b20, server 0x100034e9.
 // NEAR: same size; the operand order of one product and the frame slots.
+// At the end retail loads g_P1 first in "g_P1 += move"; ours loads move
+// first. VEC_ADD for "pts[j] += move" is worse.
 inline void PushOutOfPlanes()
 {
 	DVector center, move;
@@ -1188,7 +1195,9 @@ static void StairStep(D_WORD iNode, CollideInfo *pInfo)
 // VEC_MULSCALAR(temp, pPlane->m_Normal, -0.05f) makes the server copy
 // identical, but then the Client copy in DoObjectCollisionResponse is
 // near (the order of the fadd operands). Tried also: an initialized
-// local, temp *= -0.05f, operator+=, VEC_ADDSCALED; none fits both.
+// local, temp *= -0.05f, operator+=, VEC_ADDSCALED, a second local
+// (frictionZone, the 3.x name) with each of these, VEC_ADD with the
+// operands swapped, the full 3.x form; none fits both.
 inline int CalculateCollisionResponse(LTObject *pObj, DVector *pVel, DPlane *pPlane,
 	DVector *pVelOffset, DVector *pForce)
 {
