@@ -259,21 +259,15 @@ char* tcp_GetLastErrorString();
 
 // Client 0x460eb0, server 0x10029650. Makes an address from
 // "address[:port]". The address is a dotted number or a host name.
-// NEAR (both): the shipped byte loop keeps the index and the shift in
-// two registers and compares the shift with 32. Our compile makes the
-// index a pointer walk with a down counter; the other registers then
-// move (the server keeps port in a register, retail in the dead
-// parameter slot). Tried: one index with `24 - i*8`, `(3 - i) * 8`,
-// `i << 3`, two variables (this form, as NOLF), `p[i++]`, `p[i / 8]`,
-// `p[i >> 3]`, int, DDWORD, DBYTE and D_WORD types, an inline helper.
-// NOLF's copy of this function has the same near.
+// The byte loop is the 3.x form (udp_BuildSockaddrFromString): a
+// curPart local, shifted by (3 - i) * 8, then put into the address.
 BOOL tcp_BuildSockaddrFromString(char *pString, sockaddr_in *pAddr)
 {
 	char hostName[256];
 	char *pPort;
 	int port;
-	DDWORD i, shift;
-	unsigned long addr;
+	unsigned long addr, curPart, i;
+	DBYTE *pAddrList;
 	hostent *pEnt;
 
 	pPort = strchr(pString, ':');
@@ -303,10 +297,13 @@ BOOL tcp_BuildSockaddrFromString(char *pString, sockaddr_in *pAddr)
 			return FALSE;
 		}
 
+		pAddrList = (DBYTE*)pEnt->h_addr_list[0];
 		addr = 0;
-		for(i=0, shift=0; shift < 32; i++, shift += 8)
+		for(i=0; i < 4; i++)
 		{
-			addr |= ((DBYTE*)pEnt->h_addr_list[0])[i] << (24 - shift);
+			curPart = pAddrList[i];
+			curPart <<= (3-i) * 8;
+			addr |= curPart;
 		}
 	}
 
