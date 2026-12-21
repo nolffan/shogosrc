@@ -68,6 +68,10 @@ void* d3d_CreateSurface(int width, int height)
 	desc.dwHeight = height;
 	desc.dwFlags = DDSD_CAPS | DDSD_HEIGHT | DDSD_WIDTH;
 	desc.ddsCaps.dwCaps = DDSCAPS_OFFSCREENPLAIN | DDSCAPS_SYSTEMMEMORY;
+#ifdef LITHTECH_MODERN
+	// M-7: 5-6-5 on a 32-bit screen.
+	d3dm_SurfaceDesc(&desc);
+#endif
 
 	if(g_pDirectDraw->CreateSurface(&desc, &pDDSurface, NULL) != DD_OK)
 		return(NULL);
@@ -105,6 +109,9 @@ void d3d_DeleteSurface(void *hSurface)
 		return;
 
 	d3d_FreeOptimizedSurface(pSurface);
+#ifdef LITHTECH_MODERN
+	d3dm_FreeSurface(pSurface);
+#endif
 	pSurface->m_pSurface->Release();
 	dfree(pSurface);
 }
@@ -163,6 +170,10 @@ void d3d_UnlockSurface(void *hSurface)
 	if(!pSurface)
 		return;
 
+#ifdef LITHTECH_MODERN
+	// M-7: the 32-bit copy must be made again.
+	pSurface->m_bMirrorDirty = TRUE;
+#endif
 	pSurface->m_pSurface->Unlock(NULL);
 }
 
@@ -174,6 +185,11 @@ void d3d_UnlockSurface(void *hSurface)
 int d3d_LockScreen(int left, int top, int right, int bottom, void **pData, long *pPitch)
 {
 	DDSURFACEDESC2 desc;
+#ifdef LITHTECH_MODERN
+
+	if(g_bScreen32)
+		return(d3dm_LockScreen(left, top, right, bottom, pData, pPitch));
+#endif
 
 	if(!g_pBackBuffer || g_bScreenLocked)
 		return(FALSE);
@@ -208,6 +224,14 @@ int d3d_LockScreen(int left, int top, int right, int bottom, void **pData, long 
 
 void d3d_UnlockScreen()
 {
+#ifdef LITHTECH_MODERN
+	if(g_bScreen32)
+	{
+		d3dm_UnlockScreen();
+		return;
+	}
+
+#endif
 	if(!g_pBackBuffer || !g_bScreenLocked)
 		return;
 
@@ -236,6 +260,14 @@ void d3d_BlitNormal(BlitRequest *pRequest)
 	RECT srcRect, destRect, *pRect;
 	DDBLTFX fx;
 	DWORD flags;
+#ifdef LITHTECH_MODERN
+
+	if(g_bScreen32)
+	{
+		d3dm_BlitNormal(pRequest);
+		return;
+	}
+#endif
 
 	pSurface = pRequest->m_pSurface;
 
@@ -322,6 +354,14 @@ void d3d_MakeScreenShot(char *pFilename)
 
 	if(!g_pBackBuffer)
 		return;
+#ifdef LITHTECH_MODERN
+
+	if(g_bScreen32)
+	{
+		d3dm_MakeScreenShot(pFilename);
+		return;
+	}
+#endif
 
 	memset(&desc, 0, sizeof(desc));
 	desc.dwSize = sizeof(desc);
@@ -441,6 +481,14 @@ void d3d_SwapBuffers()
 
 	if(g_pWindowPrimary)
 	{
+#ifdef LITHTECH_MODERN
+		// M-6: a window larger than the picture gets it scaled.
+		if(g_bWindowed)
+		{
+			d3dm_Present();
+			return;
+		}
+#endif
 		if(g_bWindowed)
 		{
 			GetClientRect(g_hWnd, &rect);

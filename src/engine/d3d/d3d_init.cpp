@@ -209,6 +209,11 @@ void d3d_SetGamma()
 			g_LastBilinear = g_CV_Bilinear;
 		}
 	}
+#ifdef LITHTECH_MODERN
+
+	// M-8: trilinear and anisotropic filtering.
+	d3dm_SetFilters(TRUE);
+#endif
 }
 
 
@@ -391,11 +396,16 @@ void d3d_SetDefaultStates()
 
 HRESULT WINAPI d3d_EnumZBufferCallback(LPDDPIXELFORMAT pFormat, LPVOID pUser)
 {
+#ifdef LITHTECH_MODERN
+	// M-7: the deepest z-buffer.
+	d3dm_ZFormat(pFormat);
+#else
 	if(g_bFindZFormat)
 	{
 		memcpy(&g_ZFormat, pFormat, sizeof(DDPIXELFORMAT));
 		g_bFindZFormat = FALSE;
 	}
+#endif
 
 	return(D3DENUMRET_OK);
 }
@@ -613,6 +623,9 @@ int d3d_Start3D()
 	if(hResult == D3D_OK)
 	{
 		g_bIn3D = TRUE;
+#ifdef LITHTECH_MODERN
+		d3dm_SetFilters(FALSE);
+#endif
 		return(TRUE);
 	}
 
