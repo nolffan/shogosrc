@@ -624,10 +624,11 @@ DLink* sm_FindInFreeList(CServerMgr *pServerMgr, D_WORD objectID)
 
 
 // Server 0x1001f536, Client 0x449fa0.
-// NEAR (Client only): in the expanded CPacket::Init, our compiler expands
-// CMoArray::_InitArray (a template member that is not inline); retail
-// calls it (Client 0x4269e0). The registers esi/edi are exchanged too.
-// The header forms tried for this are listed at CPacket::Init (packet.h).
+// The three uses of the packet go through the inline CPacketRef
+// operators (operator CPacket* and operator->), not m_pPacket: they
+// spend the inline budget, so Client.exe calls CMoArray::_InitArray
+// (0x4269e0) in the expanded CPacket::Init, as retail. With one or two
+// of them it still expands _InitArray.
 void sm_SetObjectSpecialEffectMessage(CServerMgr *pServerMgr, LTObject *pObj, CPacket *pPacket)
 {
 	CPacket *pMsg;
@@ -635,11 +636,11 @@ void sm_SetObjectSpecialEffectMessage(CServerMgr *pServerMgr, LTObject *pObj, CP
 	if (!pObj->sd->m_cSpecialEffectMsg.m_pPacket)
 		pObj->sd->m_cSpecialEffectMsg = packet_Get();
 
-	pMsg = pObj->sd->m_cSpecialEffectMsg.m_pPacket;
+	pMsg = pObj->sd->m_cSpecialEffectMsg;
 	pMsg->Init(pPacket->m_DataLen, 0x400);
-	memcpy(pObj->sd->m_cSpecialEffectMsg.m_pPacket->m_Data.GetArray(),
+	memcpy(pObj->sd->m_cSpecialEffectMsg->m_Data.GetArray(),
 		pPacket->m_Data.GetArray() + 1, pPacket->m_DataLen - 1);
-	pObj->sd->m_cSpecialEffectMsg.m_pPacket->m_DataLen = pPacket->m_DataLen - 1;
+	pObj->sd->m_cSpecialEffectMsg->m_DataLen = pPacket->m_DataLen - 1;
 
 	sm_UpdateObjectBBox(pServerMgr, pObj);
 }
