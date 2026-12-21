@@ -26,7 +26,13 @@ images (`build/reference.sh` extracts them into `out/reference/`).
 Blood II has the same engine generation (`../blood2src`): check its bugs
 against Shogo's binaries before listing them here.
 
-**Fixed so far** (in the modern build): none yet.
+**Fixed so far** (in the modern build): RangeScale reads an argument
+that it did not check (M-B01); the settings are lost for a user without
+administrator rights, and CRegMgr::Init leaks registry keys (M-3).
+
+The engine and Monolith's libraries (`src/engine/`, `src/lithshared/`)
+are shared with blood2src. Their fixes go behind `#ifdef
+LITHTECH_MODERN`, not `SHOGOSRC_MODERN` (`MODERN.md`).
 
 ## Format
 
@@ -122,8 +128,10 @@ this access. Then `Init` fails, and the launcher reads and keeps no
 settings. The code must ask only for the access it needs, and keep the
 settings where the user can write.
 
-Fixed in the modern build: the settings go to a file beside the
-executable (package 9, as in nolfsrc).
+Fixed in the modern build: `src/lithshared/RegMgr/regmgrfile.cpp`,
+MODERN.md M-3. `CRegMgr` keeps the settings in `launcher.ini` beside the
+program, not in the registry. The modern launcher does not use
+`CRegMgr32` (the uninstall record is not read).
 
 ### CRegMgr::Init leaks registry keys when it fails partway
 
@@ -131,7 +139,8 @@ executable (package 9, as in nolfsrc).
 When one `CreateKey` fails, the keys that are already open stay open:
 `m_bInitialized` stays FALSE, so `Term` does not close them.
 
-Fixed in the modern build: not yet (package 9).
+Fixed in the modern build: `src/lithshared/RegMgr/regmgrfile.cpp`,
+MODERN.md M-3. The modern `CRegMgr` opens no registry key.
 
 ### CDib::InitBmp takes the pixels at a fixed offset
 
@@ -326,8 +335,12 @@ Fixed in the modern build: not yet (package 9).
 
 `Client.exe` 0x416940 (`con_RangeScale`, `src/engine/client/consolecommands.cpp`).
 The command accepts 5 arguments but reads `argv[5]`, which needs 6.
+Retail starts with `cmp eax,5; jl` and then reads `[esi+0x14]`
+(`argv[5]`). With 5 arguments, `atof` gets the array entry after the
+last argument.
 
-Fixed in the modern build: not yet (package 9).
+Fixed in the modern build: `src/engine/client/consolecommands.cpp`,
+MODERN.md M-B01 (`LITHTECH_MODERN`). The command needs 6 arguments.
 
 ### Collision: ClipPolyIntoBox has no limit tests
 

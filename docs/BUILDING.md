@@ -76,10 +76,40 @@ retail` does.
 Start the game with `Shogo.exe`. Under Wine: `cd out/shogo-legacy-release
 && wine Shogo.exe`.
 
+## Variant builds: debug and modern
+
 `make debug`, `make modern` and `make modern-debug` make the same game
-from a `build/variant.sh` tree, in `out/shogo-<variant>/`. That tree is a
-copy of `src/` compiled with `SHOGOSRC_DEBUG` (debug information) or
-`SHOGOSRC_MODERN` (the modern build). The scoreboard never reads it.
+from a `build/variant.sh` tree. Each variant has its own tree,
+`out/build-<variant>/`: a copy of `src/`, `build/` and `ext/tools/`,
+compiled by the same `build/all.sh` with more flags. The scoreboard never
+reads it, and `src/` and `out/shogo-legacy-release/` do not change.
+
+| `make` | Game directory | Compile flags added | Link flags added |
+|---|---|---|---|
+| `make debug` | `out/shogo-legacy-debug/` | `/Z7 /Oy- /D SHOGOSRC_DEBUG /D LITHTECH_DEBUG` | `/DEBUG /OPT:REF /INCREMENTAL:NO` |
+| `make modern` | `out/shogo-modern-release/` | `/D SHOGOSRC_MODERN /D LITHTECH_MODERN` | none |
+| `make modern-debug` | `out/shogo-modern-debug/` | all of them | `/DEBUG /OPT:REF /INCREMENTAL:NO` |
+
+The resource scripts get the same defines (`/d`). The game code
+(`src/Shogo/`, `src/modern/`) tests `SHOGOSRC_MODERN` and
+`SHOGOSRC_DEBUG`. The engine and Monolith's libraries (`src/engine/`,
+`src/lithshared/`), which blood2src shares, test `LITHTECH_MODERN` and
+`LITHTECH_DEBUG`. A variant always sets the two defines of a pair
+together (`docs/MODERN.md`).
+
+The variants use our engine (`Client.exe`, `server.dll`, `d3d.ren`,
+`soft.ren`, `SoftSnd.dll`, `cdaudio.dll`, `ima.dll`, `Launch.dll`) and our
+launcher, built in their tree. Only `DE_Msg.dll` is still the retail one.
+The modern build has two programs from the launcher: `Shogo.exe` starts
+the game directly, and `ShogoLauncher.exe` is the launcher (M-1). The
+debug builds put the `.pdb` and `.map` of each built program beside it.
+`MANIFEST.txt` gives the origin of each file.
+
+The flags come through `SHOGOSRC_CFLAGS`, `SHOGOSRC_LDFLAGS` and
+`SHOGOSRC_RCFLAGS` (`build/env.sh`), which are empty for the legacy
+build. `build/env.sh` refuses them outside an `out/build-*/` tree.
+
+`make test TEST_GAME=out/shogo-modern-release` tests a variant (below).
 
 ## `make test`: play it
 
@@ -94,11 +124,15 @@ copy of `src/` compiled with `SHOGOSRC_DEBUG` (debug information) or
 
 The engine starts with the command line of the launcher: the same
 archives in the same order, then the renderer (`d3d.ren`) and a
-640x480x16 screen mode. The results go into `out/play/menu/` and
+640x480x16 screen mode. In a modern game directory (it has
+`ShogoLauncher.exe`) the test starts `Shogo.exe` instead, which makes
+that command line itself; the test gives it only the renderer, the
+screen mode and its own arguments (`PLAYTEST_EXE` selects the program). The results go into `out/play/menu/` and
 `out/play/level/`: `result.txt` (ALIVE, EXITED or CRASHED), `wine.log`,
 and the screenshots in `shots/`. The test fails unless the game is still
-running at the end. `GAME=<dir>` tests another game directory (for
-example `out/shogo-modern`). The game directory itself does not change:
+running at the end. `TEST_GAME=<dir>` tests another game directory (for
+example `out/shogo-modern-release`); the results then go into
+`out/play/menu-<dir>/` and `out/play/level-<dir>/`. The game directory itself does not change:
 each run has its own copies of `autoexec.cfg` and `Save/`.
 
 ## `make compile`
@@ -129,8 +163,8 @@ headers and libraries, with the DirectX 6.0 SDK first
 (`progress/COMPILERS.md`).
 
 The compile does not read `src/` itself. It runs in `out/release-tree/`:
-a copy of `src/` without the `SHOGOSRC_MODERN` and `SHOGOSRC_DEBUG`
-blocks (`ext/tools/releasesrc.py`). A block that the compiler skips still
+a copy of `src/` without the `SHOGOSRC_MODERN`, `SHOGOSRC_DEBUG`,
+`LITHTECH_MODERN` and `LITHTECH_DEBUG` blocks (`ext/tools/releasesrc.py`). A block that the compiler skips still
 moves the lines below it, and that can change where the compiler puts
 some functions. The outputs are then copied back into `src/`.
 
