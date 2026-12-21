@@ -57,15 +57,36 @@
 // Functions.
 // ------------------------------------------------------------------ //
 
+// TRUE if the connection has too much data that waits (the 3.x name).
+inline DBOOL IsConnectionBad(CBaseConn *pConn)
+{
+	if (pConn)
+	{
+		if (pConn->m_GuaranteedIn.m_nElements > (DDWORD)g_CV_ConnTroubleCount3 ||
+			pConn->m_Queue34.m_nElements > (DDWORD)g_CV_ConnTroubleCount3)
+		{
+			return TRUE;
+		}
+
+		if (g_CV_SendBandwidth && (pConn->m_SendBytes.m_Total / pConn->m_SendBytes.m_Time) > (float)g_CV_SendBandwidth)
+			return TRUE;
+
+		if (pConn->IsAckTimedOut())
+			return TRUE;
+	}
+
+	return FALSE;
+}
+
+
 // Client 0x401610. Sends CMSG_UPDATE: the update rate and the
 // commands that are on. When nothing changed, it sends nothing
 // until UPDATE_HEARTBEAT seconds go by, and nothing while the
 // connection is in trouble.
-// NEAR: retail calls CPacket::WriteType<DBYTE> out of line (COMDAT
-// 0x401830, the VC6 inline budget). Our compile expands it 3 times
-// (1039 bytes, retail 520). The logic is the same. Tried: a raw
-// CPacket pointer, no local byte array, an inline accessor, and
-// #pragma inline_depth(0) (that also stops the CPacketRef inlines).
+// Retail calls CPacket::WriteType<DBYTE> out of line (COMDAT 0x401830):
+// the inline IsConnectionBad (the 3.x helper) uses the inline budget
+// before the DoWriteType bodies. The one send block (no early return)
+// gives the one exit of retail.
 void CClientMgr::SendUpdate(CNetMgr *pNetMgr, CBaseConn *pConn, int *pCommandsOn, int nCommandsOn)
 {
 	DBYTE updateRate;
@@ -96,40 +117,23 @@ void CClientMgr::SendUpdate(CNetMgr *pNetMgr, CBaseConn *pConn, int *pCommandsOn
 	// array), not commandBytes. Thus only the first bytes of the first
 	// ints are compared, and the client sends an update when nothing
 	// changed (or misses a change of the command list).
-	if (!bChanged && nCommandsOn <= MAX_UPDATE_COMMANDS && m_nLastCommands == nToCompare &&
-		CM_SOUNDUPDATEPACKET(this).m_DataLen - 1 <= 0 &&
-		memcmp(pCommandsOn, m_LastCommands, nToCompare) == 0)
+	if (bChanged || nCommandsOn > MAX_UPDATE_COMMANDS || m_nLastCommands != nToCompare ||
+		CM_SOUNDUPDATEPACKET(this).m_DataLen - 1 > 0 ||
+		memcmp(m_LastCommands, pCommandsOn, nToCompare) != 0 ||
+		(m_fUpdateTimer > UPDATE_HEARTBEAT && !IsConnectionBad(pConn)))
 	{
-		if (m_fUpdateTimer <= UPDATE_HEARTBEAT)
-			return;
-
-		if (pConn)
+		cPacket->m_Data.GetArray()[0] = CMSG_UPDATE;
+		if (!cPacket->AddPacket(&CM_SOUNDUPDATEPACKET(this)))
 		{
-			if (pConn->m_GuaranteedIn.m_nElements > (DDWORD)g_CV_ConnTroubleCount3 ||
-				pConn->m_Queue34.m_nElements > (DDWORD)g_CV_ConnTroubleCount3)
-			{
-				return;
-			}
-
-			if (g_CV_SendBandwidth && (pConn->m_SendBytes.m_Total / pConn->m_SendBytes.m_Time) > (float)g_CV_SendBandwidth)
-				return;
-
-			if (pConn->IsAckTimedOut())
-				return;
+			// It does not fit: send the sound update alone.
+			CM_SOUNDUPDATEPACKET(this).m_Data.GetArray()[0] = CMSG_SOUNDUPDATE;
+			pNetMgr->SendPacketFlags(&CM_SOUNDUPDATEPACKET(this), pConn, 0);
 		}
+
+		pNetMgr->SendPacketFlags(cPacket, pConn, 0);
+
+		memcpy(m_LastCommands, pCommandsOn, nToCompare);
+		m_fUpdateTimer = 0.0f;
+		m_nLastCommands = nToCompare;
 	}
-
-	cPacket->m_Data.GetArray()[0] = CMSG_UPDATE;
-	if (!cPacket->AddPacket(&CM_SOUNDUPDATEPACKET(this)))
-	{
-		// It does not fit: send the sound update alone.
-		CM_SOUNDUPDATEPACKET(this).m_Data.GetArray()[0] = CMSG_SOUNDUPDATE;
-		pNetMgr->SendPacketFlags(&CM_SOUNDUPDATEPACKET(this), pConn, 0);
-	}
-
-	pNetMgr->SendPacketFlags(cPacket, pConn, 0);
-
-	memcpy(m_LastCommands, pCommandsOn, nToCompare);
-	m_fUpdateTimer = 0.0f;
-	m_nLastCommands = nToCompare;
 }

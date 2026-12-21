@@ -1153,8 +1153,15 @@ void CSoundMgr::SetVolume(DBYTE nVolume)
 // local sounds first, high priority first, playing sounds first, then
 // the sounds with more time played. Client 0x45f260.
 // The inline GetModifiedPriority gives the fld/fld/fcompp of retail.
-// NEAR: retail jumps to the return 1 block of the type test when the
-//       priorities are not equal; our compiler makes a second block.
+// NEAR: (1 byte) retail jumps to the return 1 block of the type test
+//       when the priorities are not equal; with the empty statement for
+//       equal priorities our compiler jumps to the return 1 block of
+//       nA < 0. Tried: != (a second return 1 block), else if !=, !(==),
+//       the != test around the > test (merged, but the tests in the
+//       other order), !(>) around !=, {} for the empty statement, if/else
+//       without else if, the rest of the function in the == block with
+//       return 1 at the end, the same form for the type test, an early
+//       return for !pA.
 int CompareSoundInstances(const void *pElem1, const void *pElem2)
 {
 	CSoundInstance *pA, *pB;
@@ -1180,7 +1187,9 @@ int CompareSoundInstances(const void *pElem1, const void *pElem2)
 
 		if (pA->GetModifiedPriority() > pB->GetModifiedPriority())
 			return -1;
-		if (pA->GetModifiedPriority() != pB->GetModifiedPriority())
+		else if (pA->GetModifiedPriority() == pB->GetModifiedPriority())
+			;
+		else
 			return 1;
 
 		if (pA->m_dwSoundInstanceFlags & SOUNDINSTANCEFLAG_PLAYING)
@@ -1452,8 +1461,16 @@ DBYTE CSoundMgr::GetVolume()
 }
 
 
+// Allocates a 3D sound instance (name ours). Retail calls the out-of-line
+// sb_Allocate (Client 0x4233f1) for the 3D bank only: this extra inline
+// level puts the sb_Allocate of the 3D bank after the inline budget of
+// PlaySound.
+inline CSoundInstance* sm_Allocate3DSoundInstance(ObjectBank<C3DSoundInstance> *pBank)
+{
+	return pBank->Allocate();
+}
+
 // Makes a sound instance and starts it. Client 0x45f3a0.
-// NEAR: retail calls an out-of-line sb_Allocate (Client 0x4233f1) for the 3D bank; our compiler puts it inline.
 DRESULT CSoundMgr::PlaySound(PlaySoundInfo *pPlaySoundInfo, ClientFileIdent *pFileIdent, DDWORD dwOffsetTime)
 {
 	CSoundBuffer *pBuffer;
@@ -1488,7 +1505,7 @@ DRESULT CSoundMgr::PlaySound(PlaySoundInfo *pPlaySoundInfo, ClientFileIdent *pFi
 	}
 	else
 	{
-		pInstance = m_3DSoundInstanceBank.Allocate();
+		pInstance = sm_Allocate3DSoundInstance(&m_3DSoundInstanceBank);
 	}
 
 	if (!pInstance)
@@ -1539,7 +1556,11 @@ DRESULT CSoundMgr::PlaySound(PlaySoundInfo *pPlaySoundInfo, ClientFileIdent *pFi
 // m_vListenerRight gets the up vector, and m_vListenerUp (up x forward)
 // gets the right vector: Miles gets an up vector that is turned 90
 // degrees around the face vector when the game sets the listener.
-// NEAR: the compiler loads the operands of the first product of each up vector part in the opposite order.
+// NEAR: (2 instructions) the compiler loads the operands of the second
+// product of the y part in the opposite order. A parenthesised operand
+// fixes the x and z parts (as VEC_CROSS, all three parts differ). Tried
+// for y: the 16 forms of operand order and parentheses of the two
+// products.
 DRESULT CSoundMgr::SetListener(BOOL bListenerInClient, DVector *pPos, DVector *pForward, DVector *pRight, BOOL bTeleport)
 {
 	m_bListenerInClient = bListenerInClient;
@@ -1565,7 +1586,9 @@ DRESULT CSoundMgr::SetListener(BOOL bListenerInClient, DVector *pPos, DVector *p
 		// The up vector is the cross product of the right and forward vectors.
 		if (pForward && pRight)
 		{
-			VEC_CROSS(m_vListenerUp, *pForward, *pRight);
+			m_vListenerUp.x = pForward->z * (pRight->y) - pForward->y * pRight->z;
+			m_vListenerUp.y = pRight->z * pForward->x - pForward->z * (pRight->x);
+			m_vListenerUp.z = pForward->y * pRight->x - pForward->x * (pRight->y);
 		}
 	}
 

@@ -372,7 +372,9 @@ void CConCommandBox::AddChar(char key)
 // Client 0x4155b0.
 // NEAR: 125 bytes, retail 129: retail loads m_pHead once before the
 // loop and jumps over the load in the first pass (the GDeleteAndRemoveElements
-// form, the for form and the while form give the same 125 bytes).
+// form, the for form and the while form give the same 125 bytes; also
+// if + do-while, the GPOS operator of the list, and GetNext written
+// out, which is smaller).
 void con_Term(int bDeleteTextLines)
 {
 	GPOS pos;
@@ -876,7 +878,8 @@ void con_DrawTextOnly(int nLines)
 
 // Client 0x416000.
 // NEAR: 230 bytes, retail 233: retail keeps pMsg in ebx and
-// &pLine->m_pGNext in edi (three saved registers, ours two).
+// &pLine->m_pGNext in edi (three saved registers, ours two). Tried:
+// RemoveHead, the color stored after the strncpy.
 void con_PrintString(CONCOLOR theColor, int filterLevel, char *pMsg)
 {
 	CConTextLine *pLine;

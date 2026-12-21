@@ -154,11 +154,17 @@ void			r_InitSysCache(SysCache *pCache, DDWORD maxMem);
 // Globals.
 // ------------------------------------------------------------------ //
 
-SysCache		g_SysCache;				// Client 0x48bf18
-RMode			g_RMode;				// Client 0x48bf30
-RenderStruct	g_RenderStruct;			// Client 0x48c0d8
-HINSTANCE		g_hRenderDLL;			// Client 0x48c1e0
-void			*g_pPaletteTable;		// Client 0x48c1e4
+// The initialisers give the retail .bss order. The compiler puts
+// globals with a zero initialiser in .bss in declaration order, and
+// globals with no initialiser in the order of its symbol table (here
+// g_pPaletteTable, g_SysCache, g_hRenderDLL, g_RMode, g_RenderStruct).
+// cm_TagUsedTextures (Client 0x402190) reads g_RenderStruct + 0x108,
+// which is g_hRenderDLL.
+SysCache		g_SysCache = {0};		// Client 0x48bf18
+RMode			g_RMode = {0};			// Client 0x48bf30
+RenderStruct	g_RenderStruct = {0};	// Client 0x48c0d8
+HINSTANCE		g_hRenderDLL = DNULL;	// Client 0x48c1e0
+void			*g_pPaletteTable = DNULL;	// Client 0x48c1e4
 
 // The quaternion inline functions and g_QNext (Client 0x4841a4):
 // geomroutines.h. Client.exe expands some calls and calls its own copy
