@@ -1178,19 +1178,17 @@ HMESSAGEWRITE CLTServer::StartSpecialEffectMessage(LPBASECLASS pObject)
 
 
 // Server 0x10021ec7, Client 0x44c380.
-// NEAR: Client.exe (/O2) only: the inline CPacket::Init expands
-// CMoArray::SetSize two times more than retail (retail calls
-// _DeleteAndDestroyArray, Client 0x43edf0, and SetSize, Client
-// 0x40ab90). CLTClient::StartHMessageWrite (clientde_impl.cpp) has the
-// same difference. server.dll is the same as retail. The header forms
-// tried for this are listed at CPacket::Init (packet.h).
+// The inline CPacket::GetMsg (in place of &pPacket->m_Msg) spends the
+// inline budget: Client.exe then calls _DeleteAndDestroyArray and
+// SetSize in the expanded CPacket::Init, as retail (the same form as
+// CLTClient::StartHMessageWrite).
 HMESSAGEWRITE CLTServer::StartHMessageWrite()
 {
 	CPacket *pPacket;
 
 	pPacket = m_pServerMgr->CreatePacket();
 	pPacket->Init(0x2000, PACKET_DEFAULTSIZE);
-	return &pPacket->m_Msg;
+	return pPacket->GetMsg();
 }
 
 
