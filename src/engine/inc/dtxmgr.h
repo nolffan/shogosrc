@@ -94,7 +94,7 @@
 
 
 	// Reads a DTX file into one block of memory. Client 0x421460.
-	DRESULT		dtx_Create(DStream *pStream, void *pPaletteTable, TextureData **ppOut, DBOOL bLoadSections);
+	DRESULT		dtx_Create(DStream *pStream, void *pPaletteTable, TextureData **ppOut, BOOL bLoadSections);
 
 	// Frees a texture of dtx_Create. Client 0x421780.
 	void		dtx_Destroy(TextureData *pData);
