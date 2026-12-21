@@ -121,7 +121,9 @@ ENV_CoolServ  := $(call vc_env,$(VC5),;$(call ws,$(ROOT)/src/Shogo/AppHeaders);$
 # are the same bytes as the server's). Miles' import library is
 # out/build/launcher/miles/mss32.lib (below; libs/mss32nm.c). The art
 # (res/) is read out of the retail Shogo.exe with ext/tools/rsrc2rc.py; it
-# is not in git.
+# is not in git. Shogo.rc has the resources in the order of their data in
+# retail (rsrc2rc.py --order=image): LINK puts the data in the order of the
+# .res, which is the order of the script, so .rsrc is then byte-identical.
 LAUNCHER_DIR  := $(ROOT)/src/Shogo/Launcher
 LAUNCHER_LIB  := $(ROOT)/out/build/launcher/miles
 CL_Launcher   := $(VC5)/BIN/cl.exe
@@ -328,7 +330,7 @@ $(eval $(call tool,out/build/softsnd/dsoundnm.lib,,\
     python3 ext/tools/mkimplib.py out/build/softsnd/dsoundnm.lib DSOUND.dll _DirectSoundCreate@12 >/dev/null))
 src/engine/softsnd/Release/SoftSnd.dll: out/build/softsnd/dsoundnm.lib
 $(eval $(call tool,out/build/launcher/res.ready,$(SHOGO_EXE_RETAIL),\
-    python3 ext/tools/rsrc2rc.py $(SHOGO_EXE_RETAIL) out/build/launcher/rc/Shogo.rc >/dev/null && \
+    python3 ext/tools/rsrc2rc.py --order=image $(SHOGO_EXE_RETAIL) out/build/launcher/rc/Shogo.rc >/dev/null && \
     mkdir -p $(LAUNCHER_DIR)/res && cp out/build/launcher/rc/res/* $(LAUNCHER_DIR)/res/ && touch out/build/launcher/res.ready))
 src/Shogo/Launcher/Release/Shogo.res: out/build/launcher/res.ready
 src/Shogo/Launcher/Release/Shogo.exe: out/build/launcher/miles/mss32imp.lib $(LITHSHARED_LIBS)

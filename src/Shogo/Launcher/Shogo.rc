@@ -13,33 +13,124 @@ LANGUAGE LANG_ENGLISH, SUBLANG_ENGLISH_US
 
 ICON                    ICON DISCARDABLE     "res\\Shogo.ico"
 
-WEBCLICK                CURSOR DISCARDABLE     "res\\Shogo.cur"
-
-WEBHAND                 CURSOR DISCARDABLE     "res\\Shogo2.cur"
-
 SHOGO                   BITMAP  DISCARDABLE     "res\\Shogo_SHOGO.bmp"
 
-3DSOUND DIALOG 0, 0, 220, 170
-STYLE WS_POPUP | WS_CAPTION | WS_SYSMENU | DS_SETFONT | DS_CENTER
-CAPTION "Shogo 3D Sound Settings"
+SHOGO                   PALETTE DISCARDABLE "res\\Shogo_PALETTE_SHOGO.bin"
+
+DEMOS DIALOG 0, 0, 120, 130
+STYLE WS_POPUP | WS_CAPTION | WS_SYSMENU | DS_SETFONT | DS_MODALFRAME | DS_CENTER
+CAPTION "More Monolith Games"
 FONT 8, "MS Sans Serif"
 BEGIN
-    LISTBOX         1075, 15, 21, 188, 48, WS_VSCROLL | WS_GROUP | WS_TABSTOP | LBS_NOINTEGRALHEIGHT
-    EDITTEXT        1076, 55, 99, 25, 12, ES_AUTOHSCROLL | ES_NUMBER
-    EDITTEXT        1077, 55, 118, 25, 12, WS_GROUP | ES_AUTOHSCROLL | ES_NUMBER
-    AUTORADIOBUTTON "None", 1078, 105, 100, 50, 10, WS_GROUP | WS_TABSTOP
-    AUTORADIOBUTTON "Very Low", 1079, 105, 110, 50, 10
-    AUTORADIOBUTTON "Low", 1080, 105, 120, 50, 10
-    AUTORADIOBUTTON "Normal", 1081, 160, 100, 50, 10
-    AUTORADIOBUTTON "High", 1082, 160, 110, 50, 10
-    AUTORADIOBUTTON "Very High", 1083, 160, 120, 50, 10
-    DEFPUSHBUTTON   "OK", IDOK, 52, 149, 50, 14, WS_GROUP
-    PUSHBUTTON      "&Cancel", IDCANCEL, 118, 149, 50, 14
-    GROUPBOX        "Providers", IDC_STATIC, 7, 7, 205, 70
-    GROUPBOX        "Samples", IDC_STATIC, 7, 85, 80, 50
-    GROUPBOX        "Reverb", IDC_STATIC, 93, 85, 120, 50
-    RTEXT           "Hardware:", IDC_STATIC, 8, 100, 44, 8
-    RTEXT           "Software:", IDC_STATIC, 8, 120, 44, 8
+    LISTBOX         1008, 10, 25, 100, 50, WS_VSCROLL | WS_TABSTOP | LBS_SORT | LBS_NOINTEGRALHEIGHT
+    PUSHBUTTON      "Launch &Demo", 1004, 25, 83, 70, 12
+    PUSHBUTTON      "&Close", IDCANCEL, 25, 107, 70, 16
+    GROUPBOX        "Demos", IDC_STATIC, 5, 10, 110, 70
+END
+
+SHOGO DIALOGEX 0, 0, 288, 220
+STYLE WS_POPUP | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX | DS_SETFONT | DS_CENTER
+CAPTION "Shogo: Mobile Armor Division"
+FONT 8, "MS Sans Serif", 0, 0, 0x1
+BEGIN
+    DEFPUSHBUTTON   "&Launch Shogo", IDOK, 211, 7, 70, 16
+    PUSHBUTTON      "&Multiplayer", 8, 211, 26, 70, 16
+    PUSHBUTTON      "&Display...", 9, 211, 45, 70, 16
+    PUSHBUTTON      "&Customize...", IDRETRY, 211, 64, 70, 16
+    PUSHBUTTON      "&Advanced...", 1007, 211, 83, 70, 16
+    PUSHBUTTON      "More &Games...", IDIGNORE, 211, 102, 70, 16
+    PUSHBUTTON      "&Help", 10, 211, 121, 70, 16
+    PUSHBUTTON      "&Quit", IDCANCEL, 211, 140, 70, 16
+    CTEXT           "Copyright © 1998, Monolith Productions Inc.", IDC_STATIC, 31, 204, 226, 8
+    CONTROL         "", 1003, "Static", SS_ETCHEDFRAME, 7, 7, 198, 149, WS_EX_DLGMODALFRAME
+    CTEXT           "http://www.lith.com", 1011, 104, 177, 80, 8
+    CONTROL         "", IDC_STATIC, "Static", SS_BLACKRECT, 64, 201, 160, 1
+    CTEXT           "http://www.shogo-mad.com", 1013, 95, 189, 100, 8
+END
+
+MOVIES DIALOG 0, 0, 120, 130
+STYLE WS_POPUP | WS_CAPTION | WS_SYSMENU | DS_SETFONT | DS_MODALFRAME | DS_CENTER
+CAPTION "More Monolith Games"
+FONT 8, "MS Sans Serif"
+BEGIN
+    LISTBOX         1006, 10, 25, 100, 50, WS_VSCROLL | WS_TABSTOP | LBS_SORT | LBS_NOINTEGRALHEIGHT
+    PUSHBUTTON      "Launch &Movie", 1002, 25, 83, 70, 12
+    PUSHBUTTON      "&Close", IDCANCEL, 25, 107, 70, 16
+    GROUPBOX        "Movies", IDC_STATIC, 5, 10, 110, 70
+END
+
+PREVIEWS DIALOG 0, 0, 240, 130
+STYLE WS_POPUP | WS_CAPTION | WS_SYSMENU | DS_SETFONT | DS_MODALFRAME | DS_CENTER
+CAPTION "More Monolith Games"
+FONT 8, "MS Sans Serif"
+BEGIN
+    LISTBOX         1006, 10, 25, 100, 50, WS_VSCROLL | WS_TABSTOP | LBS_SORT | LBS_NOINTEGRALHEIGHT
+    PUSHBUTTON      "Launch &Movie", 1002, 25, 83, 70, 12
+    LISTBOX         1008, 130, 25, 100, 50, WS_VSCROLL | WS_TABSTOP | LBS_SORT | LBS_NOINTEGRALHEIGHT
+    PUSHBUTTON      "Launch &Demo", 1004, 145, 83, 70, 12
+    PUSHBUTTON      "&Close", IDCANCEL, 85, 108, 70, 16
+    GROUPBOX        "Movies", IDC_STATIC, 5, 10, 110, 70
+    GROUPBOX        "Demos", IDC_STATIC, 125, 10, 110, 70
+END
+
+DISPLAY DIALOG 0, 0, 240, 170
+STYLE WS_POPUP | WS_CAPTION | WS_SYSMENU | DS_SETFONT | DS_CENTER
+CAPTION "Shogo Display Settings"
+FONT 8, "MS Sans Serif"
+BEGIN
+    LISTBOX         1034, 7, 18, 226, 50, WS_VSCROLL | WS_TABSTOP | LBS_NOINTEGRALHEIGHT
+    LISTBOX         1032, 7, 85, 150, 50, WS_VSCROLL | WS_TABSTOP | LBS_NOINTEGRALHEIGHT
+    LISTBOX         1033, 163, 85, 70, 50, WS_VSCROLL | WS_TABSTOP | LBS_NOINTEGRALHEIGHT
+    DEFPUSHBUTTON   "OK", IDOK, 62, 149, 50, 14
+    PUSHBUTTON      "&Cancel", IDCANCEL, 128, 149, 50, 14
+    LTEXT           "Displays:", IDC_STATIC, 7, 74, 140, 8
+    LTEXT           "Resolutions:", IDC_STATIC, 163, 74, 70, 8
+    LTEXT           "Renderers:", IDC_STATIC, 7, 7, 140, 8
+END
+
+CUSTOMIZE DIALOG 0, 0, 260, 140
+STYLE WS_POPUP | WS_CAPTION | WS_SYSMENU | DS_SETFONT | DS_MODALFRAME | DS_CENTER
+CAPTION "Customize Shogo"
+FONT 8, "MS Sans Serif"
+BEGIN
+    LISTBOX         1039, 10, 25, 90, 70, WS_VSCROLL | WS_TABSTOP | LBS_NOINTEGRALHEIGHT
+    PUSHBUTTON      "Add >", 1037, 110, 32, 40, 12
+    PUSHBUTTON      "< Remove", 1038, 110, 48, 40, 12
+    LISTBOX         1040, 160, 25, 90, 70, WS_VSCROLL | WS_TABSTOP | LBS_NOINTEGRALHEIGHT
+    AUTOCHECKBOX    "Always load these rez files", 1043, 85, 102, 100, 10
+    DEFPUSHBUTTON   "OK", IDOK, 72, 119, 50, 14
+    PUSHBUTTON      "&Cancel", IDCANCEL, 138, 119, 50, 14
+    LTEXT           "Rez files to load:", IDC_STATIC, 159, 15, 90, 8
+    LTEXT           "Available rez files:", IDC_STATIC, 10, 15, 90, 8
+END
+
+COMMANDS DIALOG 0, 0, 187, 80
+STYLE WS_POPUP | WS_CAPTION | WS_SYSMENU | DS_SETFONT | DS_MODALFRAME | DS_CENTER
+CAPTION "Shogo Command-Line Parameters"
+FONT 8, "MS Sans Serif"
+BEGIN
+    EDITTEXT        1042, 7, 20, 173, 14, ES_AUTOHSCROLL
+    AUTOCHECKBOX    "Always specify these parameters", 1043, 7, 38, 173, 10
+    DEFPUSHBUTTON   "OK", IDOK, 35, 59, 50, 14
+    PUSHBUTTON      "Cancel", IDCANCEL, 101, 59, 50, 14
+    LTEXT           "Specify additional command-line parameters:", IDC_STATIC, 7, 7, 173, 8
+END
+
+DETAIL DIALOG 0, 0, 280, 229
+STYLE WS_POPUP | WS_CAPTION | DS_SETFONT | DS_MODALFRAME | DS_CENTER
+CAPTION "Shogo - Detail Settings"
+FONT 8, "MS Sans Serif"
+BEGIN
+    DEFPUSHBUTTON   "Select &Medium Detail", 1047, 90, 136, 100, 16, WS_GROUP
+    PUSHBUTTON      "Select &High Detail", 1048, 90, 198, 100, 16
+    PUSHBUTTON      "Select &Low Detail", 1045, 90, 74, 100, 16
+    LTEXT           "In order to get the best gameplay experience from Shogo, please select the initial detail setting you would like the game to use.  You can change this setting later by choosing ""Options | Display"" from Shogo's in-game menus.", IDC_STATIC, 7, 7, 266, 32
+    GROUPBOX        "Low Detail", IDC_STATIC, 7, 40, 266, 55
+    LTEXT           "Low detail will provide the best game performance at the sacrifice of visual quality.  This setting is recommended for low end systems.", IDC_STATIC, 15, 52, 250, 18, NOT WS_GROUP
+    GROUPBOX        "Medium Detail", IDC_STATIC, 7, 102, 266, 55
+    LTEXT           "Medium detail will provide a good trade-off between game performance and visual quality.  This is the recommended setting for most systems.", IDC_STATIC, 15, 114, 250, 18, NOT WS_GROUP
+    GROUPBOX        "High Detail", IDC_STATIC, 7, 164, 266, 55
+    LTEXT           "High detail will provide the best visual quality, but game performance may suffer on slower systems.  Recommended for high-end Pentium II/AGP systems.", IDC_STATIC, 15, 176, 250, 18, NOT WS_GROUP
 END
 
 ADVANCED DIALOG 0, 0, 300, 240
@@ -104,121 +195,34 @@ BEGIN
     LTEXT           "The Advanced Options are designed for advanced users and trouble-shooting only.  Some of the advanced options may cause the game to run worse (or not at all) on your particular system configuration.", IDC_STATIC, 7, 142, 326, 30
 END
 
-COMMANDS DIALOG 0, 0, 187, 80
-STYLE WS_POPUP | WS_CAPTION | WS_SYSMENU | DS_SETFONT | DS_MODALFRAME | DS_CENTER
-CAPTION "Shogo Command-Line Parameters"
-FONT 8, "MS Sans Serif"
-BEGIN
-    EDITTEXT        1042, 7, 20, 173, 14, ES_AUTOHSCROLL
-    AUTOCHECKBOX    "Always specify these parameters", 1043, 7, 38, 173, 10
-    DEFPUSHBUTTON   "OK", IDOK, 35, 59, 50, 14
-    PUSHBUTTON      "Cancel", IDCANCEL, 101, 59, 50, 14
-    LTEXT           "Specify additional command-line parameters:", IDC_STATIC, 7, 7, 173, 8
-END
-
-CUSTOMIZE DIALOG 0, 0, 260, 140
-STYLE WS_POPUP | WS_CAPTION | WS_SYSMENU | DS_SETFONT | DS_MODALFRAME | DS_CENTER
-CAPTION "Customize Shogo"
-FONT 8, "MS Sans Serif"
-BEGIN
-    LISTBOX         1039, 10, 25, 90, 70, WS_VSCROLL | WS_TABSTOP | LBS_NOINTEGRALHEIGHT
-    PUSHBUTTON      "Add >", 1037, 110, 32, 40, 12
-    PUSHBUTTON      "< Remove", 1038, 110, 48, 40, 12
-    LISTBOX         1040, 160, 25, 90, 70, WS_VSCROLL | WS_TABSTOP | LBS_NOINTEGRALHEIGHT
-    AUTOCHECKBOX    "Always load these rez files", 1043, 85, 102, 100, 10
-    DEFPUSHBUTTON   "OK", IDOK, 72, 119, 50, 14
-    PUSHBUTTON      "&Cancel", IDCANCEL, 138, 119, 50, 14
-    LTEXT           "Rez files to load:", IDC_STATIC, 159, 15, 90, 8
-    LTEXT           "Available rez files:", IDC_STATIC, 10, 15, 90, 8
-END
-
-DEMOS DIALOG 0, 0, 120, 130
-STYLE WS_POPUP | WS_CAPTION | WS_SYSMENU | DS_SETFONT | DS_MODALFRAME | DS_CENTER
-CAPTION "More Monolith Games"
-FONT 8, "MS Sans Serif"
-BEGIN
-    LISTBOX         1008, 10, 25, 100, 50, WS_VSCROLL | WS_TABSTOP | LBS_SORT | LBS_NOINTEGRALHEIGHT
-    PUSHBUTTON      "Launch &Demo", 1004, 25, 83, 70, 12
-    PUSHBUTTON      "&Close", IDCANCEL, 25, 107, 70, 16
-    GROUPBOX        "Demos", IDC_STATIC, 5, 10, 110, 70
-END
-
-DETAIL DIALOG 0, 0, 280, 229
-STYLE WS_POPUP | WS_CAPTION | DS_SETFONT | DS_MODALFRAME | DS_CENTER
-CAPTION "Shogo - Detail Settings"
-FONT 8, "MS Sans Serif"
-BEGIN
-    DEFPUSHBUTTON   "Select &Medium Detail", 1047, 90, 136, 100, 16, WS_GROUP
-    PUSHBUTTON      "Select &High Detail", 1048, 90, 198, 100, 16
-    PUSHBUTTON      "Select &Low Detail", 1045, 90, 74, 100, 16
-    LTEXT           "In order to get the best gameplay experience from Shogo, please select the initial detail setting you would like the game to use.  You can change this setting later by choosing ""Options | Display"" from Shogo's in-game menus.", IDC_STATIC, 7, 7, 266, 32
-    GROUPBOX        "Low Detail", IDC_STATIC, 7, 40, 266, 55
-    LTEXT           "Low detail will provide the best game performance at the sacrifice of visual quality.  This setting is recommended for low end systems.", IDC_STATIC, 15, 52, 250, 18, NOT WS_GROUP
-    GROUPBOX        "Medium Detail", IDC_STATIC, 7, 102, 266, 55
-    LTEXT           "Medium detail will provide a good trade-off between game performance and visual quality.  This is the recommended setting for most systems.", IDC_STATIC, 15, 114, 250, 18, NOT WS_GROUP
-    GROUPBOX        "High Detail", IDC_STATIC, 7, 164, 266, 55
-    LTEXT           "High detail will provide the best visual quality, but game performance may suffer on slower systems.  Recommended for high-end Pentium II/AGP systems.", IDC_STATIC, 15, 176, 250, 18, NOT WS_GROUP
-END
-
-DISPLAY DIALOG 0, 0, 240, 170
+3DSOUND DIALOG 0, 0, 220, 170
 STYLE WS_POPUP | WS_CAPTION | WS_SYSMENU | DS_SETFONT | DS_CENTER
-CAPTION "Shogo Display Settings"
+CAPTION "Shogo 3D Sound Settings"
 FONT 8, "MS Sans Serif"
 BEGIN
-    LISTBOX         1034, 7, 18, 226, 50, WS_VSCROLL | WS_TABSTOP | LBS_NOINTEGRALHEIGHT
-    LISTBOX         1032, 7, 85, 150, 50, WS_VSCROLL | WS_TABSTOP | LBS_NOINTEGRALHEIGHT
-    LISTBOX         1033, 163, 85, 70, 50, WS_VSCROLL | WS_TABSTOP | LBS_NOINTEGRALHEIGHT
-    DEFPUSHBUTTON   "OK", IDOK, 62, 149, 50, 14
-    PUSHBUTTON      "&Cancel", IDCANCEL, 128, 149, 50, 14
-    LTEXT           "Displays:", IDC_STATIC, 7, 74, 140, 8
-    LTEXT           "Resolutions:", IDC_STATIC, 163, 74, 70, 8
-    LTEXT           "Renderers:", IDC_STATIC, 7, 7, 140, 8
+    LISTBOX         1075, 15, 21, 188, 48, WS_VSCROLL | WS_GROUP | WS_TABSTOP | LBS_NOINTEGRALHEIGHT
+    EDITTEXT        1076, 55, 99, 25, 12, ES_AUTOHSCROLL | ES_NUMBER
+    EDITTEXT        1077, 55, 118, 25, 12, WS_GROUP | ES_AUTOHSCROLL | ES_NUMBER
+    AUTORADIOBUTTON "None", 1078, 105, 100, 50, 10, WS_GROUP | WS_TABSTOP
+    AUTORADIOBUTTON "Very Low", 1079, 105, 110, 50, 10
+    AUTORADIOBUTTON "Low", 1080, 105, 120, 50, 10
+    AUTORADIOBUTTON "Normal", 1081, 160, 100, 50, 10
+    AUTORADIOBUTTON "High", 1082, 160, 110, 50, 10
+    AUTORADIOBUTTON "Very High", 1083, 160, 120, 50, 10
+    DEFPUSHBUTTON   "OK", IDOK, 52, 149, 50, 14, WS_GROUP
+    PUSHBUTTON      "&Cancel", IDCANCEL, 118, 149, 50, 14
+    GROUPBOX        "Providers", IDC_STATIC, 7, 7, 205, 70
+    GROUPBOX        "Samples", IDC_STATIC, 7, 85, 80, 50
+    GROUPBOX        "Reverb", IDC_STATIC, 93, 85, 120, 50
+    RTEXT           "Hardware:", IDC_STATIC, 8, 100, 44, 8
+    RTEXT           "Software:", IDC_STATIC, 8, 120, 44, 8
 END
 
-MOVIES DIALOG 0, 0, 120, 130
-STYLE WS_POPUP | WS_CAPTION | WS_SYSMENU | DS_SETFONT | DS_MODALFRAME | DS_CENTER
-CAPTION "More Monolith Games"
-FONT 8, "MS Sans Serif"
-BEGIN
-    LISTBOX         1006, 10, 25, 100, 50, WS_VSCROLL | WS_TABSTOP | LBS_SORT | LBS_NOINTEGRALHEIGHT
-    PUSHBUTTON      "Launch &Movie", 1002, 25, 83, 70, 12
-    PUSHBUTTON      "&Close", IDCANCEL, 25, 107, 70, 16
-    GROUPBOX        "Movies", IDC_STATIC, 5, 10, 110, 70
-END
+SHOGO                   WAVE DISCARDABLE "res\\Shogo_WAVE_SHOGO.bin"
 
-PREVIEWS DIALOG 0, 0, 240, 130
-STYLE WS_POPUP | WS_CAPTION | WS_SYSMENU | DS_SETFONT | DS_MODALFRAME | DS_CENTER
-CAPTION "More Monolith Games"
-FONT 8, "MS Sans Serif"
-BEGIN
-    LISTBOX         1006, 10, 25, 100, 50, WS_VSCROLL | WS_TABSTOP | LBS_SORT | LBS_NOINTEGRALHEIGHT
-    PUSHBUTTON      "Launch &Movie", 1002, 25, 83, 70, 12
-    LISTBOX         1008, 130, 25, 100, 50, WS_VSCROLL | WS_TABSTOP | LBS_SORT | LBS_NOINTEGRALHEIGHT
-    PUSHBUTTON      "Launch &Demo", 1004, 145, 83, 70, 12
-    PUSHBUTTON      "&Close", IDCANCEL, 85, 108, 70, 16
-    GROUPBOX        "Movies", IDC_STATIC, 5, 10, 110, 70
-    GROUPBOX        "Demos", IDC_STATIC, 125, 10, 110, 70
-END
+WEBHAND                 CURSOR DISCARDABLE     "res\\Shogo2.cur"
 
-SHOGO DIALOGEX 0, 0, 288, 220
-STYLE WS_POPUP | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX | DS_SETFONT | DS_CENTER
-CAPTION "Shogo: Mobile Armor Division"
-FONT 8, "MS Sans Serif", 0, 0, 0x1
-BEGIN
-    DEFPUSHBUTTON   "&Launch Shogo", IDOK, 211, 7, 70, 16
-    PUSHBUTTON      "&Multiplayer", 8, 211, 26, 70, 16
-    PUSHBUTTON      "&Display...", 9, 211, 45, 70, 16
-    PUSHBUTTON      "&Customize...", IDRETRY, 211, 64, 70, 16
-    PUSHBUTTON      "&Advanced...", 1007, 211, 83, 70, 16
-    PUSHBUTTON      "More &Games...", IDIGNORE, 211, 102, 70, 16
-    PUSHBUTTON      "&Help", 10, 211, 121, 70, 16
-    PUSHBUTTON      "&Quit", IDCANCEL, 211, 140, 70, 16
-    CTEXT           "Copyright © 1998, Monolith Productions Inc.", IDC_STATIC, 31, 204, 226, 8
-    CONTROL         "", 1003, "Static", SS_ETCHEDFRAME, 7, 7, 198, 149, WS_EX_DLGMODALFRAME
-    CTEXT           "http://www.lith.com", 1011, 104, 177, 80, 8
-    CONTROL         "", IDC_STATIC, "Static", SS_BLACKRECT, 64, 201, 160, 1
-    CTEXT           "http://www.shogo-mad.com", 1013, 95, 189, 100, 8
-END
+WEBCLICK                CURSOR DISCARDABLE     "res\\Shogo.cur"
 
 STRINGTABLE DISCARDABLE
 BEGIN
@@ -297,9 +301,5 @@ BEGIN
     67                              "The 3D sound hardware on your system will now be queried.  This may take up to a minute and you may hear a few pops and clicks."
     71                              "May provide a performance increase on some 3D cards when rendering light-mapped or multi-textured areas. Single-pass multi-texturing is currently supported by 3DFX Voodoo2 and nVidia Riva TNT cards. Future video cards may also support this feature, but checking this option may cause unpredictable results on some 3D cards."
 END
-
-SHOGO                   PALETTE DISCARDABLE "res\\Shogo_PALETTE_SHOGO.bin"
-
-SHOGO                   WAVE DISCARDABLE "res\\Shogo_WAVE_SHOGO.bin"
 
 #endif
