@@ -1278,17 +1278,16 @@ BOOL TCPDriver::SendPacket(void *pData, DDWORD dataLen, DDWORD extraSpace, CBase
 
 // Client 0x462a90, server 0x1002aa6c. The IP address of this computer:
 // the IP console variable, or the first address of the host name.
-// NEAR (both): the byte loop, as tcp_BuildSockaddrFromString. All other
-// code is the same.
+// The byte loop is the 3.x form, as in tcp_BuildSockaddrFromString, with
+// the int i of the device loop as its index.
 DRESULT TCPDriver::GetTcpIpAddress(char *pAddress, DDWORD bufferSize, D_WORD &hostPort)
 {
 	sockaddr_in localAddr;
 	char hostName[256];
 	hostent *pEnt;
 	int nDevices, i, ret;
-	DDWORD shift;
-	unsigned long addr;
-	DBYTE *pDevice;
+	unsigned long addr, curPart;
+	DBYTE *pDevice, *pAddrList;
 
 	if(m_bHosting)
 		hostPort = ntohs(m_HostAddr.sin_port);
@@ -1338,10 +1337,13 @@ DRESULT TCPDriver::GetTcpIpAddress(char *pAddress, DDWORD bufferSize, D_WORD &ho
 		}
 	}
 
+	pAddrList = (DBYTE*)pEnt->h_addr_list[0];
 	addr = 0;
-	for(i=0, shift=0; shift < 32; i++, shift += 8)
+	for(i=0; i < 4; i++)
 	{
-		addr |= ((DBYTE*)pEnt->h_addr_list[0])[i] << (24 - shift);
+		curPart = pAddrList[i];
+		curPart <<= (3-i) * 8;
+		addr |= curPart;
 	}
 
 	localAddr.sin_addr.s_addr = htonl(addr);
