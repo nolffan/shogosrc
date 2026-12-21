@@ -714,9 +714,9 @@ static DRESULT UnpackObjectChange(CClientShell *pShell, D_WORD changeFlags, LTOb
 }
 
 
-// Client 0x456e40.
-// NEAR: retail masks the index with `and cl,0x7f` and has another
-//       register order.
+// Client 0x456e40. Bit 7 of animIndex is the loop flag. `& ~0x80`
+// gives the `and cl,0x7f` of retail (Blood II has the same code); the
+// DBYTE cast keeps the shift of the loop test.
 static DRESULT SwitchModelAnim(CClientShell *pShell, LTObject *pObject, DDWORD animIndex, DDWORD animTime, BOOL bAllowTransition, BOOL bAllowReset)
 {
 	LTAnimTracker *pTracker;
@@ -731,7 +731,7 @@ static DRESULT SwitchModelAnim(CClientShell *pShell, LTObject *pObject, DDWORD a
 	bTransition = (pObject->m_Flags & FLAG_ANIMTRANSITION) && bAllowTransition;
 
 	pModel = (ModelView*)pTracker->m_pModel;
-	iAnim = animIndex & 0x7F;
+	iAnim = animIndex & ~0x80;
 	if (iAnim >= pModel->m_nAnims)
 	{
 		cm_SetupError(pShell->m_pClientMgr, DE_INVALIDSERVERPACKET);
@@ -744,7 +744,7 @@ static DRESULT SwitchModelAnim(CClientShell *pShell, LTObject *pObject, DDWORD a
 	if (!bAllowReset && iAnim == (DDWORD)((ModelAnimView*)pTracker->m_Unknown_0x30 - pModel->m_Anims))
 		return DE_OK;
 
-	if ((animIndex >> 7) & 1)
+	if ((DBYTE)(animIndex >> 7) & 1)
 		pTracker->m_wFlags |= 2;
 	else
 		pTracker->m_wFlags &= ~2;
