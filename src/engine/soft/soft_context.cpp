@@ -554,7 +554,10 @@ void CSpanDrawer::DrawSpans(CEdgeTable *pTable)
 //	NEAR:		The instructions are identical. Only the stack slots of the
 //				arguments of the four FillDWords copies differ: retail gives
 //				the first copy the highest slots (ebp-0x30 .. -0x28), our
-//				icl gives it the lowest (ebp-0x60 .. -0x58).
+//				icl gives it the lowest (ebp-0x60 .. -0x58). icl puts the
+//				call sites in line in the reverse order of the source
+//				(mcpcom -mIPOPT_trace=8). Tried: FillDWords static (not
+//				inline), FillDWords defined after the callers.
 // ----------------------------------------------------------------------- //
 
 void CSpanDrawer::DrawLine(CActiveEdgeList *pList, int y)

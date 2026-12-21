@@ -318,7 +318,9 @@ void soft_DrawSolidSpans(SpanEdge *pSpans, int y, int yEnd, WORD color, BYTE alp
 // NEAR: same size (2608 bytes). Retail makes the palette row pointer with
 // "shl 6; lea [base+x*8]", ours with "shl 9; add" (3 places). The first
 // "u = fU * q" loads the FPU operands in the other order. The dither row
-// load uses cl, ours dl. The alignment fill bytes differ.
+// load uses cl, ours dl. The alignment fill bytes differ. Tried for the
+// row pointer: "<< 8", "pPalette + ... * 256", "((light >> 14) << 6) * 4",
+// an __int64 index (icl makes "shl 9" of each one).
 
 void soft_DrawTexturedSpans(SpanEdge *pSpans, int y, int yEnd, WORD color, BYTE alpha,
 	int bAlpha, SpanGradients *pGrad)

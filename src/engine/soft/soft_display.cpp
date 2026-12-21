@@ -134,6 +134,10 @@ void soft_BlitOptimized(BlitRequest *pRequest)
 
 
 // 0x10023ec0 (RenderStruct 0x90): draws the scene into the back buffer.
+// NEAR: the same size. Retail puts the address of frameScratch in edx
+// (ours ecx), and stores g_ZPitch before g_BufWidthFixed and g_BufHeight
+// before g_pZBuffer. Tried: the stores in the other order, the locals in
+// the other order, early returns for the tests (16 bytes more).
 int soft_RenderScene(void *pContext)
 {
 	DDSURFACEDESC2 ddsd;

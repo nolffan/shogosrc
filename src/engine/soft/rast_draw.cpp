@@ -154,7 +154,10 @@ void CRasterizer::SetAlpha(BYTE alpha)
 //	PURPOSE:	Draws a triangle with the affine mapper. A triangle with a
 //				small area is drawn as three points.
 //	NEAR: 912 against 896 bytes. The x87 order of the area sum and the
-//				registers of the point loop differ.
+//				registers of the point loop differ. Retail loads the three
+//				vertex pointers first and adds the six products from left
+//				to right. Tried: the factors of each product in the other
+//				order, an inline GetTriArea.
 // ----------------------------------------------------------------------- //
 
 void CRasterizer::DrawTriangle(RastVert **ppVerts, RastUV *pUVs)
@@ -348,6 +351,15 @@ inline void CRasterizer::DrawPerspSpan(CPerspGradients &gradients,
 //				TextureMapTriangle). Nothing calls it.
 //	NEAR: 5504 against 6880 bytes. Retail puts the second
 //				DrawPerspSpanTrans call inline; ours calls it two times.
+//				mcpcom -mIPOPT_trace=8: DrawPerspSpanTrans has 84
+//				statements and 214 expressions (more than 230), thus icl
+//				puts it in line only if it is declared inline. Declared
+//				inline, icl puts both calls in line (8208 bytes): the inline
+//				budget of the caller (inline_max_total_stats) is not full.
+//				With a smaller budget (-mIPOPT_inline_max_total_stats=1670
+//				.. 1800) icl leaves out a DrawPerspSpan call first, not the
+//				first DrawPerspSpanTrans call. Thus the inline bodies of
+//				retail are not the same as ours.
 // ----------------------------------------------------------------------- //
 
 void CRasterizer::DrawPerspTriangle(SpanVert *pVerts)
@@ -727,6 +739,19 @@ inline void CRasterizer::DrawAffineSpanTrans(CAffineGradients &gradients,
 //				inline. Thus retail has the copies 0x1000e050 and 0x1000e0d0;
 //				ours puts all calls inline and has no copies. The registers of
 //				the spans also differ.
+//				mcpcom -mIPOPT_trace=8: icl examines the call sites in the
+//				reverse order of the source. The first pass leaves the last
+//				Step and DrawAffineSpanTrans calls for the budget of the
+//				caller, and the second pass then puts them in line. Retail
+//				leaves out the DrawAffineSpanTrans call of the second loop
+//				on the left side and the Step call of the first loop on the
+//				right side (translucent). With
+//				-mIPOPT_inline_max_total_stats=1700 .. 1850 icl leaves out
+//				one or two calls, but not these two. Tried: dead statements
+//				and real statements in the caller (no change: the budget
+//				counts the inline bodies), DrawAffineSpanTrans not declared
+//				inline, CAffineEdge::Step out of the class, local copies of
+//				the gradients in DrawAffineSpanTrans (as in retail 0x1000e0d0).
 // ----------------------------------------------------------------------- //
 
 void CRasterizer::DrawAffineTriangle(SpanVert *pVerts)
