@@ -293,7 +293,7 @@ BOOL tcp_BuildSockaddrFromString(char *pString, sockaddr_in *pAddr)
 		pEnt = gethostbyname(hostName);
 		if(!pEnt)
 		{
-			DebugOut("gethostbyname() returned NULL in tcp_BuildSockaddrFromString");
+			DebugOut("gethostbyname() returned NULL in tcp_BuildSockaddrFromString\n");
 			return FALSE;
 		}
 
@@ -1311,7 +1311,7 @@ DRESULT TCPDriver::GetTcpIpAddress(char *pAddress, DDWORD bufferSize, D_WORD &ho
 	pEnt = gethostbyname(hostName);
 	if(!pEnt)
 	{
-		DebugOut("gethostbyname() returned NULL in tcp_BuildSockaddrFromString");
+		DebugOut("gethostbyname() returned NULL in tcp_BuildSockaddrFromString\n");
 		return FALSE;
 	}
 
