@@ -200,7 +200,9 @@ The modern builds have no RAD binary. `build/ext.sh` builds OpenMiles
 (`src/modern/smackw32/`, `ext/ffmpeg`) into `out/ext/` with Zig (in the
 build image), the first time and when their inputs change. The build
 installs them in place of Miles and Smacker, and it puts the two movies
-in the game directory (`docs/MODERN.md`, M-5, M-6). `make modern` checks
+in the game directory (`docs/MODERN.md`, M-5, M-6). It also builds and
+installs `dslite.dll` (`src/modern/dslite/`), which the music runtime
+needs on Windows NT and later and under Wine (M-13). `make modern` checks
 that the two submodules are there (`make check-ext`).
 
 The variants use our engine (`Client.exe`, `server.dll`, `d3d.ren`,

@@ -12,6 +12,7 @@ nothing.
 | `src/MONOLITH-README.txt`, `src/MONOLITH-EULA.txt` | The readme of the release (`Readme.txt`) and its end-user licence (`EULA.txt`). They are unmodified, except for line endings | The same as `src/Shogo/` |
 | `progress/reference/softdib.ren` | **Monolith Productions**: the debug renderer of the same release. It is unmodified. It is never built into anything (`progress/reference/README.md`) | The same as `src/Shogo/` |
 | `src/modern/smackw32/` | The `smackw32.dll` of the modern build, a Smacker player on FFmpeg (M-5). It follows the Bink player of the reference projects (avp2src, tron20src) | Written for this project. No licence is declared |
+| `src/modern/dslite/` | The `dslite.dll` of the modern build (M-13): one export, `DirectSoundCreate`, which the loader forwards to the system's `dsound.dll`, for Microsoft's Interactive Music Architecture runtime | Written for this project. No licence is declared |
 | `build/`, `docker/`, `progress/` (except the path above), `Makefile`, the documentation | Written for this project | No licence is declared |
 | `ext/openmiles` (submodule) | **OpenMiles**, a clean-room reimplementation of the Miles Sound System. Upstream is at github.com/maci0/openmiles. The submodule is the fork of these projects, github.com/nolffan/openmiles (branch `miles6-fixes`). That branch is upstream's release with fixes; this project added the `-Dmss-version=5.0f` export table and the Miles 5/6 3D provider fix to it. The fixes are GPL-3.0-only, the same as the code that they change. OpenMiles vendors miniaudio and TinySoundFont | GPL-3.0-only (its vendored libraries: MIT, MIT-0, zlib). See its `LICENSE` and `deps/README.md` |
 | `ext/ffmpeg` (submodule) | **FFmpeg**. Upstream is at github.com/FFmpeg/FFmpeg | LGPL-2.1-or-later, as the modern build configures it (it enables no GPL or non-free parts). See its `LICENSE.md` |
@@ -64,9 +65,11 @@ have these files:
 - `mss32.dll`, built from OpenMiles (GPL-3.0-only).
 - `smackw32.dll`, our player (`src/modern/smackw32/`), statically linked
   with FFmpeg (LGPL-2.1-or-later).
+- `dslite.dll`, our forwarder of `DirectSoundCreate` to `dsound.dll`
+  (`src/modern/dslite/`). It contains no third-party code.
 
-`build/ext.sh` builds both from the `ext/` submodules (`docs/MODERN.md`,
-M-5, M-6).
+`build/ext.sh` builds them, the first two from the `ext/` submodules
+(`docs/MODERN.md`, M-5, M-6, M-13).
 
 This repository only points at those projects. The terms are important
 when someone passes on a built game directory. The GPL in particular can
@@ -77,7 +80,8 @@ distribute a modern build. The LGPL asks that a person who receives
 and the source here let a person do this.
 
 The modern game directories keep Microsoft's Interactive Music
-Architecture runtime from the retail game (`docs/MODERN.md`, M-X1).
+Architecture runtime from the retail game (`docs/MODERN.md`, M-X1), with
+our `dslite.dll` beside it (M-13).
 
 ## Not in this repository, provided by you
 
