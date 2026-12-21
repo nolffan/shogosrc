@@ -558,6 +558,12 @@ DRESULT r_InitRender(CClientMgr *pClientMgr, RMode *pMode)
 
 	sprintf(cmd, "screenheight %d", init.m_Mode.m_Height);
 	c_CommandHandler(cmd);
+#ifdef LITHTECH_MODERN
+
+	// M-5 (docs/MODERN.md): keep the bit depth too.
+	sprintf(cmd, "screendepth %d", init.m_Mode.m_BitDepth);
+	c_CommandHandler(cmd);
+#endif
 
 	// The console can load its background now that we're initialized.
 	con_LoadBackground();

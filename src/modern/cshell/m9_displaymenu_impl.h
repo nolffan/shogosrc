@@ -1,0 +1,344 @@
+// ----------------------------------------------------------------------- //
+//
+// MODULE  : m9_displaymenu_impl.h
+//
+// PURPOSE : The functions of CM9DisplayMenu (m9_displaymenu.h). Only
+//           OptionsMenu.cpp includes this file.
+//
+//           Modern build only (SHOGOSRC_MODERN).
+//
+// ----------------------------------------------------------------------- //
+
+#ifndef __M9_DISPLAYMENU_IMPL_H__
+#define __M9_DISPLAYMENU_IMPL_H__
+
+#include <stdio.h>
+#include <stdlib.h>
+#include "m9_displaymenu.h"
+#include "m9_widescreen.h"
+#include "TextHelper.h"
+#include "RiotMenu.h"
+#include "RiotClientShell.h"
+
+#define M9_THIS_MENU_SPACING	4
+
+// The value index of the window mode: 0 full screen, 1 window,
+// 2 borderless window ("windowed" and "WindowMode", M-6).
+#define M9_SETTING_WINDOW		0
+
+static void M9_AddSetting (M9_SETTING* pSetting, char* pLabel, char* pVar, int nDefault, DBOOL bResetRenderer)
+{
+	pSetting->pLabel = pLabel;
+	pSetting->pVar = pVar;
+	pSetting->nValues = 0;
+	pSetting->nDefault = nDefault;
+	pSetting->bResetRenderer = bResetRenderer;
+}
+
+static void M9_AddValue (M9_SETTING* pSetting, int nValue, char* pName)
+{
+	if (pSetting->nValues >= M9_MAX_VALUES) return;
+
+	pSetting->aValues[pSetting->nValues] = nValue;
+	pSetting->aNames[pSetting->nValues] = pName;
+	pSetting->nValues++;
+}
+
+CM9DisplayMenu::CM9DisplayMenu() : CBaseMenu()
+{
+	m_nSecondColumn = 0;
+	m_nSettings = 0;
+	memset (m_Settings, 0, sizeof (m_Settings));
+}
+
+DBOOL CM9DisplayMenu::Init (CClientDE* pClientDE, CRiotMenu* pRiotMenu, CBaseMenu* pParent, int nScreenWidth, int nScreenHeight)
+{
+	m_nSecondColumn = 190;
+
+	M9_SETTING* pSetting;
+
+	// M-6: the kind of window.
+	pSetting = &m_Settings[M9_SETTING_WINDOW];
+	M9_AddSetting (pSetting, "window mode", DNULL, 0, DTRUE);
+	M9_AddValue (pSetting, 0, "full screen");
+	M9_AddValue (pSetting, 1, "window");
+	M9_AddValue (pSetting, 2, "borderless window");
+
+	// M-11: the field of view of the player at 4:3.
+	pSetting = &m_Settings[1];
+	M9_AddSetting (pSetting, "field of view", "FieldOfView", 90, DFALSE);
+	M9_AddValue (pSetting, 75, "75");
+	M9_AddValue (pSetting, 80, "80");
+	M9_AddValue (pSetting, 85, "85");
+	M9_AddValue (pSetting, 90, "90");
+	M9_AddValue (pSetting, 95, "95");
+	M9_AddValue (pSetting, 100, "100");
+	M9_AddValue (pSetting, 105, "105");
+	M9_AddValue (pSetting, 110, "110");
+	M9_AddValue (pSetting, 115, "115");
+	M9_AddValue (pSetting, 120, "120");
+
+	// M-12: cinematics.
+	pSetting = &m_Settings[2];
+	M9_AddSetting (pSetting, "cinematics", "RestrictCinematicsTo4x3", 0, DFALSE);
+	M9_AddValue (pSetting, 0, "widescreen");
+	M9_AddValue (pSetting, 1, "4:3");
+
+	// M-8: texture filters.
+	pSetting = &m_Settings[3];
+	M9_AddSetting (pSetting, "anisotropic filter", "Anisotropic", 0, DFALSE);
+	M9_AddValue (pSetting, 0, "off");
+	M9_AddValue (pSetting, 2, "2x");
+	M9_AddValue (pSetting, 4, "4x");
+	M9_AddValue (pSetting, 8, "8x");
+	M9_AddValue (pSetting, 16, "16x");
+
+	pSetting = &m_Settings[4];
+	M9_AddSetting (pSetting, "trilinear filter", "Trilinear", 0, DFALSE);
+	M9_AddValue (pSetting, 0, "off");
+	M9_AddValue (pSetting, 1, "on");
+
+	// M-10: the frame rate limit (0: no limit).
+	pSetting = &m_Settings[5];
+	M9_AddSetting (pSetting, "frame rate limit", "FramerateLimit", 240, DFALSE);
+	M9_AddValue (pSetting, 0, "none");
+	M9_AddValue (pSetting, 60, "60");
+	M9_AddValue (pSetting, 120, "120");
+	M9_AddValue (pSetting, 144, "144");
+	M9_AddValue (pSetting, 240, "240");
+
+	m_nSettings = 6;
+
+	return CBaseMenu::Init (pClientDE, pRiotMenu, pParent, nScreenWidth, nScreenHeight);
+}
+
+int CM9DisplayMenu::GetValueIndex (int nSetting)
+{
+	M9_SETTING* pSetting = &m_Settings[nSetting];
+	int nValue = pSetting->nDefault;
+
+	if (nSetting == M9_SETTING_WINDOW)
+	{
+		nValue = 0;
+		if ((int)M9_GetConsoleFloat (m_pClientDE, "windowed", 0.0f) == 1)
+		{
+			nValue = ((int)M9_GetConsoleFloat (m_pClientDE, "WindowMode", 1.0f) == 2) ? 2 : 1;
+		}
+	}
+	else
+	{
+		nValue = (int)M9_GetConsoleFloat (m_pClientDE, pSetting->pVar, (float)pSetting->nDefault);
+	}
+
+	// The value in the list, or the nearest one below it.
+	int nIndex = 0;
+	for (int i = 0; i < pSetting->nValues; i++)
+	{
+		if (pSetting->aValues[i] <= nValue) nIndex = i;
+	}
+
+	return nIndex;
+}
+
+void CM9DisplayMenu::SetValueIndex (int nSetting, int nIndex)
+{
+	M9_SETTING* pSetting = &m_Settings[nSetting];
+	int nValue = pSetting->aValues[nIndex];
+	char str[128];
+
+	if (nSetting == M9_SETTING_WINDOW)
+	{
+		sprintf (str, "+windowed %d", nValue ? 1 : 0);
+		m_pClientDE->RunConsoleString (str);
+		sprintf (str, "+WindowMode %d", nValue == 2 ? 2 : 1);
+		m_pClientDE->RunConsoleString (str);
+	}
+	else
+	{
+		sprintf (str, "+%s %d", pSetting->pVar, nValue);
+		m_pClientDE->RunConsoleString (str);
+	}
+
+	if (pSetting->bResetRenderer && m_pRiotMenu)
+	{
+		// The renderer reads the setting when it starts: start it again
+		// in the same mode.
+		CRiotClientShell* pClientShell = m_pRiotMenu->GetClientShell();
+		RMode mode;
+		memset (&mode, 0, sizeof (RMode));
+		if (pClientShell && m_pClientDE->GetRenderMode (&mode) == DE_OK)
+		{
+			pClientShell->m_bSwitchingModes = DTRUE;
+			m_pClientDE->SetRenderMode (&mode);
+			pClientShell->m_bSwitchingModes = DFALSE;
+		}
+	}
+}
+
+void CM9DisplayMenu::MakeValueSurfaces (int nSetting)
+{
+	if (!m_pClientDE || !m_pRiotMenu) return;
+
+	GENERIC_ITEM* pItem = &m_Values[nSetting];
+	if (pItem->hMenuItem) m_pClientDE->DeleteSurface (pItem->hMenuItem);
+	if (pItem->hMenuItemSelected) m_pClientDE->DeleteSurface (pItem->hMenuItemSelected);
+	pItem->hMenuItem = DNULL;
+	pItem->hMenuItemSelected = DNULL;
+
+	CBitmapFont* pFontNormal = m_pRiotMenu->GetFont12n();
+	CBitmapFont* pFontSelected = m_pRiotMenu->GetFont12s();
+	if (m_szScreen.cy < 400)
+	{
+		pFontNormal = m_pRiotMenu->GetFont08n();
+		pFontSelected = m_pRiotMenu->GetFont08s();
+	}
+
+	char* pName = m_Settings[nSetting].aNames[GetValueIndex (nSetting)];
+	pItem->hMenuItem = CTextHelper::CreateSurfaceFromString (m_pClientDE, pFontNormal, pName);
+	pItem->hMenuItemSelected = CTextHelper::CreateSurfaceFromString (m_pClientDE, pFontSelected, pName);
+}
+
+void CM9DisplayMenu::Change (int nDelta)
+{
+	if (!m_pClientDE || m_nSelection < 0 || m_nSelection >= m_nSettings) return;
+
+	M9_SETTING* pSetting = &m_Settings[m_nSelection];
+	int nIndex = GetValueIndex (m_nSelection) + nDelta;
+	if (nIndex < 0) nIndex = pSetting->nValues - 1;
+	if (nIndex >= pSetting->nValues) nIndex = 0;
+
+	SetValueIndex (m_nSelection, nIndex);
+	MakeValueSurfaces (m_nSelection);
+}
+
+void CM9DisplayMenu::Left()
+{
+	Change (-1);
+	CBaseMenu::Left();
+}
+
+void CM9DisplayMenu::Right()
+{
+	Change (1);
+	CBaseMenu::Right();
+}
+
+void CM9DisplayMenu::Return()
+{
+	if (!m_pRiotMenu) return;
+
+	if (m_nSelection == m_nSettings)
+	{
+		m_pRiotMenu->SetCurrentMenu (m_pParent);
+		CBaseMenu::Return();
+		return;
+	}
+
+	Change (1);
+	CBaseMenu::Return();
+}
+
+void CM9DisplayMenu::Draw (HSURFACE hScreen, int nScreenWidth, int nScreenHeight, int nTextOffset)
+{
+	CBaseMenu::Draw (hScreen, nScreenWidth, nScreenHeight, nTextOffset);
+
+	if (!m_pClientDE) return;
+
+	int y = m_nMenuY + m_szMenuTitle.cy + m_nMenuTitleSpacing;
+	for (int i = 0; i < m_nSettings; i++)
+	{
+		HSURFACE hValue = (i == m_nSelection) ? m_Values[i].hMenuItemSelected : m_Values[i].hMenuItem;
+		if (hValue)
+		{
+			m_pClientDE->DrawSurfaceToSurfaceTransparent (hScreen, hValue, DNULL, m_nMenuX + m_nSecondColumn, y, DNULL);
+		}
+		y += m_GenericItem[i].szMenuItem.cy + m_nMenuSpacing;
+	}
+}
+
+DBOOL CM9DisplayMenu::LoadSurfaces()
+{
+	if (!m_pClientDE || !m_pRiotMenu) return DFALSE;
+
+	CBitmapFont* pFontNormal = m_pRiotMenu->GetFont12n();
+	CBitmapFont* pFontSelected = m_pRiotMenu->GetFont12s();
+	if (m_szScreen.cy < 400)
+	{
+		pFontNormal = m_pRiotMenu->GetFont08n();
+		pFontSelected = m_pRiotMenu->GetFont08s();
+	}
+
+	int i;
+	for (i = 0; i < m_nSettings; i++)
+	{
+		m_GenericItem[i].hMenuItem = CTextHelper::CreateSurfaceFromString (m_pClientDE, pFontNormal, m_Settings[i].pLabel);
+		m_GenericItem[i].hMenuItemSelected = CTextHelper::CreateSurfaceFromString (m_pClientDE, pFontSelected, m_Settings[i].pLabel);
+		MakeValueSurfaces (i);
+	}
+
+	m_GenericItem[m_nSettings].hMenuItem = CTextHelper::CreateSurfaceFromString (m_pClientDE, pFontNormal, IDS_BACK);
+	m_GenericItem[m_nSettings].hMenuItemSelected = CTextHelper::CreateSurfaceFromString (m_pClientDE, pFontSelected, IDS_BACK);
+
+	m_hMenuTitle = CTextHelper::CreateSurfaceFromString (m_pClientDE, m_pRiotMenu->GetFont12n(), "MODERN OPTIONS");
+	if (m_hMenuTitle) m_pClientDE->GetSurfaceDims (m_hMenuTitle, &m_szMenuTitle.cx, &m_szMenuTitle.cy);
+
+	for (i = 0; i <= m_nSettings; i++)
+	{
+		if (!m_GenericItem[i].hMenuItem || !m_GenericItem[i].hMenuItemSelected ||
+			(i < m_nSettings && (!m_Values[i].hMenuItem || !m_Values[i].hMenuItemSelected)))
+		{
+			UnloadSurfaces();
+			return DFALSE;
+		}
+
+		m_pClientDE->GetSurfaceDims (m_GenericItem[i].hMenuItem, &m_GenericItem[i].szMenuItem.cx, &m_GenericItem[i].szMenuItem.cy);
+	}
+
+	return CBaseMenu::LoadSurfaces();
+}
+
+void CM9DisplayMenu::UnloadSurfaces()
+{
+	if (!m_pClientDE) return;
+
+	for (int i = 0; i < MAX_GENERIC_ITEMS; i++)
+	{
+		if (m_GenericItem[i].hMenuItem) m_pClientDE->DeleteSurface (m_GenericItem[i].hMenuItem);
+		if (m_GenericItem[i].hMenuItemSelected) m_pClientDE->DeleteSurface (m_GenericItem[i].hMenuItemSelected);
+		m_GenericItem[i].hMenuItem = DNULL;
+		m_GenericItem[i].hMenuItemSelected = DNULL;
+		m_GenericItem[i].szMenuItem.cx = m_GenericItem[i].szMenuItem.cy = 0;
+
+		if (i < M9_MAX_SETTINGS)
+		{
+			if (m_Values[i].hMenuItem) m_pClientDE->DeleteSurface (m_Values[i].hMenuItem);
+			if (m_Values[i].hMenuItemSelected) m_pClientDE->DeleteSurface (m_Values[i].hMenuItemSelected);
+			m_Values[i].hMenuItem = DNULL;
+			m_Values[i].hMenuItemSelected = DNULL;
+		}
+	}
+
+	if (m_hMenuTitle) m_pClientDE->DeleteSurface (m_hMenuTitle);
+	m_hMenuTitle = DNULL;
+
+	CBaseMenu::UnloadSurfaces();
+}
+
+void CM9DisplayMenu::PostCalculateMenuDims()
+{
+	if (!m_pClientDE) return;
+
+	// The width of the two columns.
+	int nMenuMaxWidth = 0;
+	for (int i = 0; i < m_nSettings; i++)
+	{
+		DDWORD nWidth = 0, nHeight = 0;
+		if (m_Values[i].hMenuItem) m_pClientDE->GetSurfaceDims (m_Values[i].hMenuItem, &nWidth, &nHeight);
+		if (m_nSecondColumn + (int)nWidth > nMenuMaxWidth) nMenuMaxWidth = m_nSecondColumn + (int)nWidth;
+	}
+
+	m_nMenuX = GetMenuAreaLeft() + ((int)m_szMenuArea.cx - nMenuMaxWidth) / 2;
+	m_nMenuSpacing = M9_THIS_MENU_SPACING;
+}
+
+#endif // __M9_DISPLAYMENU_IMPL_H__

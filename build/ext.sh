@@ -7,11 +7,11 @@
 #   out/ext/mss32.dll     OpenMiles (ext/openmiles), with the export table
 #                         of the early Miles 5.0 releases (-Dmss-version=
 #                         5.0f), in place of RAD's Miles Sound System 5.0h
-#                         (docs/MODERN.md, M-6)
+#                         (docs/MODERN.md, M-14)
 #   out/ext/smackw32.dll  our Smacker player (src/modern/smackw32/) on
 #                         FFmpeg's Smacker demuxer and decoders (ext/ffmpeg,
 #                         static, only what Smacker needs), in place of
-#                         RAD's Smacker (M-5)
+#                         RAD's Smacker (M-13)
 #
 # This is the reference projects' build/ext.sh (avp2src, tron20src), with
 # Smacker in place of Bink and Miles 5.0 in place of 6.0.
@@ -130,14 +130,14 @@ fi
 
 # --- our Smacker player -> out/ext/smackw32.dll ------------------------------
 S=src/modern/smackw32
-if fresh smackw32 ext/ffmpeg build/ext.sh "$S/m5_smackw32.c" "$S/m5_smackw32.def"; then
+if fresh smackw32 ext/ffmpeg build/ext.sh "$S/m13_smackw32.c" "$S/m13_smackw32.def"; then
     echo "== smackw32.dll: up to date ($OUT/smackw32.dll)"
 else
     echo "== smackw32.dll: $S/ + FFmpeg -> $OUT/smackw32.dll"
     zig cc -target $TARGET -O2 -s -shared -Wall -o "$OUT/smackw32.dll" \
-        -I"$OUT/ffmpeg/include" "$S/m5_smackw32.c" "$S/m5_smackw32.def" \
+        -I"$OUT/ffmpeg/include" "$S/m13_smackw32.c" "$S/m13_smackw32.def" \
         -L"$OUT/ffmpeg/lib" -lavformat -lavcodec -lavutil \
         -lwinmm -lbcrypt
     rm -f "$OUT/smackw32.lib" "$OUT/smackw32.pdb"
-    stamp smackw32 ext/ffmpeg build/ext.sh "$S/m5_smackw32.c" "$S/m5_smackw32.def"
+    stamp smackw32 ext/ffmpeg build/ext.sh "$S/m13_smackw32.c" "$S/m13_smackw32.def"
 fi

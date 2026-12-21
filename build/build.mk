@@ -227,6 +227,11 @@ XLIBS_server := out/build/launcher/mss32dec.lib
 # 0), has the WinMain of each. The legacy build links neither object.
 M1_CL := /nologo /MT /W3 /GX /O2 /D WIN32 /D NDEBUG /D _WINDOWS
 XLIBS_Launcher := $(if $(MODERN),src/Shogo/Launcher/Release/m1_game.obj)
+# M-5 .. M-8 (docs/MODERN.md): d3d.ren's modern display code
+# (src/engine/d3d/d3d_modern.cpp: the mode list, the window kinds, 32-bit
+# colour, the texture filters). Only the modern build compiles and links
+# it; the retail files call it from their LITHTECH_MODERN blocks.
+XLIBS_d3d := $(if $(MODERN),src/engine/d3d/Release/d3d_modern.obj)
 
 # The prefix: made the first time, then only checked; every tool run waits
 # for it (an order-only prerequisite, so it causes no rebuild).
@@ -327,6 +332,7 @@ M1_WINPUTS := $(patsubst $(M1_DIR)/%,%,$(M1_INPUTS))
 $(eval $(call binary,$(M1_DIR)/Release/ShogoLauncher.exe,$(M1_DIR),$(M1_LINK),$(M1_INPUTS),$(M1_WINPUTS),,$(ENV_Launcher),$(LINK)))
 $(M1_DIR)/Release/ShogoLauncher.exe: out/build/launcher/miles/mss32imp.lib $(LITHSHARED_LIBS)
 Launcher: $(M1_DIR)/Release/ShogoLauncher.exe
+$(eval $(call compile,src/engine/d3d/Release/d3d_modern.obj,src/engine/d3d,d3d_modern.cpp,$(ENV_d3d),$(CL_d3d),/nologo /MT /W3 /O1 /D WIN32 /D NDEBUG /D _WINDOWS /FoRelease\d3d_modern.obj /c,wine-drives))
 endif
 
 .PHONY: all game

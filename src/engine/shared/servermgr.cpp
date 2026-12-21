@@ -1215,6 +1215,24 @@ BOOL CServerMgr::Update(long flags, float curTime)
 	curTime += m_TimeOffset;
 	m_TrueFrameTime = curTime - m_TrueLastTime;
 	m_TrueLastTime = curTime;
+#ifdef LITHTECH_MODERN
+
+	// M-10 (docs/MODERN.md). RETAIL BUG: a game tick takes at least 10 ms of game
+	// time (the clamp below), and the client calls this once each frame.
+	// Thus, above 100 frames a second the world ran faster than real time
+	// (2.4 times at 240). Now a tick runs only when 10 ms have passed since
+	// the previous tick; the packets and the network still go at each
+	// call. The tick takes all the time since the previous tick. Time that
+	// goes back (a new world sets m_TimeOffset again) ticks at once, as the
+	// clamp did in retail. When the server is paused or not active, the
+	// clock is kept, as in retail.
+	static float s_LastTickTime = 0.0f;
+	float tickTime = curTime - s_LastTickTime;
+	BOOL bTick = (m_State != SERV_RUNNINGWORLD) || (flags & UPDATEFLAG_NONACTIVE) ||
+		(m_ServerFlags & SS_PAUSED) || tickTime >= 0.01f || tickTime < 0.0f;
+	if (bTick)
+		s_LastTickTime = curTime;
+#endif
 
 	SetupGlobals();
 
@@ -1242,7 +1260,11 @@ BOOL CServerMgr::Update(long flags, float curTime)
 			// Update the clients that get in.
 			sm_UpdateClientStates(this);
 		}
+#ifdef LITHTECH_MODERN
+		else if (bTick)
+#else
 		else
+#endif
 		{
 			// Do the game time steps.
 			if (g_ServerFPS != m_LastServerFPS)
@@ -1265,7 +1287,11 @@ BOOL CServerMgr::Update(long flags, float curTime)
 				nUpdates = 0;
 
 			// One update with the true frame time (in limits).
+#ifdef LITHTECH_MODERN
+			m_FrameTime = tickTime;
+#else
 			m_FrameTime = m_TrueFrameTime;
+#endif
 			nSteps = 1;
 			m_FrameTime = DCLAMP(m_FrameTime, 0.01f, 0.2f);
 			m_GameTime += m_FrameTime;

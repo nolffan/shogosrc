@@ -33,18 +33,40 @@ There is no numbered release yet.
 ### Graphics and display
 
 - The launcher takes a 32-bit display mode first, when the renderer lists
-  one (M-4). The retail renderers list only 16-bit modes; the 32-bit
-  display comes with a later renderer change.
+  one (M-4).
+- Modern display modes: the Direct3D renderer lists the 32-bit modes of
+  the card, wide modes too, and the game uses 32-bit colour by default
+  (M-5, M-7). The game's display menu holds 64 modes.
+- Window modes: full screen, a window, or a borderless window on all of
+  the desktop (M-6).
+- Anisotropic filtering up to 16x and trilinear filtering (M-8).
+  Antialiasing is not done: Direct3D 6 cannot do it (M-8).
+- Widescreen: the view gets wider on a wide screen (Hor+); the menus,
+  the HUD, the splash screen and the movies are not stretched (M-9).
+- A field-of-view setting, 75 to 120 degrees (M-11).
+- An option to show the cinematics at 4:3 (M-12).
+- OPTIONS has a new "modern" page for these settings (M-9).
+
+### Frame rate
+
+- The frame rate is no longer limited by the game: `FramerateLimit`
+  holds it at 60, 120, 144 or 240 frames a second (240 by default), or
+  gives no limit. The limiter is precise (M-10).
+- The speed of the game does not change with the frame rate: the world,
+  the animations and the rate of fire stay the same above 100 frames a
+  second, and the look keys, the head tilt, the duck, the pushes of
+  explosions, the spectator speed and the bullet trails under water do
+  not depend on the frame rate. Multiplayer too (M-10).
 
 ### Movies, sound and music
 
 - The movies play with an open Smacker player on FFmpeg
   (`smackw32.dll`), in place of RAD's Smacker. The intro movie shows
   without lines. The movies are in the game directory, so they play
-  without the CD (M-5).
+  without the CD (M-13).
 - The sound plays with OpenMiles (`mss32.dll`), in place of RAD's Miles
   Sound System. OpenMiles has its own 3D provider, "OpenMiles Software
-  3D" (M-6).
+  3D" (M-14).
 - The music still uses Microsoft's Interactive Music Architecture, as in
   retail. Under Wine and Proton it is silent, as in retail (M-X1).
 
@@ -52,3 +74,8 @@ There is no numbered release yet.
 
 - `RangeScale` (console) needs the six arguments that it reads (M-B01).
 - The settings stay for a user without administrator rights (M-3).
+- The window is in the middle of the desktop (M-6).
+- The display menu does not write past its list on a card with more
+  than 12 modes (M-5).
+- The view is not stretched after a change of player mode on a screen
+  that is not 4:3 (M-9).

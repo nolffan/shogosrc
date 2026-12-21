@@ -342,6 +342,13 @@
 		DDSURFACEDESC2			m_Desc;				// 0x04
 		DWORD					m_TransparentColor;	// 0x80 (the color key that is set)
 		OptimizedSurface		*m_pOptimized;		// 0x84
+#ifdef LITHTECH_MODERN
+		// The modern build (d3d_modern.cpp): the 32-bit copy that a
+		// 32-bit screen gets its blits from, and its state.
+		LPDIRECTDRAWSURFACE4	m_pMirror;			// the copy in the screen's format
+		DWORD					m_bMirrorDirty;		// the 5-6-5 pixels changed
+		DWORD					m_MirrorKey;		// the 5-6-5 color key set on the copy (0xFFFFFFFF: none)
+#endif
 	};
 
 	// The argument of BlitToScreen (RenderStruct 0xcc).
@@ -360,4 +367,8 @@
 	void	d3d_FreeOptimizedSurface(D3DSurface *pSurface);			// 0x10015480
 	void	d3d_BlitOptimized(BlitRequest *pRequest);				// 0x10015fc0
 
+#ifdef LITHTECH_MODERN
+	#include "d3d_modern.h"
+
+#endif
 #endif  // __D3D_STATE_H__

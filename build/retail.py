@@ -35,7 +35,7 @@ THIRD_PARTY_NAMES = THIRD_PARTY_SMACKER | THIRD_PARTY_MILES | THIRD_PARTY_IMA
 # The modern build (build/all.sh sets SHOGOSRC_MIDDLEWARE=open) takes only
 # the IMA runtime from the retail game: OpenMiles and our Smacker player
 # (OPEN_RUNTIME, build/ext.sh) take the place of Miles and Smacker, and
-# OpenMiles has its own 3D provider (docs/MODERN.md, M-5, M-6, M-X1).
+# OpenMiles has its own 3D provider (docs/MODERN.md, M-13, M-14, M-X1).
 import os as _os
 if _os.environ.get("SHOGOSRC_MIDDLEWARE") == "open":
     THIRD_PARTY_NAMES = THIRD_PARTY_IMA

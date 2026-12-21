@@ -29,6 +29,9 @@
 #include "console.h"
 #include "filemgr.h"
 #include "packet.h"
+#ifdef LITHTECH_MODERN
+#include "m9_horplus.h"
+#endif
 #include "packetdefs.h"
 #include "input.h"
 #include "netmgr.h"
@@ -3321,10 +3324,22 @@ DRESULT ci_Get3DCameraPt(HLOCALOBJ hCamera, int sx, int sy, DVector *pOut)
 	halfWidth = (float)((right - left) >> 1);
 	halfHeight = (float)((bottom - top) >> 1);
 
+#ifdef LITHTECH_MODERN
+	{
+		// M-9: the field of view of the picture (Hor+).
+		float fovX = pCamera->m_xFov, fovY = pCamera->m_yFov;
+
+		m9_HorPlus(&fovX, &fovY, g_RenderStruct.m_Data34, g_RenderStruct.m_Data38);
+		xScale = 1.0f / (1.0f / (float)tan(MATH_HALFPI - fovX * 0.5f));
+		wx = (((float)sx - ((float)left + halfWidth)) / halfWidth) / xScale;
+		yScale = 1.0f / (1.0f / (float)tan(MATH_HALFPI - fovY * 0.5f));
+	}
+#else
 	xScale = 1.0f / (1.0f / (float)tan(MATH_HALFPI - pCamera->m_xFov * 0.5f));
 	wx = (((float)sx - ((float)left + halfWidth)) / halfWidth) / xScale;
 
 	yScale = 1.0f / (1.0f / (float)tan(MATH_HALFPI - pCamera->m_yFov * 0.5f));
+#endif
 	wy = -((((float)sy - ((float)top + halfHeight)) / halfHeight) / yScale);
 
 	quat_ConvertToMatrix((float*)&pCamera->m_Rotation, mat.m);

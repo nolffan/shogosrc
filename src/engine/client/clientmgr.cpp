@@ -48,6 +48,9 @@
 #include "soundmgr.h"
 #include "input.h"
 #include "sprite.h"
+#ifdef LITHTECH_MODERN
+#include "m9_horplus.h"
+#endif
 
 
 // ------------------------------------------------------------------ //
@@ -369,7 +372,14 @@ void _GetRModeFromConsoleVariables(RMode *pMode)
 	memset(pMode, 0, sizeof(*pMode));
 	pMode->m_Width = g_ScreenWidth;
 	pMode->m_Height = g_ScreenHeight;
+#ifdef LITHTECH_MODERN
+	// M-5 (docs/MODERN.md): the bit depth of "ScreenDepth" (the launcher
+	// writes it), 32 if it is not 16. Retail always asks for 16.
+	pVar = cc_FindConsoleVar(&g_ClientConsoleState, "screendepth");
+	pMode->m_BitDepth = (pVar && (int)pVar->floatVal == 16) ? 16 : 32;
+#else
 	pMode->m_BitDepth = 16;
+#endif
 
 	// The render DLL.
 	pVar = cc_FindConsoleVar(&g_ClientConsoleState, "renderdll");
@@ -887,6 +897,83 @@ void CClientMgr::SetGlobals()
 }
 
 
+#ifdef LITHTECH_MODERN
+#include <mmsystem.h>
+
+// M-10 (docs/MODERN.md): the frame limiter of the modern build. The
+// limit is FramerateLimit (0: none; the game's display options set 60,
+// 120, 144 or 240) or the retail MaxFPS (10 to 200), the lower of the two
+// that are set. The retail limiter measured only the time in
+// CClientMgr::Update and slept in steps of a scheduler tick, so it did
+// not get near the limit above about 60. This one measures the time
+// from the end of the previous frame with the performance counter,
+// sleeps in steps of 1 ms while more than 2 ms remain, and then waits in
+// a loop. It keeps the cadence: a frame that is a little late does not
+// make the next one late. After a long frame (a hitch, a load) it starts
+// again from now. The game time does not depend on the limit (the frame
+// time is measured), only the frame rate does.
+void cm_HandleMaxFPS(DDWORD frameTicks)
+{
+	static BOOL bInit = FALSE;
+	static BOOL bHaveLast = FALSE;
+	static LARGE_INTEGER freq, last;
+	LARGE_INTEGER now;
+	float limit;
+	LONGLONG period, target, leftMs;
+
+	if (!bInit)
+	{
+		bInit = TRUE;
+		if (!QueryPerformanceFrequency(&freq) || freq.QuadPart <= 0)
+			freq.QuadPart = 0;
+
+		// Sleep(1) then sleeps about 1 ms, not a full scheduler tick.
+		// For the life of the process.
+		timeBeginPeriod(1);
+	}
+
+	limit = (g_CV_FramerateLimit > 0) ? (float)g_CV_FramerateLimit : 0.0f;
+	if (g_CV_MaxFPS != 0.0f)
+	{
+		if (g_CV_MaxFPS < 10.0f)
+			g_CV_MaxFPS = 10.0f;
+		else if (g_CV_MaxFPS > 200.0f)
+			g_CV_MaxFPS = 200.0f;
+
+		if (limit == 0.0f || g_CV_MaxFPS < limit)
+			limit = g_CV_MaxFPS;
+	}
+
+	if (limit == 0.0f || !freq.QuadPart)
+	{
+		// No limit: start again when a limit comes back.
+		bHaveLast = FALSE;
+		return;
+	}
+
+	QueryPerformanceCounter(&now);
+	if (!bHaveLast)
+	{
+		last = now;
+		bHaveLast = TRUE;
+		return;
+	}
+
+	period = (LONGLONG)((double)freq.QuadPart / (double)limit);
+	target = last.QuadPart + period;
+	while (now.QuadPart < target)
+	{
+		leftMs = ((target - now.QuadPart) * 1000) / freq.QuadPart;
+		Sleep(leftMs > 2 ? 1 : 0);
+		QueryPerformanceCounter(&now);
+	}
+
+	if (now.QuadPart - target > period)
+		last = now;
+	else
+		last.QuadPart = target;
+}
+#else
 // Waits at the end of a frame for the MaxFPS limit. Client 0x40e6a0.
 void cm_HandleMaxFPS(DDWORD frameTicks)
 {
@@ -916,6 +1003,7 @@ void cm_HandleMaxFPS(DDWORD frameTicks)
 		}
 	}
 }
+#endif
 
 
 // Client 0x40e790.
@@ -1487,6 +1575,10 @@ BOOL cm_Render(CClientMgr *pClientMgr, LTObject *pCameraObj, int drawMode, LTObj
 	ROT_COPY(sceneDesc.m_Rotation, pCamera->m_Rotation);
 	sceneDesc.m_xFov = pCamera->m_xFov;
 	sceneDesc.m_yFov = pCamera->m_yFov;
+#ifdef LITHTECH_MODERN
+	// M-9: Hor+ on a wide screen.
+	m9_HorPlus(&sceneDesc.m_xFov, &sceneDesc.m_yFov, screenWidth, screenHeight);
+#endif
 
 	if (pCamera->m_bFullScreen)
 	{

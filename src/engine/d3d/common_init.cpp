@@ -178,6 +178,13 @@ void d3d_ListDevices()
 
 void* d3d_GetHook(char *pHook)
 {
+#ifdef LITHTECH_MODERN
+	// M-7: on a 32-bit screen the movies get stand-ins.
+	void *pModernHook = d3dm_GetHook(pHook);
+	if(pModernHook)
+		return(pModernHook);
+
+#endif
 	if(strcmp(pHook, "LPDIRECTDRAW") == 0)
 		return(g_pDirectDraw);
 	else if(strcmp(pHook, "BACKBUFFER") == 0)
@@ -195,6 +202,9 @@ void* d3d_GetHook(char *pHook)
 
 void d3d_TermDirectDraw()
 {
+#ifdef LITHTECH_MODERN
+	d3dm_Term();
+#endif
 	ShowCursor(TRUE);
 	d3d_TermD3D();
 
@@ -359,7 +369,13 @@ extern "C" RMode* GetSupportedModes()
 			if(pDD->QueryInterface(IID_IDirectDraw4, (LPVOID*)&pDD4) == DD_OK)
 			{
 				g_pEnumDevice = pDevice;
+#ifdef LITHTECH_MODERN
+				// M-5: modern resolutions in 32 bits.
+				pDD4->EnumDisplayModes(0, NULL, NULL, d3dm_EnumModesCallback);
+				d3dm_EndDeviceModes();
+#else
 				pDD4->EnumDisplayModes(0, NULL, NULL, d3d_EnumModesCallback);
+#endif
 				pDD4->Release();
 			}
 
@@ -502,7 +518,12 @@ int d3d_Init(RenderStructInit *pInit)
 	g_bSysMem = (DWORD)g_pStruct->GetParameterValueFloat(g_pStruct->GetParameter("SysMem"));
 
 	g_ScreenScaleX = g_ScreenScaleY = 1;
+#ifdef LITHTECH_MODERN
+	// M-5: the mode's bit depth (32 by default), not always 16.
+	g_ScreenBitDepth = d3dm_GetBitDepth(pInit);
+#else
 	g_ScreenBitDepth = 16;
+#endif
 	g_bNoLightmaps = 0;
 	g_SurfaceMemFlag = DDSCAPS_VIDEOMEMORY;
 	g_hWnd = pInit->m_hWnd;
@@ -559,6 +580,12 @@ int d3d_Init(RenderStructInit *pInit)
 	g_bBilinearSet = g_bDitherSet = g_bMipmapBiasSet = g_bFogSet = g_bGammaSet = g_bWarbleScaleSet = 0;
 	g_nFramesDrawn = 0;
 
+#ifdef LITHTECH_MODERN
+	// M-6: a window with a frame, a borderless window, or full screen.
+	if(!d3d_IsNullRender())
+		d3dm_PlaceWindow(pInit);
+	else
+#endif
 	if(g_bWindowed || d3d_IsNullRender())
 	{
 		// Center the window on the desktop.
@@ -581,7 +608,12 @@ int d3d_Init(RenderStructInit *pInit)
 		SetWindowPos(g_hWnd, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE|SWP_NOSIZE);
 	}
 
+#ifdef LITHTECH_MODERN
+	// M-7: a 32-bit screen is also good.
+	if(!d3d_GetSurfaceFormat(g_pFrontBuffer, &g_ScreenFormat) && !d3dm_InitScreen())
+#else
 	if(!d3d_GetSurfaceFormat(g_pFrontBuffer, &g_ScreenFormat))
+#endif
 	{
 		d3d_Term();
 		AddDebugMessage(0, "Unknown DirectDraw surface format.");

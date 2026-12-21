@@ -347,8 +347,20 @@ void CMissionObjectives::Draw()
 		y = nOriginY + 119;
 		m_pClientDE->DrawSurfaceToSurfaceTransparent (hScreen, m_hDisplay, &m_rcBottom, nOriginX, y, DNULL);
 
+#ifdef SHOGOSRC_MODERN
+		// M-10: retail moves (int)(frame time * 1000) pixels each frame
+		// and drops the fraction: above 1000 frames a second the
+		// animation did not move, and it never stopped. Keep the fraction.
+		static DFLOAT s_fOpenCarry = 0.0f;
+		DFLOAT fOpenMove = nFrameTime * (float)OPEN_ANIM_RATE + s_fOpenCarry;
+		int nOpenMove = (int)fOpenMove;
+		s_fOpenCarry = fOpenMove - (DFLOAT)nOpenMove;
+		m_rcTop.bottom += nOpenMove;
+		m_rcBottom.top -= nOpenMove;
+#else
 		m_rcTop.bottom += (int)(nFrameTime * (float)OPEN_ANIM_RATE);
 		m_rcBottom.top -= (int)(nFrameTime * (float)OPEN_ANIM_RATE);
+#endif
 
 		if (m_rcBottom.top <= m_rcTop.bottom) m_bOpenAnimating = DFALSE;
 		return;
@@ -368,8 +380,18 @@ void CMissionObjectives::Draw()
 		y = nOriginY + 119;
 		m_pClientDE->DrawSurfaceToSurfaceTransparent (hScreen, m_hDisplay, &m_rcBottom, nOriginX, y, DNULL);
 
+#ifdef SHOGOSRC_MODERN
+		// M-10: as the opening animation.
+		static DFLOAT s_fCloseCarry = 0.0f;
+		DFLOAT fCloseMove = nFrameTime * (float)OPEN_ANIM_RATE + s_fCloseCarry;
+		int nCloseMove = (int)fCloseMove;
+		s_fCloseCarry = fCloseMove - (DFLOAT)nCloseMove;
+		m_rcTop.bottom -= nCloseMove;
+		m_rcBottom.top += nCloseMove;
+#else
 		m_rcTop.bottom -= (int)(nFrameTime * (float)OPEN_ANIM_RATE);
 		m_rcBottom.top += (int)(nFrameTime * (float)OPEN_ANIM_RATE);
+#endif
 
 		if (m_rcBottom.top >= 185) m_bCloseAnimating = DFALSE;
 		return;

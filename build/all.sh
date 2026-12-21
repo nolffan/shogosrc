@@ -35,7 +35,7 @@
 #                 `retailextract.py openruntime` installs them (EXT in
 #                 MANIFEST.txt). It also puts the two movies (intro.smk,
 #                 logo.smk) in the game directory, where the game finds
-#                 them without the CD (docs/MODERN.md, M-5, M-6).
+#                 them without the CD (docs/MODERN.md, M-13, M-14).
 #   3. compile    every binary that has source, by build/build.mk
 #                 (build/compile.sh, or build/variant.sh for a variant):
 #                 CShell.dll, Object.lto, CRes.dll, SRes.dll, ShogoSrv.exe.
@@ -139,7 +139,7 @@ for f in ("intro.smk", "logo.smk"):
             os.link(src, dst)
         except OSError:
             shutil.copyfile(src, dst)
-    man.add(f, f"data {release}:{f} (the movies, M-5)")
+    man.add(f, f"data {release}:{f} (the movies, M-13)")
     print(f"   {f}  <-  {release}:{f}")
 man.save()
 PY

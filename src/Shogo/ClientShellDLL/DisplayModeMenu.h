@@ -4,7 +4,12 @@
 #include "BaseMenu.h"
 #include "DetailSettingsMenu.h"
 
+#ifdef SHOGOSRC_MODERN
+// M-5: modern cards have many more modes than 12.
+#define MAX_RESOLUTIONS	64
+#else
 #define MAX_RESOLUTIONS	12
+#endif
 #define	MAX_RENDERERS	4
 #define MAX_RENDERDLLS	8
 
@@ -17,6 +22,9 @@ struct RESOLUTION
 
 	int			nWidth;
 	int			nHeight;
+#ifdef SHOGOSRC_MODERN
+	int			nBitDepth;		// M-5: the bit depth of the mode
+#endif
 	HSURFACE	hSurface;
 	HSURFACE	hSurfaceSelected;
 };

@@ -52,6 +52,9 @@ class CBulletTrailFX : public CBaseParticleSystemFX
 			m_fDistance		= 0.0f;
 			m_fDistTraveled	= 0.0f;
 			m_fTrailVel		= 0.0f;
+#ifdef SHOGOSRC_MODERN
+			m_fParticleCarry = 0.0f;
+#endif
 		}
 
 		virtual DBOOL Init(SFXCREATESTRUCT* psfxCreateStruct);
@@ -74,6 +77,9 @@ class CBulletTrailFX : public CBaseParticleSystemFX
 
 		DFLOAT	m_fStartTime;	// When did we start
 		DFLOAT	m_fLastTime;	// When was the last update
+#ifdef SHOGOSRC_MODERN
+		DFLOAT	m_fParticleCarry;	// M-10: the part of a particle not made yet
+#endif
 };
 
 #endif // __BULLET_TRAIL_FX_H__

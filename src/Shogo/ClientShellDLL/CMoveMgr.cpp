@@ -7,6 +7,9 @@
 #include "RiotCommandIDs.h"
 #include "ClientServerShared.h"
 #include "RiotMsgIDs.h"
+#ifdef SHOGOSRC_MODERN
+#include "../../modern/cshell/m10_frametime.h"
+#endif
 
 
 #define MIN_SWIM_ON_SURFACE_TIME	0.5f
@@ -695,7 +698,19 @@ void CMoveMgr::UpdateMotion()
 		DVector v;
 		VEC_INIT(v);
 		m_pPhysicsLT->SetVelocity(m_hObject, &v);
+#ifdef SHOGOSRC_MODERN
+		// M-10: the velocity starts at zero each frame, so the spectator
+		// moves about a*dt*dt/2 each frame: the speed was proportional to
+		// the frame time (8 times as slow at 240 frames a second as at
+		// 30). Divide the acceleration by the frames of the reference rate
+		// in this frame, so the speed is that of 30 frames a second.
+		{
+			DFLOAT fFrames = M10_Frames(m_FrameTime);
+			fMoveAccel = (fFrames > 0.0f) ? (SPECTATOR_ACCELERATION / fFrames) : SPECTATOR_ACCELERATION;
+		}
+#else
 		fMoveAccel = SPECTATOR_ACCELERATION;
+#endif
 	}
 	else if (!bInLiquid && !bFreeMovement)  // Can only move forward in x and z directions
 	{
@@ -994,7 +1009,14 @@ void CMoveMgr::UpdatePushers()
 						}
 
 						pushVec = myPos - pPusher->m_Pos;
+#ifdef SHOGOSRC_MODERN
+						// M-10: the push is added each frame while the pusher
+						// lasts. Add the push of the frames of the reference
+						// rate in this frame, not one push for each frame.
+						pushVec.Norm(M10_PerFrame(velocity, frameTime));
+#else
 						pushVec.Norm(velocity);
+#endif
 
 						m_pPhysicsLT->GetVelocity(m_hObject, &vel);
 						vel += pushVec;
@@ -1094,7 +1116,16 @@ void CMoveMgr::MoveLocalSolidObject()
 	info.m_dt = m_FrameTime;
 	m_pPhysicsLT->UpdateMovement(&info);
 
+#ifdef SHOGOSRC_MODERN
+	// M-10: retail does not move a distance of 0.1 or less in a frame. At
+	// 240 frames a second that is all speeds below 24 units a second (at
+	// 30, below 3). The limit is now 0.1 for each frame of the reference
+	// rate: the same speed, 3 units a second, at all frame rates.
+	DFLOAT fMinMove = M10_PerFrame(0.1f, m_FrameTime);
+	if(info.m_Offset.MagSqr() > fMinMove * fMinMove)
+#else
 	if(info.m_Offset.MagSqr() > 0.01f)
+#endif
 	{
 		m_pClientDE->GetObjectPos(m_hObject, &curPos);
 		newPos = curPos + info.m_Offset;

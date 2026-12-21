@@ -4,7 +4,7 @@
 //
 //  PURPOSE:  Plays Shogo's Smacker movies with FFmpeg's Smacker demuxer
 //            and decoders, in place of RAD Game Tools' proprietary
-//            smackw32.dll (docs/MODERN.md, M-5). The game has two
+//            smackw32.dll (docs/MODERN.md, M-13). The game has two
 //            movies, both "SMK2": logo.smk (320x240, 511 frames) and
 //            intro.smk (640x240 with the Y-interlace flag, 1665 frames),
 //            each at 15 frames a second with one Smacker audio track
@@ -19,7 +19,7 @@
 //  seven entry points by their decorated __stdcall names
 //  (src/engine/client/de_smacker.cpp, smk_StartVideo). It refuses the DLL
 //  if one of them is missing. No other binary of the game loads or
-//  imports Smacker. This file exports only those seven (m5_smackw32.def).
+//  imports Smacker. This file exports only those seven (m13_smackw32.def).
 //  What the engine expects of them:
 //
 //    * SmackOpen returns a Smack. The engine reads four fields directly:
@@ -419,7 +419,7 @@ static void FreePlayer(Player* pPlayer)
 
 
 // ----------------------------------------------------------------------- //
-//  The exports (m5_smackw32.def gives them RAD's decorated names)
+//  The exports (m13_smackw32.def gives them RAD's decorated names)
 // ----------------------------------------------------------------------- //
 
 // The engine gives its Miles digital driver. The sound goes to waveOut

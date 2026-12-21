@@ -424,6 +424,11 @@ void d3d_EndOptimized2D()
 	g_pD3DDevice->SetRenderState(D3DRENDERSTATE_ALPHABLENDENABLE, FALSE);
 
 	g_bInOptimized2D = FALSE;
+#ifdef LITHTECH_MODERN
+
+	// M-8: the filters of the 3D textures again.
+	d3dm_SetFilters(TRUE);
+#endif
 }
 
 
