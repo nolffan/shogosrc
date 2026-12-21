@@ -520,7 +520,13 @@ void CNetMgr::Update(char *pTraceName, float curTime, BOOL bAllowTimeout)
 // WriteType (0x401830, 0x4222a0, 0x422c30) for the first six writes and
 // expands the last two; our Client.exe build calls five and expands
 // three (the WriteType wrapper of packet.h gives the order). The server
-// copy is identical.
+// copy is identical. Tried (srv-near-5), Client object unchanged by
+// each: one-call inline wrappers around rand, StartMS and GetNext; a
+// two-statement helper for the two ping writes; NOLF's while form of
+// the second loop; an inline helper with a return in each arm for the
+// last received id; an inline accessor for GetArray()[0]; DoWriteType
+// (the body) at the two loop sites. A two-statement helper for the
+// two id writes: Client unchanged, server worse.
 // Client 0x43c910, server 0x100189b4. Makes pPacket an ack: a ping
 // request (when the ping timer is past), the last received id, the
 // next id to send, then the ids that are missing (at most

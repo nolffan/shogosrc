@@ -271,30 +271,26 @@ void sav_SaveObjects(CServerMgr *pServerMgr, DStream *pStream, ObjectList *pList
 }
 
 
-// The file name of a used file of the server (LithTech 3.x has the
-// member form, server_filemgr->GetUsedFilename). As an inline function
-// it uses the inline budget of the caller (sm_SaveObjectData).
-inline char* gs_GetUsedFilename(CServerMgr *pServerMgr, void *pFile)
-{
-	return sfm_GetUsedFilename(&pServerMgr->m_FileMgr, (UsedFile*)pFile);
-}
-
-
 // Saves one object: two offsets (the end of the data and the start
 // of the game data), the class name, the engine data, then the data
 // of the object (MID_SAVEOBJECT) with its size and checksum.
 // Client 0x4246d0, server 0x1000ce29.
-// NEAR: (Client) retail expands CPacket::Init but calls each
-// CMoArray::SetSize and _InitArray (0x4269e0). Here _InitArray is
-// expanded. With gs_GetUsedFilename the first SetSize is a call, as in
-// retail. Tried with no change: inline wrappers around hs_GetElementKey,
-// net_Checksum and CPacket::Init; GetPos into dummy (other code). The
-// server copy is identical. The header forms tried for this are listed
-// at CPacket::Init (packet.h). Also tried (srv-near-4): pPacket->GetMsg()
-// for the MID_SAVEOBJECT message, and the CPacketRef operators (-> and
-// CPacket*) for the four uses of the special effect packet (the forms
-// that fixed CLTServer::StartHMessageWrite and
-// sm_SetObjectSpecialEffectMessage): no change.
+// NEAR: (Client) one block. Retail expands CPacket::Init but calls
+// each CMoArray::SetSize and _InitArray (0x4269e0). Here _InitArray is
+// expanded. The CPacketRef operators (CPacket* and ->) at the four
+// uses of the special effect packet spend inline budget: with them
+// the first SetSize is a call, as in retail. sfm_GetUsedFilename is
+// called directly (an inline wrapper around it, used before, gave
+// other registers for its arguments). The server copy is identical.
+// Tried with no change (srv-near-5, with this form): pPacket->GetMsg()
+// for the MID_SAVEOBJECT message; one-call inline wrappers around
+// net_Checksum (other registers), hs_GetElementKey and the
+// EngineMessageFn call; a two-statement helper for the two packet
+// flag stores; an inline helper for the animation index;
+// &m_Data[0] (operator[]) in place of GetArray(); a helper for the
+// end-offset patch (server worse). Tried before: inline wrappers
+// around CPacket::Init, GetPos into dummy, and the header forms listed
+// at CPacket::Init (packet.h).
 
 static void sm_SaveObjectData(CServerMgr *pServerMgr, LTObject *pObj, DStream *pStream, DDWORD dwParam)
 {
@@ -344,11 +340,11 @@ static void sm_SaveObjectData(CServerMgr *pServerMgr, LTObject *pObj, DStream *p
 	}
 	else
 	{
-		pStr = gs_GetUsedFilename(pServerMgr, pObj->sd->m_pModelFile);
+		pStr = sfm_GetUsedFilename(&pServerMgr->m_FileMgr, (UsedFile*)pObj->sd->m_pModelFile);
 		pStream->WriteString(pStr);
 	}
 
-	pStr = gs_GetUsedFilename(pServerMgr, pObj->sd->m_pSkinFile);
+	pStr = sfm_GetUsedFilename(&pServerMgr->m_FileMgr, (UsedFile*)pObj->sd->m_pSkinFile);
 	pStream->WriteString(pStr);
 
 	if (pObj->m_ObjectType == OT_LIGHT)
@@ -361,13 +357,13 @@ static void sm_SaveObjectData(CServerMgr *pServerMgr, LTObject *pObj, DStream *p
 	pStream->Write(&pObj->m_BPriority, 1);
 
 	// The special effect message.
-	bHasSpecialEffect = !!pObj->sd->m_cSpecialEffectMsg.m_pPacket;
+	bHasSpecialEffect = !!(CPacket*)pObj->sd->m_cSpecialEffectMsg;
 	pStream->Write(&bHasSpecialEffect, 1);
 	if (bHasSpecialEffect)
 	{
-		pStream->Write(&pObj->sd->m_cSpecialEffectMsg.m_pPacket->m_DataLen, 2);
-		pStream->Write(pObj->sd->m_cSpecialEffectMsg.m_pPacket->m_Data.GetArray(),
-			pObj->sd->m_cSpecialEffectMsg.m_pPacket->m_DataLen);
+		pStream->Write(&pObj->sd->m_cSpecialEffectMsg->m_DataLen, 2);
+		pStream->Write(pObj->sd->m_cSpecialEffectMsg->m_Data.GetArray(),
+			pObj->sd->m_cSpecialEffectMsg->m_DataLen);
 	}
 
 	pStream->Write(&pObj->m_ColorR, 1);
