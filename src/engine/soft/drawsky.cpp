@@ -15,8 +15,11 @@
 // FLAGS: /Qip. With /Qip the constructor is first (as in retail), and
 // the .data has no record of the dynamic initializer (___link) that the
 // objects without /Qip get: retail has no such record at 0x10037900.
-// With /Qip icl also makes out-of-line copies of the clippers, but the
-// linker keeps only ClipFar (the one that is called).
+// With /Qip icl also makes out-of-line copies of the clippers; the
+// linker removes them. /Qoption,0,-mIPOPT_inline_max_total_stats=2300:
+// with the default budget (2000) icl does not put ClipFar in line in
+// soft_GetSkyPortalBox. From 2269, all six clippers are in line, as in
+// retail.
 //
 // Related source: d3d.ren drawsky.cpp; d3d.ren drawmodel_tri.cpp (the
 // clippers); PH d3d_drawsky.cpp
@@ -453,9 +456,12 @@ void soft_AddSkyPortal(WorldPoly *pPoly)
 //	PURPOSE:	Finds the screen box of all the sky portals of the frame,
 //				and frees the list. FALSE when the box is too small.
 //
-//	NEAR: 4592 vs 5104. Retail has all six clippers inline; icl inlines
-//		five here and calls ClipFar (an out-of-line copy is in our
-//		object). The inline clippers of retail read ppVerts, pnVerts and
+//	NEAR: 5216 vs 5104. With the raised budget (see FLAGS) all six
+//		clippers are inline, as in retail. Retail calls the constructor
+//		(0x10005e50); our icl puts it in line with all budgets (it is
+//		the last call that icl examines, and it is small). Earlier, with
+//		the default budget, icl inlined five clippers and called ClipFar
+//		(the notes below are from that time). The inline clippers of retail read ppVerts, pnVerts and
 //		ppOut through stack slots; ours uses the values directly. The
 //		frame is 0xbc8 vs 0xcc8. Tried: /Qip, /O1, /Ob1, /Oi-, static
 //		clippers, static inline, __inline, references, other definition
@@ -464,9 +470,7 @@ void soft_AddSkyPortal(WorldPoly *pPoly)
 //		clippers called directly (then icl inlines only four),
 //		LerpClipVert and the ClipEdge helpers as macros. The limit is the
 //		size of the clippers: without three of the four color lerps, icl
-//		inlines all six. Thus the retail clipper source is smaller in
-//		some way that we do not know. Retail also calls the constructor
-//		(0x10005e50), which icl puts inline here.
+//		inlines all six.
 // ----------------------------------------------------------------------- //
 
 BOOL soft_GetSkyPortalBox()
