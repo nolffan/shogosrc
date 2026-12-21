@@ -73,12 +73,14 @@ DRESULT CClientObjectIO::ReadObject(LMessageImpl *pMsg, HOBJECT &hObj)
 
 
 // Client 0x411580.
+// It calls DoWriteType, not the WriteType wrapper: the second write
+// then expands CMoArray::Insert with retail's registers (packet.h).
 DRESULT CClientObjectIO::WriteObject(LMessageImpl *pMsg, HOBJECT hObj)
 {
 	if (hObj)
-		pMsg->m_pPacket->WriteType((D_WORD)hObj->m_ObjectID);
+		pMsg->m_pPacket->DoWriteType((D_WORD)hObj->m_ObjectID);
 	else
-		pMsg->m_pPacket->WriteType((D_WORD)0xFFFF);
+		pMsg->m_pPacket->DoWriteType((D_WORD)0xFFFF);
 
 	return DE_OK;
 }

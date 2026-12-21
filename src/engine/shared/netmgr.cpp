@@ -1025,7 +1025,9 @@ BOOL CNetMgr::ReallySendPacket(CPacket *pPacket, CBaseConn *pConn)
 			pCur = pConn->m_Queue34.GetNext(pos);
 			if (pCur->m_bDelayed)
 			{
-				if (pCur->m_DataLen + 4 < pPacket->GetSpaceLeft())
+				// CalcSpaceLeft, not the wrapper: server.dll loads
+				// m_DataLen before the call (packet.h).
+				if (pCur->m_DataLen + 4 < pPacket->CalcSpaceLeft())
 				{
 					if (!net_IsGroupPacket(pPacket))
 					{
