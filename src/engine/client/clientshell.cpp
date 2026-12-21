@@ -1062,15 +1062,16 @@ DDWORD cm_GetUnknown_0xd28()
 
 
 // Client 0x410f60. The local server gives its models to the client.
-// NEAR: retail sets pRef to 0 when the bank is empty and tests pRef
-// again before the dl_Insert. Our compiler merges the two tests. The
-// same pattern is in setupobject.cpp LoadModel (Client 0x455660).
-// Tried also: an operator new of the class ModelRef.
+// The sb_Allocate result in pRef, a placement new, and the list pointer
+// in a local between the two pRef tests give retail's two tests (with
+// a new expression, or without the pRefs statement, the compiler
+// merges them).
 void clienthack_InheritModel(Model *pModel)
 {
 	FileRef ref;
 	void **pFileData;
 	ModelRef *pRef;
+	DLink *pRefs;
 
 	ref.m_FileType = FILE_SERVERFILE;
 	REF_FILEID(ref) = (D_WORD)pModel->m_Unknown_0x40;
@@ -1080,10 +1081,13 @@ void clienthack_InheritModel(Model *pModel)
 		*pFileData = pModel;
 
 		// The file data forgets the model when the model goes away.
-		pRef = new(&g_ModelRefBank) ModelRef(&g_ModelRefType, pFileData);
+		pRef = (ModelRef*)sb_Allocate(&g_ModelRefBank);
+		if (pRef)
+			new(pRef) ModelRef(&g_ModelRefType, pFileData);
+		pRefs = &pModel->m_Refs;
 		if (pRef)
 		{
-			dl_Insert(&pModel->m_Refs, &pRef->m_Link);
+			dl_Insert(pRefs, &pRef->m_Link);
 			pRef->m_Link.m_pData = pRef;
 		}
 

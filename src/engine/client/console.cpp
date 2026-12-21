@@ -374,7 +374,11 @@ void CConCommandBox::AddChar(char key)
 // loop and jumps over the load in the first pass (the GDeleteAndRemoveElements
 // form, the for form and the while form give the same 125 bytes; also
 // if + do-while, the GPOS operator of the list, and GetNext written
-// out, which is smaller).
+// out, which is smaller). Also tried: a CConsole pointer local, the
+// delete in the for increment, a second `if(!pos) break;` test in the
+// loop. Ours loads the head into esi (pos) only; retail loads it into
+// ecx, tests ecx and copies it to esi, then uses ecx as the head in
+// the first pass.
 void con_Term(int bDeleteTextLines)
 {
 	GPOS pos;
