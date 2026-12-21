@@ -207,13 +207,11 @@ void sm_TellClientAboutSky(CServerMgr *pServerMgr, Client *pClient);
 
 
 // Server 0x1001b266, Client 0x442b20.
-// NEAR: server: the register use and the loop variables are different (13 blocks, same size). Client: WriteType and CMoArray::Append are expanded where retail calls them.
 DRESULT sm_UpdatePuttingInWorld(CServerMgr *pServerMgr, Client *pClient)
 {
 	CPacketRef packet;
 	WorldBsp *pWorldBsp;
 	DDWORD i;
-	WorldPortal *pPortal;
 	LPBASECLASS pObject;
 	DLink *pCur, *pListHead;
 	ClientRef *pRef;
@@ -232,12 +230,11 @@ DRESULT sm_UpdatePuttingInWorld(CServerMgr *pServerMgr, Client *pClient)
 			pWorldBsp = pServerMgr->m_pWorldData->m_pWorldBsp;
 			for (i=0; i < pWorldBsp->m_nUnknown_0x60; i++)
 			{
-				pPortal = &((WorldPortal*)pWorldBsp->m_Unknown_0x5c)[i];
-				if (pPortal->m_Flags)
+				if (((WorldPortal*)pWorldBsp->m_Unknown_0x5c)[i].m_Flags)
 				{
 					packet->Reset();
 					packet->WriteType((D_WORD)i);
-					packet->WriteType((DBYTE)pPortal->m_Flags);
+					packet->WriteType((DBYTE)((WorldPortal*)pWorldBsp->m_Unknown_0x5c)[i].m_Flags);
 					sm_SendToClient(pServerMgr, pClient, SMSG_PORTALFLAGS, packet, FALSE, MESSAGE_GUARANTEED);
 				}
 			}
@@ -291,10 +288,11 @@ DRESULT sm_UpdatePuttingInWorld(CServerMgr *pServerMgr, Client *pClient)
 		}
 
 		// Reset their sent lists.
-		pClient->m_SentLists[1].m_nObjectIDs = pClient->m_SentLists[0].m_nObjectIDs = 0;
+		pClient->m_SentLists[0].m_nObjectIDs = pClient->m_SentLists[1].m_nObjectIDs = 0;
 
 		// Mark all the objects as new.
-		for (pCur=pServerMgr->m_Objects.m_Head.m_pNext; pCur != &pServerMgr->m_Objects.m_Head; pCur=pCur->m_pNext)
+		pListHead = &pServerMgr->m_Objects.m_Head;
+		for (pCur=pListHead->m_pNext; pCur != pListHead; pCur=pCur->m_pNext)
 		{
 			pObj = (LTObject*)pCur->m_pData;
 			pInfo = &pClient->m_ObjInfos[pObj->m_ObjectID];
@@ -306,8 +304,8 @@ DRESULT sm_UpdatePuttingInWorld(CServerMgr *pServerMgr, Client *pClient)
 		{
 			pSoundTrack = (CSoundTrack*)pCur->m_pData;
 			pInfo = &pClient->m_ObjInfos[(DDWORD)pSoundTrack->m_pIDLink->m_pData];
-			pInfo->m_nSoundFlags = 0;
 			pInfo->m_ChangeFlags = 3;
+			pInfo->m_nSoundFlags = 0;
 		}
 
 		pClient->m_State = CLIENT_INWORLD;
