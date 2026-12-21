@@ -180,6 +180,22 @@ static int RunClientApp(HINSTANCE hInstance, CommandLineArgs *pArgs)
 		goto END_MAINLOOP;
 	}
 
+#ifdef LITHTECH_MODERN
+	// M-3 (docs/MODERN.md): the files that the engine and the game write
+	// (autoexec.cfg, the saved games, the logs) have paths relative to the
+	// current directory. Make it the directory of Client.exe, also when
+	// it starts from another directory. "-workingdir" can change it after.
+	{
+		char exeDir[MAX_PATH];
+		DWORD exeLen = GetModuleFileName(DNULL, exeDir, sizeof(exeDir));
+		char *pSlash = (exeLen > 0 && exeLen < sizeof(exeDir)) ? strrchr(exeDir, '\\') : DNULL;
+		if (pSlash)
+		{
+			pSlash[1] = 0;
+			SetCurrentDirectory(exeDir);
+		}
+	}
+#endif
 	// Set the working directory.
 	pArg = GetParameter("workingdir", pArgs->m_Argc, pArgs->m_Argv);
 	if (pArg)

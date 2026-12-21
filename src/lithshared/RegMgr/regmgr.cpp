@@ -3,6 +3,11 @@
 // gives the Shogo bytes: CreateKey asks for KEY_ALL_ACCESS.
 
 
+#ifdef LITHTECH_MODERN
+// M-3 (docs/MODERN.md): the values in launcher.ini beside the program,
+// not in the registry
+#include "regmgrfile.cpp"
+#else
 #include "windows.h"
 #include "regmgr.h"
 
@@ -178,3 +183,4 @@ BOOL CRegMgr::DeleteUnderSubKey(const char* sSubKey) {
   if (RegDeleteKey(m_hSubKey,sSubKey) == ERROR_SUCCESS) return TRUE;
   else return FALSE;
 };
+#endif

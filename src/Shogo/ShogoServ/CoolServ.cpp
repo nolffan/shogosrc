@@ -90,6 +90,22 @@ BOOL CCoolServApp::InitInstance()
 	// Get our instance handle...
 
 	g_hInst = AfxGetInstanceHandle();
+#ifdef SHOGOSRC_MODERN
+
+	// M-3 (docs/MODERN.md): the server's files (server.cfg, the engine's
+	// files) have paths relative to the current directory. Make it the
+	// directory of ShogoSrv.exe, also when it starts from another one.
+	{
+		char sDir[MAX_PATH];
+		DWORD nLen = GetModuleFileName(NULL, sDir, sizeof(sDir));
+		char* pSlash = (nLen > 0 && nLen < sizeof(sDir)) ? strrchr(sDir, '\\') : NULL;
+		if (pSlash)
+		{
+			pSlash[1] = '\0';
+			SetCurrentDirectory(sDir);
+		}
+	}
+#endif
 
 	char *pDLLName = "server.dll";
 	int i;
