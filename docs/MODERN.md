@@ -50,19 +50,13 @@ avp2src); the items are Shogo's own.
 To bring in next (each checked against Shogo's code first;
 `docs/PLAN.md`, package 9):
 
-* widescreen support with modern resolutions: menus, HUD and field of
-  view at any aspect ratio, with an option to keep the cinematics at 4:3;
-* a borderless window fullscreen mode;
 * unlocked frame rates (more than 60 frames per second), with limits at
   60, 120, 144, 240 and none, and no effect on physics or animation,
   multiplayer included;
-* a field-of-view setting;
-* up to 16x anisotropic filtering and up to 8x antialiasing (a modern
-  renderer: nolfsrc's Direct3D 9 renderer shows the way);
+* up to 8x antialiasing (a modern renderer: nolfsrc's Direct3D 9
+  renderer shows the way; M-8 tells why `d3d.ren` cannot do it);
 * raw mouse input;
 * controllers through XInput, in place of DirectInput joysticks;
-* 32-bit colour in place of the 16-bit defaults (the launcher's part is
-  done, M-4; the renderers draw only in 16 bits, see M-4);
 * multiplayer again, through services such as OpenSpy, in place of the
   closed GameSpy master servers;
 * open-source replacements for the proprietary libraries: for Smacker
@@ -115,6 +109,13 @@ Found in the first step (M-1..M-4), for the items above:
 | M-2 | No disc check: the launcher and `Launch.dll` do not look for the CD | `src/Shogo/Launcher/launcher.cpp`; `src/engine/launch/launch.cpp` | the test runs without a disc |
 | M-3 | No registry, nothing in the user's folders: the settings of the launcher and `Launch.dll` are in `launcher.ini` beside the program; `Client.exe` and `ShogoSrv.exe` make their own directory the current directory, so `autoexec.cfg`, `Save/` and the logs are beside them; the launcher hides the Uninstall button (no uninstall record) | `src/lithshared/RegMgr/regmgr.cpp`, `regmgrfile.cpp`; `src/engine/client/client.cpp`; `src/Shogo/ShogoServ/CoolServ.cpp`; `src/Shogo/Launcher/launcher.cpp` | the test (below) |
 | M-4 | 32-bit colour first: the launcher's default mode of each card is the 32-bit mode of the same size, when the renderer lists one, else the 16-bit mode as in retail; with no `ScreenDepth` in `autoexec.cfg` the launcher takes 32 | `src/Shogo/Launcher/dlgdisplay.cpp` | partial, see below |
+| M-5 | Modern display modes, 32 bits first: `d3d.ren` lists the 32-bit modes of each card (and a 16-bit mode only where there is no 32-bit mode of that size), from 640x480 up, sorted. The engine asks for the bit depth of `ScreenDepth` (32 if it is not 16), and the game's display menu for the bit depth of the mode. The game's menu holds 64 modes, not 12 | `src/engine/d3d/d3d_modern.cpp`, `common_init.cpp`; `src/engine/client/clientmgr.cpp`, `render.cpp`; `src/Shogo/ClientShellDLL/DisplayModeMenu.cpp`, `.h` | `make test` (32-bit) and widescreen runs (below) |
+| M-6 | Window modes: full screen, a window (now in the middle of the desktop) and a borderless window on all of the desktop (`windowed 1` and `WindowMode 2`); the picture keeps its shape in a window of a different size. The modern options page changes the mode at once | `src/engine/d3d/d3d_modern.cpp`, `common_init.cpp`, `d3d_surface.cpp`; `src/modern/cshell/m9_displaymenu*.h` | runs in each mode and a change in the menu (below) |
+| M-7 | 32-bit colour in `d3d.ren`: a 32-bit back buffer; the engine's 2D (surfaces, `LockScreen`, the movies) stays 5-6-5 and the renderer changes it to 32 bits | `src/engine/d3d/d3d_modern.cpp`, `d3d_state.h`, `d3d_surface.cpp`, `common_init.cpp`, `d3d_init.cpp` | a level screenshot has 60788 colours (2012 when cut to 5-6-5) |
+| M-8 | Texture filters: `Anisotropic` 0, 2, 4, 8 or 16 and `Trilinear` 0 or 1 (with `Bilinear` on) | `src/engine/d3d/d3d_modern.cpp`, `d3d_init.cpp`, `d3d_optimizedsurface.cpp` | a run with `+Anisotropic 16 +Trilinear 1` |
+| M-9 | Widescreen: the view is wider on a wide screen, not cut at the top and bottom (Hor+; the engine's `HorPlus`); the menus and the HUD are not stretched; the splash screen and the movies keep their shape; the modern options page | `src/engine/client/m9_horplus.h`, `clientmgr.cpp`, `clientde_impl.cpp`; `src/engine/d3d/d3d_modern.cpp`; `src/modern/cshell/`; `src/Shogo/ClientShellDLL/RiotClientShell.cpp`, `OptionsMenu.cpp`, `.h` | 1280x720 runs (below) |
+| M-11 | Field of view: `FieldOfView` 75..120 (90 is retail), the player's view at 4:3 | `src/modern/cshell/m9_widescreen.h`; `RiotClientShell.cpp` | the options page; a level at 110 (1280x720) |
+| M-12 | 4:3 cinematics: with `RestrictCinematicsTo4x3 1`, black bars fill the screen beside the 4:3 area while a cinematic camera is active | `src/modern/cshell/m9_widescreen.h`; `RiotClientShell.cpp` | compiled; see M-12 |
 | M-B01 | `RangeScale` needs the six arguments that it reads (`RETAIL_BUGS.md`) | `src/engine/client/consolecommands.cpp` | compiled; the legacy function stays identical |
 
 ### M-1: the launchers
@@ -183,6 +184,172 @@ when a renderer lists one. With the retail renderers it has no effect.
 The 32-bit display comes with the renderer work of a later step (the
 modern renderer of the AF and AA items, as nolfsrc's Direct3D 9
 renderer), together with the engine's and the game's 16s.
+
+M-5 and M-7 do the rest: `d3d.ren` now lists and sets 32-bit modes, and
+the engine and the game ask for them.
+
+### M-5: display modes and the 32-bit default
+
+`d3dm_EnumModesCallback` (`src/engine/d3d/d3d_modern.cpp`, in place of
+`d3d_EnumModesCallback`) keeps the 32-bit and the 16-bit modes of
+640x480 and larger. `d3dm_EndDeviceModes` removes a 16-bit mode when a
+32-bit mode of the same size is there, and sorts the list by width,
+height and bit depth. Thus each size shows one time, in the launcher and
+in the game's menu, and wide modes (1280x720, 1920x1080, 2560x1080 and
+the others that the card has) are in the list.
+
+The bit depth goes through as follows:
+
+* The launcher writes `ScreenDepth` (M-4). `_GetRModeFromConsoleVariables`
+  (`clientmgr.cpp`) asks for 16 bits only if `ScreenDepth` is 16; retail
+  always asks for 16. `r_InitRender` (`render.cpp`) writes the depth of
+  the mode that it set back to `ScreenDepth`, as it does for the width and
+  height.
+* `d3d_Init` sets the depth of the mode (`d3dm_GetBitDepth`), not 16.
+* The game's display menu (`DisplayModeMenu.cpp`) keeps the depth of
+  each mode and asks for it; retail asks for 16. Its list now holds 64
+  modes and 4 renderers with limit tests: retail writes past the end of
+  its 12-mode list when a card has more modes (`// RETAIL BUG:`).
+
+### M-6: window modes
+
+`WindowMode` (with `windowed 1`): 1 a window, 2 a borderless window.
+`d3dm_PlaceWindow` sets the window for the three modes:
+
+* full screen: a popup window of the mode's size;
+* window: a window with a title bar, in the middle of the desktop. Retail
+  calculates its top from the width of the desktop
+  (`RETAIL_BUGS.md`, "Direct3D: the window rectangle uses the desktop
+  width for its top"); here the title bar stays on the desktop;
+* borderless window: a popup window on all of the desktop. The picture
+  has the size of the mode; `d3dm_Present` scales it to the window and
+  keeps its shape (black bars). Select a mode of the size of the desktop
+  for a sharp picture.
+
+`d3dm_Present` also cuts the part of a window that is off the desktop:
+Wine's DirectDraw does not draw a window larger than the desktop.
+
+The modern options page (M-9) sets `windowed` and `WindowMode` and
+starts the renderer again in the same mode, as the game's display menu
+does for a new mode.
+
+### M-7: 32-bit colour in d3d.ren
+
+The engine's 2D code is 16-bit: `GetScreenFormat` gives 5-6-5 or 5-5-5,
+the 2D surfaces and `LockScreen` are 16-bit, and the movies
+(`de_smacker.cpp`) write 16-bit pixels into the back buffer. To keep all
+of it without change, `d3d.ren` makes a 32-bit back buffer and gives the
+engine the 5-6-5 format:
+
+* `d3dm_InitScreen`: the back buffer is 8-8-8; the engine gets format 0
+  (5-6-5). A table changes a 5-6-5 pixel to 32 bits.
+* 2D surfaces stay 5-6-5 (`d3dm_SurfaceDesc`). Each has a 32-bit copy in
+  the back buffer's format (`m_pMirror`), made again after the engine
+  changes the surface (`UnlockSurface` sets `m_bMirrorDirty`).
+  `d3dm_BlitNormal` blits the copy, with the colour key changed to 32 bits.
+  The optimized 2D surfaces (textures) were already independent of the
+  screen format.
+* `LockScreen` gives a 5-6-5 copy of the rectangle; `UnlockScreen` writes
+  back only the pixels that changed, so the 3D picture under the console
+  and the 2D text keeps its 32-bit colours.
+* Movies: `GetHook("LPDIRECTDRAW")` and `GetHook("BACKBUFFER")` give
+  stand-ins (`CModernDirectDraw`, `CModernBackBuffer`). A movie surface is
+  made 5-6-5, and a `Blt` or `BltFast` of it to the back buffer changes it
+  to 32 bits first. `de_smacker.cpp` does not change.
+* Screenshots are 24-bit BMP files.
+* The Z buffer: the deepest that the card has (`d3dm_ZFormat`).
+
+A 16-bit mode (`ScreenDepth 16`) uses the retail code.
+
+### M-8: texture filters; antialiasing
+
+`d3dm_SetFilters` sets the filters of texture stage 0 when the renderer
+starts, at `Start3D` when a value changed, and after the optimized 2D
+(which sets point filters):
+
+* `Trilinear 1`: linear filtering between the mipmaps
+  (`D3DTFP_LINEAR`), in place of the nearest mipmap.
+* `Anisotropic N` (2, 4, 8, 16): `D3DTFN_ANISOTROPIC` and
+  `D3DTSS_MAXANISOTROPY` N, held to the card's `dwMaxAnisotropy`.
+
+Both need `Bilinear 1` (the retail default). Direct3D 6 has these states
+(DirectX 6.0 SDK); Wine gives them to the card.
+
+Antialiasing is not done. Direct3D 6 has only `D3DRENDERSTATE_ANTIALIAS`
+(edge antialiasing, `D3DANTIALIAS_SORTINDEPENDENT`); Wine does not do it
+(it writes a FIXME), and cards since about 2002 do not do it. There is no
+multisample back buffer in DirectDraw 6. nolfsrc and avp2src get
+antialiasing from a new Direct3D 9 renderer (nolfsrc `src/modern/render`).
+For Shogo that is a port of that renderer to LithTech 1.0's
+`RenderStruct`: a separate step.
+
+### M-9: widescreen
+
+**The view (Hor+).** The engine's `HorPlus` (`src/engine/client/m9_horplus.h`)
+changes the field of view of each camera for the shape of the screen,
+with F = (width / height) / (4 / 3):
+
+* 0: retail: the camera's own values;
+* 1: x' = 2 atan(tan(x / 2) F); y stays;
+* 2: x' as 1, and y' = y F.
+
+`cm_Render` uses it for the picture, and `ci_Get3DCameraPt` (the
+screen-to-world point) uses the same values. Shogo makes y from x and the
+camera's rectangle (y = x height / width), thus the game sets mode 2
+(`M9_Init`): the vertical view is then that of 4:3, and the view gets
+wider. On a 4:3 screen F is 1 and nothing changes. blood2src can use
+mode 1 or 2 for its own cameras.
+
+When the player changes mode (on foot, the mech), the server sends a 4:3
+pair (y = x 3/4, `CPlayerMode`). On a screen that is not 4:3 that
+stretches the picture (`// RETAIL BUG:`, also at 1280x1024 in retail).
+The client now makes y from the camera's rectangle
+(`MID_PLAYER_MODECHANGE`, `MID_CAMERA_FOV`).
+
+**Menus and HUD.** The menus are in the middle of the screen, at their
+640x480 size; the menu background (a poly grid) now shows all of its
+height, with black at the sides on a wide screen. The HUD is at the
+corners of the screen. Neither is stretched. The splash screen, which
+retail stretches to the screen, keeps its shape (`M9_FitRect`). A movie
+that `de_smacker.cpp` scales to all of the screen keeps its shape in
+`d3d.ren` (`d3dm_FitMovie`, black bars).
+
+**The options page.** OPTIONS has a new line, "modern"
+(`src/modern/cshell/m9_displaymenu.h`, `m9_displaymenu_impl.h`): window
+mode, field of view, cinematics, anisotropic filter, trilinear filter,
+frame rate limit (`FramerateLimit`, M-10). Left and Right change a value. The values are console variables saved
+in `autoexec.cfg`.
+
+Checked with `PLAYTEST_RES=1280x720` (`build/playtest.sh`): the menus,
+the options page, a level (the view is wider; the weapon and the HUD keep
+their size), a change of window mode in the menu.
+
+### M-11: field of view
+
+`FieldOfView` (75..120, 90 by default) is the player's horizontal view at
+4:3. The game's own values (90 on foot, 108 in a mech, the zoom) change
+by the same factor: tan(x' / 2) = tan(x / 2) tan(FieldOfView / 2). The
+cinematic cameras and the menu background keep their values. A change in
+the options page applies when the menu closes (not while zoomed).
+
+### M-12: 4:3 cinematics
+
+`RestrictCinematicsTo4x3 1`: while a cinematic camera
+(`m_bUsingExternalCamera`) is active on a screen wider than 4:3,
+`CRiotClientShell::RenderCamera` fills the screen beside the 4:3 area in
+the middle with black. With Hor+ that area shows the 4:3 view of the
+camera. Not checked in a cinematic yet: the test scripts do not start
+one.
+
+### soft.ren
+
+`soft.ren` lists all the 16-bit modes of the card, the wide modes too,
+and draws in 16 bits. It needs no change for widescreen: Hor+ and the
+game's changes are in the engine and the game, not in the renderer. It
+stays a 16-bit renderer (the engine asks for 32 bits, `soft.ren` sets 16).
+Its window has the retail top bug. No texture filters or 32-bit colour.
+Checked: a level at 1280x720 with `soft.ren` (Hor+ view, HUD at the
+corners).
 
 ### Retail-bug fixes (M-B01..)
 

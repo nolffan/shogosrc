@@ -33,10 +33,26 @@ There is no numbered release yet.
 ### Graphics and display
 
 - The launcher takes a 32-bit display mode first, when the renderer lists
-  one (M-4). The retail renderers list only 16-bit modes; the 32-bit
-  display comes with a later renderer change.
+  one (M-4).
+- Modern display modes: the Direct3D renderer lists the 32-bit modes of
+  the card, wide modes too, and the game uses 32-bit colour by default
+  (M-5, M-7). The game's display menu holds 64 modes.
+- Window modes: full screen, a window, or a borderless window on all of
+  the desktop (M-6).
+- Anisotropic filtering up to 16x and trilinear filtering (M-8).
+  Antialiasing is not done: Direct3D 6 cannot do it (M-8).
+- Widescreen: the view gets wider on a wide screen (Hor+); the menus,
+  the HUD, the splash screen and the movies are not stretched (M-9).
+- A field-of-view setting, 75 to 120 degrees (M-11).
+- An option to show the cinematics at 4:3 (M-12).
+- OPTIONS has a new "modern" page for these settings (M-9).
 
 ### Fixes
 
 - `RangeScale` (console) needs the six arguments that it reads (M-B01).
 - The settings stay for a user without administrator rights (M-3).
+- The window is in the middle of the desktop (M-6).
+- The display menu does not write past its list on a card with more
+  than 12 modes (M-5).
+- The view is not stretched after a change of player mode on a screen
+  that is not 4:3 (M-9).
