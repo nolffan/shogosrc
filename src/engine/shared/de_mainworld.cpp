@@ -1209,7 +1209,8 @@ void w_LoadStaticLights(DStream *pStream, WorldBsp *pBsp, LightTable *pTable)
 // The parentheses around the quotient of the scale give its shipped
 // x87 order.
 // NEAR: the server loads pTable before pPos (one instruction); the
-// Client masks the red byte one instruction late (scheduling).
+// Client masks the red byte one instruction late (scheduling). Tried
+// (srv-near-4): the locals in the reverse order (no change).
 void w_AddStaticLight(DVector *pPos, DVector *pColor, float radius, LightTable *pTable)
 {
 	int ranges[3][2];

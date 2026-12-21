@@ -951,7 +951,8 @@ inline int HandleHit(Node *pNode, CollideInfo *pInfo, ClassifyPoints *pClassify)
 // first); ours loads g_P1 first ("VEC_ADD(g_P1, pos, g_P1)" and
 // parentheses do not change it). Client: also the x87 order of the
 // move/dot product in the inline SlideBack/PushBack (retail keeps
-// move.z in st).
+// move.z in st). Also tried (srv-near-4): g_P1 += pos (Client worse),
+// *&pos as the operand (no change).
 static int CollideBoxWithTree(D_WORD iNode, CollideInfo *pInfo, int bPushBack)
 {
 	D_WORD nodeStack[1000];
