@@ -1076,7 +1076,14 @@ static int CollideBoxWithTree(D_WORD iNode, CollideInfo *pInfo, int bPushBack)
 // Moves the box up onto the floor polygons that it hits (the box is the
 // lower part of the object).
 // Client 0x413d30, server 0x100037b5.
-// NEAR: the velocity sum and the x87 order (7 blocks server, 13 Client).
+// The velocity sum comes after the poly and normal tests (both images).
+// NEAR: server: only the place of the "iNode = pEntry[2]" load of the
+// first branch (retail shares the end of the loop; an empty branch or
+// "if (dot <= radius)" puts it out of line). Client: register
+// allocation (retail keeps g_pInfo in edi and pStack in edx/a stack
+// slot; ours keeps pStack in ebp), and the two push blocks are not
+// merged. Tried: an inline helper for the dot (Client 8 blocks, but
+// the server does not inline it), operator+ with Dot (worse).
 static void StairStep(D_WORD iNode, CollideInfo *pInfo)
 {
 	D_WORD nodeStack[1000];
@@ -1115,35 +1122,42 @@ static void StairStep(D_WORD iNode, CollideInfo *pInfo)
 		}
 		else
 		{
-			VEC_ADD(vel, g_pRequest->m_pObject->m_Velocity, g_pInfo->m_VelOffset);
-			if(pNode->m_pPoly && pNode->m_pPlane->m_Normal.y > 0.3f &&
-				VEC_DOT(vel, pNode->m_pPlane->m_Normal) <= 0.0f &&
-				ClipPolyIntoBox(pNode->m_pPoly))
+			if(pNode->m_pPoly && pNode->m_pPlane->m_Normal.y > 0.3f)
 			{
-				minDist = 500.0f;
-				pInfo->m_nHits++;
-				SET_COLLISION_INFO(pNode);
-
-				for(i=0; i < 4; i++)
+				VEC_ADD(vel, g_pRequest->m_pObject->m_Velocity, g_pInfo->m_VelOffset);
+				if(VEC_DOT(vel, pNode->m_pPlane->m_Normal) <= 0.0f &&
+					ClipPolyIntoBox(pNode->m_pPoly))
 				{
-					dist = DIST_TO_PLANE(g_MovePts[1][i], *pNode->m_pPlane);
-					if(dist < minDist)
-						minDist = dist;
-				}
+					minDist = 500.0f;
+					pInfo->m_nHits++;
+					SET_COLLISION_INFO(pNode);
 
-				if(minDist < 0.0f)
-				{
-					if(pNode->m_pPlane->m_Normal.y > 0.9f)
+					for(i=0; i < 4; i++)
 					{
-						DoObjectCollisionResponse(g_pRequest->m_pCollisionInfo, pInfo, g_pRequest->m_pObject,
-							g_pRequest->m_pWorld->m_WorldModels[g_pRequest->m_iWorldObj], pNode);
+						dist = DIST_TO_PLANE(g_MovePts[1][i], *pNode->m_pPlane);
+						if(dist < minDist)
+							minDist = dist;
 					}
 
-					VEC_MULSCALAR(move, pNode->m_pPlane->m_Normal, -minDist);
-					VEC_ADD(g_P0, g_P0, move);
-					VEC_ADD(g_P1, g_P1, move);
-					SetupStairStepBox(&boxMin, &boxMax);
-					g_pInfo->m_pStandingOn = pNode;
+					if(minDist < 0.0f)
+					{
+						if(pNode->m_pPlane->m_Normal.y > 0.9f)
+						{
+							DoObjectCollisionResponse(g_pRequest->m_pCollisionInfo, pInfo, g_pRequest->m_pObject,
+								g_pRequest->m_pWorld->m_WorldModels[g_pRequest->m_iWorldObj], pNode);
+						}
+
+						VEC_MULSCALAR(move, pNode->m_pPlane->m_Normal, -minDist);
+						VEC_ADD(g_P0, g_P0, move);
+						VEC_ADD(g_P1, g_P1, move);
+						SetupStairStepBox(&boxMin, &boxMax);
+						g_pInfo->m_pStandingOn = pNode;
+					}
+				}
+				else
+				{
+					*pStack = pEntry[1];
+					++pStack;
 				}
 			}
 			else
