@@ -1704,17 +1704,16 @@ CDirectSoundMgrStreamThread::~CDirectSoundMgrStreamThread()
 //
 // ----------------------------------------------------------------------- //
 
-// NEAR: the same size and instructions. The registers are different:
-// retail reads dwFillSize into edx and pFormat after the first store,
-// and it uses eax for the vtable and ecx for dwTime. 11 source forms
-// did not change this.
+// The order of the first three assignments sets the registers (VC5
+// stores them in another order): with m_dwFillSize first, the vtable,
+// dwFillSize and dwTime get other registers.
 
 BOOL CDirectSoundMgrStreamThread::InitStream(CDirectSoundMgr *pMgr, WAVEFORMATEX *pFormat, DWORD dwBufferSize,
 	DWORD dwFillSize, CDirectSoundBuffer *pBuffer, DWORD dwTime)
 {
-	m_dwFillSize = dwFillSize;
 	m_pMgr = pMgr;
 	m_dwBufferSize = dwBufferSize;
+	m_dwFillSize = dwFillSize;
 	m_bPlaying = FALSE;
 
 	if (pFormat->wBitsPerSample > 8)
