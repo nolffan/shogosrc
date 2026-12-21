@@ -406,13 +406,100 @@ static DRESULT OnMessageGroupPacket(CClientShell *pShell, CPacket *pPacket)
 }
 
 
+// The object part of an update packet (the 3.x name; inline in
+// OnUpdatePacket).
+inline DRESULT ReadObjectSubPacket(CClientShell *pShell, CPacket *pPacket, D_WORD objectID, D_WORD flags)
+{
+	DRESULT dResult;
+	LTObject *pObject;
+	ClientRecord *pRecord;
+	ClientShellDE *pClientShell;
+
+	ObjectCreateStruct createStruct;
+	CPacketRef pSFXData;
+	InternalObjectSetup objectSetup;
+	D_WORD bNewObject;
+
+	pSFXData = packet_Get();
+	objectSetup.m_pSetup = &createStruct;
+	pObject = DNULL;
+
+	bNewObject = flags & CF_NEWOBJECT;
+	if (bNewObject)
+	{
+		// Get rid of a previous object, if there is one.
+		if (objectID == 0xFFFF)
+		{
+			pObject = DNULL;
+		}
+		else
+		{
+			pRecord = cm_FindRecord(pShell->m_pClientMgr, objectID);
+			if (pRecord && pRecord->m_pRecordData)
+			{
+				if (pRecord->m_nRecordType == RECORDTYPE_LTOBJECT)
+					cm_RemoveObject(pShell->m_pClientMgr, (LTObject*)pRecord->m_pRecordData);
+				else
+					GetSoundMgr()->KillSound((CSoundInstance*)pRecord->m_pRecordData);
+			}
+		}
+
+		INIT_OBJECTCREATESTRUCT(createStruct);
+		ReadNewObjectInfo(pPacket, &objectSetup, pSFXData);
+
+		dResult = cm_AddObjectToClientWorld(pShell->m_pClientMgr, objectID, &objectSetup, &pObject,
+			!(flags & CF_POSITION), !(flags & CF_ROTATION));
+		if (dResult != DE_OK)
+			return dResult;
+	}
+	else
+	{
+		pObject = cm_FindObject(pShell->m_pClientMgr, objectID);
+		if (!pObject)
+		{
+			cm_SetupError(pShell->m_pClientMgr, DE_INVALIDSERVERPACKET);
+			RETURN_ERROR(1, ReadObjectSubPacket, DE_INVALIDSERVERPACKET);
+		}
+	}
+
+	if (pObject)
+	{
+		dResult = UnpackObjectChange(pShell, flags, pObject, pPacket);
+		if (dResult != DE_OK)
+			return dResult;
+
+		// A new object with special effect data: tell the client shell.
+		if (bNewObject)
+		{
+			if (pSFXData->m_DataLen > 0)
+			{
+				pClientShell = CLIENT_SHELLDE(pShell->m_pClientMgr);
+				if (pClientShell)
+				{
+					pSFXData->m_Pos = 1;
+					pShell->m_pClientMgr->SetupPacketIO(pSFXData);
+					pClientShell->SpecialEffectNotify(pClientShell, (HLOCALOBJ)pObject, (HMESSAGEREAD)&pSFXData->m_Msg);
+				}
+			}
+		}
+	}
+
+	return DE_OK;
+}
+
+
 // Client 0x456170.
 // NEAR: the inline budget: retail expands only the ReadType<D_WORD> of
 //       the object id and calls the other ReadType sites; our build
-//       calls the first three and expands the last three. Retail also
-//       calls the ObjectCreateStruct constructor (0x4577f0),
-//       CPacketRef::operator= (0x459860) and ~CPacketRef (0x4463b0) out
-//       of line. DoReadType for the object id expands more, not less.
+//       also expands the second ReadType of the flags (1293 bytes,
+//       retail 1038). The inline ReadObjectSubPacket (the 3.x form)
+//       gives the out-of-line ObjectCreateStruct constructor
+//       (0x4577f0), CPacketRef::operator= (0x459860) and ~CPacketRef
+//       (0x4463b0) of retail. Tried: the object id read in
+//       ReadObjectSubPacket, as an argument, the 3.x reads of the
+//       sound sub-packet, flags & CF_NEWOBJECT tested two times,
+//       BytesLeft() for the loop test. DoReadType for the object id
+//       expands more, not less.
 static DRESULT OnUpdatePacket(CClientShell *pShell, CPacket *pPacket)
 {
 	D_WORD flags, objectID;
@@ -440,77 +527,9 @@ static DRESULT OnUpdatePacket(CClientShell *pShell, CPacket *pPacket)
 
 		if (flags)
 		{
-			// The 3.x ReadObjectSubPacket (inline).
-			objectID = pPacket->ReadType((D_WORD)0);
-
-			ObjectCreateStruct createStruct;
-			CPacketRef pSFXData;
-			InternalObjectSetup objectSetup;
-			D_WORD bNewObject;
-
-			pSFXData = packet_Get();
-			objectSetup.m_pSetup = &createStruct;
-			pObject = DNULL;
-
-			bNewObject = flags & CF_NEWOBJECT;
-			if (bNewObject)
-			{
-				// Get rid of a previous object, if there is one.
-				if (objectID == 0xFFFF)
-				{
-					pObject = DNULL;
-				}
-				else
-				{
-					pRecord = cm_FindRecord(pShell->m_pClientMgr, objectID);
-					if (pRecord && pRecord->m_pRecordData)
-					{
-						if (pRecord->m_nRecordType == RECORDTYPE_LTOBJECT)
-							cm_RemoveObject(pShell->m_pClientMgr, (LTObject*)pRecord->m_pRecordData);
-						else
-							GetSoundMgr()->KillSound((CSoundInstance*)pRecord->m_pRecordData);
-					}
-				}
-
-				INIT_OBJECTCREATESTRUCT(createStruct);
-				ReadNewObjectInfo(pPacket, &objectSetup, pSFXData);
-
-				dResult = cm_AddObjectToClientWorld(pShell->m_pClientMgr, objectID, &objectSetup, &pObject,
-					!(flags & CF_POSITION), !(flags & CF_ROTATION));
-				if (dResult != DE_OK)
-					return dResult;
-			}
-			else
-			{
-				pObject = cm_FindObject(pShell->m_pClientMgr, objectID);
-				if (!pObject)
-				{
-					cm_SetupError(pShell->m_pClientMgr, DE_INVALIDSERVERPACKET);
-					RETURN_ERROR(1, ReadObjectSubPacket, DE_INVALIDSERVERPACKET);
-				}
-			}
-
-			if (pObject)
-			{
-				dResult = UnpackObjectChange(pShell, flags, pObject, pPacket);
-				if (dResult != DE_OK)
-					return dResult;
-
-				// A new object with special effect data: tell the client shell.
-				if (bNewObject)
-				{
-					if (pSFXData->m_DataLen > 0)
-					{
-						pClientShell = CLIENT_SHELLDE(pShell->m_pClientMgr);
-						if (pClientShell)
-						{
-							pSFXData->m_Pos = 1;
-							pShell->m_pClientMgr->SetupPacketIO(pSFXData);
-							pClientShell->SpecialEffectNotify(pClientShell, (HLOCALOBJ)pObject, (HMESSAGEREAD)&pSFXData->m_Msg);
-						}
-					}
-				}
-			}
+			dResult = ReadObjectSubPacket(pShell, pPacket, pPacket->ReadType((D_WORD)0), flags);
+			if (dResult != DE_OK)
+				return dResult;
 		}
 		else
 		{
@@ -1358,7 +1377,8 @@ static DRESULT OnPortalFlagsPacket(CClientShell *pShell, CPacket *pPacket)
 // NEAR: the inline budget: retail calls the first ReadType<float> and
 //       expands the other three; our build expands all four. The sum in
 //       the distance adds dy*dy first in retail. An inline wrapper of
-//       RelightWorld does not change the expansion.
+//       RelightWorld does not change the expansion, nor an inline
+//       helper that reads the position, nor the sum in z, y, x order.
 static DRESULT OnLightGridPacket(CClientShell *pShell, CPacket *pPacket)
 {
 	DVector pos;
