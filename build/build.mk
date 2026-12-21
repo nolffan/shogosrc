@@ -243,7 +243,7 @@ XLIBS_d3d := $(if $(MODERN),src/engine/d3d/Release/d3d_modern.obj)
 # seconds after the last one stops (-p60). Without it, the parallel jobs
 # start the server themselves, and a build from a new prefix hung three
 # times (all processes waiting, no CPU); with it, it did not hang again.
-# A server that runs already makes this do nothing.
+# A server that runs already makes it exit 2, which is no error.
 $(PFX)/.ready:
 	@echo "   WINE prefix $(@D)"
 	@mkdir -p $(@D) && export WINEPREFIX=$(@D) && { $(WINE) wineboot -i >/dev/null 2>&1; \
@@ -253,7 +253,7 @@ $(PFX)/.ready:
 wine-drives: $(PFX)/.ready
 	@ln -sfn $(ROOT)/src $(PFX)/dosdevices/s:
 	@ln -sfn $(TC) $(PFX)/dosdevices/t:
-	@WINEPREFIX=$(PFX) wineserver -p60 >/dev/null 2>&1 || true
+	@WINEPREFIX=$(PFX) wineserver -p60 || [ $$? = 2 ]
 
 # ---------------------------------------------------------------------------
 # The machinery
