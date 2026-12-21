@@ -694,8 +694,8 @@ void CServerMgr::Term()
 // RETAIL BUG: the loop reads the head of the list each time. When
 // bRemoveStatic is FALSE and the first object is CF_STATIC, the object
 // stays in the list and the loop does not stop.
-// NEAR: (Client) the same size; retail puts the CF_STATIC test in a
-// different block order. The server copy is identical.
+// The call is in each branch: Client.exe then merges the two calls
+// after the push, as retail.
 void sm_RemoveAllObjectsFromWorld(CServerMgr *pServerMgr, BOOL bRemoveStatic)
 {
 	DLink *pCur;
@@ -708,7 +708,9 @@ void sm_RemoveAllObjectsFromWorld(CServerMgr *pServerMgr, BOOL bRemoveStatic)
 	while (pCur != &pServerMgr->m_Objects.m_Head)
 	{
 		sd = ((LTObject*)pCur->m_pData)->sd;
-		if (bRemoveStatic || !(sd->m_pClass->m_ClassFlags & CF_STATIC))
+		if (bRemoveStatic)
+			sm_RemoveObjectFromWorld(pServerMgr, sd->m_pObject);
+		else if (!(sd->m_pClass->m_ClassFlags & CF_STATIC))
 			sm_RemoveObjectFromWorld(pServerMgr, sd->m_pObject);
 
 		pCur = pServerMgr->m_Objects.m_Head.m_pNext;
