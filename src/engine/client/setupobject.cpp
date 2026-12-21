@@ -192,11 +192,9 @@ DRESULT spr_Load(CClientMgr *pClientMgr, FileRef *pFilename, Sprite **ppSprite)
 // The sb_Allocate result in pRef, a placement new, and the list pointer
 // in a local between the two pRef tests give retail's two tests (as
 // clienthack_InheritModel, Client 0x410f60, which is identical).
-// NEAR: (502 bytes, retail 505) in the first dl_Insert retail reads
-// the head's m_pNext through pClientMgr (`mov edi,[edi+0xa38]`); ours
-// reads it through the head address (`mov eax,[eax+4]`), and the
-// registers of the bank code after it differ. Tried: a list pointer
-// local for the first insert, (DLink*)pModel for the link.
+// The first insert is written out: with dl_Insert the compiler reads
+// the head's m_pNext through the head address, not through pClientMgr
+// (502 bytes).
 DRESULT LoadModel(CClientMgr *pClientMgr, FileRef *pFilename, Model **ppModel)
 {
 	Model *pModel;
@@ -239,7 +237,11 @@ DRESULT LoadModel(CClientMgr *pClientMgr, FileRef *pFilename, Model **ppModel)
 				RETURN_ERROR_PARAM(1, LoadModel, DE_INVALIDMODELFILE, pFilenameString);
 			}
 
-			dl_Insert(&pClientMgr->m_Models, &pModel->m_Link);
+			// The insert written out (not dl_Insert): retail reads the
+			// head's m_pNext through pClientMgr.
+			pModel->m_Link.m_pPrev = &pClientMgr->m_Models;
+			pModel->m_Link.m_pNext = pClientMgr->m_Models.m_pNext;
+			pModel->m_Link.m_pPrev->m_pNext = pModel->m_Link.m_pNext->m_pPrev = &pModel->m_Link;
 			pModel->m_Filename = model_AddString(pModel, pFilenameString);
 
 			// The file data forgets the model when the model goes away.
