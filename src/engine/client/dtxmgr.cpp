@@ -123,11 +123,14 @@ TextureData* dtx_Alloc(DDWORD baseWidth, DDWORD baseHeight, DDWORD bAlphaMasks, 
 }
 
 
-// NEAR: 800 bytes, retail 794: the registers of pStream and pRet are
-// swapped (retail: pStream in ebx, pRet in ebp).
+// NEAR: 793 bytes, retail 794. bLoadSections is a BOOL (retail tests
+// it as a DWORD). At the read of the alpha data, retail puts the
+// address in a new register (lea) and keeps pData in esi; this code
+// adds to esi. The forms tried (a pAlpha local, &pData[n], casts,
+// pData += n) give the same code.
 // Client 0x421460. Reads a DTX file. pPaletteTable is the palette table
 // of the renderer. If bLoadSections is FALSE, the sections are not read.
-DRESULT dtx_Create(DStream *pStream, void *pPaletteTable, TextureData **ppOut, DBOOL bLoadSections)
+DRESULT dtx_Create(DStream *pStream, void *pPaletteTable, TextureData **ppOut, BOOL bLoadSections)
 {
 	DtxHeader hdr;
 	DDWORD palette[0x408 / 4];

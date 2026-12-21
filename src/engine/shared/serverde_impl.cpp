@@ -3326,13 +3326,10 @@ DRESULT si_FindAttachment(HOBJECT hParent, HOBJECT hChild, HATTACHMENT *hAttachm
 }
 
 
-// Server 0x100247fc, Client 0x44f8a0.
-// NEAR: server: same size; the scheduler puts the two argument pushes
-// of the next quat_ConvertToMatrix call one FPU instruction later.
-// Client: 1633 bytes, retail 2218. Retail expands quat_ConvertToMatrix
-// and quat_ConvertFromMatrix here (they are inline functions in a
-// header, as in ltquatbase.cpp) and does not expand MatMul. That needs a
-// header change (inline quat functions), not made here.
+// Server 0x100247fc, Client 0x44f8a0. The child's offset is added with
+// VEC_ADDSCALED, as the attachment's offset: with it, Client.exe expands
+// one more quat_ConvertToMatrix (the inline budget grows with the
+// statements of the function) and server.dll gets the retail order.
 DRESULT si_GetAttachedModelNodeTransform(HATTACHMENT hAttachment, char *pChildNodeName, DVector *pPos, DRotation *pRot)
 {
 	Attachment *pAttach;
@@ -3394,9 +3391,9 @@ DRESULT si_GetAttachedModelNodeTransform(HATTACHMENT hAttachment, char *pChildNo
 	ci_SetupRotationFromMatrix(&rChildRot, &mChild);
 
 	gr_GetRotationVectors(pRot, &vRight, &vUp, &vForward);
-	pPos->x += vChildPos.x*vRight.x + vChildPos.y*vUp.x + vChildPos.z*vForward.x;
-	pPos->y += vChildPos.x*vRight.y + vChildPos.y*vUp.y + vChildPos.z*vForward.y;
-	pPos->z += vChildPos.x*vRight.z + vChildPos.y*vUp.z + vChildPos.z*vForward.z;
+	VEC_ADDSCALED(*pPos, *pPos, vRight, vChildPos.x);
+	VEC_ADDSCALED(*pPos, *pPos, vUp, vChildPos.y);
+	VEC_ADDSCALED(*pPos, *pPos, vForward, vChildPos.z);
 
 	quat_ConvertToMatrix((float*)&rChildRot, mOffset.m);
 	MatMul(&mParent, &mOffset, &mFull);
