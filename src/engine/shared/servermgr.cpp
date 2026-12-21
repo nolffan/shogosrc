@@ -1062,17 +1062,20 @@ void sm_UpdateClientsInWorld(CServerMgr *pServerMgr)
 
 // Merges the change flags of the changed objects and sound tracks into
 // each client's object infos. Client 0x452d70, server 0x1002684e.
-// NEAR: (server) the same size; esi and edi are swapped. (Client)
-// retail reads the ID of the sound track as 32 bits and masks it with
-// 0xFFFF; ours reads 16 bits. The server form gives the server match.
+// The list head is a local (the register choice of server.dll), and the
+// ID goes through sm_GetLinkID (Client.exe reads it as 32 bits).
+// The ID of an object link (the 3.x GetLinkID).
+inline DDWORD sm_GetLinkID(DLink *pLink) {return (DDWORD)pLink->m_pData;}
+
 void sm_MergeClientChangeLists(CServerMgr *pServerMgr)
 {
-	DLink *pCurClient;
+	DLink *pCurClient, *pListHead;
 	Client *pClient;
 	LTObject *pObj;
 	CSoundTrack *pSoundTrack;
 
-	for (pCurClient=pServerMgr->m_Clients.m_Head.m_pNext; pCurClient != &pServerMgr->m_Clients.m_Head; pCurClient=pCurClient->m_pNext)
+	pListHead = &pServerMgr->m_Clients.m_Head;
+	for (pCurClient=pListHead->m_pNext; pCurClient != pListHead; pCurClient=pCurClient->m_pNext)
 	{
 		pClient = (Client*)pCurClient->m_pData;
 		if (pClient->m_State != CLIENT_INWORLD)
@@ -1090,7 +1093,7 @@ void sm_MergeClientChangeLists(CServerMgr *pServerMgr)
 		pSoundTrack = (CSoundTrack*)pServerMgr->m_Unknown_0x450;
 		while (pSoundTrack)
 		{
-			pClient->m_ObjInfos[(D_WORD)(DDWORD)pSoundTrack->m_pIDLink->m_pData].m_ChangeFlags |= pSoundTrack->m_wChangeFlags;
+			pClient->m_ObjInfos[(D_WORD)sm_GetLinkID(pSoundTrack->m_pIDLink)].m_ChangeFlags |= pSoundTrack->m_wChangeFlags;
 			pSoundTrack = pSoundTrack->m_pChangedNext;
 		}
 	}
