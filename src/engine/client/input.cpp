@@ -32,6 +32,11 @@
 
 #include "console.h"
 #include "input.h"
+#ifdef LITHTECH_MODERN
+
+#include "m16_rawmouse.h"	// M-16: raw mouse input (shogosrc docs/MODERN.md)
+#include "m17_gamepad.h"		// M-17: ##gamepad, an XInput pad
+#endif
 
 
 // Defined in other files (to headers at integration)
@@ -1030,6 +1035,10 @@ static void input_Term(InputMgr *pMgr)
 	ActionDef		*pCurAction, *pNextAction;
 	CJoystickEffect	*pEffect, *pPrev;
 
+#ifdef LITHTECH_MODERN
+	// M-16: remove the raw input registration and the subclass.
+	M16Raw_Stop();
+#endif
 	g_pInputConsoleState = NULL;
 
 	// Clear the device defs.
@@ -1089,6 +1098,32 @@ static void input_Term(InputMgr *pMgr)
 }
 
 
+#ifdef LITHTECH_MODERN
+// --------------------------------------------------------------------- //
+// M-17: add the record of a system device (the keyboard or the mouse)
+// without EnumDevices. GetDeviceInfo gives the same name, GUID and type
+// as the enumeration.
+// --------------------------------------------------------------------- //
+
+static void input_AddSystemDevice( REFGUID guid )
+{
+	LPDIRECTINPUTDEVICE pDIDevice;
+	DIDEVICEINSTANCE instance;
+
+	if( g_pDirectInput->CreateDevice( guid, &pDIDevice, NULL ) != DI_OK )
+		return;
+
+	memset( &instance, 0, sizeof(instance) );
+	instance.dwSize = sizeof(instance);
+
+	if( pDIDevice->GetDeviceInfo( &instance ) == DI_OK )
+		DeviceEnumCallback( &instance, NULL );
+
+	pDIDevice->Release();
+}
+
+
+#endif
 // --------------------------------------------------------------------- //
 // Init input. Client 0x42adc0.
 // --------------------------------------------------------------------- //
@@ -1109,8 +1144,29 @@ static BOOL input_Init(InputMgr *pMgr, ConsoleState *pState)
 			return FALSE;
 	}
 
+#ifdef LITHTECH_MODERN
+	// M-17: no enumeration of the DirectInput devices. The devices are
+	// the keyboard, the mouse and ##gamepad, the XInput pad: the
+	// DirectInput joysticks are not used (under Wine, one of them is
+	// the same pad), and on some Windows 11 machines EnumDevices crashes
+	// in dinput.dll.
+	input_AddSystemDevice( GUID_SysKeyboard );
+	input_AddSystemDevice( GUID_SysMouse );
+
+	if( M17Pad_Available() )
+	{
+		DIDEVICEINSTANCE padInstance;
+
+		M17Pad_GetInstance( &padInstance );
+		DeviceEnumCallback( &padInstance, NULL );
+	}
+
+	// M-16: raw input for the mouse axes.
+	M16Raw_Start( g_InputHWND );
+#else
 	// Enumerate devices so we know what's there.
 	g_pDirectInput->EnumDevices( 0, DeviceEnumCallback, NULL, DIEDFL_ATTACHEDONLY );
+#endif
 
 	return TRUE;
 }
@@ -1184,7 +1240,12 @@ static BOOL input_EnableDevice( InputMgr *pMgr, char *pDeviceName )
 			theGuid = GUID_SysKeyboard;
 		}
 
+#ifdef LITHTECH_MODERN
+		// M-17: ##gamepad is ours, not a DirectInput device.
+		hResult = M17Pad_CreateDevice( g_pDirectInput, theGuid, &pDIDevice );
+#else
 		hResult = g_pDirectInput->CreateDevice( theGuid, &pDIDevice, NULL );
+#endif
 		if( hResult != DI_OK )
 			return FALSE;
 
@@ -1272,6 +1333,20 @@ static void input_ReadInput( InputMgr *pMgr, DBYTE *pActionsOn, float axisOffset
 	long delta;
 	GPOS pos;
 	CTriggerActionConsoleVar* pTrigConVar;
+#ifdef LITHTECH_MODERN
+	BOOL bRawMouse, bRawGiven;
+	LONG rawDX, rawDY;
+	DWORD iRaw;
+
+	// M-16: the raw motion of the mouse since the last frame.
+	rawDX = rawDY = 0;
+	bRawGiven = FALSE;
+	bRawMouse = M16Raw_IsActive( g_pInputConsoleState );
+	if( bRawMouse )
+		M16Raw_Take( &rawDX, &rawDY );
+	else
+		M16Raw_Reset();
+#endif
 
 	// clear the axis array
 	axisOffsets[0] = axisOffsets[1] = axisOffsets[2] = 0.0f;
@@ -1295,8 +1370,15 @@ static void input_ReadInput( InputMgr *pMgr, DBYTE *pActionsOn, float axisOffset
 		while( pDevice->m_pDevice )
 		{
 			// Check for JoystickDisable..
+#ifdef LITHTECH_MODERN
+			// M-17: JoystickDisable is for the DirectInput joysticks. It
+			// does not apply to ##gamepad.
+			if(LOBYTE(pDevice->m_DeviceType) == DIDEVTYPE_JOYSTICK && g_CV_JoystickDisable && !M17Pad_IsPad(pDevice->m_InstanceGuid))
+				break;
+#else
 			if(LOBYTE(pDevice->m_DeviceType) == DIDEVTYPE_JOYSTICK && g_CV_JoystickDisable)
 				break;
+#endif
 
 			dwFrameTime = dwTickCount - pDevice->m_dwLastTime;
 
@@ -1347,6 +1429,13 @@ static void input_ReadInput( InputMgr *pMgr, DBYTE *pActionsOn, float axisOffset
 				// get the trigger associated with this event
 				pTrigger = pDevice->m_TriggerTable[data[i].dwOfs >> 2];
 
+#ifdef LITHTECH_MODERN
+				// M-16: raw input gives the X and Y axes of the mouse.
+				if(bRawMouse && pDevice->m_bSysMouse && pTrigger &&
+					(pTrigger->m_diGuid == GUID_XAxis || pTrigger->m_diGuid == GUID_YAxis))
+					continue;
+
+#endif
 				if(g_CV_InputDebug)
 				{
 					dsi_ConsolePrint("%s (%s) generated %d", pTrigger->m_TriggerName, pTrigger->m_RealName, data[i].dwData);
@@ -1418,6 +1507,36 @@ static void input_ReadInput( InputMgr *pMgr, DBYTE *pActionsOn, float axisOffset
 			}
 
 
+#ifdef LITHTECH_MODERN
+			// M-16: all of the raw motion of the frame goes to the X and
+			// Y axis triggers of the mouse in one step, with no spread
+			// over the time. The first pass of the frame gets it; the
+			// passes after it get 0.
+			if(bRawMouse && pDevice->m_bSysMouse)
+			{
+				for(iRaw = 0; iRaw < MAX_OBJECT_BINDINGS; iRaw++)
+				{
+					pTrigger = pDevice->m_TriggerTable[iRaw];
+					if(!pTrigger || pTrigger->m_InputType != Input_RelAxis)
+						continue;
+
+					if(pTrigger->m_diGuid == GUID_XAxis)
+						pTrigger->m_State = (DWORD)(rawDX * STATE_SCALE);
+					else if(pTrigger->m_diGuid == GUID_YAxis)
+						pTrigger->m_State = (DWORD)(rawDY * STATE_SCALE);
+					else
+						continue;
+
+					pTrigger->m_bInterpolating = FALSE;
+					pTrigger->m_dwTimeLeft = 0;
+					pTrigger->m_fRate = 0.0f;
+				}
+
+				rawDX = rawDY = 0;
+				bRawGiven = TRUE;
+			}
+
+#endif
 			// Go thru each trigger and check the state.
 			for(pos=pDevice->m_Triggers; pos; )
 			{
@@ -1611,6 +1730,13 @@ static void input_ReadInput( InputMgr *pMgr, DBYTE *pActionsOn, float axisOffset
 
 		pDevice = pDevice->m_pNext;
 	}
+#ifdef LITHTECH_MODERN
+
+	// M-16: the mouse was not read in this frame (an error of
+	// DirectInput): its raw motion goes to the next frame.
+	if( bRawMouse && !bRawGiven && (rawDX || rawDY) )
+		M16Raw_PutBack( rawDX, rawDY );
+#endif
 }
 
 
@@ -1648,6 +1774,11 @@ static DRESULT input_ClearInput()
 {
 	DeviceDef *pDevice;
 
+#ifdef LITHTECH_MODERN
+	// M-16: the raw motion from before (a focus change) is not used.
+	M16Raw_Reset();
+
+#endif
 	pDevice = g_pDeviceHead;
 	while( pDevice )
 	{
