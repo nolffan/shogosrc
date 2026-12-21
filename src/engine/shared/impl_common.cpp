@@ -1453,8 +1453,11 @@ BOOL ic_IsFileInList(FileEntry *pList, char *pName);
 // Client 0x42a600, server 0x100107c0 (the 3.x name). The files and
 // directories in a directory of all the trees. A name that is in more
 // than one tree is in the list one time.
-// NEAR: the register use is different (the retail code keeps pList in
-// ebx and counts nTrees down).
+// The body is the 3.x form (one test of the list, the type before the
+// link). NEAR (server): the retail code keeps pList in ebx, ours
+// pDirName. NEAR (Client): retail computes m_pFullFilename into eax and
+// clears eax again for the strlen (2 bytes more). Tried: (pEntry + 1)
+// and &m_pBaseFilename[...] for the full name.
 FileEntry* ic_GetFileList(HLTFileTree *pTrees, int nTrees, char *pDirName)
 {
 	FileEntry *pList, *pEntry;
@@ -1468,23 +1471,24 @@ FileEntry* ic_GetFileList(HLTFileTree *pTrees, int nTrees, char *pDirName)
 		info.m_pInternal = DNULL;
 		while (df_FindNext(pTrees[i], pDirName, &info))
 		{
-			if (ic_IsFileInList(pList, info.m_Name))
-				continue;
+			if (!ic_IsFileInList(pList, info.m_Name))
+			{
+				if (pDirName[0] == 0)
+					strcpy(fullName, info.m_Name);
+				else
+					sprintf(fullName, "%s\\%s", pDirName, info.m_Name);
 
-			if (pDirName[0] == 0)
-				strcpy(fullName, info.m_Name);
-			else
-				sprintf(fullName, "%s\\%s", pDirName, info.m_Name);
+				pEntry = (FileEntry*)dalloc(sizeof(FileEntry) + strlen(fullName) + strlen(info.m_Name) + 5);
+				pEntry->m_pBaseFilename = (char*)(pEntry + 1);
+				pEntry->m_pFullFilename = (char*)pEntry + sizeof(FileEntry) + strlen(info.m_Name) + 1;
+				memcpy(pEntry->m_pBaseFilename, info.m_Name, strlen(info.m_Name)+1);
+				memcpy(pEntry->m_pFullFilename, fullName, strlen(fullName)+1);
 
-			pEntry = (FileEntry*)dalloc(sizeof(FileEntry) + strlen(fullName) + strlen(info.m_Name) + 5);
-			pEntry->m_pBaseFilename = (char*)(pEntry + 1);
-			pEntry->m_pFullFilename = (char*)pEntry + sizeof(FileEntry) + strlen(info.m_Name) + 1;
-			memcpy(pEntry->m_pBaseFilename, info.m_Name, strlen(info.m_Name)+1);
-			memcpy(pEntry->m_pFullFilename, fullName, strlen(fullName)+1);
+				pEntry->m_Type = (info.m_Type == DIRECTORY_TYPE) ? TYPE_DIRECTORY : TYPE_FILE;
 
-			pEntry->m_pNext = pList;
-			pList = pEntry;
-			pEntry->m_Type = (info.m_Type == DIRECTORY_TYPE) ? TYPE_DIRECTORY : TYPE_FILE;
+				pEntry->m_pNext = pList;
+				pList = pEntry;
+			}
 		}
 	}
 
