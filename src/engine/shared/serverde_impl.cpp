@@ -1182,7 +1182,8 @@ HMESSAGEWRITE CLTServer::StartSpecialEffectMessage(LPBASECLASS pObject)
 // CMoArray::SetSize two times more than retail (retail calls
 // _DeleteAndDestroyArray, Client 0x43edf0, and SetSize, Client
 // 0x40ab90). CLTClient::StartHMessageWrite (clientde_impl.cpp) has the
-// same difference. server.dll is the same as retail.
+// same difference. server.dll is the same as retail. The header forms
+// tried for this are listed at CPacket::Init (packet.h).
 HMESSAGEWRITE CLTServer::StartHMessageWrite()
 {
 	CPacket *pPacket;

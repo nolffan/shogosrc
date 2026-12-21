@@ -289,7 +289,8 @@ inline char* gs_GetUsedFilename(CServerMgr *pServerMgr, void *pFile)
 // expanded. With gs_GetUsedFilename the first SetSize is a call, as in
 // retail. Tried with no change: inline wrappers around hs_GetElementKey,
 // net_Checksum and CPacket::Init; GetPos into dummy (other code). The
-// server copy is identical.
+// server copy is identical. The header forms tried for this are listed
+// at CPacket::Init (packet.h).
 
 static void sm_SaveObjectData(CServerMgr *pServerMgr, LTObject *pObj, DStream *pStream, DDWORD dwParam)
 {

@@ -627,6 +627,7 @@ DLink* sm_FindInFreeList(CServerMgr *pServerMgr, D_WORD objectID)
 // NEAR (Client only): in the expanded CPacket::Init, our compiler expands
 // CMoArray::_InitArray (a template member that is not inline); retail
 // calls it (Client 0x4269e0). The registers esi/edi are exchanged too.
+// The header forms tried for this are listed at CPacket::Init (packet.h).
 void sm_SetObjectSpecialEffectMessage(CServerMgr *pServerMgr, LTObject *pObj, CPacket *pPacket)
 {
 	CPacket *pMsg;

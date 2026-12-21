@@ -119,6 +119,34 @@
 		// Client 0x43fda7). A packet that already has room for
 		// maxDataLen bytes keeps its data and changes only the grow
 		// step.
+		//
+		// THE INLINE BUDGET OF INIT (Client.exe). In four callers retail
+		// expands less of Init than this form does: CLTClient and
+		// CLTServer::StartHMessageWrite (Client 0x4063d0, 0x44c380),
+		// sm_SetObjectSpecialEffectMessage (0x449fa0) and
+		// sm_SaveObjectData (0x4246d0). The identical callers must stay:
+		// this Init (0x43fe10), the constructor (0x43d3a0), packet_Get,
+		// LagOrSend, OnMessageGroupPacket, InitSound, sm_CreateNextObject.
+		// No form of this header or of Dynarray.h gives retail's pattern
+		// in all of them. Measured (each on all the callers):
+		// - A wrapper that has only one call (Init around a body; SetSize
+		//   around a body, with Term calling the body as in 3.x; a helper
+		//   around Term, around CMoArray::Init, or around the if/else)
+		//   uses no budget. Through the wrapper, the body comes later in
+		//   the order, so only callers with other inline calls change.
+		// - A helper with the two statements Term(); Init(...); (an extra
+		//   level) makes StartHMessageWrite call SetSize as retail does,
+		//   but then 0x43fe10 calls _DeleteAndDestroyArray and packet_Get
+		//   calls _InitArray.
+		// - Dead code in Init (about 40 unused locals) makes both
+		//   StartHMessageWrite copies and sm_SetObjectSpecialEffectMessage
+		//   identical, but LagOrSend, the constructor, packet_Get and
+		//   OnMessageGroupPacket lose expansions.
+		// - Dead code in CMoArray::SetSize, _DeleteAndDestroyArray,
+		//   _InitArray or CMoArray::Init, alone or with dead code in Init:
+		//   no combination keeps the constructor and packet_Get and also
+		//   fixes StartHMessageWrite.
+		// So the difference is probably in the callers, not here.
 		void			Init(D_WORD maxDataLen, D_WORD growBy)
 		{
 			m_DataLen = 1;

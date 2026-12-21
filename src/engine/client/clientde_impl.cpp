@@ -1129,6 +1129,7 @@ DRESULT CLTClient::EndMessage(HMESSAGEWRITE hMessage)
 // a declaration with the call, the Init body written in the caller, an
 // inline wrapper of AllocPacket, one comma expression, an inline helper
 // that does the Init and the return. None changes the expansion.
+// The header forms tried for this are listed at CPacket::Init (packet.h).
 HMESSAGEWRITE CLTClient::StartHMessageWrite()
 {
 	CPacket *pPacket;
