@@ -4679,26 +4679,28 @@ DRESULT ci_DrawSurfaceSolidColor(HSURFACE hDest, HSURFACE hSrc, DRect *pSrcRect,
 
 
 // Client 0x40bc70.
-// NEAR: the order of the loads of the rectangle.
 DRESULT cis_BlitSolidColor(D_WORD *pSrc, D_WORD *pDest, DDWORD srcPitch, DDWORD destPitch, DRect *pSrcRect, CisPoint *pDestPt)
 {
-	D_WORD *pSrcLine, *pDestLine, *pCur, *pEnd;
+	D_WORD *pSrcLine, *pDestLine, *pCur, *pEnd, *pDestCur;
 	DDWORD width, y;
 
 	width = pSrcRect->right - pSrcRect->left;
+	y = pSrcRect->bottom - pSrcRect->top;
 	pSrcLine = &pSrc[pSrcRect->top * srcPitch + pSrcRect->left];
 	pDestLine = &pDest[pDestPt->y * destPitch + pDestPt->x];
-	for (y=pSrcRect->bottom - pSrcRect->top; y != 0; y--)
+	for (; y > 0; y--)
 	{
 		pEnd = pSrcLine + width;
+		pDestCur = pDestLine;
 		for (pCur=pSrcLine; pCur < pEnd; pCur++)
 		{
 			if (*pCur != g_TransparentColor16)
-				pDestLine[pCur - pSrcLine] = g_FillColor16;
+				*pDestCur = g_FillColor16;
+			pDestCur++;
 		}
 
-		pDestLine += destPitch;
 		pSrcLine += srcPitch;
+		pDestLine += destPitch;
 	}
 
 	return DE_OK;
@@ -4774,21 +4776,22 @@ DRESULT cis_DrawSurfaceToSurface(CisSurface *pDest, CisSurface *pSrc, DRect *pSr
 }
 
 
-// Client 0x40bff0.
-// NEAR: the order of the loads of the rectangle; retail computes the
-// byte width with a strange shift sequence.
+// Client 0x40bff0. The width is in bytes before the loop: the compiler
+// computes it as (right + left * 0x7fffffff) * 2.
 DRESULT cis_BlitNormal(D_WORD *pSrc, D_WORD *pDest, DDWORD srcPitch, DDWORD destPitch, DRect *pSrcRect, CisPoint *pDestPt)
 {
 	D_WORD *pSrcLine, *pDestLine;
-	DDWORD y;
+	DDWORD width, y;
 
+	y = pSrcRect->bottom - pSrcRect->top;
+	width = (pSrcRect->right - pSrcRect->left) * sizeof(D_WORD);
 	pSrcLine = &pSrc[pSrcRect->top * srcPitch + pSrcRect->left];
 	pDestLine = &pDest[pDestPt->y * destPitch + pDestPt->x];
-	for (y=pSrcRect->bottom - pSrcRect->top; y != 0; y--)
+	for (; y > 0; y--)
 	{
-		memcpy(pDestLine, pSrcLine, (pSrcRect->right - pSrcRect->left) * sizeof(D_WORD));
-		pDestLine += destPitch;
+		memcpy(pDestLine, pSrcLine, width);
 		pSrcLine += srcPitch;
+		pDestLine += destPitch;
 	}
 
 	return DE_OK;
@@ -4796,26 +4799,28 @@ DRESULT cis_BlitNormal(D_WORD *pSrc, D_WORD *pDest, DDWORD srcPitch, DDWORD dest
 
 
 // Client 0x40c090.
-// NEAR: the order of the loads of the rectangle.
 DRESULT cis_BlitTransparent(D_WORD *pSrc, D_WORD *pDest, DDWORD srcPitch, DDWORD destPitch, DRect *pSrcRect, CisPoint *pDestPt)
 {
-	D_WORD *pSrcLine, *pDestLine, *pCur, *pEnd;
+	D_WORD *pSrcLine, *pDestLine, *pCur, *pEnd, *pDestCur;
 	DDWORD width, y;
 
 	width = pSrcRect->right - pSrcRect->left;
+	y = pSrcRect->bottom - pSrcRect->top;
 	pSrcLine = &pSrc[pSrcRect->top * srcPitch + pSrcRect->left];
 	pDestLine = &pDest[pDestPt->y * destPitch + pDestPt->x];
-	for (y=pSrcRect->bottom - pSrcRect->top; y != 0; y--)
+	for (; y > 0; y--)
 	{
 		pEnd = pSrcLine + width;
+		pDestCur = pDestLine;
 		for (pCur=pSrcLine; pCur < pEnd; pCur++)
 		{
 			if (*pCur != g_TransparentColor16)
-				pDestLine[pCur - pSrcLine] = *pCur;
+				*pDestCur = *pCur;
+			pDestCur++;
 		}
 
-		pDestLine += destPitch;
 		pSrcLine += srcPitch;
+		pDestLine += destPitch;
 	}
 
 	return DE_OK;
