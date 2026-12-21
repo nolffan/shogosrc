@@ -104,6 +104,17 @@ inline int fts_FileDescLen(FTFile *pFile)
 }
 
 
+// Sends a packet to the client of the file server (name ours). Only
+// fts_FlushAddedFiles uses it, for its last send: in Client.exe the call
+// out of this inline function takes one of the expansions of the inline
+// budget, so the second WriteType of fts_WriteFileDesc stays a call, as
+// retail (packet.h, the inline order).
+inline void fts_SendPacket(FTServ *pServ, CPacket *pPacket)
+{
+	pServ->m_InitStruct.m_pNetMgr->SendPacket(pPacket, pServ->m_InitStruct.m_ConnID, 0x80);
+}
+
+
 // Server 0x1000b049 (out of line). Puts the packet id and the
 // description of pFile in the packet.
 inline void fts_WriteFileDesc(FTServ *pServ, FTFile *pFile, CPacket *pPacket)
@@ -260,9 +271,6 @@ void fts_FlushAddedFiles(FTServ *pServ)
 	DLink *pCur;
 	FTFile *pFile;
 
-	// NEAR (Client.exe): retail calls WriteType<D_WORD> and
-	// WriteType<DDWORD> out of line here (the inline budget); ours
-	// expands them. server.dll is identical.
 	if (!pServ)
 		return;
 
@@ -287,7 +295,7 @@ void fts_FlushAddedFiles(FTServ *pServ)
 
 	if ((cPacket->m_DataLen - 1) > 0)
 	{
-		pServ->m_InitStruct.m_pNetMgr->SendPacket(cPacket, pServ->m_InitStruct.m_ConnID, 0x80);
+		fts_SendPacket(pServ, cPacket);
 	}
 }
 

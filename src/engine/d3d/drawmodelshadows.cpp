@@ -495,6 +495,16 @@ DWORD d3d_GetAlphaBlendEnable();
 //				that line inline; here the inline limit of icl keeps them
 //				as calls. The float compares have the operand order of
 //				d3d_ClipLine.
+//				The inliner trace (-mIPOPT_trace=8, with an inline copy of
+//				d3d_ProjectTLVert in this file) shows: in the copy of
+//				d3d_DrawLine in this function, inline_max_total_stats
+//				stops the two calls (stmt count 2227). The "minimum" pass
+//				puts d3d_ClipLine and its LerpClipVert in line before it
+//				gets to d3d_ProjectTLVert, and a higher limit (2200 to
+//				2700) only puts more LerpClipVert in line. In
+//				d3d_DrawLine itself, the calls stay out of line
+//				(stmt 7 + expr 33 > inline_min_stats 15, no loops), as
+//				retail. Tried also: inline_max_calls, inline_limit.
 // ----------------------------------------------------------------------- //
 
 void d3d_DrawModelBox()

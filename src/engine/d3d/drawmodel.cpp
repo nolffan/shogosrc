@@ -701,7 +701,6 @@ DPlane_t::DPlane_t()
 //	PURPOSE:	The default transform callback: transforms and projects.
 // ----------------------------------------------------------------------- //
 
-// NEAR: one byte of pad only (159 against 160 bytes).
 void __fastcall d3d_TransformVert(ModelVert *pSrc, TLVertex *pDest, ModelNodeXForm *pNode)
 {
 	float *m = pNode->m;
@@ -1248,35 +1247,28 @@ static void d3d_DrawModelInstance(ModelInstance *pInstance)
 //				that the sphere is fully in front of.
 // ----------------------------------------------------------------------- //
 
-// NEAR: /Qip inlines this function into d3d_DrawModel; retail calls it
-// (register entry, eax = pInstance, edx = pClipFlags). When it is not
-// inlined (test build), it is 272 bytes (retail 256): the MAX compares
-// use a memory operand where retail loads the value into a register.
-// The trace of the inliner (mcpcom -mIPOPT_trace=8) shows why icl puts
-// it inline: it is static, it has a loop, and no limit stops it. An
-// "infreq" name stops the inline, but then icl also does not pass the
-// arguments in registers (retail does). Tried: a base class pointer
-// argument, other argument types, /Qip /Ob0, -mIPOPT_inline_limit.
-static int d3d_ClipModel(ModelInstance *pInstance, DWORD *pClipFlags)
+// The plane loop is in a separate static function (icl puts it in line
+// here). The icl inliner looks for loops only in the original body of a
+// function (mcpcom -mIPOPT_trace=8: "has loops"). With the loop in a
+// helper, d3d_ClipModel "has no loops", and with more than 15 statements
+// and expressions icl does not put it in line in d3d_DrawModel. Thus
+// d3d_ClipModel is a function of its own with the register entry, as in
+// retail (soft.ren has the same form).
+//
+// NEAR (d3d_ClipModel): 272 bytes, retail 256. The loop is as retail. The
+// MAX compares use a memory operand (fxch; fcom [mem]); retail compares
+// two registers (fcom st(1)) and tests only C0. The soft.ren retail code
+// has our form. Tried: locals for the two radii, MAX written with <, <=,
+// >= and a double cast, an inline max function, /O2 for the file.
+static int d3d_ClipToPlanes(DPlane *pPlane, DVector *pPos, float radius, DWORD *pClipFlags)
 {
-	float radius, scale, dist;
-	DPlane *pPlane;
+	float dist;
 	int i;
 
-	radius = MAX(pInstance->m_Tracker.m_pFromAnim->m_Radius, pInstance->m_Tracker.m_pToAnim->m_Radius);
-	scale = MAX(pInstance->m_Scale.x, MAX(pInstance->m_Scale.y, pInstance->m_Scale.z));
-	g_fModelRadius = radius * scale;
-
-	if (pInstance->m_Flags & 0x40)
-		pPlane = g_ViewParams.m_ClipPlanes2;
-	else
-		pPlane = g_ViewParams.m_ClipPlanes;
-
-	radius = g_fModelRadius;
 	*pClipFlags = 0x3f;
 	for (i=0; i < 6; i++)
 	{
-		dist = pPlane->DistTo(pInstance->m_Pos);
+		dist = pPlane->DistTo(*pPos);
 
 		if (dist < -radius)
 			return(0);
@@ -1290,14 +1282,32 @@ static int d3d_ClipModel(ModelInstance *pInstance, DWORD *pClipFlags)
 	return(1);
 }
 
+static int d3d_ClipModel(ModelInstance *pInstance, DWORD *pClipFlags)
+{
+	float radius, scale;
+	DPlane *pPlane;
+
+	radius = MAX(pInstance->m_Tracker.m_pFromAnim->m_Radius, pInstance->m_Tracker.m_pToAnim->m_Radius);
+	scale = MAX(pInstance->m_Scale.x, MAX(pInstance->m_Scale.y, pInstance->m_Scale.z));
+	g_fModelRadius = radius * scale;
+
+	if (pInstance->m_Flags & 0x40)
+		pPlane = g_ViewParams.m_ClipPlanes2;
+	else
+		pPlane = g_ViewParams.m_ClipPlanes;
+
+	return(d3d_ClipToPlanes(pPlane, &pInstance->m_Pos, g_fModelRadius, pClipFlags));
+}
+
 
 // ----------------------------------------------------------------------- //
 //	ROUTINE:	d3d_DrawModel   [0x1000c260]
 // ----------------------------------------------------------------------- //
 
-// NEAR: d3d_ClipModel is inlined here (see d3d_ClipModel). When it is not
-// inlined (test build), 4 small blocks differ (the counter address is
-// made with mov and add, not with lea).
+// NEAR: only the frame differs: icl gives 0x14 bytes and makes the
+// counter address with mov and add; retail has 0x0c bytes, `lea` and a
+// push for the argument slot (soft.ren has the same difference). Tried: a
+// pointer local for the counter, a local for the ticks.
 void d3d_DrawModel(ModelInstance *pInstance)
 {
 	CBaseCounter cnt;

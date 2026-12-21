@@ -2510,9 +2510,9 @@ static void sm_ActivateObjectCB(LTObject *pObject, void *pUser)
 
 // Sets the flags of a portal and tells the clients. It uses
 // g_pServerMgr, not pServerMgr. Client 0x454e10, server 0x100280f8.
-// NEAR: (Client) retail calls the out of line CPacket::WriteType<D_WORD>
-// (Client 0x4222a0) for the first write and expands the second; our
-// compiler expands both (185 bytes more). The server copy is identical.
+// Client: the first write calls the out-of-line CPacket::WriteType<D_WORD>
+// (Client 0x4222a0) and the second is expanded (the inline order,
+// packet.h).
 DRESULT sm_SetPortalFlags(CServerMgr *pServerMgr, char *pPortalName, DDWORD flags)
 {
 	CPacketRef cPacket;

@@ -385,7 +385,6 @@ void d3d_SetDefaultStates()
 
 // ----------------------------------------------------------------------- //
 //	ROUTINE:	d3d_EnumZBufferCallback   [0x10014230]
-//	NEAR: retail saves esi (push esi / add esp,4) without a use of esi.
 //
 //	PURPOSE:	Keeps the first z-buffer format that the device gives.
 // ----------------------------------------------------------------------- //

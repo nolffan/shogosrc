@@ -545,9 +545,29 @@ static DRESULT OnUpdatePacket(CClientShell *pShell, CPacket *pPacket)
 }
 
 
-// Client 0x456580.
-// NEAR: the inline budget: retail calls the first 13 ReadType sites
-//       and expands the last 12; our build calls 11 and expands 14.
+// Inline wrappers of the compressed reads of impl_common.cpp (names
+// ours; 3.x has CLTMessage_Read_Client::ReadCompPos and
+// CLTMessage_Read::ReadCompLTRotation). In Client.exe the call out of
+// an inline function takes one expansion of the inline budget of the
+// caller (packet.h, the inline order). With these wrappers,
+// UnpackObjectChange and ReadPlaySound call and expand ReadType at the
+// same sites as retail.
+inline void shell_ReadCompPos(CPacket *pPacket, DVector *pPos, MainWorld *pWorld)
+{
+	ic_ReadCompPos(pPacket, pPos, pWorld);
+}
+
+inline void shell_ReadCompRotation(CPacket *pPacket, DRotation *pRot)
+{
+	ic_ReadCompRotation(pPacket, pRot);
+}
+
+
+// Client 0x456580. The rotation of the object is read through
+// shell_ReadCompRotation, the rotation of an attachment is not.
+// NEAR: the calls and the expanded ReadType copies are as retail (13 and
+//       12). The loop of the hidden nodes differs: retail keeps nNodes
+//       in ebp, ours in bl and a stack slot.
 static DRESULT UnpackObjectChange(CClientShell *pShell, D_WORD changeFlags, LTObject *pObject, CPacket *pPacket)
 {
 	DVector newPos, newScale;
@@ -635,7 +655,7 @@ static DRESULT UnpackObjectChange(CClientShell *pShell, D_WORD changeFlags, LTOb
 		}
 		else
 		{
-			ic_ReadCompPos(pPacket, &newPos, pShell->m_pWorld);
+			shell_ReadCompPos(pPacket, &newPos, pShell->m_pWorld);
 		}
 
 		pd_OnObjectMove(pShell, pObject, &newPos, changeFlags & CF_NEWOBJECT, changeFlags & CF_TELEPORT);
@@ -652,7 +672,7 @@ static DRESULT UnpackObjectChange(CClientShell *pShell, D_WORD changeFlags, LTOb
 		}
 		else
 		{
-			ic_ReadCompRotation(pPacket, &newRot);
+			shell_ReadCompRotation(pPacket, &newRot);
 		}
 
 		pd_OnObjectRotate(pShell, pObject, &newRot, changeFlags & CF_NEWOBJECT, changeFlags & (CF_TELEPORT|CF_SNAPROTATION));
@@ -857,8 +877,10 @@ static DRESULT ReadNewObjectInfo(CPacket *pPacket, InternalObjectSetup *pStruct,
 
 
 // Client 0x457410.
-// NEAR: the inline budget: retail calls the first two ReadType sites
-//       and expands the last five; our build calls only the first.
+// NEAR: the calls and the expanded ReadType copies are as retail
+//       (shell_ReadCompPos). The registers differ: retail keeps the
+//       constant 1 in ebx for the flag tests and pushes ebx and ebp
+//       after the first call.
 static DRESULT ReadPlaySound(CClientShell *pShell, CPacket *pPacket)
 {
 	PlaySoundInfo playSoundInfo;
@@ -911,7 +933,7 @@ static DRESULT ReadPlaySound(CClientShell *pShell, CPacket *pPacket)
 	{
 		if (!bLocalOverride)
 		{
-			ic_ReadCompPos(pPacket, &playSoundInfo.m_vPosition, pShell->m_pWorld);
+			shell_ReadCompPos(pPacket, &playSoundInfo.m_vPosition, pShell->m_pWorld);
 		}
 		else
 		{
