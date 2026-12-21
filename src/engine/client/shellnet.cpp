@@ -1398,61 +1398,69 @@ static DRESULT OnPortalFlagsPacket(CClientShell *pShell, CPacket *pPacket)
 }
 
 
+// The world of the client shell (name ours). This inline accessor
+// replaces pShell->m_pWorld at each use in OnLightGridPacket and spends
+// inline budget, so that the first ReadType<float> stays a call.
+inline MainWorld* sn_GetWorld(CClientShell *pShell) {return pShell->m_pWorld;}
+
 // Client 0x458960. The server changes the light of the world in a
 // sphere (the light grid and the vertex colors; names ours).
-// NEAR: the inline budget: retail calls the first ReadType<float> and
-//       expands the other three; our build expands all four. The sum in
-//       the distance adds dy*dy first in retail. An inline wrapper of
-//       RelightWorld does not change the expansion, nor an inline
-//       helper that reads the position, nor the sum in z, y, x order.
-//       Also tried (cs-near-6): an inline accessor for the light grid,
-//       a no-call inline member (CPacket::GetMsg) after the reads, the
-//       cell index written out three times (no pCell), and no fx, fy,
-//       fz locals, a CClientShell::GetWorld accessor for the grid.
-//       All four copies stay expanded.
+// The cell position in a DVector gives the retail frame (0x38 bytes);
+// the cell index written out three times gives the retail registers.
+// NEAR: (649 bytes, the same size; 3 instructions) in the y loop retail
+//       stores the integer-to-float temporary before it loads
+//       m_ZSize; ours loads m_ZSize first. Tried (cs-near-7): scalar fy
+//       or fz with the DVector, a float array for the position, a cast
+//       on y, m_Origin.y first in the sum, `(DDWORD)m_ZSize`, a
+//       z-first test, separate declarations of x, y and z, a DDWORD
+//       amount, a pCell local in other forms.
+//       Before (cs-near-6 and earlier): an inline wrapper of
+//       RelightWorld, an inline helper that reads the position, the sum
+//       in z, y, x order, an accessor for the grid only, a no-call
+//       inline member (CPacket::GetMsg) after the reads, no fx, fy, fz
+//       locals.
 static DRESULT OnLightGridPacket(CClientShell *pShell, CPacket *pPacket)
 {
 	DVector pos;
 	float radius, dist;
-	float fx, fy, fz;
+	DVector cellPos;
 	LightGrid *pGrid;
 	DDWORD x, y, z;
-	DBYTE amount, *pCell;
+	DBYTE amount;
 
 	pos.x = pPacket->ReadType(0.0f);
 	pos.y = pPacket->ReadType(0.0f);
 	pos.z = pPacket->ReadType(0.0f);
 	radius = pPacket->ReadType(0.0f);
 
-	if (pShell->m_pWorld)
+	if (sn_GetWorld(pShell))
 	{
-		pGrid = (LightGrid*)pShell->m_pWorld->m_Unknown_0x8;
+		pGrid = (LightGrid*)sn_GetWorld(pShell)->m_Unknown_0x8;
 
 		for (x=0; x < pGrid->m_XSize; x++)
 		{
-			fx = x * LIGHTGRID_CELLSIZE + pGrid->m_Origin.x;
+			cellPos.x = x * LIGHTGRID_CELLSIZE + pGrid->m_Origin.x;
 			for (y=0; y < pGrid->m_YSize; y++)
 			{
-				fy = y * LIGHTGRID_CELLSIZE + pGrid->m_Origin.y;
+				cellPos.y = y * LIGHTGRID_CELLSIZE + pGrid->m_Origin.y;
 				for (z=0; z < pGrid->m_ZSize; z++)
 				{
-					fz = z * LIGHTGRID_CELLSIZE + pGrid->m_Origin.z;
+					cellPos.z = z * LIGHTGRID_CELLSIZE + pGrid->m_Origin.z;
 
-					dist = (float)sqrt((fx - pos.x) * (fx - pos.x) + (fy - pos.y) * (fy - pos.y) + (fz - pos.z) * (fz - pos.z));
+					dist = (float)sqrt((cellPos.x - pos.x) * (cellPos.x - pos.x) + (cellPos.y - pos.y) * (cellPos.y - pos.y) + (cellPos.z - pos.z) * (cellPos.z - pos.z));
 					if (dist < radius)
 					{
 						amount = (DBYTE)(dist / radius * 255.0f);
-						pCell = &pGrid->m_pData[z * pGrid->m_ZStride + y * pGrid->m_XSize + x];
-						if (amount >= *pCell)
-							*pCell = 0;
+						if (amount >= pGrid->m_pData[z * pGrid->m_ZStride + y * pGrid->m_XSize + x])
+							pGrid->m_pData[z * pGrid->m_ZStride + y * pGrid->m_XSize + x] = 0;
 						else
-							*pCell -= amount;
+							pGrid->m_pData[z * pGrid->m_ZStride + y * pGrid->m_XSize + x] -= amount;
 					}
 				}
 			}
 		}
 
-		RelightWorld(pShell->m_pWorld->m_pWorldBsp, pGrid);
+		RelightWorld(sn_GetWorld(pShell)->m_pWorldBsp, pGrid);
 	}
 
 	return DE_OK;
