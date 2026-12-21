@@ -1384,28 +1384,28 @@ static void soft_DrawModelInstance(ModelInstance *pInstance)
 //				that the sphere is fully in front of.
 // ----------------------------------------------------------------------- //
 
-// NEAR: not emitted; /Qip inlines it in soft_DrawModel. Retail keeps it with
-// the register convention and g_ClipFlags as a constant argument.
-static int soft_ClipModel(ModelInstance *pInstance, DWORD *pClipFlags)
+// The plane loop is in a separate static function (icl puts it in line
+// here). The icl inliner looks for loops only in the original body of a
+// function (mcpcom -mIPOPT_trace=8: "has loops"). With the loop in a
+// helper, soft_ClipModel "has no loops", and with more than 15 statements
+// and expressions icl does not put it in line in soft_DrawModel. Thus
+// soft_ClipModel is a function of its own with the register entry (eax,
+// edx), as in retail.
+//
+// NEAR: 240 bytes as retail. icl moves the -radius out of the loop; retail
+// calculates it again for each plane (fld st(1); fsubr 0.0). Tried: the
+// tests in other orders (the "else if" order keeps it in the loop, but the
+// tests change order), a double radius, the radius from g_fModelRadius in
+// the helper, a goto exit.
+static int soft_ClipToPlanes(DPlane *pPlane, DVector *pPos, float radius, DWORD *pClipFlags)
 {
-	float radius, scale, dist;
-	DPlane *pPlane;
+	float dist;
 	int i;
 
-	radius = MAX(pInstance->m_Tracker.m_pFromAnim->m_Radius, pInstance->m_Tracker.m_pToAnim->m_Radius);
-	scale = MAX(pInstance->m_Scale.x, MAX(pInstance->m_Scale.y, pInstance->m_Scale.z));
-	g_fModelRadius = radius * scale;
-
-	if (pInstance->m_Flags & 0x40)
-		pPlane = g_ViewParams.m_ClipPlanes2;
-	else
-		pPlane = g_ViewParams.m_ClipPlanes;
-
-	radius = g_fModelRadius;
 	*pClipFlags = 0x3f;
 	for (i=0; i < 6; i++)
 	{
-		dist = pPlane->DistTo(pInstance->m_Pos);
+		dist = pPlane->DistTo(*pPos);
 
 		if (dist < -radius)
 			return(0);
@@ -1419,17 +1419,31 @@ static int soft_ClipModel(ModelInstance *pInstance, DWORD *pClipFlags)
 	return(1);
 }
 
+static int soft_ClipModel(ModelInstance *pInstance, DWORD *pClipFlags)
+{
+	float radius, scale;
+	DPlane *pPlane;
+
+	radius = MAX(pInstance->m_Tracker.m_pFromAnim->m_Radius, pInstance->m_Tracker.m_pToAnim->m_Radius);
+	scale = MAX(pInstance->m_Scale.x, MAX(pInstance->m_Scale.y, pInstance->m_Scale.z));
+	g_fModelRadius = radius * scale;
+
+	if (pInstance->m_Flags & 0x40)
+		pPlane = g_ViewParams.m_ClipPlanes2;
+	else
+		pPlane = g_ViewParams.m_ClipPlanes;
+
+	return(soft_ClipToPlanes(pPlane, &pInstance->m_Pos, g_fModelRadius, pClipFlags));
+}
+
 
 // ----------------------------------------------------------------------- //
 //	ROUTINE:	soft_DrawModel   [0x10010c60]
 // ----------------------------------------------------------------------- //
 
-// NEAR: /Qip inlines soft_ClipModel here (320 against 96 bytes); retail calls
-// 0x10010b70 with the register convention (eax, edx). The same in d3d.ren.
-// The inline budget does not stop it: icl inlines soft_ClipModel also with
-// -mIPOPT_inline_max_total_stats=120. Tried also: a do-while loop, a goto
-// loop, a void* parameter, extern "C". A static const function pointer (not
-// tried) gives a stack call, not the register entry of retail.
+// NEAR: only the frame differs: icl gives 0x14 bytes and the counter at
+// esp+0xc; retail has 0x0c bytes and the counter at esp+8. Tried: one
+// condition, early returns, a local for the ticks.
 void soft_DrawModel(ModelInstance *pInstance)
 {
 	CBaseCounter cnt;
