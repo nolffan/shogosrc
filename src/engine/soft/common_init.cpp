@@ -435,7 +435,9 @@ extern "C" void RenderDLLSetup(RenderStruct *pStruct)
 // condition as "!g_bWindowed && !soft_IsNullRender()", soft_FindDevice
 // as a function and inline, the place of "pDevice = NULL", the order of
 // the declarations, pDevice as the variable of the second loop (same
-// size, 11 blocks).
+// size, 11 blocks). The frame order differs too: retail has rect and
+// wndRect below deviceName and testName (esp+0x1c, not esp+0xfc). The
+// declaration order and block scopes do not change it.
 // ----------------------------------------------------------------------- //
 
 int soft_Init(RenderStructInit *pInit)
@@ -460,8 +462,10 @@ int soft_Init(RenderStructInit *pInit)
 	g_SurfaceMemFlag = DDSCAPS_VIDEOMEMORY;
 	g_ScreenScaleX = g_ScreenScaleY = 1;
 
+	// Retail stores g_ScreenScaleX first. icl gives this order with
+	// g_ScreenScaleY on the left here (not in the statement above).
 	if(g_pStruct->GetParameterValueFloat(g_pStruct->GetParameter("pixeldouble")) != 0.0f)
-		g_ScreenScaleX = g_ScreenScaleY = 2;
+		g_ScreenScaleY = g_ScreenScaleX = 2;
 
 	g_ScreenWidth = pInit->m_Mode.m_Width / g_ScreenScaleX;
 	g_ScreenHeight = pInit->m_Mode.m_Height / g_ScreenScaleY;
