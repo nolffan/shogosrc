@@ -2918,16 +2918,16 @@ HCLIENTREF si_GetNextClientRef(HCLIENTREF hRef)
 
 
 // Server 0x100240da, Client 0x44ee60.
-// NEAR: retail reads the flags as a byte with a zero extension
-// (server `movzx eax,byte [eax+0xc]`, Client `mov eax,[eax+0xc];
-// and eax,0xff`). Ours reads only the low byte (`mov al,[eax+0xc]`).
-// The value is the same.
+// The 3.x form: CFLAG_LOCAL gives CIF_LOCAL.
 DDWORD si_GetClientRefInfoFlags(HCLIENTREF hClient)
 {
 	if (!hClient)
 		return 0;
 
-	return ((DBYTE)((ClientRef*)hClient)->m_ClientFlags >> 1) & 1;
+	if (((ClientRef*)hClient)->m_ClientFlags & CFLAG_LOCAL)
+		return CIF_LOCAL;
+	else
+		return 0;
 }
 
 
