@@ -4035,12 +4035,31 @@ DBOOL si_GetModelFilenames(HOBJECT hObj, char *pFilename, int fileBufLen, char *
 }
 
 
+// Inline wrappers for si_SetObjectFilenames (see there).
+inline BOOL si_FindNode(Model *pModel, char *pName, DDWORD *pIndex)
+{
+	return model_FindNode(pModel, pName, pIndex);
+}
+
+
+inline void si_SendToClient(Client *pClient, DBYTE packetID, CPacket *pPacket, DDWORD flags)
+{
+	sm_SendToClient(g_pServerMgr, pClient, packetID, pPacket, 0, flags);
+}
+
+
 // Server 0x100255d7, Client 0x451760. ServerDE::SetModelFilenames and
 // ServerDE::SetObjectFilenames both point here.
-// NEAR: server 593 bytes, retail 591: ours keeps the constant 1 in ebx
+// The send and the node search go through inline wrappers
+// (si_SendToClient, si_FindNode; names ours). In Client.exe the calls
+// out of them take part of the inline budget, so the first two
+// CPacket::WriteType are calls (Client 0x4222a0) and the third is
+// expanded, as retail.
+// NEAR: server 594 bytes, retail 591: ours keeps the constant 1 in ebx
 // and 0 in edi; retail keeps 0 in ebx and uses the immediate 1. Client
-// 1108 bytes, retail 807: retail expands only the third
-// CPacket::WriteType and calls the first two (Client 0x4222a0).
+// 806 bytes, retail 807: the registers of the client loop differ
+// (retail keeps the list head in ebx and loads g_pServerMgr in the
+// loop).
 DRESULT si_SetObjectFilenames(HOBJECT hObj, char *pFilename, char *pSkinName)
 {
 	CPacketRef packet;
@@ -4090,7 +4109,7 @@ DRESULT si_SetObjectFilenames(HOBJECT hObj, char *pFilename, char *pSkinName)
 	{
 		pClient = (Client*)pCur->m_pData;
 		if (pClient->m_ObjInfos[hObj->m_ObjectID].m_ChangeFlags & 0x1000)
-			sm_SendToClient(g_pServerMgr, pClient, SMSG_CHANGEOBJECTFILENAMES, packet, 0, MESSAGE_GUARANTEED);
+			si_SendToClient(pClient, SMSG_CHANGEOBJECTFILENAMES, packet, MESSAGE_GUARANTEED);
 	}
 
 	// Find the node of each attachment in the new model.
@@ -4101,7 +4120,7 @@ DRESULT si_SetObjectFilenames(HOBJECT hObj, char *pFilename, char *pSkinName)
 		{
 			if (pAttachment->m_iSocket != (DDWORD)-1 && pAttachment->m_iSocket < pOldModel->m_nNodes)
 			{
-				if (model_FindNode(pNewModel, pOldModel->m_FlatNodeList[pAttachment->m_iSocket]->m_pName, &index))
+				if (si_FindNode(pNewModel, pOldModel->m_FlatNodeList[pAttachment->m_iSocket]->m_pName, &index))
 					pAttachment->m_iSocket = index;
 			}
 		}
