@@ -353,13 +353,47 @@ Shogo 2.2 `mss32.dll` (0x81, 0x11a, 0x12e). Thus the launcher linked the
 Miles SDK's own `mss32.lib` of early 1999: a library without
 `@comp.id`. A library made from that DLL's export list, with
 decorated import names, by a `lib.exe` that writes no `@comp.id`, can
-give the retail header and hints. (Not done here: the build's import
-libraries are another task.)
+give the retail header and hints.
 
-The first code difference of `Shogo.exe` is at 0x4088ed: retail keeps
-the copy of `CObject::~CObject` from `cmdtarg.obj`; our link keeps the
-identical copy from `except.obj` (identical-function folding with
-`~CException` and others).
+**The Miles library of the build.** `src/Shogo/Launcher/libs/mss32nm.c`
+has the 295 exports of that `mss32.dll`, in the order of its export name
+table. VC5 RTM (`msvc-5.00-7022`) links it as a DLL, and its LINK writes
+a long-format `mss32.lib` with no `@comp.id` (VC 4.2 and VC5 SP2 give the
+same library). The image then has the retail hints, the decorated names,
+the retail Rich rows and the retail `e_lfanew`. The Rich count is ×677;
+retail has ×681. Four objects that we do not know are not in our link.
+
+**What changes the folded copies.** Identical-code folding keeps one copy
+of each group of identical functions. The copy that it keeps depends on
+the order in which LINK loads the objects. Examples of groups:
+`~CObject` (`cmdtarg.obj` in retail) with `~CException`;
+`___init_dummy` (`setlocal.obj`) with `___init_collate` (`initcoll.obj`
+in retail); `return 0` with one argument (`cmdtarg.obj` in retail). A
+change in the order of the libraries on the link line changes the kept
+copies. The `.text` bytes that differ from retail (same offset):
+
+| Link | `.text` bytes that differ |
+|---|--:|
+| Before (VC5 SP3 `mss32.lib`, `mss32dec.lib`) | 81,493 |
+| The VC5 RTM `mss32.lib` | 64,147 |
+| Two source changes (`launcher.cpp`: `CString::operator=(char)`, the unwind state of `RunUninstall`); `.text` and `.rdata` have the retail sizes | 34,185 |
+| The Miles imports before `nafxcw.lib`, the Miles import descriptor after `winmm.lib` | 19,586 |
+
+The last row is the best fit of approximately 200 orders of the
+libraries. It is not a proven link line. It needs the Miles library in
+two parts (`build/splitimplib.py`): with the imports before `nafxcw.lib`,
+the linker keeps the retail copies of `___init_dummy` and of more groups;
+with the descriptor after `winmm.lib`, the import directory has the
+retail DLL order (`KERNEL32`, `USER32`, `GDI32`, `SHELL32`, `COMCTL32`,
+`WINMM`, `mss32`, `WINSPOOL`, `comdlg32`, `ADVAPI32`). One library cannot
+do both: LINK loads the descriptor in the same search as the first import.
+`~CObject` is now `wingdi.obj`'s copy (retail: `cmdtarg.obj`'s), and
+the order of the imports in each DLL is not retail's. The AppWizard
+library list with `nafxcw.lib` and `libcmt.lib` as default libraries
+only (after `mss32.lib`) keeps the retail copies of `~CObject` and
+`___init_dummy`, but gives 22,723 bytes and puts `COMCTL32` last in the
+import directory. Each of these results comes from the order of the
+loaded objects. The four unknown objects can be the cause.
 
 **Folded copies in d3d.ren.** Retail has two copies of the empty
 function (`ret`): 0x10009380 for `NullVertFn` and `d3d_NullPost` (both

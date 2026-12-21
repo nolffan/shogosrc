@@ -150,6 +150,13 @@ SHOGO_EXE_RETAIL := $(ROOT)/out/reference/Shogo.exe
 # libs/mss32nm.c has the exports of that DLL; VC5 RTM (no @comp.id) links
 # it as mss32.dll, and its LINK writes mss32.lib. The C runtime DLLs are
 # Microsoft's, beside link.exe.
+# build/splitimplib.py then puts the nine import objects in mss32imp.lib
+# and the import descriptor in mss32.lib. Launcher.dsp names mss32imp.lib
+# before nafxcw.lib and mss32.lib after winmm.lib. This is the best fit
+# that we found, not a proven link line: with the Miles imports loaded
+# before MFC, the linker keeps the retail copies of more folded functions
+# (identical-code folding), and with the descriptor loaded after winmm.lib
+# the import directory has the retail DLL order (progress/COMPILERS.md).
 VC5RTM := $(TC)/msvc-5.00-7022
 ENV_MILES := WINEDLLOVERRIDES='mscoree,mshtml=;msvcrt=n' WINEPREFIX=$(PFX) WINEPATH='$(call ws,$(VC5RTM))\BIN'
 
@@ -294,10 +301,11 @@ all: game
 game: $(WANTED)
 
 # The launcher's inputs that are not in git (above)
-$(eval $(call tool,out/build/launcher/miles/mss32.lib,$(LAUNCHER_DIR)/libs/mss32nm.c | wine-drives,\
-    mkdir -p $(LAUNCHER_LIB) && cd $(LAUNCHER_LIB) && rm -f mss32.obj mss32.dll mss32.exp && \
+$(eval $(call tool,out/build/launcher/miles/mss32imp.lib,$(LAUNCHER_DIR)/libs/mss32nm.c build/splitimplib.py | wine-drives,\
+    mkdir -p $(LAUNCHER_LIB)/dll && cd $(LAUNCHER_LIB)/dll && rm -f mss32.obj mss32.dll mss32.exp mss32.lib && \
     $(ENV_MILES) $(WINE) $(VC5RTM)/BIN/cl.exe /nologo /c /Fomss32.obj '$(call ws,$(LAUNCHER_DIR))\libs\mss32nm.c' >/dev/null && \
-    $(ENV_MILES) $(WINE) $(VC5RTM)/BIN/link.exe /nologo /dll /noentry /nodefaultlib /machine:i386 /out:mss32.dll mss32.obj >/dev/null))
+    $(ENV_MILES) $(WINE) $(VC5RTM)/BIN/link.exe /nologo /dll /noentry /nodefaultlib /machine:i386 /out:mss32.dll mss32.obj >/dev/null && \
+    python3 $(ROOT)/build/splitimplib.py mss32.lib ../mss32imp.lib ../mss32.lib >/dev/null))
 # Client.exe's and server.dll's Miles import libraries (below; not the
 # launcher's): mss32.lib (LIB /DEF: the import descriptor), mss32dec.lib
 # (ext/tools/mkimplib.py: the decorated names, _AIL_startup@0 and so on)
@@ -323,7 +331,7 @@ $(eval $(call tool,out/build/launcher/res.ready,$(SHOGO_EXE_RETAIL),\
     python3 ext/tools/rsrc2rc.py $(SHOGO_EXE_RETAIL) out/build/launcher/rc/Shogo.rc >/dev/null && \
     mkdir -p $(LAUNCHER_DIR)/res && cp out/build/launcher/rc/res/* $(LAUNCHER_DIR)/res/ && touch out/build/launcher/res.ready))
 src/Shogo/Launcher/Release/Shogo.res: out/build/launcher/res.ready
-src/Shogo/Launcher/Release/Shogo.exe: out/build/launcher/miles/mss32.lib $(LITHSHARED_LIBS)
+src/Shogo/Launcher/Release/Shogo.exe: out/build/launcher/miles/mss32imp.lib $(LITHSHARED_LIBS)
 
 # ---------------------------------------------------------------------------
 # The rules all compiles and tools share
