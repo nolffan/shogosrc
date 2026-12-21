@@ -441,10 +441,10 @@ BOOL CSoundInstance::UpdateTimer(DDWORD dwFrameTime)
 		// A looped sound stays in the loop period.
 		if (m_dwPlaySoundFlags & PLAYSOUND_LOOP)
 		{
-			if (m_dwTimer + dwDuration > dwFrameTime)
-				m_dwTimer = m_dwTimer - dwFrameTime + dwDuration;
-			else
+			if (m_dwTimer + dwDuration <= dwFrameTime)
 				m_dwTimer = dwDuration - (dwFrameTime - m_dwTimer) % dwDuration;
+			else
+				m_dwTimer = m_dwTimer - dwFrameTime + dwDuration;
 		}
 		else
 		{
