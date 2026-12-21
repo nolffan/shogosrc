@@ -195,11 +195,12 @@ static void		con_AddHistory(CConsole *pConsole, char *pCommand);
 CConsole g_Console;
 
 
-// Converts a color to the 16-bit pixel format of the screen.
+// Converts a color to the 16-bit pixel format of the screen (each part
+// is a D_WORD: this stops the compiler from joining the two right shifts).
 #define CON_CONVERTCOLOR(pStruct, color) \
 	(((pStruct)->GetScreenFormat() == 1) ? \
-		((((color) >> 19) & 0x1f) | (((color) >> 6) & 0x3e0) | (((color) & 0xf8) << 7)) : \
-		((((color) >> 19) & 0x1f) | (((color) >> 5) & 0x7e0) | (((color) & 0xf8) << 8)))
+		(D_WORD)((D_WORD)(((color) >> 6) & 0x3e0) | (D_WORD)(((color) >> 19) & 0x1f) | (D_WORD)(((color) & 0xf8) << 7)) : \
+		(D_WORD)((D_WORD)(((color) >> 5) & 0x7e0) | (D_WORD)(((color) >> 19) & 0x1f) | (D_WORD)(((color) & 0xf8) << 8)))
 
 
 // ------------------------------------------------------------------ //
@@ -274,28 +275,29 @@ static int con_GetTextWidth(char *pStr, D_WORD *pWidths)
 
 // Client 0x4153b0.
 // The pitch is unsigned: retail halves it with shr.
-// NEAR: 441 bytes, retail 446. Our compiler merges the two right shifts
-// of CON_CONVERTCOLOR into one (shr 0xd; and; or; shr 6); retail does
-// each shift alone and uses `mov dh,cl` for the << 8. Five forms of the
-// macro (byte casts, masks before the shifts, other order) give the
-// same merged code. Retail keeps fontHeight in ebx and reloads pStruct;
-// ours keeps pStruct in ebx.
+// NEAR: 435 bytes, retail 446. The color conversion agrees (a D_WORD
+// result in a D_WORD local). Retail keeps fontHeight in ebx and reloads
+// pStruct from the stack after the m_Data38 test; ours keeps pStruct in
+// ebx and spills i to the fontHeight slot. Tried: fontHeight + top in
+// both orders, a DDWORD copy of fontHeight, a count-down y loop, no
+// newX, one test for the three bounds, (int) casts on fontHeight.
 static void con_DrawText(RenderStruct *pStruct, char *pStr, DRect *pRect, CONCOLOR color,
 	D_WORD *pFontData, DDWORD fontPitch, D_WORD *pOffsets, D_WORD *pWidths, D_WORD fontHeight)
 {
 	D_WORD *pScreen, *pLine, *pDest, *pSrc;
+	D_WORD wColor;
 	DDWORD pitch;
 	long screenPitch, srcPitch;
 	int len, i, x, y, xx, charWidth, newX, srcOffset;
 	char c;
 
-	color = CON_CONVERTCOLOR(pStruct, color);
+	wColor = CON_CONVERTCOLOR(pStruct, color);
 	len = strlen(pStr);
 
 	if(pRect->top < 0 || pRect->bottom >= (int)pStruct->m_Data38)
 		return;
 
-	if((pRect->top + fontHeight) >= (int)pStruct->m_Data38)
+	if((fontHeight + pRect->top) >= (int)pStruct->m_Data38)
 		return;
 
 	if(!pStruct->LockScreen(pRect->left, pRect->top, pRect->right, pRect->bottom, (void**)&pScreen, (long*)&pitch))
@@ -327,7 +329,7 @@ static void con_DrawText(RenderStruct *pStruct, char *pStr, DRect *pRect, CONCOL
 			for(xx=0; xx < charWidth; xx++)
 			{
 				if(*pSrc)
-					*pDest = (D_WORD)color;
+					*pDest = wColor;
 
 				++pDest;
 				++pSrc;
@@ -706,46 +708,46 @@ void con_Draw()
 
 
 // Client 0x415cc0. Fills the rectangle and draws its border.
-// NEAR: 525 bytes, retail 513: the color conversion and the register
-// choice differ.
+// The stack slots of retail need separate variables for the two border
+// patterns (top, bottom) and the half pitch.
 static void con_DrawBox(RenderStruct *pStruct, CONCOLOR fillColor, CONCOLOR borderColor, DRect rect)
 {
-	D_WORD *pScreen, *pLine;
-	long pitch;
-	DDWORD width, height, nWords, fillWords, rowBytes, y, fill16;
-	D_WORD *pLast;
+	D_WORD *pScreen, *pLine, *pLast;
+	DDWORD pitch, linePitch;
+	DDWORD width, height, nWords, fillDWord, topDWord, borderDWord, rowBytes, y, fillMod;
+	D_WORD wFill, wBorder;
 
-	fill16 = CON_CONVERTCOLOR(pStruct, fillColor);
-	borderColor = CON_CONVERTCOLOR(pStruct, borderColor);
+	wFill = CON_CONVERTCOLOR(pStruct, fillColor);
+	wBorder = CON_CONVERTCOLOR(pStruct, borderColor);
 
-	if(!pStruct->LockScreen(rect.left, rect.top, rect.right, rect.bottom, (void**)&pScreen, &pitch))
+	if(!pStruct->LockScreen(rect.left, rect.top, rect.right, rect.bottom, (void**)&pScreen, (long*)&pitch))
 		return;
 
+	linePitch = pitch >> 1;
 	width = rect.right - rect.left;
 	height = rect.bottom - rect.top;
-	pitch >>= 1;
 
 	// The top line.
-	fillWords = width & 3;
-	if(fillWords == 0)
+	fillMod = width & 3;
+	nWords = width;
+	if(fillMod == 0)
 	{
 		nWords = width >> 1;
-		y = (borderColor & 0xffff) | ((borderColor & 0xffff) << 16);
+		topDWord = wBorder | (wBorder << 16);
 		__asm
 		{
 			mov ecx, nWords
-			mov eax, y
+			mov eax, topDWord
 			mov edi, pScreen
 			repnz stosd
 		}
 	}
 	else
 	{
-		nWords = width;
 		__asm
 		{
 			mov ecx, nWords
-			mov ax, word ptr borderColor
+			mov ax, wBorder
 			mov edi, pScreen
 			repnz stosw
 		}
@@ -753,15 +755,15 @@ static void con_DrawBox(RenderStruct *pStruct, CONCOLOR fillColor, CONCOLOR bord
 
 	// The bottom line.
 	nWords = width;
-	pLast = &pScreen[(height - 1) * pitch];
-	if(fillWords == 0)
+	pLast = &pScreen[(height - 1) * linePitch];
+	if(fillMod == 0)
 	{
 		nWords = width >> 1;
-		y = (borderColor & 0xffff) | ((borderColor & 0xffff) << 16);
+		borderDWord = wBorder | (wBorder << 16);
 		__asm
 		{
 			mov ecx, nWords
-			mov eax, y
+			mov eax, borderDWord
 			mov edi, pLast
 			repnz stosd
 		}
@@ -771,31 +773,30 @@ static void con_DrawBox(RenderStruct *pStruct, CONCOLOR fillColor, CONCOLOR bord
 		__asm
 		{
 			mov ecx, nWords
-			mov ax, word ptr borderColor
+			mov ax, wBorder
 			mov edi, pLast
 			repnz stosw
 		}
 	}
 
 	// The lines between: the border at each side, the fill between.
-	rowBytes = pitch * 2;
-	pScreen += pitch;
+	rowBytes = linePitch * 2;
+	pScreen += linePitch;
 	for(y=height-2; y > 0; y--)
 	{
-		pLine = pScreen;
-		pLine[0] = (D_WORD)borderColor;
-		pLine[width-1] = (D_WORD)borderColor;
+		pScreen[0] = wBorder;
+		pScreen[width-1] = wBorder;
 
 		nWords = width - 2;
-		pLine++;
+		pLine = pScreen + 1;
 		if((nWords & 3) == 0)
 		{
 			nWords >>= 1;
-			fillWords = (fill16 & 0xffff) | ((fill16 & 0xffff) << 16);
+			fillDWord = wFill | (wFill << 16);
 			__asm
 			{
 				mov ecx, nWords
-				mov eax, fillWords
+				mov eax, fillDWord
 				mov edi, pLine
 				repnz stosd
 			}
@@ -805,7 +806,7 @@ static void con_DrawBox(RenderStruct *pStruct, CONCOLOR fillColor, CONCOLOR bord
 			__asm
 			{
 				mov ecx, nWords
-				mov ax, word ptr fill16
+				mov ax, wFill
 				mov edi, pLine
 				repnz stosw
 			}
