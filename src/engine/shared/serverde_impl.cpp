@@ -1107,8 +1107,7 @@ HMESSAGEWRITE CLTServer::StartMessageToObject(LPBASECLASS pSender, HOBJECT hSend
 		return pMsg;
 	}
 
-	GENERATE_ERROR(2, ServerDE::StartMessageToObject, 0, "NULL");
-	return DNULL;
+	RETURN_ERROR(2, ServerDE::StartMessageToObject, NULL);
 }
 
 
@@ -1151,8 +1150,7 @@ HMESSAGEWRITE CLTServer::StartInstantSpecialEffectMessage(DVector *pPos)
 
 	if (!pPos)
 	{
-		GENERATE_ERROR(2, ServerDE::StartInstantSpecialEffectMessage, 0, "NULL");
-		return DNULL;
+		RETURN_ERROR(2, ServerDE::StartInstantSpecialEffectMessage, NULL);
 	}
 
 	pMsg = &m_pServerMgr->CreatePacket()->m_Msg;
@@ -1169,8 +1167,7 @@ HMESSAGEWRITE CLTServer::StartSpecialEffectMessage(LPBASECLASS pObject)
 
 	if (!pObject)
 	{
-		GENERATE_ERROR(2, ServerDE::StartSpecialEffectMessage, 0, "NULL");
-		return DNULL;
+		RETURN_ERROR(2, ServerDE::StartSpecialEffectMessage, NULL);
 	}
 
 	pMsg = &m_pServerMgr->CreatePacket()->m_Msg;
@@ -2918,16 +2915,16 @@ HCLIENTREF si_GetNextClientRef(HCLIENTREF hRef)
 
 
 // Server 0x100240da, Client 0x44ee60.
-// NEAR: retail reads the flags as a byte with a zero extension
-// (server `movzx eax,byte [eax+0xc]`, Client `mov eax,[eax+0xc];
-// and eax,0xff`). Ours reads only the low byte (`mov al,[eax+0xc]`).
-// The value is the same.
+// The 3.x form: CFLAG_LOCAL gives CIF_LOCAL.
 DDWORD si_GetClientRefInfoFlags(HCLIENTREF hClient)
 {
 	if (!hClient)
 		return 0;
 
-	return ((DBYTE)((ClientRef*)hClient)->m_ClientFlags >> 1) & 1;
+	if (((ClientRef*)hClient)->m_ClientFlags & CFLAG_LOCAL)
+		return CIF_LOCAL;
+	else
+		return 0;
 }
 
 
@@ -4216,9 +4213,13 @@ DDWORD si_GetPointContainers(DVector *pPoint, HOBJECT *pList, DDWORD maxListSize
 
 // Server 0x10025943, Client 0x451bb0 (name ours). The containers that
 // hold the point: walk down the object tree on the side of the point.
-// NEAR: server 322 bytes, retail 307; Client 502, retail 499. The
-// floating point code is the same. The registers are different: retail
-// keeps pPoint in edi, pCur in ebx and pNode in memory.
+// The loop test is a break at the top (retail does not rotate the
+// loop), and nFound++ comes before the flag (Client scheduling).
+// NEAR (Client only, 2 bytes): in the plane distance retail loads
+// pPoint->x before m_Normal.x. Tried: the operand order, parentheses,
+// z-y-x order, VEC_DOT and DIST_TO_PLANE with and without the pPlane
+// local (without it the server copy changes the order, not the Client
+// copy).
 DDWORD sm_GetPointContainers(ObjectTreeNode *pNode, DVector *pPoint, HOBJECT *pList, DDWORD maxListSize)
 {
 	DLink *pCur;
@@ -4230,8 +4231,11 @@ DDWORD sm_GetPointContainers(ObjectTreeNode *pNode, DVector *pPoint, HOBJECT *pL
 	DDWORD nFound;
 
 	nFound = 0;
-	while (!(pNode->m_pNode->m_Flags & 3))
+	while (TRUE)
 	{
+		if (pNode->m_pNode->m_Flags & 3)
+			break;
+
 		for (pCur = pNode->m_Objects.m_pNext; pCur != &pNode->m_Objects; pCur = pCur->m_pNext)
 		{
 			pObj = (LTObject*)pCur->m_pData;
@@ -4254,15 +4258,15 @@ DDWORD sm_GetPointContainers(ObjectTreeNode *pNode, DVector *pPoint, HOBJECT *pL
 			if (!w_IsPointInsideBSP(pWorldModel->m_pWorldData->m_pWorldBsp->m_RootNode, &localPt))
 			{
 				pList[nFound] = pObj;
-				pObj->m_Flags |= FLAG_INTERNAL2;
 				nFound++;
+				pObj->m_Flags |= FLAG_INTERNAL2;
 				if (nFound >= maxListSize)
 					return nFound;
 			}
 		}
 
 		pPlane = pNode->m_pNode->m_pPlane;
-		pNode = pNode->m_Sides[(VEC_DOT(pPlane->m_Normal, *pPoint) - pPlane->m_Dist) > 0.0f];
+		pNode = pNode->m_Sides[DIST_TO_PLANE(*pPoint, *pPlane) > 0.0f];
 	}
 
 	return nFound;

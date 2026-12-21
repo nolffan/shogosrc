@@ -1062,17 +1062,20 @@ void sm_UpdateClientsInWorld(CServerMgr *pServerMgr)
 
 // Merges the change flags of the changed objects and sound tracks into
 // each client's object infos. Client 0x452d70, server 0x1002684e.
-// NEAR: (server) the same size; esi and edi are swapped. (Client)
-// retail reads the ID of the sound track as 32 bits and masks it with
-// 0xFFFF; ours reads 16 bits. The server form gives the server match.
+// The list head is a local (the register choice of server.dll), and the
+// ID goes through sm_GetLinkID (Client.exe reads it as 32 bits).
+// The ID of an object link (the 3.x GetLinkID).
+inline DDWORD sm_GetLinkID(DLink *pLink) {return (DDWORD)pLink->m_pData;}
+
 void sm_MergeClientChangeLists(CServerMgr *pServerMgr)
 {
-	DLink *pCurClient;
+	DLink *pCurClient, *pListHead;
 	Client *pClient;
 	LTObject *pObj;
 	CSoundTrack *pSoundTrack;
 
-	for (pCurClient=pServerMgr->m_Clients.m_Head.m_pNext; pCurClient != &pServerMgr->m_Clients.m_Head; pCurClient=pCurClient->m_pNext)
+	pListHead = &pServerMgr->m_Clients.m_Head;
+	for (pCurClient=pListHead->m_pNext; pCurClient != pListHead; pCurClient=pCurClient->m_pNext)
 	{
 		pClient = (Client*)pCurClient->m_pData;
 		if (pClient->m_State != CLIENT_INWORLD)
@@ -1090,7 +1093,7 @@ void sm_MergeClientChangeLists(CServerMgr *pServerMgr)
 		pSoundTrack = (CSoundTrack*)pServerMgr->m_Unknown_0x450;
 		while (pSoundTrack)
 		{
-			pClient->m_ObjInfos[(D_WORD)(DDWORD)pSoundTrack->m_pIDLink->m_pData].m_ChangeFlags |= pSoundTrack->m_wChangeFlags;
+			pClient->m_ObjInfos[(D_WORD)sm_GetLinkID(pSoundTrack->m_pIDLink)].m_ChangeFlags |= pSoundTrack->m_wChangeFlags;
 			pSoundTrack = pSoundTrack->m_pChangedNext;
 		}
 	}
@@ -2569,15 +2572,17 @@ struct SendToVisibleInfo
 
 // Sends the packet to the clients that can see the position. A local
 // game with one client always sends. Client 0x455030, server 0x10028278.
-// NEAR: (server) the same size; retail uses ecx for the copies into
-// the SendToVisibleInfo, ours uses eax. (Client) the order of the
-// stores is different.
+// NEAR: (server) the same size. With the pLeaf local the copies into
+// the SendToVisibleInfo use ecx, as retail; retail computes &request
+// (eax) before &info (ecx), ours &info first. A permuter run (1500
+// forms) found nothing nearer. (Client) the inline budget.
 DRESULT sm_SendToVisibleClients(CServerMgr *pServerMgr, int packetID, CPacket *pPacket,
 	BOOL bUnknown, DVector &pos, DDWORD flags)
 {
 	VisitPVSRequest request;
 	SendToVisibleInfo info;
 	Client *pClient;
+	Leaf *pLeaf;
 
 	if (pServerMgr->m_Clients.m_nElements == 0)
 		return DE_OK;
@@ -2592,13 +2597,15 @@ DRESULT sm_SendToVisibleClients(CServerMgr *pServerMgr, int packetID, CPacket *p
 		}
 	}
 
-	request.m_pLeaf = FindLeaf(pServerMgr->m_pWorldData->m_pWorldBsp->m_RootNode, &pos);
+	pLeaf = FindLeaf(pServerMgr->m_pWorldData->m_pWorldBsp->m_RootNode, &pos);
 
 	info.m_pPacket = pPacket;
 	info.m_bUnknown = bUnknown;
 	info.m_PacketID = (DBYTE)packetID;
 	info.m_Flags = flags;
 	info.m_pServerMgr = pServerMgr;
+
+	request.m_pLeaf = pLeaf;
 
 	request.m_ListCB = sm_AddClientObjects;
 	request.m_ObjectCB = sm_SendToClientCB;
