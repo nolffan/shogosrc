@@ -843,6 +843,9 @@ DRESULT CDPlayDriver2::JoinSession(NetSession *pNetSession)
 
 
 // Client 0x41efa0, server 0x10009c11.
+// NEAR (server, same size): retail puts the error return after the first
+// test and the other tests jump back to it; ours puts it at the end.
+// Tried: one combined test (the Client copy then goes near).
 DRESULT CDPlayDriver2::UpdateSessionName(char *pName)
 {
 	if(!pName)
@@ -969,6 +972,9 @@ void CDPlayDriver2::Disconnect(CBaseConn *pConn, DDWORD reason)
 
 // Client 0x41f3d0, server 0x10009e27. The host gets the system messages
 // of the players.
+// NEAR (Client): retail keeps pConn in a stack slot of its own; ours
+// puts it in the dead slot of pPacket, and some registers move. Tried: a
+// second pointer for the new connection (server goes near).
 BOOL CDPlayDriver2::HostGetPacket(CPacket *pPacket)
 {
 	DPMSG_CREATEPLAYERORGROUP *pCreate;
@@ -1143,6 +1149,11 @@ BOOL CDPlayDriver2::IsLobbyLaunched()
 
 
 // Client 0x41fa60, server 0x1000a137.
+// NEAR (both): the server copy has one Release block for both failures
+// and the success return at the end; the Client copy has two Release
+// blocks. Ours merges them and puts the success return first. Tried: an
+// early return for a bad hResult, a failure-first test of the second
+// call, a local for the new buffer.
 BOOL CDPlayDriver2::GetLobbyLaunchInfo(void **ppLobbyLaunchData)
 {
 	HRESULT hResult;
