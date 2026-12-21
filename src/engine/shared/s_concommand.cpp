@@ -71,14 +71,16 @@ static DRESULT g_CommandStatus;
 // ------------------------------------------------------------------ //
 
 // The memory functions of the console state. Client 0x446510,
-// server 0x1001d39b.
-static void* sm_ConsoleAlloc(unsigned long size)
+// server 0x1001d39b. They are not static: the linker (/OPT:ICF) does not
+// fold a static function into an external one, and in Client.exe these
+// two are also the operator new and operator delete (s_client.cpp).
+void* sm_ConsoleAlloc(unsigned long size)
 {
 	return dalloc(size);
 }
 
 // Client 0x446520, server 0x1001d3a6.
-static void sm_ConsoleFree(void *ptr)
+void sm_ConsoleFree(void *ptr)
 {
 	dfree(ptr);
 }

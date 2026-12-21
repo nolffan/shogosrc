@@ -85,18 +85,6 @@ Counter			g_NMTimeCounter(CSTART_MILLI);
 #define PACKETFLAG_SENDDELAYED	0x10	// put the delayed packets into this packet
 
 
-// A net service handle (HNETSERVICE) is a driver object with the
-// driver at +4 (CDPlayService, dplaydriver.cpp). Name ours.
-class CBaseService
-{
-public:
-
-	virtual			~CBaseService() {}
-
-	CBaseDriver		*m_pDriver;		// +0x04 (Client 0x43c385)
-};
-
-
 // Puts the length and position of a guaranteed packet back when it goes
 // out of scope (ReallySendPacket writes the packet id at the end).
 // Name ours.

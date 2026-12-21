@@ -2239,7 +2239,7 @@ DRESULT ci_GetSound3DProviderLists(Sound3DProvider *&pSound3DProviderList, DBOOL
 	pCur = pSoundMgrList;
 	while (pCur)
 	{
-		pProvider = (Sound3DProvider*)dalloc(sizeof(Sound3DProvider));
+		pProvider = new Sound3DProvider;
 		pProvider->m_pNextProvider = pSound3DProviderList;
 		pSound3DProviderList = pProvider;
 
@@ -2263,7 +2263,7 @@ void ci_ReleaseSound3DProviderList(Sound3DProvider *pSound3DProviderList)
 	while (pSound3DProviderList)
 	{
 		pNext = pSound3DProviderList->m_pNextProvider;
-		dfree(pSound3DProviderList);
+		delete pSound3DProviderList;
 		pSound3DProviderList = pNext;
 	}
 }

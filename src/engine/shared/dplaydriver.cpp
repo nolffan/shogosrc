@@ -125,18 +125,9 @@ public:
 };
 
 
-// The base of CDPlayService (vtable Client 0x47b87c).
-class CDPlayServiceBase
-{
-public:
-
-	virtual			~CDPlayServiceBase() {}
-};
-
-
 // A DirectPlay service provider. HNETSERVICE is a pointer to one.
 // Vtable Client 0x47b878. Size 0x98 (Client 0x41e478).
-class CDPlayService : public CDPlayServiceBase
+class CDPlayService : public CBaseService
 {
 public:
 
@@ -156,7 +147,7 @@ public:
 
 public:
 
-	CDPlayDriver2	*m_pDriver;			// +0x04 (Client 0x41e70f)
+	// +0x04 m_pDriver (CBaseService), the CDPlayDriver2 (Client 0x41e70f)
 	char			m_Name[MAX_NETSERVICENAME_LEN];	// +0x08
 	GUID			m_Guid;				// +0x88
 };

@@ -1869,3 +1869,28 @@ FileIDInfo* sm_GetClientFileIDInfo(Client *pClient, D_WORD wFileID)
 	return pInfo;
 }
 
+
+
+#ifdef LT_CLIENT_BUILD
+// ------------------------------------------------------------------ //
+// The memory operators of Client.exe. server.dll uses the operators
+// of the C library.
+//
+// /OPT:ICF folds the operators and s_concommand.cpp's sm_ConsoleAlloc
+// and sm_ConsoleFree (the same code) into one copy each, and keeps
+// s_concommand.cpp's copies: Client 0x446510 and 0x446520. With the
+// operators in de_memory.cpp (where Blood II's CLIENT.EXE has its
+// operator new, 0x41c720), the linker keeps de_memory.cpp's copy of
+// operator new, and the layout is not retail's.
+// ------------------------------------------------------------------ //
+
+void* operator new(size_t size)
+{
+	return dalloc(size);
+}
+
+void operator delete(void *ptr)
+{
+	dfree(ptr);
+}
+#endif
