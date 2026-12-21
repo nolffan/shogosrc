@@ -55,7 +55,9 @@
 
 
 	// The floor and the modulus of a division (the denominator must be
-	// positive).
+	// positive). The negative case changes the argument numerator: with
+	// "-numerator" in each expression, icl gave other registers and a
+	// smaller frame in CAffineEdge::Setup (0x10009960).
 	inline void FloorDivMod(long numerator, long denominator, long &floor, long &mod)
 	{
 		if(numerator >= 0)
@@ -65,8 +67,9 @@
 		}
 		else
 		{
-			floor = -((-numerator) / denominator);
-			mod = (-numerator) % denominator;
+			numerator = -numerator;
+			floor = -(numerator / denominator);
+			mod = numerator % denominator;
 			if(mod)
 			{
 				floor--;
