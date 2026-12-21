@@ -164,14 +164,25 @@ TARGETS = [
          # engine's own code.) Lith's dprintf.obj (pulled in by a TRACE in
          # rezmgr.cpp) is at 0x479fc0..0x47a360, after libcmt; its $E
          # stubs pair with ours only when it is in `app`.
-         app=[(0x00401000, 0x00465730), (0x00479fc0, 0x0047a360)]),
+         # 0x464b10..0x464e08 is library code and data, not ours: the import
+         # thunks of dplayx.lib (`jmp [DPLAYX ordinal 2, 1, 4]`, IAT
+         # 0x47b010..0x47b008) and dinput.lib (`jmp [DirectInputCreateA]`,
+         # 0x47b000), then c_dfDIJoystick of dinput.lib's dilib3.obj (44
+         # DIOBJECTDATAFORMAT rows from 0x464b30, the DIDATAFORMAT at
+         # 0x464df0 that points to them).
+         app=[(0x00401000, 0x00464b10), (0x00464e08, 0x00465730),
+              (0x00479fc0, 0x0047a360)]),
     dict(label="server.dll", what="the engine's server", kind="image",
          shipped=REFERENCE + "/server.dll", stem="server",
          built="src/engine/server/Release/server.dll", optional=True,
          # provisional: libcmt.lib from sqrt.obj (__CIsqrt, 0x1002bf80) to
          # 0x1003d0c0, and again from strupr.obj (0x1003fc40); the stretch
          # between them as in Client.exe. Lith's dprintf.obj: as Client.exe.
-         app=[(0x10001000, 0x1002bf80), (0x10040e60, 0x100411f2)]),
+         # 0x1002b936..0x1002b948 are the three import thunks of dplayx.lib
+         # (`jmp [DPLAYX ordinal 2, 1, 4]`, IAT 0x10042000..0x10042008)
+         # between visit_pvs.obj and StdLith: linker code, not ours.
+         app=[(0x10001000, 0x1002b936), (0x1002b950, 0x1002bf80),
+              (0x10040e60, 0x100411f2)]),
     dict(label="d3d.ren", what="the Direct3D renderer", kind="image",
          shipped=REFERENCE + "/d3d.ren", stem="d3d",
          built="src/engine/d3d/Release/d3d.ren", optional=True,

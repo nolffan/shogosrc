@@ -433,8 +433,11 @@ position of the objects on the line has no effect.
   49 to 85 slots that are not retail's.
 * `Lith.lib` before `RezMgr.lib` gives the same imports as the other
   order. With it, the linker keeps the copy of `vis_DefaultFilter` in
-  `visit_pvs.obj` in both images (retail has it: server 0x1002b936,
-  Client 0x464b10), not the copy in `smoveabstract.obj`.
+  `visit_pvs.obj` in server.dll, not the copy in `smoveabstract.obj`.
+  Retail does not keep the `visit_pvs.obj` copy: server 0x1002b936 and
+  Client 0x464b10 are the import thunks of `dplayx.lib` (not in `app`
+  now), and retail server.dll keeps the copy of `smoveabstract.obj`
+  (`SMoveAbstract::IsServer`, 0x10028b14).
 * `d3d.ren` (4 slots), `soft.ren` (3) and `ima.dll` (0): no library
   order is better than the current one. The remaining slots are probably
   from the order of the symbols in our objects.
