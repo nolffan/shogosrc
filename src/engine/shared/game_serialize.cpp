@@ -840,6 +840,8 @@ CantRestore:
 // Gives the game data of the next object to the object
 // (MID_LOADOBJECT). The checksum and the size of the data must be
 // correct. Client 0x4259e0, server 0x1000de25.
+// NEAR (Client): the store of m_Unknown3a comes before the store of
+// m_Flags in retail (the server copy is identical).
 static DRESULT sm_RestoreNextObject(CServerMgr *pServerMgr, DStream *pStream, LTObject *pObj, DDWORD dwParam)
 {
 	CPacketRef cPacket;
@@ -865,19 +867,16 @@ static DRESULT sm_RestoreNextObject(CServerMgr *pServerMgr, DStream *pStream, LT
 	pStream->Read(cPacket->m_Data.GetArray(), cPacket->m_DataLen);
 
 	pStream->Read(&checksum, 2);
-	if (checksum == (D_WORD)gs_Checksum(cPacket->m_Data.GetArray(), cPacket->m_DataLen))
-	{
-		pObj->sd->m_pClass->m_EngineMessageFn(pObj->sd->m_pObject, MID_LOADOBJECT,
-			&cPacket->m_Msg, (float)dwParam);
+	if (checksum != (D_WORD)gs_Checksum(cPacket->m_Data.GetArray(), cPacket->m_DataLen))
+		RETURN_ERROR(1, sm_RestoreNextObject, LT_INVALIDFILE);
 
-		// The object must read all of its data.
-		if (cPacket->BytesLeft() == 0)
-			goto Restored;
-	}
+	pObj->sd->m_pClass->m_EngineMessageFn(pObj->sd->m_pObject, MID_LOADOBJECT,
+		&cPacket->m_Msg, (float)dwParam);
 
-	RETURN_ERROR(1, sm_RestoreNextObject, LT_INVALIDFILE);
+	// The object must read all of its data.
+	if (cPacket->BytesLeft() != 0)
+		RETURN_ERROR(1, sm_RestoreNextObject, LT_INVALIDFILE);
 
-Restored:
 	sm_CheckObjectIntegrity(pServerMgr);
 	pStream->SeekTo(nextObjectPos);
 	return LT_OK;
