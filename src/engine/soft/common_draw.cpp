@@ -1461,9 +1461,6 @@ int soft_InitViewParams(ViewParams *pParams, ViewBox *pViewBox,
 //
 //	PURPOSE:	Makes a view box from the fields of view and sets up the
 //				view.
-//
-//	NEAR:		Same size and instructions; the order of the 1.0 stores
-//				is different, and we have fdivrl where retail has fdivrs.
 // ----------------------------------------------------------------------- //
 
 int soft_InitFrustum(ViewParams *pParams, DVector vUnused,

@@ -1223,9 +1223,19 @@ void ic_UncompressRotation(char *bytes, DRotation *pRot)
 }
 
 
-// Client 0x429750, server 0x100100b7.
-// NEAR (Client): the retail code calls the first ReadType and expands
-// the other five; this code expands all six (the inline budget).
+// Uncompresses a CompRot (name ours). Only an inline wrapper: the
+// hybrid compiler handles at most 6 calls that come out of expanded
+// inline functions in one caller, in the reverse order (packet.h). This
+// call is the last one, so it takes one of the 6, and the first ReadType
+// of ic_ReadCompRotation stays a call (Client 0x42975f), as retail.
+inline void ic_UncompressCompRot(CompRot *pCompRot, DRotation *pRot)
+{
+	ic_UncompressRotation(pCompRot->m_Bytes, pRot);
+}
+
+
+// Client 0x429750, server 0x100100b7. Client: the first ReadType is a
+// call and the other five are expanded (see ic_UncompressCompRot).
 void ic_ReadCompRotation(CPacket *pPacket, DRotation *pRot)
 {
 	CompRot compRot;
@@ -1241,7 +1251,7 @@ void ic_ReadCompRotation(CPacket *pPacket, DRotation *pRot)
 		compRot.m_Bytes[5] = pPacket->ReadType((char)0);
 	}
 
-	ic_UncompressRotation(compRot.m_Bytes, pRot);
+	ic_UncompressCompRot(&compRot, pRot);
 }
 
 

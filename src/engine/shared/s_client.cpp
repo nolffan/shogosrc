@@ -319,7 +319,8 @@ DRESULT sm_UpdatePuttingInWorld(CServerMgr *pServerMgr, Client *pClient)
 
 // Tells the client about the fog lights (name ours; SMSG_UNKNOWN20:
 // the position and the radius). Server 0x1001b4e9, Client 0x442e90.
-// NEAR: Client: retail calls WriteType<float> (0x4463c0) for two of the four writes; ours expands all four. Server is identical.
+// Client: two of the four writes call WriteType<float> (0x4463c0) and
+// two are expanded (the inline order, packet.h).
 void sm_TellClientAboutGlobalLights(CServerMgr *pServerMgr, Client *pClient)
 {
 	CPacketRef packet;
@@ -386,7 +387,8 @@ struct SoundDataInfo
 
 // Goes through the current level and tells the client about everything
 // it should preload. Server 0x1001b5b4, Client 0x4430b0.
-// NEAR: Client: retail calls GetSpaceLeft (0x4434d0) and some WriteType copies; ours expands them. Server is identical.
+// Client: some GetSpaceLeft (0x4434d0) and WriteType sites are calls,
+// the others are expanded (the inline order, packet.h).
 DRESULT sm_TellClientToPreloadStuff(CServerMgr *pServerMgr, Client *pClient)
 {
 	CPacketRef packet;
@@ -677,7 +679,6 @@ int sm_FTCantOpenFileFn(FTServ *hServ, char *pFilename)
 
 // Sends the packet compression tables to the client in pieces of 0x300
 // bytes (name ours). Server 0x1001bc75, Client 0x443a90.
-// NEAR: Client: WriteType and WriteRaw expansion. Server is identical.
 void sm_SendCompressionTables(CServerMgr *pServerMgr, Client *pClient)
 {
 	CPacketRef packet;
@@ -1288,7 +1289,6 @@ inline void sm_AddObjectChangeInfo(UpdateInfo *pInfo, LTObject *pObject, ObjInfo
 
 // Writes the unguaranteed position, rotation and animation of an object
 // (3.x name). Server 0x1001c7d3, Client 0x444d70.
-// NEAR: Client: WriteType expansion. Server is identical.
 void sm_WriteUnguaranteedInfo(UpdateInfo *pInfo, LTObject *pObject, ObjInfo *pObjInfo)
 {
 	D_WORD netFlags, flags;

@@ -423,6 +423,27 @@ build that we do not hold. No held linker gives the retail groups.
   possibly link 5.10.7287 (the order in which it places data), or an MFC
   build that we do not hold.
 
+  The bytes: `.rdata` 157, `.data` 191, and the time stamp in the header.
+  All of `.text` and `.rsrc` is retail's. Our link puts the RTTI COMDATs
+  (`??_R0` to `??_R4`) of each object in the order of its sections, and
+  skips the ones that an earlier object gave. The retail order of the
+  type descriptors (`??_R0`, `.data` 0x43f1f8 to 0x43f2e8 and 0x43f500 to
+  0x43f550) is:
+
+  | Object | Retail | VC5 SP3 (ours) |
+  |---|---|---|
+  | `occsite.obj` | `XOleControlSite`, `COleControlSite`, `IOleInPlaceSite`, `XOleIPSite`, `IOleClientSite`, `XOleClientSite` | `XOleControlSite`, `IOleInPlaceSite`, `XOleIPSite`, `IOleClientSite`, `XOleClientSite`, `COleControlSite` |
+  | `olemsgf.obj` | `IMessageFilter`, `XMessageFilter`, `COleMessageFilter` | `COleMessageFilter`, `IMessageFilter`, `XMessageFilter` |
+
+  The `??_R1` to `??_R4` records follow the same order. No `nafxcw.lib`
+  that we hold (VC 4.0, 4.1, 4.2, VC5 RTM, SP2, SP3, VC6 RTM) has these
+  section orders: VC5 SP2's `occsite.obj` has `COleControlSite` after
+  `XPropertyNotifySink`, the others at the end; every one has
+  `COleMessageFilter` before `IMessageFilter`. Thus the retail
+  `occsite.obj` and `olemsgf.obj` are probably of an MFC 4.2 build that
+  we do not hold. No application function names these records, and the
+  scoreboard compares `ShogoSrv.exe` with `linked_oracle="same-address"`.
+
 ## Third-party binaries (not scored)
 
 | Binary | What | Evidence |

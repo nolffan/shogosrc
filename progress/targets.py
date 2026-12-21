@@ -174,10 +174,23 @@ TARGETS = [
     dict(label="ShogoSrv.exe", what="the dedicated server", kind="image",
          shipped=REFERENCE + "/ShogoSrv.exe", stem="ShogoSrv",
          built="src/Shogo/ShogoServ/Release/ShogoSrv.exe", optional=True,
-         # MFC 4.2, static. provisional: nafxcw.lib (VC6's) from occmgr.obj
-         # (0x4085db) to 0x40de37, libcmt.lib from onexit.obj (0x40de40) to
-         # 0x41b0ff, nafxcw.lib again from 0x41fed9
-         app=[(0x00401000, 0x004085db)]),
+         # MFC 4.2, static (VC5 SP3's nafxcw.lib). Pinned from our .map:
+         # the application ends with Utils.obj (TimeToString, 0x4083a0);
+         # nafxcw.lib starts at 0x4084a0 (apphelpx.obj's AfxGetMainWnd, then
+         # inline COMDATs of appcore, thrdcore, dlgcore, wincore, sockcore,
+         # afxstate and occmgr.obj's $E initializers; no 16-byte alignment)
+         # and goes to 0x40de37; libcmt.lib from onexit.obj (0x40de40) to
+         # 0x41b0ff; nafxcw.lib again after that
+         app=[(0x00401000, 0x004084a0)],
+         # our link lays out .text as the retail one: every byte of .text
+         # and .rsrc is retail's (the image has no .reloc). .rdata (157
+         # bytes) and .data (191) differ only in the RTTI descriptors,
+         # interface maps and vtables of two MFC objects (occsite.obj,
+         # olemsgf.obj), which no application function names
+         # (progress/COMPILERS.md, "Gaps"); the header in the time stamp.
+         # So each function is also compared byte for byte, with nothing
+         # masked, with our link at its own address
+         linked_oracle="same-address"),
     # ---- the game ------------------------------------------------------
     dict(label="CShell.dll", what="the game: client", kind="image",
          shipped=REFERENCE + "/CShell.dll", stem="CShell",
