@@ -4216,9 +4216,13 @@ DDWORD si_GetPointContainers(DVector *pPoint, HOBJECT *pList, DDWORD maxListSize
 
 // Server 0x10025943, Client 0x451bb0 (name ours). The containers that
 // hold the point: walk down the object tree on the side of the point.
-// NEAR: server 322 bytes, retail 307; Client 502, retail 499. The
-// floating point code is the same. The registers are different: retail
-// keeps pPoint in edi, pCur in ebx and pNode in memory.
+// The loop test is a break at the top (retail does not rotate the
+// loop), and nFound++ comes before the flag (Client scheduling).
+// NEAR (Client only, 2 bytes): in the plane distance retail loads
+// pPoint->x before m_Normal.x. Tried: the operand order, parentheses,
+// z-y-x order, VEC_DOT and DIST_TO_PLANE with and without the pPlane
+// local (without it the server copy changes the order, not the Client
+// copy).
 DDWORD sm_GetPointContainers(ObjectTreeNode *pNode, DVector *pPoint, HOBJECT *pList, DDWORD maxListSize)
 {
 	DLink *pCur;
@@ -4230,8 +4234,11 @@ DDWORD sm_GetPointContainers(ObjectTreeNode *pNode, DVector *pPoint, HOBJECT *pL
 	DDWORD nFound;
 
 	nFound = 0;
-	while (!(pNode->m_pNode->m_Flags & 3))
+	while (TRUE)
 	{
+		if (pNode->m_pNode->m_Flags & 3)
+			break;
+
 		for (pCur = pNode->m_Objects.m_pNext; pCur != &pNode->m_Objects; pCur = pCur->m_pNext)
 		{
 			pObj = (LTObject*)pCur->m_pData;
@@ -4254,15 +4261,15 @@ DDWORD sm_GetPointContainers(ObjectTreeNode *pNode, DVector *pPoint, HOBJECT *pL
 			if (!w_IsPointInsideBSP(pWorldModel->m_pWorldData->m_pWorldBsp->m_RootNode, &localPt))
 			{
 				pList[nFound] = pObj;
-				pObj->m_Flags |= FLAG_INTERNAL2;
 				nFound++;
+				pObj->m_Flags |= FLAG_INTERNAL2;
 				if (nFound >= maxListSize)
 					return nFound;
 			}
 		}
 
 		pPlane = pNode->m_pNode->m_pPlane;
-		pNode = pNode->m_Sides[(VEC_DOT(pPlane->m_Normal, *pPoint) - pPlane->m_Dist) > 0.0f];
+		pNode = pNode->m_Sides[DIST_TO_PLANE(*pPoint, *pPlane) > 0.0f];
 	}
 
 	return nFound;
