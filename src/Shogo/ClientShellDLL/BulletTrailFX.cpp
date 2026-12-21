@@ -44,6 +44,9 @@ DBOOL CBulletTrailFX::Init(SFXCREATESTRUCT* psfxCreateStruct)
 
 	m_fDistance				= MAX_TRAIL_LENGTH;
 	m_fDistTraveled			= 0.0f;
+#ifdef SHOGOSRC_MODERN
+	m_fParticleCarry		= 0.0f;
+#endif
 
 	return DTRUE;
 }
@@ -169,6 +172,15 @@ DBOOL CBulletTrailFX::Update()
 	// Calculate number of particles to create...
 
 	DFLOAT fNumParticles = fDist * m_fNumParticles / m_fDistance;
+#ifdef SHOGOSRC_MODERN
+	// M-10: retail makes (int)fNumParticles particles each frame and
+	// drops the fraction. At a high frame rate there is less than one
+	// particle in a frame, and the trail got no particles. The fraction
+	// is kept for the next frame.
+	DFLOAT fFrameParticles = fNumParticles;
+	fNumParticles += m_fParticleCarry;
+	m_fParticleCarry = fNumParticles - (DFLOAT)(int)fNumParticles;
+#endif
 
 
 	// Calculate starting bubble position...
@@ -188,7 +200,13 @@ DBOOL CBulletTrailFX::Update()
 	// current position with bubbles...
 
 	VEC_SUB(vTemp, vCurPos, m_vLastPos);
+#ifdef SHOGOSRC_MODERN
+	// The spacing of the particles of this frame's distance.
+	if (fFrameParticles <= 0.0f) fFrameParticles = 1.0f;
+	VEC_MULSCALAR(vDelta, vTemp, 1.0f/fFrameParticles);
+#else
 	VEC_MULSCALAR(vDelta, vTemp, 1.0f/fNumParticles);
+#endif
 
 	VEC_COPY(vPos, m_vLastPos);
 

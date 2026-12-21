@@ -58,6 +58,9 @@
 	extern long	g_CV_IPDevice;	// Client 0x48b1e0, server 0x1004dde8
 	extern long	g_CV_IPDebug;	// Client 0x48b1e4, server 0x1004ddec
 	extern float	g_CV_MaxFPS;	// Client 0x48b1e8, server 0x1004ddf0
+#ifdef LITHTECH_MODERN
+	extern long	g_CV_FramerateLimit;	// M-10 (docs/MODERN.md): "FramerateLimit", modern build only
+#endif
 	extern long	g_CV_InputDebug;	// Client 0x48b1ec, server 0x1004ddf4
 	extern long	g_CV_JoystickDisable;	// Client 0x48b1f0, server 0x1004ddf8
 	extern int		g_CV_TraceConsole;	// Client 0x48b1f4, server 0x1004ddfc

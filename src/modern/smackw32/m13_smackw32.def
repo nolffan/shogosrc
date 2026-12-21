@@ -1,0 +1,12 @@
+; m13_smackw32.c's entry points, under the decorated names that Client.exe
+; gives GetProcAddress (src/engine/client/de_smacker.cpp, smk_StartVideo).
+; There are no others.
+LIBRARY smackw32.dll
+EXPORTS
+	_SmackSoundUseMSS@4 = SmackSoundUseMSS@4
+	_SmackOpen@12 = SmackOpen@12
+	_SmackClose@4 = SmackClose@4
+	_SmackWait@4 = SmackWait@4
+	_SmackToBuffer@28 = SmackToBuffer@28
+	_SmackDoFrame@4 = SmackDoFrame@4
+	_SmackNextFrame@4 = SmackNextFrame@4

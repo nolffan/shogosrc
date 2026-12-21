@@ -18,7 +18,7 @@
 # The engine is started as the launcher (Shogo.exe, 0x406180) starts it:
 # Client.exe -windowtitle Shogo, then -rez for SHOGO.REZ, SOUND.REZ, the
 # Custom directory, ShogoP.rez to ShogoP9.rez, ShogoT.rez and ShogoL.rez, each that is
-# there, in that order; then the renderer (d3d.ren) and a 640x480x16 screen
+# there, in that order; then the renderer (d3d.ren) and the screen
 # mode. In a modern game directory (it has ShogoLauncher.exe) the test
 # starts Shogo.exe instead, which starts the game directly (docs/MODERN.md,
 # M-1) and makes the same command line; it gets only the renderer, the
@@ -54,6 +54,13 @@
 #
 # Settings: PLAYTEST_ARGS="..." more engine arguments;
 # PLAYTEST_RENDERER=soft.ren the software renderer;
+# PLAYTEST_RES=1280x720 the screen mode's size (and the Xvfb screen's;
+# default 640x480); PLAYTEST_SCREEN=WxH the Xvfb screen's size, if it is
+# not the mode's (for a window); PLAYTEST_DEPTH=16 or 32 its bit depth (default 32 in a
+# modern game directory, else 16);
+# PLAYTEST_AUDIO=1: the sound output goes to audio.raw (ALSA's file
+# plugin; 32-bit float samples) and audio.txt gives its number of samples
+# that are not zero (docs/MODERN.md, M-15);
 # PLAYTEST_EXE=Client.exe or Shogo.exe: the program to start (default:
 # Shogo.exe in a modern game directory, else Client.exe).
 set -u
@@ -79,6 +86,25 @@ REL="$(python3 -c 'import os,sys; print(os.path.relpath(sys.argv[1], sys.argv[2]
 for f in "$GAME"/*; do
     b=$(basename "$f")
     case "$b" in autoexec.cfg|Save) continue ;; esac
+    # Music/: the Interactive Music Architecture writes iMusic.ini in the
+    # music directory that it plays (IMUSIC25.DLL, its style cache). The
+    # run gets its own directories, with its own copies of iMusic.ini and
+    # links to the other files, so that the game directory (and the
+    # retail files that it hard-links) never change.
+    if [ "$b" = Music ] && [ -d "$f" ]; then
+        for d in "$f"/*/; do
+            sub="$(basename "$d")"
+            mkdir -p "$RUN/Music/$sub"
+            for m in "$d"*; do
+                mb="$(basename "$m")"
+                case "$(echo "$mb" | tr '[:upper:]' '[:lower:]')" in
+                    imusic.ini) cp "$m" "$RUN/Music/$sub/$mb" ;;
+                    *) ln -s "../../$REL/Music/$sub/$mb" "$RUN/Music/$sub/$mb" ;;
+                esac
+            done
+        done
+        continue
+    fi
     if [ -f "$f" ] && { [ "$(head -c 2 "$f" | tr -d '\0')" = MZ ] || [ "$(stat -c %s "$f")" -lt 1048576 ]; }; then
         cp "$f" "$RUN/$b"
     else
@@ -99,6 +125,13 @@ if [ -z "$EXE" ]; then
     if [ -f "$GAME/ShogoLauncher.exe" ]; then EXE=Shogo.exe; else EXE=Client.exe; fi
 fi
 [ -f "$RUN/$EXE" ] || { echo "$GAME/$EXE missing"; exit 2; }
+# The screen mode: PLAYTEST_RES (default 640x480) and PLAYTEST_DEPTH
+# (default 32 in a modern game directory, else 16; docs/MODERN.md, M-5).
+# The Xvfb screen has the size of the mode.
+RES="${PLAYTEST_RES:-640x480}"
+RES_W="${RES%x*}"; RES_H="${RES#*x}"
+case "$RES_W$RES_H" in *[!0-9]*|"") echo "PLAYTEST_RES=$RES: not <width>x<height>"; exit 2 ;; esac
+if [ -f "$GAME/ShogoLauncher.exe" ]; then DEPTH="${PLAYTEST_DEPTH:-32}"; else DEPTH="${PLAYTEST_DEPTH:-16}"; fi
 ARGV=()
 if [ "$EXE" = Client.exe ]; then
     # the launcher's command line (Shogo.exe, 0x406180)
@@ -113,8 +146,8 @@ if [ "$EXE" = Client.exe ]; then
         [ -n "$f" ] && ARGV+=(-rez "$f")
     done
 fi
-ARGV+=(++RenderDll "${PLAYTEST_RENDERER:-d3d.ren}" ++screenwidth 640 ++screenheight 480
-       ++screendepth 16 +DisableMovies 1)
+ARGV+=(++RenderDll "${PLAYTEST_RENDERER:-d3d.ren}" ++screenwidth "$RES_W" ++screenheight "$RES_H"
+       ++screendepth "$DEPTH" +DisableMovies 1)
 [ "$WORLD" != - ] && ARGV+=(+runworld "$WORLD")
 # shellcheck disable=SC2206
 [ -n "${PLAYTEST_ARGS:-}" ] && ARGV+=($PLAYTEST_ARGS)
@@ -176,9 +209,31 @@ if [ ! -d "$WINEPREFIX" ]; then
     wineboot -i >/dev/null 2>&1; wineserver -w
 fi
 cd "$RUN"
-printf '</usr/share/alsa/alsa.conf>\npcm.!default { type null }\n' > asound.conf
+if [ -n "${PLAYTEST_AUDIO:-}" ]; then
+    # the game's sound output, written to audio.raw as ALSA gets it
+    printf '</usr/share/alsa/alsa.conf>\npcm.!default { type file slave.pcm "null" file "%s" format "raw" }\n' \
+        "$RUN/audio.raw" > asound.conf
+else
+    printf '</usr/share/alsa/alsa.conf>\npcm.!default { type null }\n' > asound.conf
+fi
 export ALSA_CONFIG_PATH="$RUN/asound.conf"
 echo "== $NAME: $EXE $(tr '\n' ' ' < argv.txt)"
-xvfb-run -a -s "-screen 0 640x480x24" bash runner.sh "$SECS"
+xvfb-run -a -s "-screen 0 ${PLAYTEST_SCREEN:-${RES_W}x${RES_H}}x24" bash runner.sh "$SECS"
 cat result.txt
+if [ -n "${PLAYTEST_AUDIO:-}" ]; then
+    # Wine's ALSA driver writes 32-bit float samples here
+    python3 - "$RUN/audio.raw" <<'PY' | tee audio.txt
+import array, sys
+a = array.array("f")
+try:
+    with open(sys.argv[1], "rb") as f:
+        d = f.read()
+except FileNotFoundError:
+    d = b""
+a.frombytes(d[:len(d) // 4 * 4])
+nz = sum(1 for x in a if x != 0.0)
+peak = max((abs(x) for x in a), default=0.0)
+print(f"audio: {len(a)} samples, {nz} not zero, peak {peak:.3f}")
+PY
+fi
 grep -q '^ALIVE' result.txt

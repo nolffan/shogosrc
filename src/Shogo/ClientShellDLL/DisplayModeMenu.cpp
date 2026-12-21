@@ -281,7 +281,13 @@ void CDisplayModeMenu::Esc()
 		SAFE_STRCPY(pRMode->m_InternalName, m_aRenderDlls[m_nCurrentRenderDll].aRenderers[m_nCurrentRenderer].strInternalName);
 		pRMode->m_Width = m_aRenderDlls[m_nCurrentRenderDll].aRenderers[m_nCurrentRenderer].aResolutions[m_nCurrentResolution].nWidth;
 		pRMode->m_Height = m_aRenderDlls[m_nCurrentRenderDll].aRenderers[m_nCurrentRenderer].aResolutions[m_nCurrentResolution].nHeight;
+#ifdef SHOGOSRC_MODERN
+		// M-5: the bit depth of the mode (32 if the card has it), not 16.
+		pRMode->m_BitDepth = m_aRenderDlls[m_nCurrentRenderDll].aRenderers[m_nCurrentRenderer].aResolutions[m_nCurrentResolution].nBitDepth;
+		if (pRMode->m_BitDepth != 16) pRMode->m_BitDepth = 32;
+#else
 		pRMode->m_BitDepth = 16;
+#endif
 		pSettings->ImplementRendererSetting();
 
 		((CDisplayOptionsMenu*)m_pParent)->SetupCurrentRendererSurfaces();
@@ -522,6 +528,24 @@ DBOOL CDisplayModeMenu::InitRenderDlls()
 
 						// add this resolution to this Renderer's list of resolutions
 						RENDERER* pRenderer = &m_aRenderDlls[i].aRenderers[j];
+#ifdef SHOGOSRC_MODERN
+						// M-5: the first mode of a size is kept (the
+						// engine puts 32-bit modes first), and only
+						// MAX_RESOLUTIONS modes.
+						// RETAIL BUG: retail writes past the end of the
+						// list when a renderer has more than 12 modes.
+						DBOOL bHaveSize = DFALSE;
+						for (int k = 0; k < pRenderer->nResolutions; k++)
+						{
+							if (pRenderer->aResolutions[k].nWidth == (int)pRMode->m_Width &&
+								pRenderer->aResolutions[k].nHeight == (int)pRMode->m_Height)
+							{
+								bHaveSize = DTRUE;
+							}
+						}
+						if (bHaveSize || pRenderer->nResolutions >= MAX_RESOLUTIONS) continue;
+						pRenderer->aResolutions[pRenderer->nResolutions].nBitDepth = (int)pRMode->m_BitDepth;
+#endif
 						RESOLUTION* pResolution = &pRenderer->aResolutions[pRenderer->nResolutions];
 						pRenderer->nResolutions++;
 						pResolution->nWidth = pRMode->m_Width;
@@ -530,7 +554,12 @@ DBOOL CDisplayModeMenu::InitRenderDlls()
 				}
 
 				// if we don't already have this Renderer in this DLL's array, add it and configure the first mode...
+#ifdef SHOGOSRC_MODERN
+				// M-5: and only if there is space for it.
+				if (!bRendererFound && m_aRenderDlls[i].nRenderers < MAX_RENDERERS)
+#else
 				if (!bRendererFound)
+#endif
 				{
 					RENDERER* pRenderer = &m_aRenderDlls[i].aRenderers[m_aRenderDlls[i].nRenderers];
 					m_aRenderDlls[i].nRenderers++;
@@ -541,6 +570,9 @@ DBOOL CDisplayModeMenu::InitRenderDlls()
 					pRenderer->nResolutions++;
 					pResolution->nWidth = pRMode->m_Width;
 					pResolution->nHeight = pRMode->m_Height;
+#ifdef SHOGOSRC_MODERN
+					pResolution->nBitDepth = (int)pRMode->m_BitDepth;
+#endif
 				}
 			}
 		}
@@ -559,6 +591,9 @@ DBOOL CDisplayModeMenu::InitRenderDlls()
 			pRenderer->nResolutions++;
 			pResolution->nWidth = pRMode->m_Width;
 			pResolution->nHeight = pRMode->m_Height;
+#ifdef SHOGOSRC_MODERN
+			pResolution->nBitDepth = (int)pRMode->m_BitDepth;
+#endif
 
 			m_nRenderDlls++;
 		}

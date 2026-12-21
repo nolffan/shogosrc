@@ -29,7 +29,9 @@
 #   modern   SHOGOSRC_MODERN and LITHTECH_MODERN: the modern build's fixes
 #            and features (docs/MODERN.md). Compile + /D SHOGOSRC_MODERN
 #            /D LITHTECH_MODERN, resource scripts + /d SHOGOSRC_MODERN
-#            /d LITHTECH_MODERN.
+#            /d LITHTECH_MODERN. In place of RAD's Miles and Smacker, the
+#            open ones (build/ext.sh, into out/ext/): OpenMiles for Miles,
+#            our Smacker player on FFmpeg for Smacker.
 #   modern-debug   both.
 #
 # The flags reach every compile and link through build/env.sh's
@@ -87,6 +89,16 @@ tar -C "$REPO" -cf - --exclude='__pycache__' --exclude=.git build ext/tools | ta
 [ -L "$TREE/ext/toolchains" ] || ln -s ../../../ext/toolchains "$TREE/ext/toolchains"
 [ -L "$TREE/progress" ] || ln -s ../../progress "$TREE/progress"
 [ -L "$TREE/assets" ] || ln -s ../../assets "$TREE/assets"
+# and the modern build's open-source middleware (build/ext.sh), built once
+# into out/ext/ for both modern variants
+case "$VARIANT" in modern*)
+    for d in openmiles ffmpeg; do
+        [ -L "$TREE/ext/$d" ] || ln -s "../../../ext/$d" "$TREE/ext/$d"
+    done
+    rm -rf "$TREE/ext/patches"
+    [ ! -d ext/patches ] || tar -C "$REPO" -cf - ext/patches | tar -C "$TREE" -xf -
+    export SHOGOSRC_EXT_OUT="$REPO/out/ext" ;;
+esac
 
 # the retail game is the checkout's (build/retail.sh)
 source build/retail.sh

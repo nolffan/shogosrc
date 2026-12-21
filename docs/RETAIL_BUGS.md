@@ -28,7 +28,10 @@ against Shogo's binaries before listing them here.
 
 **Fixed so far** (in the modern build): RangeScale reads an argument
 that it did not check (M-B01); the settings are lost for a user without
-administrator rights, and CRegMgr::Init leaks registry keys (M-3).
+administrator rights, and CRegMgr::Init leaks registry keys (M-3); the
+frame-rate bugs (the world above 100 frames a second, the animations,
+the duck, the movements for each frame, whole particles or pixels each
+frame; M-10); the music is silent on Windows NT and later (M-15).
 
 The engine and Monolith's libraries (`src/engine/`, `src/lithshared/`)
 are shared with blood2src. Their fixes go behind `#ifdef
@@ -870,6 +873,90 @@ Fixed in the modern build: not yet (package 9).
 the function copies the damping value.
 
 Fixed in the modern build: not yet (package 9).
+
+### The world goes faster than real time above 100 frames a second
+
+`Client.exe` 0x452ef0 and `server.dll` 0x100269b7 (`CServerMgr::Update`,
+`src/engine/shared/servermgr.cpp`). The client calls the server once
+each frame. Each call is one tick, and the tick time is the time since
+the previous call, held between 0.01 and 0.2 s. Above 100 frames a
+second each tick takes more game time than the real time: at 200 frames
+a second the AI, the doors and the projectiles go 2 times as fast.
+
+Fixed in the modern build: `src/engine/shared/servermgr.cpp`, MODERN.md
+M-10 (`LITHTECH_MODERN`). A tick runs only when 10 ms have passed.
+
+### The animations lose a fraction of a millisecond each frame
+
+`Client.exe` 0x4019b0, 0x401ac0, 0x401bf0, 0x401c50
+(`cm_UpdateParticleSystems`, `cm_UpdateAnimations`,
+`cm_UpdateSurfaceSprites`, `cm_UpdatePolyGrids`,
+`src/engine/client/c_util.cpp`) and `server.dll` 0x1001f03f
+(`sm_UpdateModel`, `src/engine/shared/s_object.cpp`; `Client.exe`
+expands it in `FullObjectUpdate`, 0x449540). The trackers get
+`(int)(frame time * 1000)`. The fraction is lost each frame. A frame
+time such as 0.004999 (a float difference of two times) becomes 4 ms.
+The animations, and the weapons that fire at the rate of their
+animations, are slower at high frame rates.
+
+Fixed in the modern build: the same files, MODERN.md M-10
+(`LITHTECH_MODERN`). The fraction stays for the next frame.
+
+### The rise after a duck is faster at a high frame rate
+
+`CShell.dll` 0x10036a70 (`CRiotClientShell::UpdateDuck`,
+`src/Shogo/ClientShellDLL/RiotClientShell.cpp`). Each frame of the rise
+adds `m_fDuckUpV * (fTime - m_fStartDuckTime)`: the speed times all the
+time since the start of the rise, not the time of the frame. The sum
+grows with the number of frames: at 60 frames a second the view rises
+2 times as fast as at 30.
+
+Fixed in the modern build: `RiotClientShell.cpp`, MODERN.md M-10. The
+rise is that of 30 frames a second at all frame rates.
+
+### Some movements of the client are for each frame, not for each second
+
+`CShell.dll` 0x10032750 (`CRiotClientShell::CalculateCameraRotation`:
+the look up and look down keys and the look spring, 0.075 radians each
+frame), 0x10036950 (`UpdateHeadCant`: the head tilt while the player
+strafes), 0x10013710 (`CMoveMgr::UpdatePushers`: the push of an
+explosion is added each frame), 0x10012ac0 (`CMoveMgr::UpdateMotion`:
+the spectator's velocity starts at zero each frame, so the speed is
+proportional to the frame time) and 0x10013c20
+(`CMoveMgr::MoveLocalSolidObject`: a move of 0.1 or less in a frame is
+not made), `src/Shogo/ClientShellDLL/`. Thus these movements change
+with the frame rate.
+
+Fixed in the modern build: `RiotClientShell.cpp`, `CMoveMgr.cpp`,
+MODERN.md M-10. Each amount is for each frame of 30 frames a second.
+
+### Whole particles or pixels each frame
+
+`CShell.dll` 0x1000fed0 (`CBulletTrailFX::Update`,
+`src/Shogo/ClientShellDLL/BulletTrailFX.cpp`): the bubble trail of a
+bullet under water makes `(int)` particles each frame; at a high frame
+rate that is 0, and the trail has no particles. 0x1001cb20
+(`CMissionObjectives::Draw`, `MissionObjectives.cpp`): the objectives
+screen opens and closes by `(int)(frame time * 1000)` pixels each frame;
+above 1000 frames a second it does not move and does not stop.
+
+Fixed in the modern build: the same files, MODERN.md M-10. The fraction
+stays for the next frame.
+
+### The music is silent on Windows NT and later
+
+The game ships Microsoft's Interactive Music Architecture 2.5 runtime
+without `dslite.dll`. Its mixer, `AM18.dll`, calls `GetVersionExA`. On
+Windows 95 and 98 it loads `dsound.dll`; on an NT system (Windows NT,
+2000, XP and later, and Wine) it loads only `dslite.dll` (`AM18.dll`
+0x353e466d, 0x353e40c0, 0x353e4040). That file is not in the game and
+not in Windows. The load fails, the synthesizer is released, and the
+music plays to no device. No error shows. This is a packaging bug, not a
+code bug: Shogo's own code (`ima.dll`) is correct.
+
+Fixed in the modern build: `src/modern/dslite/`, MODERN.md M-15. The
+game directory has our `dslite.dll`, which forwards `DirectSoundCreate`
+to the system's `dsound.dll`.
 
 ## Known from the 2.2 release notes
 

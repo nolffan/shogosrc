@@ -16,7 +16,9 @@
 #
 # Needs only docker on the host, the submodules (`git submodule update
 # --init`): ext/toolchains/, the compilers (ext/toolchains/README.md);
-# ext/tools/, the reconstruction tools -- and your own image of the disc and
+# ext/tools/, the reconstruction tools; for the modern build only,
+# ext/openmiles/ (OpenMiles) and ext/ffmpeg/ (FFmpeg), its open middleware
+# (build/ext.sh) -- and your own image of the disc and
 # the 2.2 patch, in isos/ (or SHOGOSRC_ISOS=<dir>), from which `make retail`
 # installs the retail game (build/discs.py). Every step runs in a throwaway
 # container of the image docker/Dockerfile describes, with this checkout
@@ -46,7 +48,7 @@ DOCKER_RUN = docker run --rm --init --name $(CONTAINER) \
 
 .PHONY: all game debug modern modern-debug test compile image retail retail-list retail-ranges reference \
 	progress progress-update progress-ci ci art art-check package \
-	check-tools check-toolchain shell clean distclean help
+	check-tools check-toolchain check-ext shell clean distclean help
 
 all: game
 
@@ -97,6 +99,8 @@ help:
 	@echo "make ci         what CI runs: make NODISCS=1 (the legacy release build without"
 	@echo "                the retail game), then make progress-ci"
 	@echo "make check-toolchain  check that ext/toolchains/ has the compilers the build uses"
+	@echo "make check-ext  check that ext/openmiles/ and ext/ffmpeg/ (the modern build's"
+	@echo "                open middleware, build/ext.sh) are there"
 	@echo "make shell      a shell in the build container"
 	@echo "make image      (re)build the docker image $(IMAGE)"
 	@echo "make clean      remove out/ (and with it the installed retail game)"
@@ -152,7 +156,12 @@ game: check-tools check-toolchain retail
 # The variants (build/variant.sh): the same source with SHOGOSRC_DEBUG /
 # LITHTECH_DEBUG, SHOGOSRC_MODERN / LITHTECH_MODERN or both, each built in
 # out/build-<variant>/ into its own game directory. Never scored.
-debug modern modern-debug: check-tools check-toolchain retail
+debug: check-tools check-toolchain retail
+	$(DOCKER_RUN) bash build/variant.sh $@
+
+# the modern build also builds OpenMiles and its Smacker player from ext/
+# (build/ext.sh)
+modern modern-debug: check-tools check-toolchain check-ext retail
 	$(DOCKER_RUN) bash build/variant.sh $@
 
 # The runtime test (build/playtest.sh) of the game directory `make` made.
@@ -231,6 +240,11 @@ ci:
 
 check-tools:
 	@[ -f ext/tools/progress.py ] || { echo "error: ext/tools/ is empty -- run git submodule update --init" >&2; exit 1; }
+
+check-ext:
+	@for d in ext/openmiles ext/ffmpeg; do \
+	  [ -f $$d/LICENSE ] || [ -f $$d/LICENSE.md ] || { echo "error: $$d is empty -- the modern build's middleware is the ext/ submodules: run git submodule update --init" >&2; exit 1; }; \
+	done
 
 check-toolchain:
 	@for f in $(TOOLCHAIN_FILES); do \

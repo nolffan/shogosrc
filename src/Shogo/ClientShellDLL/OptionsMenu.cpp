@@ -5,6 +5,12 @@
 #include "Font28.h"
 #include "RiotMenu.h"
 #include "RiotClientShell.h"
+#ifdef SHOGOSRC_MODERN
+#include "..\..\modern\cshell\m9_displaymenu_impl.h"
+
+// M-9: the modern options page is line 5; "back" is line 6.
+#define OPTIONS_BACK_LINE	6
+#endif
 
 DBOOL COptionsMenu::Init (CClientDE* pClientDE, CRiotMenu* pRiotMenu, CBaseMenu* pParent, int nScreenWidth, int nScreenHeight)
 {
@@ -15,6 +21,9 @@ DBOOL COptionsMenu::Init (CClientDE* pClientDE, CRiotMenu* pRiotMenu, CBaseMenu*
 	if (!m_KeyboardMenu.Init (pClientDE, pRiotMenu, this, nScreenWidth, nScreenHeight)) return DFALSE;
 	if (!m_MouseMenu.Init (pClientDE, pRiotMenu, this, nScreenWidth, nScreenHeight)) return DFALSE;
 	if (!m_JoystickMenu.Init (pClientDE, pRiotMenu, this, nScreenWidth, nScreenHeight)) return DFALSE;
+#ifdef SHOGOSRC_MODERN
+	if (!m_ModernMenu.Init (pClientDE, pRiotMenu, this, nScreenWidth, nScreenHeight)) return DFALSE;
+#endif
 
 	return DTRUE;
 }
@@ -26,6 +35,9 @@ void COptionsMenu::ScreenDimsChanged (int nScreenWidth, int nScreenHeight)
 	m_KeyboardMenu.ScreenDimsChanged (nScreenWidth, nScreenHeight);
 	m_MouseMenu.ScreenDimsChanged (nScreenWidth, nScreenHeight);
 	m_JoystickMenu.ScreenDimsChanged (nScreenWidth, nScreenHeight);
+#ifdef SHOGOSRC_MODERN
+	m_ModernMenu.ScreenDimsChanged (nScreenWidth, nScreenHeight);
+#endif
 
 	CBaseMenu::ScreenDimsChanged (nScreenWidth, nScreenHeight);
 }
@@ -84,7 +96,16 @@ void COptionsMenu::Return()
 			if (pClientShell) pClientShell->DoMessageBox (IDS_NOJOYSTICKDETECTED, TH_ALIGN_CENTER);
 		}
 	}
+#ifdef SHOGOSRC_MODERN
 	else if (m_nSelection == 5)
+	{
+		m_ModernMenu.Reset();
+		m_pRiotMenu->SetCurrentMenu (&m_ModernMenu);
+	}
+	else if (m_nSelection == OPTIONS_BACK_LINE)
+#else
+	else if (m_nSelection == 5)
+#endif
 	{
 		m_pRiotMenu->SetCurrentMenu (m_pParent);
 	}
@@ -119,19 +140,33 @@ DBOOL COptionsMenu::LoadSurfaces()
 	m_GenericItem[2].hMenuItem = CTextHelper::CreateSurfaceFromString (m_pClientDE, pFontNormal, IDS_KEYBOARD, IDS_MENUREPLACEMENTFONT);
 	m_GenericItem[3].hMenuItem = CTextHelper::CreateSurfaceFromString (m_pClientDE, pFontNormal, IDS_MOUSE, IDS_MENUREPLACEMENTFONT);
 	m_GenericItem[4].hMenuItem = CTextHelper::CreateSurfaceFromString (m_pClientDE, pFontNormal, IDS_JOYSTICK, IDS_MENUREPLACEMENTFONT);
+#ifdef SHOGOSRC_MODERN
+	m_GenericItem[5].hMenuItem = CTextHelper::CreateSurfaceFromString (m_pClientDE, pFontNormal, "modern", IDS_MENUREPLACEMENTFONT);
+	m_GenericItem[6].hMenuItem = CTextHelper::CreateSurfaceFromString (m_pClientDE, pFontNormal, IDS_BACK, IDS_MENUREPLACEMENTFONT);
+#else
 	m_GenericItem[5].hMenuItem = CTextHelper::CreateSurfaceFromString (m_pClientDE, pFontNormal, IDS_BACK, IDS_MENUREPLACEMENTFONT);
+#endif
 	
 	m_GenericItem[0].hMenuItemSelected = CTextHelper::CreateSurfaceFromString (m_pClientDE, pFontSelected, IDS_SCREEN, IDS_MENUREPLACEMENTFONT);
 	m_GenericItem[1].hMenuItemSelected = CTextHelper::CreateSurfaceFromString (m_pClientDE, pFontSelected, IDS_SOUND, IDS_MENUREPLACEMENTFONT);
 	m_GenericItem[2].hMenuItemSelected = CTextHelper::CreateSurfaceFromString (m_pClientDE, pFontSelected, IDS_KEYBOARD, IDS_MENUREPLACEMENTFONT);
 	m_GenericItem[3].hMenuItemSelected = CTextHelper::CreateSurfaceFromString (m_pClientDE, pFontSelected, IDS_MOUSE, IDS_MENUREPLACEMENTFONT);
 	m_GenericItem[4].hMenuItemSelected = CTextHelper::CreateSurfaceFromString (m_pClientDE, pFontSelected, IDS_JOYSTICK, IDS_MENUREPLACEMENTFONT);
+#ifdef SHOGOSRC_MODERN
+	m_GenericItem[5].hMenuItemSelected = CTextHelper::CreateSurfaceFromString (m_pClientDE, pFontSelected, "modern", IDS_MENUREPLACEMENTFONT);
+	m_GenericItem[6].hMenuItemSelected = CTextHelper::CreateSurfaceFromString (m_pClientDE, pFontSelected, IDS_BACK, IDS_MENUREPLACEMENTFONT);
+#else
 	m_GenericItem[5].hMenuItemSelected = CTextHelper::CreateSurfaceFromString (m_pClientDE, pFontSelected, IDS_BACK, IDS_MENUREPLACEMENTFONT);
+#endif
 	
 	m_hMenuTitle = CTextHelper::CreateSurfaceFromString (m_pClientDE, pFontNormal, IDS_TITLE_OPTIONS, IDS_MENUREPLACEMENTFONT);
 	m_pClientDE->GetSurfaceDims (m_hMenuTitle, &m_szMenuTitle.cx, &m_szMenuTitle.cy);
 	
+#ifdef SHOGOSRC_MODERN
+	for (int i = 0; i <= OPTIONS_BACK_LINE; i++)
+#else
 	for (int i = 0; i < 6; i++)
+#endif
 	{
 		if (!m_GenericItem[i].hMenuItem || !m_GenericItem[i].hMenuItemSelected)
 		{
@@ -140,7 +175,11 @@ DBOOL COptionsMenu::LoadSurfaces()
 		}
 	}
 
+#ifdef SHOGOSRC_MODERN
+	for (i = 0; i <= OPTIONS_BACK_LINE; i++)
+#else
 	for (i = 0; i < 6; i++)
+#endif
 	{
 		m_pClientDE->GetSurfaceDims (m_GenericItem[i].hMenuItem, &m_GenericItem[i].szMenuItem.cx, &m_GenericItem[i].szMenuItem.cy);
 	}
@@ -152,7 +191,11 @@ void COptionsMenu::UnloadSurfaces()
 {
 	if (!m_pClientDE) return;
 
+#ifdef SHOGOSRC_MODERN
+	for (int i = 0; i <= OPTIONS_BACK_LINE; i++)
+#else
 	for (int i = 0; i < 6; i++)
+#endif
 	{
 		if (m_GenericItem[i].hMenuItem) m_pClientDE->DeleteSurface (m_GenericItem[i].hMenuItem);
 		if (m_GenericItem[i].hMenuItemSelected) m_pClientDE->DeleteSurface (m_GenericItem[i].hMenuItemSelected);

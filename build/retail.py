@@ -25,11 +25,22 @@ RETAIL_COPIES = [("autoexec.cfg", "autoexec.cfg.retail")]
 # Microsoft's Interactive Music Architecture, which ima.dll plays the music
 # with (IMUSIC25.DLL, IMRT25.DLL, IMRT3225.DLL, IMRT1625.DLL, MSynth25.dll,
 # AM18.dll). Every binary of Monolith's links the C runtime statically.
-THIRD_PARTY_NAMES = {"smackw32.dll", "mss32.dll", "mss16.dll", "mssb16.tsk",
+THIRD_PARTY_SMACKER = {"smackw32.dll"}
+THIRD_PARTY_MILES = {"mss32.dll", "mss16.dll", "mssb16.tsk",
                      "mssa3d.m3d", "mssds3dh.m3d", "mssds3ds.m3d", "msseax.m3d",
-                     "mssfast.m3d", "mssrsx.m3d",
-                     "imusic25.dll", "imrt25.dll", "imrt3225.dll", "imrt1625.dll",
-                     "msynth25.dll", "am18.dll"}
+                     "mssfast.m3d", "mssrsx.m3d"}
+THIRD_PARTY_IMA = {"imusic25.dll", "imrt25.dll", "imrt3225.dll", "imrt1625.dll",
+                   "msynth25.dll", "am18.dll"}
+THIRD_PARTY_NAMES = THIRD_PARTY_SMACKER | THIRD_PARTY_MILES | THIRD_PARTY_IMA
+# The modern build (build/all.sh sets SHOGOSRC_MIDDLEWARE=open) takes only
+# the IMA runtime from the retail game: OpenMiles and our Smacker player
+# (OPEN_RUNTIME, build/ext.sh) take the place of Miles and Smacker, and
+# OpenMiles has its own 3D provider (docs/MODERN.md, M-13, M-14, M-X1).
+# The IMA runtime gets our dslite.dll (OPEN_RUNTIME, M-15), without which
+# it is silent on Windows NT and later and under Wine.
+import os as _os
+if _os.environ.get("SHOGOSRC_MIDDLEWARE") == "open":
+    THIRD_PARTY_NAMES = THIRD_PARTY_IMA
 
 # The engine's binaries, ours to build: the engine, its server, the two
 # renderers, the sound driver, the two music drivers, the message strings,
@@ -45,7 +56,13 @@ REFERENCE_GAME = [("CSHELL.dll", "CShell.dll", "SHOGOP3.REZ"),
                   ("CRES.dll", "CRes.dll", "SHOGOP3.REZ"),
                   ("SRES.dll", "SRes.dll", "SHOGOP3.REZ")]
 
-OPEN_RUNTIME = []
+# The modern build's replacements (build/ext.sh, into out/ext/), and where
+# each comes from (`retailextract.py openruntime`).
+OPEN_RUNTIME = [
+    ("smackw32.dll", "src/modern/smackw32 + ext/ffmpeg: our Smacker player"),
+    ("mss32.dll", "ext/openmiles: OpenMiles (Miles 5.0f exports)"),
+    ("dslite.dll", "src/modern/dslite: DirectSoundCreate for the IMA runtime (M-15)"),
+]
 
 # --- the 2.2 patch's files in assets/update/ (build/assets.py) --------------
 # Monolith's 2.2 patch is public. The files that the game directory takes

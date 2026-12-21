@@ -10,6 +10,8 @@ retail` does, and how CI builds without the retail game.
 * **The submodules**: `git submodule update --init`.
   * `ext/toolchains/`, the compilers (`progress/COMPILERS.md` tells which).
   * `ext/tools/`, the reconstruction tools.
+  * `ext/openmiles/` (OpenMiles) and `ext/ffmpeg/` (FFmpeg), for the
+    modern build only: its open middleware (`build/ext.sh`).
 * **Your own image of the disc, and the 2.2 patch.** This repository does
   not supply them. Put them in `isos/` at the root of the checkout, or set
   `SHOGOSRC_ISOS=<directory>` (make mounts that directory read-only in the
@@ -42,10 +44,12 @@ retail` does, and how CI builds without the retail game.
   cd isos && sha256sum -c --ignore-missing SHA256SUMS
   ```
 
-* **About 5 GB of disk**: 2.6 GB for the docker image, 1.2 GB for the
-  disc image in `isos/` (none if it is a hard link), 0.5 GB for the
-  installed game in `out/retail/`, and 0.6 GB for the Wine prefix
-  (`out/wineprefix`, made by the first step that runs in the container).
+* **About 5.5 GB of disk**: 3.1 GB for the docker image (with Zig, for
+  the modern build), 1.2 GB for the disc image in `isos/` (none if it is
+  a hard link), 0.5 GB for the installed game in `out/retail/`, 0.6 GB
+  for the Wine prefix (`out/wineprefix`, made by the first step that runs
+  in the container), and 0.25 GB for the modern build's open middleware
+  (`out/ext/`).
 
 ## What `make` does
 
@@ -60,13 +64,14 @@ retail` does, and how CI builds without the retail game.
    that we do not build are in `assets/update/` (`assets/README.md`):
    `ShogoP.rez` to `SHOGOP4.REZ` (their game DLLs as zeros), the joystick
    configurations, Miles, `DE_Msg.dll` and `console.pcx`.
-   `build/assets.py install` copies them into the game directory. They
-   are the same bytes as the copies of step 1: a build with the retail
-   game first checks `assets/update/`, `assets/art/` and
-   `build/retail-ranges.txt` against it.
+   `build/assets.py install` copies them into the game directory (into a
+   modern build, all but Miles). They are the same bytes as the copies of
+   step 1: a build with the retail game first checks `assets/update/`,
+   `assets/art/` and `build/retail-ranges.txt` against it.
 2. **Third-party runtime.** Smacker and the Interactive Music
    Architecture runtime, from the retail game. (Miles is the patch's:
-   step 1b.)
+   step 1b. The modern build takes only the Interactive Music
+   Architecture runtime from the retail game; below.)
 3. **Compile.** `make compile` (below).
 4. **Assemble.** Our four game DLLs go into `ShogoL.rez`
    (`ext/tools/rezpack.py`), and `ShogoSrv.exe` into the root. The
@@ -211,6 +216,16 @@ The resource scripts get the same defines (`/d`). The game code
 `LITHTECH_DEBUG`. A variant always sets the two defines of a pair
 together (`docs/MODERN.md`).
 
+The modern builds have no RAD binary. `build/ext.sh` builds OpenMiles
+(`ext/openmiles`, `-Dmss-version=5.0f`) and our Smacker player on FFmpeg
+(`src/modern/smackw32/`, `ext/ffmpeg`) into `out/ext/` with Zig (in the
+build image), the first time and when their inputs change. The build
+installs them in place of Miles and Smacker, and it puts the two movies
+in the game directory (`docs/MODERN.md`, M-13, M-14). It also builds and
+installs `dslite.dll` (`src/modern/dslite/`), which the music runtime
+needs on Windows NT and later and under Wine (M-15). `make modern` checks
+that the two submodules are there (`make check-ext`).
+
 The variants use our engine (`Client.exe`, `server.dll`, `d3d.ren`,
 `soft.ren`, `SoftSnd.dll`, `cdaudio.dll`, `ima.dll`, `Launch.dll`) and our
 launcher, built in their tree. Only `DE_Msg.dll` is still the retail one
@@ -271,7 +286,9 @@ binary as always: the only retail data that the compile reads is the
 launcher's art, which is in `assets/art/` (`assets/README.md`;
 `build/build.mk` copies it into `src/Shogo/Launcher/res/`). Steps 1 and 2
 copy no data: `build/nodiscs.py` writes only their `MANIFEST.txt` rows,
-from `build/retail-files.txt`. Step 1b copies `assets/update/` as always.
+from `build/retail-files.txt`; in a modern build, also the rows of the
+two movies (`build/nodiscs.py movies`). The modern build installs its open
+middleware (step 2) as always. Step 1b copies `assets/update/` as always.
 The game directory is `out/<name>-nodiscs/`, with `NOT-PLAYABLE.txt` in
 it; it does not play. Its public archive, `out/<name>-public.tar.gz`, is
 the same as the public archive of a build with the retail game.
@@ -299,7 +316,10 @@ four variants at the same time, each with `make NODISCS=1 <target>` and
 progress-ci`: the byte check), `shogo-legacy-debug`,
 `shogo-modern-release` and `shogo-modern-debug`. Each job but the legacy
 release uploads its public archive as a workflow artifact. Each job needs
-only the submodules `ext/tools` and `ext/toolchains`.
+the submodules `ext/tools` and `ext/toolchains`; the modern jobs also need
+`ext/openmiles` and `ext/ffmpeg` (one commit of each). The commit of
+`ext/openmiles` that this repository records must be on the fork's branch
+`miles6-fixes`, pushed, or the modern jobs fail.
 
 The job `release` publishes the modern build:
 
