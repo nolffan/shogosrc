@@ -300,6 +300,76 @@ against 235 for P98012. It gains 22: `d3d_Clear`,
 `MatMul_Inline`, `MatVMul_InPlace_3x3_Inline`, `cnt_StartCounter`,
 `GetSupportedModes`, inline constructors and the libm stubs.
 
+**The second test with B97013 (icl-beta).** All 39 files of `d3d.dsp`,
+each with its `.dsp` flags, compiled with B97013 under Wine in the build
+container (a scratch tree in the worktree's `out/`; not in
+`ext/toolchains/`). The method:
+
+* `ICL.EXE /#` gives the `MCPCOM.EXE` argument list. Then `MCPCOM.EXE`
+  runs directly, with `-D_MSC_VER=1100`, `-D_MSC_EXTENSIONS` and `--bool`
+  added (P98012 `-Qvc5` gives these). B97013 refuses `--explicit`.
+* The member templates of `AppHeaders/dstream.h` were put in an `#ifndef`
+  for the test only (no `d3d.ren` file uses them).
+* Two driver defaults of B97013 are not those of P98012. Both were
+  changed to P98012's values:
+  * B97013's driver gives `-mGLOB_hw_fdiv_only=FALSE`. Then each `fdiv`
+    gets the Pentium FDIV test (`cmp [flag],0; jg`, a call to the
+    library divide). P98012 gives no such option, and retail has no such
+    test. With `-mGLOB_hw_fdiv_only=TRUE`, 6 more functions are identical
+    (`d3d_InitFrustum`, `d3d_ProjectTLVert`, `d3d_TransformVert`,
+    `d3d_WarbleTransformVert`, `MatVMul_H`, `d3d_SetupPanCoords`), and
+    most others are nearer.
+  * B97013's driver gives `-mGLOB_opt_for_size=1` for `/O1`; P98012's
+    gives `-mGLOB_opt_for_size=100`. With 100, 6 more functions are
+    identical (`d3d_NodeFilter`, `d3d_LockSurface`, `d3d_LockScreen`,
+    `d3d_SwapBuffers`, `d3d_AddLMPage`, `AddConsoleVariables`).
+* `common_draw.cpp` with `/Qip` stops with an internal error
+  (`[cf]com: Illegal READ`) when `-mIPOPT_inline_max_total_stats` is 1950
+  or more (the default too). It compiles with 1900.
+
+The functions of the address tables at the top of each file (266 that
+both compilers make), compared with retail at the known address
+(relocations masked):
+
+| | Retail | P98012 | B97013 |
+|---|--:|--:|--:|
+| identical | | 187 | 131 (123 of P98012's 187, and 8 new) |
+| `lea`/`mov` of the stack in the 3 instructions before `add esp,-N` | 89 | 17 | 96 |
+| stack reads between `add esp,-N` and the call | 5 | 109 | 7 |
+| `fcom`/`fcomp st(n)` | 119 | 39 | 121 |
+| `fxch` then `fcom` of memory | 2 | 48 | 2 |
+
+The 8 new identical functions: `d3d_GetAlphaBlendEnable`, `d3d_Clear`,
+`d3d_SetTransforms`, `d3d_EnumDDrawCallbackEx`, `GetSupportedModes`,
+`d3d_ClipModel` (6 of the 46 functions with a mark in P98012's code),
+`cnt_StartCounter`, `d3d_NodeFilter`. B97013 has both marks where retail
+has them. But in the large mark functions, other code of B97013 is
+different: inline choices, register allocation and block order. Of the
+40 other mark functions, 7 are nearer to retail than with P98012 and 33
+are further.
+
+What B97013 does differently from retail and P98012 (in the 64
+functions that P98012 makes identical and B97013 does not):
+
+* 13 functions are different only in the position of one or two
+  instructions. In 6 of them it is the order of the argument stores:
+  B97013 writes the lower stack slot first (`[esp+4]` before `[esp+8]`),
+  retail and P98012 the higher (`d3d_DisableTexture`, `d3d_UnsetTexture`,
+  `d3d_SetTextureModulate`, `d3d_ClipPoly`, `d3d_TermTextureData`,
+  `d3d_DrawLineSystems`). The others have one instruction moved
+  (`d3d_EnumModesCallback`, `AddDebugMessage`, `d3d_QueueGouraudPoly`,
+  ...). `d3d_DrawNodes` (near with P98012) is the same as retail with
+  B97013, except for one such pair of argument stores.
+* Other register allocation and scheduling of loops (`d3d_GetShift`, the
+  clip functions of `lmclip.cpp` and `drawmodel_tri.cpp`) and other
+  inline choices (`d3d_InitViewParams`).
+
+**Result.** The retail compiler has the frame and compare code of B97013
+and the argument store order and the register allocation of P98012. It
+is a build between the two, as the conclusion below says. The whole
+`d3d.ren` was not linked with B97013 (VC5's link refuses its objects,
+see above).
+
 **Conclusion.** Monolith compiled Shogo 2.2's `d3d.ren` with an Intel
 C/C++ 2.4 build after B97013 (it knows `bool` and member templates, and
 uses `fistp qword`) and before P98012 (it does not have the new
