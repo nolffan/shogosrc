@@ -908,8 +908,9 @@ DRESULT CAmbientSoundInstance::Preupdate(DVector *pListenerPos)
 }
 
 
-// Client 0x45c6a0.
-// NEAR: in the 2D distance, retail adds the parts in the order x, z, y.
+// Client 0x45c6a0. The two distances are VEC_DISTSQR written out: the
+// parentheses around one part give the retail order of the additions
+// (x, z, y in the first, x, y, z in the second).
 DRESULT CAmbientSoundInstance::UpdateOutput(DDWORD dwFrameTime)
 {
 	ReverbProperties reverbProperties;
@@ -926,7 +927,9 @@ DRESULT CAmbientSoundInstance::UpdateOutput(DDWORD dwFrameTime)
 		if (m_hSample)
 		{
 			// The distance from the listener to the sound.
-			fDistSqrd = VEC_DISTSQR(GetSoundMgr()->GetListenerPosition(), m_vPosition);
+			fDistSqrd = (GetSoundMgr()->GetListenerPosition().x - m_vPosition.x) * (GetSoundMgr()->GetListenerPosition().x - m_vPosition.x) +
+				(GetSoundMgr()->GetListenerPosition().y - m_vPosition.y) * (GetSoundMgr()->GetListenerPosition().y - m_vPosition.y) +
+				((GetSoundMgr()->GetListenerPosition().z - m_vPosition.z) * (GetSoundMgr()->GetListenerPosition().z - m_vPosition.z));
 
 			// The volume scale from the distance.
 			if (fDistSqrd <= m_fInnerRadius * m_fInnerRadius)
@@ -960,7 +963,9 @@ DRESULT CAmbientSoundInstance::UpdateOutput(DDWORD dwFrameTime)
 		}
 		else
 		{
-			fDist = VEC_DIST(GetSoundMgr()->GetListenerPosition(), m_vPosition);
+			fDist = (float)sqrt((GetSoundMgr()->GetListenerPosition().x - m_vPosition.x) * (GetSoundMgr()->GetListenerPosition().x - m_vPosition.x) +
+				((GetSoundMgr()->GetListenerPosition().y - m_vPosition.y) * (GetSoundMgr()->GetListenerPosition().y - m_vPosition.y)) +
+				(GetSoundMgr()->GetListenerPosition().z - m_vPosition.z) * (GetSoundMgr()->GetListenerPosition().z - m_vPosition.z));
 
 			// Put the sound in front of the listener, at the distance.
 			// The position is relative to the listener.
