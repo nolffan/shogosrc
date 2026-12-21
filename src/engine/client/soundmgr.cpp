@@ -1461,8 +1461,16 @@ DBYTE CSoundMgr::GetVolume()
 }
 
 
+// Allocates a 3D sound instance (name ours). Retail calls the out-of-line
+// sb_Allocate (Client 0x4233f1) for the 3D bank only: this extra inline
+// level puts the sb_Allocate of the 3D bank after the inline budget of
+// PlaySound.
+inline CSoundInstance* sm_Allocate3DSoundInstance(ObjectBank<C3DSoundInstance> *pBank)
+{
+	return pBank->Allocate();
+}
+
 // Makes a sound instance and starts it. Client 0x45f3a0.
-// NEAR: retail calls an out-of-line sb_Allocate (Client 0x4233f1) for the 3D bank; our compiler puts it inline.
 DRESULT CSoundMgr::PlaySound(PlaySoundInfo *pPlaySoundInfo, ClientFileIdent *pFileIdent, DDWORD dwOffsetTime)
 {
 	CSoundBuffer *pBuffer;
@@ -1497,7 +1505,7 @@ DRESULT CSoundMgr::PlaySound(PlaySoundInfo *pPlaySoundInfo, ClientFileIdent *pFi
 	}
 	else
 	{
-		pInstance = m_3DSoundInstanceBank.Allocate();
+		pInstance = sm_Allocate3DSoundInstance(&m_3DSoundInstanceBank);
 	}
 
 	if (!pInstance)
