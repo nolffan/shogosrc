@@ -103,10 +103,8 @@ static HRESULT __stdcall ima_CreateEngine(IAAEngine **ppEngine, IAANotifySink *p
 
 
 // ----------------------------------------------------------------------- //
-// 0x10001ef0
-// NEAR: in retail, "lea edi,[esi+0x124]" of the memset comes before
-// "mov ecx,8; xor eax,eax". Eight forms of the memset and of a loop
-// give the same order as here.
+// 0x10001ef0. A loop clears m_pPersonalities: VC5 makes it "rep stosd"
+// with "lea edi" first, as retail. memset puts "lea edi" last.
 // RETAIL BUG: it does not examine the result of new before it calls
 // QueryInterface on the sink.
 
@@ -120,7 +118,7 @@ BOOL CIMAMgr::Init(HWND hWnd, BOOL bInitSynth, IMACallbackFn pfnSongEnd, IMACall
 
 	if (bInitSynth) SynthesizerSimpleInit(g_pEngine, &g_pSynth, hWnd);
 
-	memset(m_pPersonalities, 0, sizeof(m_pPersonalities));
+	for (int i = 0; i < 8; i++) m_pPersonalities[i] = NULL;
 
 	m_pNotifySink = new CNotifySink(this);
 	m_pNotifySink->QueryInterface(IID_IMA_45, (void**)&pSink);
