@@ -283,8 +283,8 @@ BOOL soft_InitDevice(D3DDeviceInfo *pDevice, RenderStructInit *pInit)
 		memset(&ddsd, 0, sizeof(ddsd));
 		ddsd.dwSize = sizeof(ddsd);
 		ddsd.dwFlags = DDSD_CAPS | DDSD_HEIGHT | DDSD_WIDTH;
+		ddsd.ddsCaps.dwCaps = g_SurfaceMemFlag;	// before dwBackBufferCount: the registers of retail
 		ddsd.dwBackBufferCount = 0;
-		ddsd.ddsCaps.dwCaps = g_SurfaceMemFlag;
 		ddsd.dwWidth = pInit->m_Mode.m_Width;
 		ddsd.dwHeight = pInit->m_Mode.m_Height;
 		if(g_pDirectDraw->CreateSurface(&ddsd, &g_pFrontBuffer, NULL) != DD_OK)
