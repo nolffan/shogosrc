@@ -194,9 +194,15 @@ unsigned char g_MaskPatterns[11][8] =		// 0x10037b30
 // 0x10025f20: fills the lines yStart .. yEnd-1 of a polygon with the
 // current texture (perspective correct every 16 pixels). With bDither and
 // an alpha below 255, the pixels go through the 8x8 mask of the alpha.
-// NEAR: ours 2320 bytes, retail 2304. The structure and the FPU code
-// are the same; the register use in the two dithered loops is different.
+// NEAR: 2304 bytes, the same size as retail. The structure and the FPU
+// code are the same; some register and stack slot use is different.
 // The locals are float: icl keeps float locals in 8-byte stack slots.
+// icl puts the else block first, so the source tests bDitherSpan (not
+// !bDitherSpan) to put the dithered loops first, as in retail. The
+// order of the steps in the two dithered loops is the best of about 45
+// orders. Retail calculates &pEdges[yStart] with three adds and a lea
+// (ours: shl 4); a pointer before the loop or &pEdges[y] in the loop
+// does not change this.
 void soft_DrawDitheredSpans(SpanEdge *pEdges, int yStart, int yEnd, WORD color,
 	BYTE alpha, int bDither, SpanGradients *pGrad)
 {
@@ -247,8 +253,9 @@ void soft_DrawDitheredSpans(SpanEdge *pEdges, int yStart, int yEnd, WORD color,
 		g_pDitherMask = g_DitherMasks[(alpha * 100) / 256];
 	}
 
-	for(y=yStart, pEdge=&pEdges[yStart]; y < yEnd; y++, pEdge++)
+	for(y=yStart; y < yEnd; y++)
 	{
+		pEdge = &pEdges[y];
 		xLeft = pEdge->m_XLeft;
 		xRight = pEdge->m_XRight;
 		x = (int)xLeft;
@@ -283,7 +290,47 @@ void soft_DrawDitheredSpans(SpanEdge *pEdges, int yStart, int yEnd, WORD color,
 		pZ = &g_pZBuffer[y*g_ZPitch + x];
 		pScreen = &g_pScreen[y*g_ScreenPitch + x];
 
-		if(!bDitherSpan)
+		if(bDitherSpan)
+		{
+			x += g_bOddFrame;
+			g_DitherRow = g_pDitherMask[(y + g_bOddFrame) & 7];
+
+			for(; nSpans; nSpans--)
+			{
+				w += dWdX16;
+				invW = 65536.0f / w;
+
+				for(i=16; i; i--)
+				{
+					DRAW_DITHER_PIXEL();
+					x++;
+					z += dz;
+					v += dv;
+					light += dLight;
+					pZ++;
+					pScreen++;
+					u += du;
+				}
+
+				uw += dUdX16;
+				vw += dVdX16;
+				du = ((long)(uw * invW) - u) >> 4;
+				dv = ((long)(vw * invW) - v) >> 4;
+			}
+
+			for(; nLeft; nLeft--)
+			{
+				DRAW_DITHER_PIXEL();
+				light += dLight;
+				x++;
+				pZ++;
+				u += du;
+				z += dz;
+				pScreen++;
+				v += dv;
+			}
+		}
+		else
 		{
 			for(; nSpans; nSpans--)
 			{
@@ -316,46 +363,6 @@ void soft_DrawDitheredSpans(SpanEdge *pEdges, int yStart, int yEnd, WORD color,
 				u += du;
 				z += dz;
 				light += dLight;
-			}
-		}
-		else
-		{
-			x += g_bOddFrame;
-			g_DitherRow = g_pDitherMask[(y + g_bOddFrame) & 7];
-
-			for(; nSpans; nSpans--)
-			{
-				w += dWdX16;
-				invW = 65536.0f / w;
-
-				for(i=16; i; i--)
-				{
-					DRAW_DITHER_PIXEL();
-					light += dLight;
-					pZ++;
-					pScreen++;
-					z += dz;
-					u += du;
-					v += dv;
-					x++;
-				}
-
-				uw += dUdX16;
-				vw += dVdX16;
-				du = ((long)(uw * invW) - u) >> 4;
-				dv = ((long)(vw * invW) - v) >> 4;
-			}
-
-			for(; nLeft; nLeft--)
-			{
-				DRAW_DITHER_PIXEL();
-				light += dLight;
-				pZ++;
-				x++;
-				v += dv;
-				pScreen++;
-				u += du;
-				z += dz;
 			}
 		}
 	}

@@ -34,7 +34,7 @@
 //   0x1000a2d0   896  CRasterizer::DrawTriangle
 //   0x1000a650  6880  CRasterizer::DrawPerspTriangle (EH; not used)
 //   0x1000c130    16  EH handler of 0x1000a650
-//   0x1000c140  1344  CRasterizer::DrawPerspSpanTrans
+//   0x1000c140  1344  CRasterizer::DrawPerspSpanTrans (the copy that is not inline)
 //   0x1000c680  6608  CRasterizer::DrawAffineTriangle (register entry 0x1000c684)
 //   0x1000e050   128  CAffineEdge::Step (the copy that is not inline)
 //   0x1000e0d0   464  CRasterizer::DrawAffineSpanTrans (the copy that is not inline)
@@ -243,9 +243,9 @@ inline void CRasterizer::DrawPerspSpan(CPerspGradients &gradients,
 	WORD *pDest;
 	DWORD *pZ;
 	long u, v, deltaU, deltaV, z, dZdX;
-	double zLeft, uLeft, vLeft, zRight, uRight, vRight;
-	double oneOverZRight, uOverZRight, vOverZRight;
-	double dOneOverZdXAff, dUOverZdXAff, dVOverZdXAff;
+	float zLeft, uLeft, vLeft, zRight, uRight, vRight;
+	float oneOverZRight, uOverZRight, vOverZRight;
+	float dOneOverZdXAff, dUOverZdXAff, dVOverZdXAff;
 
 	xStart = pLeft->X;
 	width = pRight->X - xStart;
@@ -278,11 +278,11 @@ inline void CRasterizer::DrawPerspSpan(CPerspGradients &gradients,
 	while(subdivisions-- > 0)
 	{
 		zRight = 1.0f / oneOverZRight;
-		u = (long)(uLeft * 65536.0f) + gradients.URound;
-		v = (long)(vLeft * 65536.0f) + gradients.VRound;
 		uRight = zRight * uOverZRight;
-		deltaU = (long)((uRight - uLeft) * 65536.0f) / AFFINE_LENGTH;
+		u = (long)(uLeft * 65536.0f) + gradients.URound;
 		vRight = zRight * vOverZRight;
+		deltaU = (long)((uRight - uLeft) * 65536.0f) / AFFINE_LENGTH;
+		v = (long)(vLeft * 65536.0f) + gradients.VRound;
 		deltaV = (long)((vRight - vLeft) * 65536.0f) / AFFINE_LENGTH;
 
 		for(counter=0; counter < AFFINE_LENGTH; counter++)
@@ -349,17 +349,17 @@ inline void CRasterizer::DrawPerspSpan(CPerspGradients &gradients,
 //
 //	PURPOSE:	Draws a triangle with the perspective mapper (Hecker's
 //				TextureMapTriangle). Nothing calls it.
-//	NEAR: 5504 against 6880 bytes. Retail puts the second
-//				DrawPerspSpanTrans call inline; ours calls it two times.
-//				mcpcom -mIPOPT_trace=8: DrawPerspSpanTrans has 84
-//				statements and 214 expressions (more than 230), thus icl
-//				puts it in line only if it is declared inline. Declared
-//				inline, icl puts both calls in line (8208 bytes): the inline
-//				budget of the caller (inline_max_total_stats) is not full.
-//				With a smaller budget (-mIPOPT_inline_max_total_stats=1670
-//				.. 1800) icl leaves out a DrawPerspSpan call first, not the
-//				first DrawPerspSpanTrans call. Thus the inline bodies of
-//				retail are not the same as ours.
+//	NEAR: 7072 against 6880 bytes. DrawPerspSpanTrans is declared
+//				inline (more than 230 statements+expressions: icl puts
+//				it in line only if it is declared inline), and the file
+//				has -mIPOPT_inline_max_total_stats=1900 (soft.dsp). icl
+//				examines the call sites in the reverse order of the
+//				source and leaves out the first call that does not fit
+//				the budget: with "if(m_bTranslucent) ... else ..." (not
+//				"if(!m_bTranslucent)") that is the first DrawPerspSpanTrans
+//				call, as in retail (0x1000a901 calls 0x1000c140; both
+//				DrawPerspSpan calls are inline). The x87 code of the
+//				inline spans and the registers differ.
 // ----------------------------------------------------------------------- //
 
 void CRasterizer::DrawPerspTriangle(SpanVert *pVerts)
@@ -446,11 +446,11 @@ void CRasterizer::DrawPerspTriangle(SpanVert *pVerts)
 	m_pLightPal = &m_pTexPalette[pVerts[top].Light << 8];
 
 	height = topToMiddle.Height;
-	if(!m_bTranslucent)
+	if(m_bTranslucent)
 	{
 		while(height--)
 		{
-			DrawPerspSpan(gradients, pLeft, pRight);
+			DrawPerspSpanTrans(gradients, pLeft, pRight);
 			topToMiddle.Step();
 			topToBottom.Step();
 		}
@@ -459,7 +459,7 @@ void CRasterizer::DrawPerspTriangle(SpanVert *pVerts)
 	{
 		while(height--)
 		{
-			DrawPerspSpanTrans(gradients, pLeft, pRight);
+			DrawPerspSpan(gradients, pLeft, pRight);
 			topToMiddle.Step();
 			topToBottom.Step();
 		}
@@ -477,11 +477,11 @@ void CRasterizer::DrawPerspTriangle(SpanVert *pVerts)
 		pRight = &middleToBottom;
 	}
 
-	if(!m_bTranslucent)
+	if(m_bTranslucent)
 	{
 		while(height--)
 		{
-			DrawPerspSpan(gradients, pLeft, pRight);
+			DrawPerspSpanTrans(gradients, pLeft, pRight);
 			middleToBottom.Step();
 			topToBottom.Step();
 		}
@@ -490,7 +490,7 @@ void CRasterizer::DrawPerspTriangle(SpanVert *pVerts)
 	{
 		while(height--)
 		{
-			DrawPerspSpanTrans(gradients, pLeft, pRight);
+			DrawPerspSpan(gradients, pLeft, pRight);
 			middleToBottom.Step();
 			topToBottom.Step();
 		}
@@ -502,20 +502,26 @@ void CRasterizer::DrawPerspTriangle(SpanVert *pVerts)
 //	ROUTINE:	CRasterizer::DrawPerspSpanTrans   [0x1000c140]
 //
 //	PURPOSE:	DrawPerspSpan with the dither mask of the translucency.
-//	NEAR: 1324 against 1340 bytes. The x87 and register schedule of the
-//				setup differs.
+//				Declared inline: DrawPerspTriangle puts one of its two
+//				calls in line, and this is the copy of the other call
+//				(icl gives the copy of an inline function no register
+//				entry, as retail).
+//	NEAR: 1328 against 1344 bytes. The register schedule of the setup and
+//				of the pixel loop differs. The span values are float (retail
+//				multiplies by DWORD constants); the order of the statements
+//				of the subdivision loop is the best of 36 orders.
 // ----------------------------------------------------------------------- //
 
-void CRasterizer::DrawPerspSpanTrans(CPerspGradients &gradients,
+inline void CRasterizer::DrawPerspSpanTrans(CPerspGradients &gradients,
 	CPerspEdge *pLeft, CPerspEdge *pRight)
 {
 	int xStart, width, subdivisions, widthModLength, counter;
 	WORD *pDest;
 	DWORD *pZ;
 	long u, v, deltaU, deltaV, z, dZdX;
-	double zLeft, uLeft, vLeft, zRight, uRight, vRight;
-	double oneOverZRight, uOverZRight, vOverZRight;
-	double dOneOverZdXAff, dUOverZdXAff, dVOverZdXAff;
+	float zLeft, uLeft, vLeft, zRight, uRight, vRight;
+	float oneOverZRight, uOverZRight, vOverZRight;
+	float dOneOverZdXAff, dUOverZdXAff, dVOverZdXAff;
 
 	xStart = pLeft->X;
 	width = pRight->X - xStart;
@@ -551,11 +557,11 @@ void CRasterizer::DrawPerspSpanTrans(CPerspGradients &gradients,
 	while(subdivisions-- > 0)
 	{
 		zRight = 1.0f / oneOverZRight;
-		u = (long)(uLeft * 65536.0f) + gradients.URound;
-		v = (long)(vLeft * 65536.0f) + gradients.VRound;
 		uRight = zRight * uOverZRight;
-		deltaU = (long)((uRight - uLeft) * 65536.0f) / AFFINE_LENGTH;
+		u = (long)(uLeft * 65536.0f) + gradients.URound;
 		vRight = zRight * vOverZRight;
+		deltaU = (long)((uRight - uLeft) * 65536.0f) / AFFINE_LENGTH;
+		v = (long)(vLeft * 65536.0f) + gradients.VRound;
 		deltaV = (long)((vRight - vLeft) * 65536.0f) / AFFINE_LENGTH;
 
 		for(counter=0; counter < AFFINE_LENGTH; counter++)
