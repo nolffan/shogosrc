@@ -1426,6 +1426,10 @@ static int soft_ClipModel(ModelInstance *pInstance, DWORD *pClipFlags)
 
 // NEAR: /Qip inlines soft_ClipModel here (320 against 96 bytes); retail calls
 // 0x10010b70 with the register convention (eax, edx). The same in d3d.ren.
+// The inline budget does not stop it: icl inlines soft_ClipModel also with
+// -mIPOPT_inline_max_total_stats=120. Tried also: a do-while loop, a goto
+// loop, a void* parameter, extern "C". A static const function pointer (not
+// tried) gives a stack call, not the register entry of retail.
 void soft_DrawModel(ModelInstance *pInstance)
 {
 	CBaseCounter cnt;
