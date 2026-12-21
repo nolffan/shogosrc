@@ -4840,17 +4840,24 @@ DRESULT ci_DrawSurfaceMasked(HSURFACE hDest, HSURFACE hSrc, HSURFACE hMask, DRec
 
 
 // Client 0x40c1e0.
-// NEAR: the register allocation of the loops (retail is 56 bytes
-// larger).
+// NEAR: only the stack slots of y, pDestLine, pMaskLine and the
+// destination offset (the compiler puts them in the argument slots in a
+// different order). The instructions are as retail.
 DRESULT cis_BlitMasked(D_WORD *pSrc, D_WORD *pDest, DDWORD srcPitch, DDWORD destPitch, DRect *pSrcRect, CisPoint *pDestPt)
 {
-	D_WORD *pSrcLine, *pDestLine, *pCur, *pEnd, *pMaskData, *pMaskLine;
+	D_WORD *pSrcLine, *pDestLine, *pCur, *pEnd, *pMaskData, *pMaskLine, *pDestCur;
 	DDWORD width, nLines, y, xMask, yMask, maskPitch, xm;
 
-	nLines = pSrcRect->bottom - pSrcRect->top;
 	width = pSrcRect->right - pSrcRect->left;
+	nLines = pSrcRect->bottom - pSrcRect->top;
 
-	if (!g_pMaskSurface || g_pMaskSurface->m_Width > 256 || g_pMaskSurface->m_Height > 256)
+	if (!g_pMaskSurface)
+		RETURN_ERROR(1, MaskedDraw, DE_INVALIDPARAMS);
+
+	if (g_pMaskSurface->m_Width > 256)
+		RETURN_ERROR(1, MaskedDraw, DE_INVALIDPARAMS);
+
+	if (g_pMaskSurface->m_Height > 256)
 		RETURN_ERROR(1, MaskedDraw, DE_INVALIDPARAMS);
 
 	xMask = g_MaskTable[g_pMaskSurface->m_Width];
@@ -4859,29 +4866,32 @@ DRESULT cis_BlitMasked(D_WORD *pSrc, D_WORD *pDest, DDWORD srcPitch, DDWORD dest
 		RETURN_ERROR(1, MaskedDraw, DE_INVALIDPARAMS);
 
 	pMaskData = cis_Lock(g_pMaskSurface, &maskPitch);
-	if (!pMaskData)
-		return DE_OK;
-
-	pSrcLine = &pSrc[pSrcRect->top * srcPitch + pSrcRect->left];
-	pDestLine = &pDest[pDestPt->y * destPitch + pDestPt->x];
-	for (y=0; y < nLines; y++)
+	if (pMaskData)
 	{
-		pMaskLine = &pMaskData[((pSrcRect->top + y) & yMask) * maskPitch];
-		xm = pSrcRect->left;
-		pEnd = pSrcLine + width;
-		for (pCur=pSrcLine; pCur < pEnd; pCur++)
+		pSrcLine = &pSrc[pSrcRect->top * srcPitch + pSrcRect->left];
+		pDestLine = &pDest[pDestPt->y * destPitch + pDestPt->x];
+		for (y=0; y < nLines; y++)
 		{
-			if (*pCur != g_TransparentColor16)
-				pDestLine[pCur - pSrcLine] = pMaskLine[xm & xMask];
+			pMaskLine = &pMaskData[((pSrcRect->top + y) & yMask) * maskPitch];
+			xm = pSrcRect->left;
+			pEnd = pSrcLine + width;
+			pDestCur = pDestLine;
+			for (pCur=pSrcLine; pCur < pEnd; pCur++)
+			{
+				if (*pCur != g_TransparentColor16)
+					*pDestCur = pMaskLine[xm & xMask];
 
-			xm++;
+				pDestCur++;
+				xm++;
+			}
+
+			pSrcLine += srcPitch;
+			pDestLine += destPitch;
 		}
 
-		pSrcLine += srcPitch;
-		pDestLine += destPitch;
+		cis_Unlock(g_pMaskSurface);
 	}
 
-	cis_Unlock(g_pMaskSurface);
 	return DE_OK;
 }
 
