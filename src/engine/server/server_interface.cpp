@@ -328,11 +328,9 @@ DBOOL MyServerInterface::UpdateSessionName(const char* sName)
 
 
 // Server 0x10020a14.
-// NEAR: the same size; retail puts the shared "return FALSE" block
-// after the first test, ours after the last one.
+// The 3.x form: the result of HostSession is tested with an if.
 DBOOL MyServerInterface::HostGame(NetHost* pHostInfo)
 {
-	DBOOL bRet;
 	CBaseDriver *pDriver;
 
 	if (!m_pServerMgr)
@@ -345,8 +343,10 @@ DBOOL MyServerInterface::HostGame(NetHost* pHostInfo)
 	if (!pDriver)
 		return FALSE;
 
-	bRet = (pDriver->HostSession(pHostInfo) == DE_OK);
-	return bRet;
+	if (pDriver->HostSession(pHostInfo) != DE_OK)
+		return FALSE;
+
+	return TRUE;
 }
 
 
