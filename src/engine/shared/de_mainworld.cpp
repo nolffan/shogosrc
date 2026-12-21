@@ -1207,8 +1207,10 @@ void w_LoadStaticLights(DStream *pStream, WorldBsp *pBsp, LightTable *pTable)
 
 // Adds one light to the light table. Client 0x41aa50, server
 // 0x10007600.
-// NEAR: the "1.0f -" of the scale comes one instruction early, and the
-// server loads pTable before pPos.
+// The parentheses around the quotient of the scale give its shipped
+// x87 order.
+// NEAR: the server loads pTable before pPos (one instruction); the
+// Client masks the red byte one instruction late (scheduling).
 void w_AddStaticLight(DVector *pPos, DVector *pColor, float radius, LightTable *pTable)
 {
 	int ranges[3][2];
@@ -1247,7 +1249,7 @@ void w_AddStaticLight(DVector *pPos, DVector *pColor, float radius, LightTable *
 				distSqr = VEC_DISTSQR(cellPos, *pPos);
 				if (distSqr < radiusSqr)
 				{
-					scale = 1.0f - (float)sqrt(distSqr) / radius;
+					scale = 1.0f - ((float)sqrt(distSqr) / radius);
 
 					pSample = &((LightSample*)pTable->m_pData)[z*pTable->m_ZStride + y*pTable->m_YStride + x];
 					sample = *pSample;
