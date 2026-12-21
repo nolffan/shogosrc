@@ -374,6 +374,31 @@ What the modern build is to have, besides the fixes in `RETAIL_BUGS.md`
 - settings and saved games beside the executable, never in the registry
   or `APPDATA`.
 
+## The tree
+
+* `src/Shogo/` -- Monolith's *Shogo Source Code v 2.2*, as it came, with
+  the `RETAIL:` changes, and `src/MONOLITH-README.txt`,
+  `src/MONOLITH-EULA.txt`, its readme and its licence
+  (`docs/LICENSE_NOTES.md` tells what is whose).
+* `src/engine/` -- the engine, one directory for each binary
+  (`src/engine/SPLIT.md`; package 5). `src/lithshared/` -- Monolith's
+  small libraries (StdLith, RezMgr, RegMgr, ...).
+* `build/` -- the build scripts: `all.sh` (`make`), `build.mk`,
+  `compile.sh` and `one.sh` (the compile), `variant.sh` (`make debug`,
+  `make modern`), `discs.py`, `retail.py` and `retail.sh` (the retail
+  install), `reference.sh` and `progress.sh` (the scoreboard),
+  `playtest.sh` (`make test`).
+* `progress/` -- the scoreboard's table, baseline and evidence
+  (`progress/README.md`; `progress/targets.py`: what is scored;
+  `progress/COMPILERS.md`: what built each binary).
+* `docs/` -- `BUILDING.md`, `INSTALL.md`, `PLAN.md`, `MODERN.md`,
+  `RETAIL_BUGS.md`, `CONSOLE.md`, `VARIABLES.md`, `LICENSE_NOTES.md`,
+  and `surveys/` (the engine surveys).
+* `ext/tools/`, `ext/toolchains/` -- the reconstruction tools and the
+  compilers (submodules).
+* `isos/` -- your disc image and the patch (not committed;
+  `isos/SHA256SUMS` is).
+
 ## Open questions
 
 - **link 5.10.7287.** Every image was probably linked with it: the

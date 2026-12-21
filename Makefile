@@ -37,7 +37,7 @@ DOCKER_RUN = docker run --rm --init --name $(CONTAINER) \
 	-v $(CURDIR):/repo -w /repo $(ISO_MOUNT) $(IMAGE)
 
 .PHONY: all game debug modern modern-debug test compile image retail retail-list reference progress progress-update progress-ci \
-	check-tools shell clean distclean help
+	check-tools check-toolchain shell clean distclean help
 
 all: game
 
@@ -45,7 +45,7 @@ help:
 	@echo "make            the game in out/shogo-legacy-release/ (build/all.sh): the"
 	@echo "                retail game's data, our game DLLs (in ShogoL.rez) and"
 	@echo "                dedicated server; the engine and launcher are still the"
-	@echo "                retail ones (INTERIM: no source yet)"
+	@echo "                retail ones (INTERIM)"
 	@echo "make compile    only compile and link the game DLLs, their resources and"
 	@echo "                the dedicated server from src/ (build/compile.sh; outputs"
 	@echo "                where the project files put them: src/Shogo/Shogo/, ...)"
@@ -71,9 +71,12 @@ help:
 	@echo "                and their function tables into out/reference/"
 	@echo "make progress   score the build against the retail binaries; fails if a"
 	@echo "                function recorded in progress/identical.txt stops matching"
-	@echo "make progress-update  record the score in progress/ and README.md"
+	@echo "make progress-update  record the score in progress/ (the table in"
+	@echo "                progress/README.md), and the hashes make progress-ci checks"
+	@echo "                against in progress/hashes/"
 	@echo "make progress-ci  the check without the retail game: the build against"
 	@echo "                progress/hashes/ (finds no new matches)"
+	@echo "make check-toolchain  check that ext/toolchains/ has the compilers the build uses"
 	@echo "make shell      a shell in the build container"
 	@echo "make image      (re)build the docker image $(IMAGE)"
 	@echo "make clean      remove out/ (and with it the installed retail game)"
@@ -82,7 +85,24 @@ help:
 	@echo "Variables: SHOGOSRC_ISOS=<dir> (your disc image and the patch, if not in isos/)"
 	@echo "           SHOGOSRC_IMAGE_CHECK=0 (accept files not in isos/SHA256SUMS)"
 	@echo "           SHOGOSRC_SKIP_RETAIL_CHECK=1 (do not check the installed game again)"
-	@echo "           IMAGE_BUILD=0 (use the docker image as it is, as CI does)"
+	@echo "           COMPLETE=1, COVERED=1, ACCEPT_LOSSES=1 (make progress; progress/README.md)"
+	@echo "           IMAGE_BUILD=0 (use the docker image as it is)"
+
+# The compilers the build uses (progress/COMPILERS.md, build/build.mk): the
+# hybrid of VC6 RTM's driver and back end with VC5's C++ front end (the game
+# DLLs, the engine's Client.exe and server.dll), Visual C++ 5.0 SP3 with its
+# linker, librarian, MFC and msvcrt.dll (every link; the dedicated server,
+# the launcher and most of the engine), VC5 RTM (the Miles import library),
+# Visual C++ 4.2 with its MFC (RegMgr32), Intel C/C++ 2.4 (d3d.ren) and 3.0
+# (soft.ren), the DirectX 6.0 SDK, and VC6 SP6's resource compiler.
+TOOLCHAIN_FILES = ext/toolchains/msvc-6.00-8168-c1xx7307/BIN/cl.exe ext/toolchains/msvc-6.00-8168-c1xx7307/BIN/c1xx.dll \
+	ext/toolchains/msvc-5.00-7303/BIN/cl.exe ext/toolchains/msvc-5.00-7303/BIN/link.exe \
+	ext/toolchains/msvc-5.00-7303/BIN/lib.exe ext/toolchains/msvc-5.00-7303/BIN/msvcrt.dll \
+	ext/toolchains/msvc-5.00-7303/MFC/LIB/nafxcw.lib ext/toolchains/msvc-5.00-7022/BIN/cl.exe \
+	ext/toolchains/msvc-4.20-6166/BIN/cl.exe ext/toolchains/msvc-4.20-6166/MFC/LIB/nafxcw.lib \
+	ext/toolchains/icl-2.4/BIN/icl.exe ext/toolchains/icl-2.4/BIN/mcpcom.exe \
+	ext/toolchains/icl-3.0/BIN/icl.exe ext/toolchains/icl-3.0/BIN/mcpcom.exe \
+	ext/toolchains/dxsdk-6.0/include/dplobby.h ext/toolchains/msvc-6.00-9782/Common/MSDev98/Bin/RC.EXE
 
 # IMAGE_BUILD=0: use $(IMAGE) as it is.
 IMAGE_BUILD ?= 1
@@ -103,13 +123,13 @@ endif
 # The build (build/compile.sh, build/build.mk). TARGETS: build/build.mk's
 # targets (a project by its workspace name, or an output); all by default.
 TARGETS ?=
-game: check-tools retail
+game: check-tools check-toolchain retail
 	$(DOCKER_RUN) bash build/all.sh
 
 # The variants (build/variant.sh): the same source with SHOGOSRC_DEBUG /
 # LITHTECH_DEBUG, SHOGOSRC_MODERN / LITHTECH_MODERN or both, each built in
 # out/build-<variant>/ into its own game directory. Never scored.
-debug modern modern-debug: check-tools retail
+debug modern modern-debug: check-tools check-toolchain retail
 	$(DOCKER_RUN) bash build/variant.sh $@
 
 # The runtime test (build/playtest.sh) of the game directory `make` made.
@@ -122,7 +142,7 @@ test: image
 	$(DOCKER_RUN) bash -c 'PLAYTEST_SCRIPT=build/playtest-menu.txt PLAYTEST_NAME=menu$(TEST_TAG) bash build/playtest.sh $(TEST_GAME) - && \
 	  PLAYTEST_SCRIPT=build/playtest-level.txt PLAYTEST_NAME=level$(TEST_TAG) bash build/playtest.sh $(TEST_GAME)'
 
-compile: check-tools image
+compile: check-tools check-toolchain image
 	$(DOCKER_RUN) bash build/compile.sh $(TARGETS)
 
 retail: image
@@ -134,20 +154,31 @@ retail-list: image
 reference: check-tools retail
 	$(DOCKER_RUN) bash build/reference.sh
 
+# what ext/tools/evidence.py cannot ask git for in the container (the build
+# image has no git)
+EVIDENCE_ENV = EVIDENCE_REVISION=$(shell git rev-parse HEAD 2>/dev/null) \
+	EVIDENCE_MODIFIED=$(shell git status --porcelain --untracked-files=no 2>/dev/null | wc -l) \
+	EVIDENCE_SUBMODULES="$(shell git submodule status 2>/dev/null | sed 's/^ *//' | tr '\n' ';')"
+
 # The scoreboard (build/progress.sh, progress/README.md). COMPLETE=1,
 # COVERED=1: the stricter checks; ACCEPT_LOSSES=1: record a run that lost
 # functions.
 progress: check-tools retail
-	$(DOCKER_RUN) bash -c '$(if $(COMPLETE),COMPLETE=1) $(if $(COVERED),COVERED=1) bash build/progress.sh check'
+	$(DOCKER_RUN) env COMPLETE=$(COMPLETE) COVERED=$(COVERED) $(EVIDENCE_ENV) bash build/progress.sh check
 
 progress-update: check-tools retail
-	$(DOCKER_RUN) bash -c '$(if $(ACCEPT_LOSSES),ACCEPT_LOSSES=1) bash build/progress.sh update'
+	$(DOCKER_RUN) env ACCEPT_LOSSES=$(ACCEPT_LOSSES) $(EVIDENCE_ENV) bash build/progress.sh update
 
 progress-ci: check-tools image
 	$(DOCKER_RUN) bash build/progress.sh ci
 
 check-tools:
 	@[ -f ext/tools/progress.py ] || { echo "error: ext/tools/ is empty -- run git submodule update --init" >&2; exit 1; }
+
+check-toolchain:
+	@for f in $(TOOLCHAIN_FILES); do \
+	  [ -f "$$f" ] || { echo "error: $$f is missing -- the compilers are the ext/toolchains/ submodule: run git submodule update --init (see ext/toolchains/README.md)" >&2; exit 1; }; \
+	done
 
 shell: image
 	docker run --rm -it --init -u $(shell id -u):$(shell id -g) -e HOME=/tmp/home \

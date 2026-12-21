@@ -61,6 +61,7 @@ Monolith's).
 REFERENCE = "out/reference"     # build/reference.sh writes it
 OUT = "out/progress"            # each run's functions.csv and summary.json
 DATA = "progress"               # the recorded baseline and the evidence
+README = "progress/README.md"   # the file holding the progress table (ratchet.py)
 
 # Every hex address cited in these source trees marks the address
 # `attempted` in a target with `cites`.
@@ -74,81 +75,6 @@ SHIPPED_AS = {}
 SHIPPED_ENV = None
 
 DRIVER_OBJS = set()
-
-# icl's register-entry stubs (d3d.ren icl 2.4, soft.ren icl 3.0). A static
-# function that gets a /Qip register entry starts with a stack entry: one
-# `mov reg,[esp+n]` (or `fld dword [esp+n]`) for each argument that goes in
-# a register, and then it falls into the register entry, which the callers
-# of its own file call directly. Our objects name the stack entry X and the
-# register entry `X.`, two symbols in one section, so the scorer scores
-# them apart: the 4 to 12 bytes of X are the same in every function with
-# the same arguments, and their match made a row "identical" in front of a
-# body that is near. These are our stack-entry symbols (each one directly
-# in front of its `X.` in its section); `discarded` sets them aside, so
-# they pair with nothing. The shipped stack-entry rows are excluded in
-# progress/<stem>-screen-exclude.csv, and the body rows are proven starts
-# in progress/extent-splits.csv: the body row stands for the function.
-# (The stub bytes are thus not counted. A scorer that joins X and X. into
-# one function scores them too: out/ren-rows/progress-join-stubs.patch.)
-ICL_STUBS_D3D = [
-    "common_draw.obj:?d3d_SetupProjectionTerms@@YAXPAUViewParams@@@Z",   # 4 bytes
-    "common_init.obj:?d3d_GetSurfaceFormat@@YAHPAUIDirectDrawSurface4@@PAK@Z",   # 8 bytes
-    "d3d_draw.obj:?d3d_DeferPoly@@YAXPAUWorldPoly@@@Z",   # 4 bytes
-    "d3d_draw.obj:?d3d_SetDrawMode@@YAXH@Z",   # 4 bytes
-    "d3d_draw.obj:?d3d_DrawWorldPolies@@YAXH@Z",   # 4 bytes
-    "d3d_draw.obj:?d3d_SetD3DMat@@YAXPAUTLMatrix@@PAU_D3DMATRIX@@@Z",   # 8 bytes
-    "d3d_draw.obj:?d3d_DrawPolyFlat@@YAXPAUWorldPoly@@@Z",   # 4 bytes
-    "d3d_init.obj:?d3d_IsForceMode@@YAHPAD0@Z",   # 8 bytes
-    "d3d_optimizedsurface.obj:?d3d_FillOptimizedSurface@@YAHPAUD3DSurface@@PAUTextureFormat@@K@Z",   # 12 bytes
-    "d3d_skyobjects.obj:?d3d_DrawSkyPoly@@YAXPAUWorldPoly@@PAUDMatrix@@@Z",   # 8 bytes
-    "d3d_surface.obj:?d3d_BlitNormal@@YAXPAUBlitRequest@@@Z",   # 4 bytes
-    "d3d_texture.obj:?d3d_GetPaletteData@@YAPAUPaletteData@@PAXH@Z",   # 8 bytes
-    "d3d_texture.obj:?d3d_SetTexture@@YAHPAXKK@Z",   # 12 bytes
-    "drawgouraud.obj:?d3d_DrawGouraudPoly@@YAXPAUWorldPoly@@@Z",   # 4 bytes
-    "drawmodel.obj:?d3d_TransformModelVerts@@YAXP6AXXZP6IXPAUModelVert@@PAUTLVertex@@PAUModelNodeXForm@@@ZP6IX12@Z@Z",   # 12 bytes
-    "drawmodel.obj:??0DPlane_t@@QAE@XZ",   # 4 bytes
-    "drawmodel_tri.obj:?GetTextureLOD@@YAHH@Z",   # 4 bytes
-    "drawmodelshadows.obj:?d3d_DrawModelShadows@@YAXPAUDMatrix@@@Z",   # 4 bytes
-    "drawpolygrid.obj:?d3d_DrawPolyGrid@@YAXPAULTObject@@PAUViewParams@@K@Z",   # 12 bytes
-    "drawsprite.obj:?d3d_DrawSprite@@YAXPAUViewParams@@PAULTObject@@@Z",   # 8 bytes
-    "gdenum.obj:?d3d_EnumDDrawCallback@@YGHPAU_GUID@@PAD1PAX@Z",   # 12 bytes
-    "lmpaging.obj:?d3d_AddLMPage@@YAPAULMPage@@PAULMContext@@@Z",   # 4 bytes
-    "lmpaging.obj:?d3d_PageInPolyLM@@YAHPAULMContext@@PAKPAULMPoly@@@Z",   # 12 bytes
-    "tagnodes.obj:?d3d_ProcessObjectCB@@YAXPAULTObject@@PAX@Z",   # 8 bytes
-    "tagnodes.obj:?d3d_TagNodes@@YAXPAUNode@@@Z",   # 4 bytes
-    "tagnodes.obj:?d3d_DrawNodes@@YAXPAUNode@@@Z",   # 4 bytes
-]
-ICL_STUBS_SOFT = [
-    "common_draw.obj:?soft_SetupProjectionTerms@@YAXPAUViewParams@@@Z",   # 4 bytes
-    "common_init.obj:?soft_GetSurfaceFormat@@YAHPAUIDirectDrawSurface4@@PAK@Z",   # 8 bytes
-    "drawmodel.obj:?soft_SetupModelTexture@@YAXMPAK@Z",   # 8 bytes
-    "drawpolygrid.obj:?soft_DrawTriList@@YAXPAUClipVert@@PAGH@Z",   # 12 bytes
-    "drawpolygrid.obj:?soft_DrawPolyGrid@@YAXPAULTObject@@PAUViewParams@@K@Z",   # 12 bytes
-    "drawpolygrid.obj:?soft_GetTriArea@@YAMPAUClipVert@@00@Z",   # 12 bytes
-    "drawworldmodel.obj:?soft_GetPolyMipmap@@YAKPAUClipVert@@K@Z",   # 8 bytes
-    "drawworldmodel.obj:?soft_LightWMPoly@@YAXPAUWorldPoly@@PAUClipVert@@K@Z",   # 12 bytes
-    "drawworldmodel.obj:?soft_DrawWMPoly@@YAXPAUWorldPoly@@PAUViewParams@@HHP6AXPAUSpanEdge@@HHGEHPAUSpanGradients@@@Z@Z",   # 12 bytes
-    "gdenum.obj:?soft_EnumDDrawCallback@@YGHPAU_GUID@@PAD1PAX@Z",   # 12 bytes
-    "rast_draw.obj:?DrawAffineTriangle@CRasterizer@@QAEXPAUSpanVert@@@Z",   # 4 bytes
-    "rast_perspgrad.obj:?GetEdgeRound@CPerspGradients@@QAEXPAJMMMM@Z",   # 4 bytes
-    "soft_clip.obj:?soft_DrawNodes@@YAXPAUNode@@K@Z",   # 8 bytes
-    "soft_context.obj:??1CSpanDrawer@@UAE@XZ",   # 4 bytes
-    "soft_context.obj:?DrawLine@CSpanDrawer@@IAEXPAVCActiveEdgeList@@H@Z",   # 4 bytes
-    "soft_context.obj:?DrawSpan@CSpanDrawer@@IAEXJJHPAUSSurf@@@Z",   # 4 bytes
-    "soft_model.obj:?soft_TransformModelVerts@@YAXP6IXXZP6IXPAUModelVert@@PAURastVert@@PAUModelNodeXForm@@@ZP6IX12@Z@Z",   # 12 bytes
-    "soft_surface.obj:?soft_BlitNormal@@YAXPAUBlitRequest@@@Z",   # 4 bytes
-    "soft_texture.obj:?soft_FreeRTexture@@YAXPAURTexture@@@Z",   # 4 bytes
-    "tagnodes.obj:?Term@CActiveEdgeList@@QAEXXZ",   # 4 bytes
-    "tagnodes.obj:?Term@CEdgeTable@@QAEXXZ",   # 4 bytes
-    "tagnodes.obj:?AddEdge@CEdgeTable@@QAEHPAUClipVert@@0PAUSSurf@@MMM@Z",   # 4 bytes
-    "tagnodes.obj:?SetupSurf@CEdgeTable@@QAEXPAUSSurf@@PAUClipVert@@HPAUViewParams@@MPAM33@Z",   # 4 bytes
-]
-
-
-def _exact(names):
-    """A `discarded` regex that names exactly these module:symbol keys."""
-    import re
-    return "(?i)^(?:%s)$" % "|".join(re.escape(n) for n in names)
 
 TARGETS = [
     # ---- the engine ----------------------------------------------------
@@ -191,7 +117,9 @@ TARGETS = [
          # (0x100338d0), StdLith's struct_bank (0x100338e0, the one cl 8168
          # object), icl-2.4's libm (0x10033a10), libcmt (0x10033cb0)
          app=[(0x10001000, 0x100338c0)],
-         discarded=_exact(ICL_STUBS_D3D)),
+         # icl's stack entry `X` and register entry `X.` are one function
+         # (ext/tools guides/14_progress.md, `icl_stack_entries`)
+         icl_stack_entries=True),
     dict(label="soft.ren", what="the software renderer", kind="image",
          shipped=REFERENCE + "/soft.ren", stem="soft",
          built="src/engine/soft/Release/soft.ren", optional=True,
@@ -201,7 +129,9 @@ TARGETS = [
          # struct_bank (VC5, 0x100284c0), Intel's libm (0x10028630),
          # libcmt (0x10028810)
          app=[(0x10001000, 0x100284b0)],
-         discarded=_exact(ICL_STUBS_SOFT)),
+         # icl's stack entry `X` and register entry `X.` are one function
+         # (ext/tools guides/14_progress.md, `icl_stack_entries`)
+         icl_stack_entries=True),
     dict(label="SoftSnd.dll", what="the sound driver", kind="image",
          shipped=REFERENCE + "/SoftSnd.dll", stem="SoftSnd",
          built="src/engine/softsnd/Release/SoftSnd.dll", optional=True,

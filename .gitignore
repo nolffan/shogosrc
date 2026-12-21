@@ -8,6 +8,10 @@ __pycache__/
 *.log
 # agents' worktrees (ext/tools/agentwt.sh)
 /.worktrees/
+# a Wine prefix or build state in the root, as the reference projects ignore
+# them (this build keeps its own in out/: build/build.mk)
+/.wine/
+/.build/
 # The build's outputs inside the source tree, where the release's project
 # files put them (build/build.mk)
 /src/Shogo/*/Release/
