@@ -39,6 +39,10 @@ extern	ServerInfo		g_ServerInfo;
 extern	ServerOptions	g_ServerOptions;
 extern	NetGame			g_NetGame;
 extern	BOOL	 		g_bEmptyExit;
+#ifdef SHOGOSRC_MODERN
+// M-18: src/modern/gamespy/m18_gamespymgr.cpp (in MyGameSpyMgr.cpp)
+void M18_ReadServerMaster(ServerInterface* pServerMgr, char* sOut, int nOutSize);
+#endif
 
 
 // Globals...
@@ -503,6 +507,22 @@ BOOL CGameServDlg::StartServer()
 		if (m_GameSpyMgr.Init(g_sSpyGameName, g_sSpyGameVer, g_sSpyGameKey, 0, g_wPort, (g_wPort + 149), GSMF_USEGAMEPORTFORHEARTBEAT))
 		{
 			m_GameSpyMgr.SetSendHandler(&m_SendHandler);
+#ifdef SHOGOSRC_MODERN
+			// M-18: the master server that the heartbeat goes to
+			// (MasterServer; "none": the game answers queries, but is not
+			// listed)
+			char sMaster[256];
+			M18_ReadServerMaster(m_pServerMgr, sMaster, sizeof(sMaster));
+			m_GameSpyMgr.SetGameSpyAddr(sMaster);
+			if (stricmp(sMaster, "none") == 0)
+			{
+				WriteConsoleString("Master server: none (the game is not listed on the Internet)");
+			}
+			else
+			{
+				WriteConsoleString("Master server: %s (game name %s, UDP port %i)", sMaster, (LPCTSTR)g_sSpyGameName, (int)g_wPort);
+			}
+#endif
 		}
 		else
 		{
