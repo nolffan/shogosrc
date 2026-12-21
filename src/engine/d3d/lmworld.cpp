@@ -791,16 +791,16 @@ inline BOOL d3d_SetPolyLMTexture(LMWorldPoly *pPoly)
 //	NEAR:		2960 bytes, retail 2976. The x87 order of the u2 dot
 //				product is different. In d3d_BindTexture, retail sets
 //				pData to NULL in a register when the search fails; ours
-//				does not. In the last (texture scale) loop, retail loads
-//				v1 before the scale ("fld v1; fmul scale"), ours loads
-//				the scale first. d3d_ScaleUV1 gives the retail store order
-//				there. Tried for the v1 product: both operand orders,
-//				"*=", the order of the declarations of pVerts and nVerts.
+//				does not. The last (texture scale) loop is the same as
+//				retail with the local pScale (found in Blood II): with
+//				g_TextureScale in the expression, icl loads the scale
+//				before v1. d3d_ScaleUV1 gives the retail store order.
 // ----------------------------------------------------------------------- //
 
 BOOL d3d_DrawLMPoly(LMWorldPoly *pPoly)
 {
 	LMVert verts[64];
+	float *pScale;
 	LMVert *pBase, *pOut;
 	LMPolyVert *pVert;
 	LMVert *pVerts;
@@ -895,11 +895,12 @@ BOOL d3d_DrawLMPoly(LMWorldPoly *pPoly)
 
 	d3d_BindTexture(pPoly->m_pSurface->m_pTexture, g_CurTextureStage);
 
+	pScale = g_TextureScale[0];
 	pOut = pVerts;
 	i = nVerts;
 	while (i--)
 	{
-		d3d_ScaleUV1(pOut, pOut->v1 * g_TextureScale[0][1], g_TextureScale[0][0] * pOut->u1);
+		d3d_ScaleUV1(pOut, pOut->v1 * pScale[1], pScale[0] * pOut->u1);
 		pOut++;
 	}
 
