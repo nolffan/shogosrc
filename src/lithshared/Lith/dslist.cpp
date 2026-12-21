@@ -228,7 +228,9 @@ void CDPrintfFilter::Parse(char *pStr)
 			else
 				*p = 0;
 		}
-		dwMin = atoi(szNum);
+		// atol, not atoi: retail calls libcmt's atol (SoftSnd.dll 0x1000de40)
+		// and does not link atoi.
+		dwMin = atol(szNum);
 
 		if (*pStr == '-')
 		{
@@ -248,7 +250,7 @@ void CDPrintfFilter::Parse(char *pStr)
 				else
 					*p = 0;
 			}
-			dwMax = atoi(szNum);
+			dwMax = atol(szNum);
 		}
 		else
 			dwMax = dwMin;
