@@ -4147,7 +4147,10 @@ CisSurface* cis_CreateSurfaceFromBitmap(LoadedBitmap *pBitmap)
 
 
 // Client 0x40adc0.
-// NEAR: the register allocation of the setup of the loops.
+// NEAR: the register allocation of the setup of the loops (retail
+// loads srcRect.top two times; ours is 2 bytes shorter), the operand
+// order of the lea of pSrcEnd, and the order of two reloads after the
+// inner loop. The loops and the stores are as retail.
 // RETAIL BUG: the result of cr_ClipRect is not tested. When the
 // rectangle is fully clipped, the loops use the output of the clip.
 void cis_DrawBitmapToSurface(CisSurface *pDest, LoadedBitmap *pBitmap, DRect *pSrcRect, int destX, int destY)
@@ -4176,8 +4179,8 @@ void cis_DrawBitmapToSurface(CisSurface *pDest, LoadedBitmap *pBitmap, DRect *pS
 	if (!pDestData)
 		return;
 
-	pSrcLine = &pBitmap->m_Data[pBitmap->m_Pitch * srcRect.top + srcRect.left];
 	y = srcRect.bottom - srcRect.top;
+	pSrcLine = &pBitmap->m_Data[pBitmap->m_Pitch * srcRect.top + srcRect.left];
 	srcWidth = srcRect.right - srcRect.left;
 	pDestPos = &pDestData[destRect.top * destPitch + destRect.left];
 	for (; y > 0; y--)
@@ -4915,7 +4918,6 @@ DRESULT ci_ScaleSurfaceToSurface(HSURFACE hDest, HSURFACE hSrc, DRect *pDestRect
 
 
 // Client 0x40c620.
-// NEAR: only the stack positions of the two rectangles.
 DRESULT cis_ScaleSurfaceToSurface(CisSurface *pDest, CisSurface *pSrc, DRect *pDestRect, DRect *pSrcRect, int mode, HDECOLOR hTransColor, HDECOLOR hFillColor)
 {
 	DRect destRect, srcRect;
@@ -4966,25 +4968,25 @@ DRESULT cis_ScaleSurfaceToSurface(CisSurface *pDest, CisSurface *pSrc, DRect *pD
 		}
 	}
 
-	coords[0].source_x = (float)srcRect.left;
-	coords[0].source_y = (float)srcRect.top;
 	coords[0].dest_x = (float)destRect.left;
 	coords[0].dest_y = (float)destRect.top;
+	coords[0].source_x = (float)srcRect.left;
+	coords[0].source_y = (float)srcRect.top;
 
-	coords[1].source_x = (float)srcRect.right;
-	coords[1].source_y = (float)srcRect.top;
 	coords[1].dest_x = (float)destRect.right;
 	coords[1].dest_y = (float)destRect.top;
+	coords[1].source_x = (float)srcRect.right;
+	coords[1].source_y = (float)srcRect.top;
 
-	coords[2].source_x = (float)srcRect.right;
-	coords[2].source_y = (float)srcRect.bottom;
 	coords[2].dest_x = (float)destRect.right;
 	coords[2].dest_y = (float)destRect.bottom;
+	coords[2].source_x = (float)srcRect.right;
+	coords[2].source_y = (float)srcRect.bottom;
 
-	coords[3].source_x = (float)srcRect.left;
-	coords[3].source_y = (float)srcRect.bottom;
 	coords[3].dest_x = (float)destRect.left;
 	coords[3].dest_y = (float)destRect.bottom;
+	coords[3].source_x = (float)srcRect.left;
+	coords[3].source_y = (float)srcRect.bottom;
 
 	if (mode == SCALE_TRANSPARENT)
 		return ci_WarpSurfaceToSurfaceTransparent((HSURFACE)pDest, (HSURFACE)pSrc, coords, 4, hTransColor);
