@@ -340,7 +340,9 @@ static DRESULT OnYourIDPacket(CClientShell *pShell, CPacket *pPacket)
 // Client 0x455e50.
 // NEAR: register order only (eax/edx swap in the inline WriteType).
 // Tried: DoWriteType, m_Data.GetArray()[0], the WriteType before the
-// message ID store, a cast of the written value.
+// message ID store, a cast of the written value, the 3.x early return
+// (8 bytes shorter), and in packet.h `m_MaxDataLen > m_Pos + sizeof(T)`
+// (the registers stay; the jump becomes jbe).
 static DRESULT OnLoadWorldPacket(CClientShell *pShell, CPacket *pPacket)
 {
 	DRESULT dResult;
@@ -1249,7 +1251,9 @@ static DRESULT OnUnguaranteedUpdatePacket_C(CClientShell *pShell, CPacket *pPack
 // NEAR: register only at the OnMessage call: retail loads the client
 // manager into eax, ours into edi (the pClientMgr local fixes the msgID
 // register). Tried: a ClientShellDE local (also with pClientMgr, also
-// through m_pClientShell), a DDWORD msgID, no HMESSAGEREAD cast.
+// through m_pClientShell), a DDWORD msgID, no HMESSAGEREAD cast,
+// CPacket::GetMsg, an HMESSAGEREAD local, an inline helper that makes
+// the call (with the ClientShellDE or with the client manager).
 static DRESULT OnMessagePacket(CClientShell *pShell, CPacket *pPacket)
 {
 	DBYTE msgID;
