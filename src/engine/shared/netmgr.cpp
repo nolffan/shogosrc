@@ -408,9 +408,6 @@ DRESULT CNetMgr::GetTcpIpAddress(char *pAddress, DDWORD bufferSize, D_WORD &host
 // ------------------------------------------------------------------ //
 
 // Client 0x43c4c0, server 0x10018670.
-// NEAR (Client): the inline budget. Retail calls the out-of-line
-// WriteType<DBYTE> (0x401830) for the disconnect packet; our Client.exe
-// build expands it. The server copy is identical.
 void CNetMgr::Update(char *pTraceName, float curTime, BOOL bAllowTimeout)
 {
 	DDWORD i;
@@ -533,8 +530,9 @@ void CNetMgr::Update(char *pTraceName, float curTime, BOOL bAllowTimeout)
 
 // NEAR (Client): the inline budget. Retail calls the out-of-line
 // WriteType (0x401830, 0x4222a0, 0x422c30) for the first six writes and
-// expands the two in the loops; our Client.exe build does the opposite.
-// The server copy is identical.
+// expands the last two; our Client.exe build calls five and expands
+// three (the WriteType wrapper of packet.h gives the order). The server
+// copy is identical.
 // Client 0x43c910, server 0x100189b4. Makes pPacket an ack: a ping
 // request (when the ping timer is past), the last received id, the
 // next id to send, then the ids that are missing (at most
@@ -932,9 +930,6 @@ void CNetMgr::DisconnectNotify(CBaseConn *pConn)
 }
 
 
-// NEAR (Client): the inline budget. Retail calls the out-of-line
-// WriteType<DDWORD> (0x422c30) for the packet id; our Client.exe build
-// expands it. The server copy is identical.
 // Client 0x43d8a0, server 0x1001906b. Gives the packet to the driver:
 // the guaranteed packet id and the queue for the resends, the
 // SendBandwidth limit, the delayed packets, and an ack in a group.
@@ -1025,7 +1020,9 @@ BOOL CNetMgr::ReallySendPacket(CPacket *pPacket, CBaseConn *pConn)
 			pCur = pConn->m_Queue34.GetNext(pos);
 			if (pCur->m_bDelayed)
 			{
-				if (pCur->m_DataLen + 4 < pPacket->GetSpaceLeft())
+				// CalcSpaceLeft, not the wrapper: server.dll loads
+				// m_DataLen before the call (packet.h).
+				if (pCur->m_DataLen + 4 < pPacket->CalcSpaceLeft())
 				{
 					if (!net_IsGroupPacket(pPacket))
 					{
@@ -1209,10 +1206,6 @@ BOOL CNetMgr::HandleReceivedPacket(CPacket *pPacket, CBaseConn *pConn, BOOL bMay
 }
 
 
-// NEAR (Client): the inline budget. Retail calls the out-of-line
-// ReadType/WriteType for the first reads and writes and expands only the
-// two last ReadType<D_WORD> (ping reply, group); our Client.exe build
-// expands the first ones. The server copy is identical.
 // Client 0x43e050, server 0x1001968f. TRUE if the packet was an
 // internal packet (the caller then drops it).
 BOOL CNetMgr::HandleInternalPacket(CBaseConn *pConn, CPacket *pPacket)

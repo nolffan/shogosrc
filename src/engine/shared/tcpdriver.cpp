@@ -741,10 +741,6 @@ DDWORD tcp_FindResponse(sockaddr_in *pAddr, CMoArray<TCPQueryResponse> *pArray);
 // Tried: GetArray() + i, &GetArray()[i], &Get(i), int i, a second loop
 // variable, the local order, the pointer in the loop scope. NOLF's copy
 // has the same near.
-// NEAR (Client): the inline budget. Retail calls the out-of-line
-// WriteType<DBYTE> (0x401830) two times and ReadType<DBYTE> (0x42a840)
-// one time, and expands only the last ReadType. Our compile expands all
-// four. The server copy shows that the rest of the code is the same.
 DRESULT TCPDriver::UpdateQuery()
 {
 	CPacketRef sendPacket, recvPacket;
@@ -1088,10 +1084,9 @@ TCPConnection* tcp_FindConnection(TCPDriver *pDriver, sockaddr_in *pAddr);
 // Client 0x4623e0, server 0x1002a59d. A driver message (the first byte
 // is 0). The host answers the queries and the connection requests.
 // Each side handles TCPSUB_DISCONNECT.
-// NEAR (Client): the inline budget. Retail calls the out-of-line
-// ReadType<DBYTE> three times and WriteType<DBYTE> four times, and
-// expands only the last WriteType (TCPSUB_CONNREJECTED). Our compile
-// expands all of them. server.dll is identical.
+// NEAR (Client): the calls and the expanded copies of ReadType and
+// WriteType are at the retail sites (the wrappers of packet.h), but
+// other code is different. server.dll is identical.
 void TCPDriver::HandleConnPacket(CPacket *pPacket, sockaddr_in *pFrom)
 {
 	CPacketRef response;
@@ -1395,9 +1390,6 @@ DRESULT TCPDriver::GetTcpIpAddress(char *pAddress, DDWORD bufferSize, D_WORD &ho
 
 // Client 0x462cb0, server 0x1002ac18. Sends connection requests to the
 // host until it answers, for 10 seconds.
-// NEAR (Client): the inline budget. Retail calls the out-of-line
-// WriteType<DBYTE> for the two request bytes and expands the ReadType.
-// Our compile expands all three. server.dll is identical.
 DRESULT TCPDriver::JoinSession(sockaddr_in *pHostAddr)
 {
 	CPacketRef request, answer;

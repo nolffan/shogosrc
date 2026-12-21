@@ -154,6 +154,28 @@
 		// CPacketRef twice).
 		void			Reset()			{m_Pos = 1; m_DataLen = 1;}
 
+		// THE INLINE ORDER (Client.exe, /O2). Each inline helper of
+		// this class that retail calls out of line at some sites is two
+		// functions: an inline wrapper with the public name that only
+		// calls the body (DoReadType, DoWriteType, CalcSpaceLeft; names
+		// ours). The out-of-line copies of retail are the bodies.
+		// The hybrid compiler (c2 8168) expands the call sites of the
+		// caller first, in source order, until its budget is spent. It
+		// expands the calls that come from an expanded inline function
+		// after that, in the REVERSE order. Through the wrapper, all the
+		// body calls are of the second kind: the calls at the start of a
+		// caller stay out of line and the calls at the end are expanded,
+		// as in retail (ReadNewSoundInfo, Client 0x457940: 3 calls, then
+		// 6 expanded copies). With the body called directly, the order
+		// is the opposite (6 expanded copies, then 3 calls).
+		// A caller that calls the body directly gets the first order:
+		// cmoveabstract.cpp WriteObject (Client 0x411580).
+		// At /O1 (server.dll) the wrapper is always expanded and the
+		// body is always called, but the call then comes before the
+		// rest of the expression: netmgr.cpp ReallySendPacket (server
+		// 0x1001927c) loads m_DataLen before the call, so it calls
+		// CalcSpaceLeft directly.
+
 		// The room left for writes, less 7 bytes, not below 0 (name
 		// ours). Out of line: server 0x1000b14d (filetransfer.cpp's
 		// copy), Client 0x4434d0 (s_client.cpp's copy).
@@ -162,7 +184,8 @@
 		// Client.exe (/O2) expands it with `jns` (Client 0x447c25). With
 		// one statement and an `if`, /O1 expands it; with `?:`, /O2
 		// makes `sets`.
-		int				GetSpaceLeft()
+		int				GetSpaceLeft()	{return CalcSpaceLeft();}	// the wrapper (see above)
+		int				CalcSpaceLeft()
 		{
 			int space = m_MaxDataLen - m_Pos;
 			space -= 7;
@@ -213,13 +236,17 @@
 		// (Client 0x422210 reads the local that it did not set).
 		// RETAIL BUG: the caller gets a random value after an overrun.
 		template<class T>
-		T				ReadType(T dummy)
+		T				ReadType(T dummy)	{return DoReadType(dummy);}	// the wrapper (see above)
+
+		template<class T>
+		T				DoReadType(T dummy)
 		{
 			T val;
 
 			if (m_Pos + sizeof(T) < m_Data.GetSize() && m_Pos + sizeof(T) <= m_DataLen)
 			{
-				val = *(T*)&m_Data.GetArray()[m_Pos];
+				T *pVal = (T*)&m_Data.GetArray()[m_Pos];
+				val = *pVal;
 				m_Pos += sizeof(T);
 			}
 			else
@@ -236,7 +263,7 @@
 		// 0x1000b59f <DDWORD>. The data array grows one byte at a time
 		// (CMoArray::Append, server 0x1000b633 Insert).
 		template<class T>
-		void			WriteType(T val)
+		void			DoWriteType(T val)
 		{
 			if (m_Pos + sizeof(T) < m_MaxDataLen)
 			{
@@ -253,6 +280,10 @@
 				m_Flags |= PACKETFLAG_WRITEOVERFLOW;
 			}
 		}
+
+		// The wrapper (see above).
+		template<class T>
+		void			WriteType(T val)	{DoWriteType(val);}
 
 	public:
 
