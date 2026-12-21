@@ -762,7 +762,7 @@ DRESULT CDPlayDriver2::HostSession(NetHost *pHostInfo)
 	desc.lpszSessionNameA = pHostInfo->m_sName;
 	desc.dwFlags = pHostInfo->m_dwFlags | DPSESSION_KEEPALIVE | DPSESSION_CLIENTSERVER;
 	desc.dwSize = sizeof(desc);
-	desc.guidApplication = m_AppGuid;
+	memcpy(&desc.guidApplication, &m_AppGuid, sizeof(desc.guidApplication));
 	if(pHostInfo->m_sPassword && pHostInfo->m_sPassword[0])
 		desc.lpszPasswordA = pHostInfo->m_sPassword;
 
