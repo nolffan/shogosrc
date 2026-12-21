@@ -118,13 +118,12 @@ ENV_CoolServ  := $(call vc_env,$(VC5),;$(call ws,$(ROOT)/src/Shogo/AppHeaders);$
 
 # The launcher (Shogo.exe; our project, src/Shogo/Launcher/Launcher.dsp):
 # VC5 SP3 and its MFC, as the dedicated server (its RezFind.cpp functions
-# are the same bytes as the server's). Miles' import libraries go in
-# out/build/launcher/: mss32.lib (LIB /DEF: the import descriptor) and
-# mss32dec.lib (ext/tools/mkimplib.py: the decorated names Shogo.exe
-# imports, _AIL_startup@0 and so on). The art (res/) is read out of the
-# retail Shogo.exe with ext/tools/rsrc2rc.py; it is not in git.
+# are the same bytes as the server's). Miles' import library is
+# out/build/launcher/miles/mss32.lib (below; libs/mss32nm.c). The art
+# (res/) is read out of the retail Shogo.exe with ext/tools/rsrc2rc.py; it
+# is not in git.
 LAUNCHER_DIR  := $(ROOT)/src/Shogo/Launcher
-LAUNCHER_LIB  := $(ROOT)/out/build/launcher
+LAUNCHER_LIB  := $(ROOT)/out/build/launcher/miles
 CL_Launcher   := $(VC5)/BIN/cl.exe
 LITHSHARED    := RegMgr RegMgr32 DibMgr MusicMgr
 LITHSHARED_LIBS := $(foreach l,$(LITHSHARED),src/lithshared/$(l)/Release/$(l).lib)
@@ -144,9 +143,22 @@ ENV_RegMgr32 := WINEDLLOVERRIDES='mscoree,mshtml=;msvcrt40,msvcrt=n' WINEPREFIX=
     INCLUDE='$(call ws,$(VC42))\INCLUDE;$(call ws,$(VC42))\MFC\INCLUDE' \
     LIB='$(call ws,$(VC42))\LIB;$(call ws,$(VC42))\MFC\LIB'
 SHOGO_EXE_RETAIL := $(ROOT)/out/reference/Shogo.exe
-# Miles' decorated names (mss32dec.lib) are named before mss32.lib on the
-# link line (Launcher.dsp), so they resolve the imports: _AIL_startup@0,
-# as retail imports them.
+# Miles' import library of the launcher: the library of the Miles SDK of
+# early 1999, which Monolith linked (progress/COMPILERS.md). Retail imports
+# the decorated names (_AIL_startup@0) with the hints of the MSS32.DLL of
+# Blood II Nightmares, from a long-format library with no @comp.id.
+# libs/mss32nm.c has the exports of that DLL; VC5 RTM (no @comp.id) links
+# it as mss32.dll, and its LINK writes mss32.lib. The C runtime DLLs are
+# Microsoft's, beside link.exe.
+# build/splitimplib.py then puts the nine import objects in mss32imp.lib
+# and the import descriptor in mss32.lib. Launcher.dsp names mss32imp.lib
+# before nafxcw.lib and mss32.lib after winmm.lib. This is the best fit
+# that we found, not a proven link line: with the Miles imports loaded
+# before MFC, the linker keeps the retail copies of more folded functions
+# (identical-code folding), and with the descriptor loaded after winmm.lib
+# the import directory has the retail DLL order (progress/COMPILERS.md).
+VC5RTM := $(TC)/msvc-5.00-7022
+ENV_MILES := WINEDLLOVERRIDES='mscoree,mshtml=;msvcrt=n' WINEPREFIX=$(PFX) WINEPATH='$(call ws,$(VC5RTM))\BIN'
 
 # The engine (src/engine/; our projects, docs/PLAN.md package 5), by the
 # compilers the survey proved (docs/surveys/engine-renderers.md):
@@ -189,8 +201,9 @@ ENV_soft := WINEPREFIX=$(PFX) ICLCFG='$(call ws,$(ROOT)/build/icl30.cfg)' WINEPA
 # Client.exe and server.dll (src/engine/client, src/engine/server, with the
 # libraries StdLith, RezMgr and Lith in src/engine/lib): the hybrid compiler
 # and ENV_GAME, the defaults (docs/surveys/engine-client-server.md). Both
-# import Miles by its decorated names (_AIL_startup@0 and so on), as the
-# launcher does: its mss32dec.lib (below).
+# import Miles by its decorated names (_AIL_startup@0 and so on):
+# mss32dec.lib (above). Their hints are those of Shogo 2.2's mss32.dll,
+# not those of the launcher's library.
 # Client.exe also imports one function by its older decoration (an older
 # Miles than the launcher's): _AIL_set_3D_sample_distances@20, where
 # mss32.def has @12 (mss32old.lib). mss32.lib gives the import descriptor.
@@ -288,10 +301,19 @@ all: game
 game: $(WANTED)
 
 # The launcher's inputs that are not in git (above)
+$(eval $(call tool,out/build/launcher/miles/mss32imp.lib,$(LAUNCHER_DIR)/libs/mss32nm.c build/splitimplib.py | wine-drives,\
+    mkdir -p $(LAUNCHER_LIB)/dll && cd $(LAUNCHER_LIB)/dll && rm -f mss32.obj mss32.dll mss32.exp mss32.lib && \
+    $(ENV_MILES) $(WINE) $(VC5RTM)/BIN/cl.exe /nologo /c /Fomss32.obj '$(call ws,$(LAUNCHER_DIR))\libs\mss32nm.c' >/dev/null && \
+    $(ENV_MILES) $(WINE) $(VC5RTM)/BIN/link.exe /nologo /dll /noentry /nodefaultlib /machine:i386 /out:mss32.dll mss32.obj >/dev/null && \
+    python3 $(ROOT)/build/splitimplib.py mss32.lib ../mss32imp.lib ../mss32.lib >/dev/null))
+# Client.exe's and server.dll's Miles import libraries (below; not the
+# launcher's): mss32.lib (LIB /DEF: the import descriptor), mss32dec.lib
+# (ext/tools/mkimplib.py: the decorated names, _AIL_startup@0 and so on)
+# and mss32old.lib.
 MSS32_DECORATED := $(shell sed -n "s/^ *\(AIL_[A-Za-z0-9_]*@[0-9]*\) *$$/_\1/p" $(LAUNCHER_DIR)/libs/mss32.def)
 $(eval $(call tool,out/build/launcher/mss32.lib,$(LAUNCHER_DIR)/libs/mss32.def | wine-drives,\
-    cd $(LAUNCHER_DIR) && $(ENV_Launcher) $(WINE) $(LIBEXE) /nologo /machine:i386 '/def:libs\mss32.def' \
-    '/out:$(call ws,$(LAUNCHER_LIB))\mss32.lib' >/dev/null))
+    cd $(LAUNCHER_DIR) && $(call vc_env,$(VC5)) $(WINE) $(LIBEXE) /nologo /machine:i386 '/def:libs\mss32.def' \
+    '/out:$(call ws,$(ROOT)/out/build/launcher)\mss32.lib' >/dev/null))
 $(eval $(call tool,out/build/launcher/mss32dec.lib,$(LAUNCHER_DIR)/libs/mss32.def,\
     python3 ext/tools/mkimplib.py --keep-decoration out/build/launcher/mss32dec.lib mss32.dll $(MSS32_DECORATED) >/dev/null))
 $(eval $(call tool,out/build/engine/mss32old.lib,ext/tools/mkimplib.py,\
@@ -309,7 +331,7 @@ $(eval $(call tool,out/build/launcher/res.ready,$(SHOGO_EXE_RETAIL),\
     python3 ext/tools/rsrc2rc.py $(SHOGO_EXE_RETAIL) out/build/launcher/rc/Shogo.rc >/dev/null && \
     mkdir -p $(LAUNCHER_DIR)/res && cp out/build/launcher/rc/res/* $(LAUNCHER_DIR)/res/ && touch out/build/launcher/res.ready))
 src/Shogo/Launcher/Release/Shogo.res: out/build/launcher/res.ready
-src/Shogo/Launcher/Release/Shogo.exe: out/build/launcher/mss32.lib out/build/launcher/mss32dec.lib $(LITHSHARED_LIBS)
+src/Shogo/Launcher/Release/Shogo.exe: out/build/launcher/miles/mss32imp.lib $(LITHSHARED_LIBS)
 
 # ---------------------------------------------------------------------------
 # The rules all compiles and tools share
