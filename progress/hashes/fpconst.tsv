@@ -7,6 +7,9 @@ Client.exe	c_util.obj	?UpdateFrameRate@CClientMgr@@QAEXXZ	8	4	e00e5eb9444182f352
 Client.exe	c_util.obj	?cm_MoveObject@@YAXPAVCClientMgr@@PAVLTObject@@PAV?$_CVector@M@@H@Z	56	4	0835a5c87ba00a93f8d84fb3bdf20866024a13fc710fc1225e3d67073543bba0
 Client.exe	c_util.obj	?cm_MoveObject@@YAXPAVCClientMgr@@PAVLTObject@@PAV?$_CVector@M@@H@Z	337	4	b4e9f1ce0fcefb3d5e92e015582a2b865684a4885391db3df336de10f8f3a6d2
 Client.exe	clientde_impl.obj	?SetGlobalForce@CLTPhysicsClient@@UAEKAAV?$_CVector@M@@@Z	70	4	e6540c5b3269d9a6e3646dd482c2a7fe6b58e101e80007556892bb770099a68c
+Client.exe	clientde_impl.obj	?w_DoLightLookup@@YAXPAULightTable@@PAV?$_CVector@M@@PAE@Z	253	4	e00e5eb9444182f352323374ef4e08ebcb784725fdd4fd612d7730540b3e0c8c
+Client.exe	clientde_impl.obj	?w_DoLightLookup@@YAXPAULightTable@@PAV?$_CVector@M@@PAE@Z	263	4	e00e5eb9444182f352323374ef4e08ebcb784725fdd4fd612d7730540b3e0c8c
+Client.exe	clientde_impl.obj	?w_DoLightLookup@@YAXPAULightTable@@PAV?$_CVector@M@@PAE@Z	273	4	e00e5eb9444182f352323374ef4e08ebcb784725fdd4fd612d7730540b3e0c8c
 Client.exe	clientde_impl.obj	?GetServerConVarValueFloat@CLTClient@@UAEMPAD@Z	41	4	df3f619804a92fdb4057192dc43dd748ea778adc52bc498ce80524c014b81119
 Client.exe	clientde_impl.obj	?ci_GetSoundDuration@@YAKPAUHSOUNDDE_t@@PAM@Z	111	4	0835a5c87ba00a93f8d84fb3bdf20866024a13fc710fc1225e3d67073543bba0
 Client.exe	clientde_impl.obj	?ci_SetListener@@YAXDPAV?$_CVector@M@@PAUDRotation_t@@@Z	165	4	1d4dd892225f44ac43fc1aba2ed3ce5b2efa8fda8f43f90ff0029aecceedf802
@@ -60,6 +63,9 @@ Client.exe	clientde_impl.obj	?ci_FitPolyGrid@@YAKPAVLTObject@@PAV?$_CVector@M@@1
 Client.exe	clientde_impl.obj	?ci_FitPolyGrid@@YAKPAVLTObject@@PAV?$_CVector@M@@111@Z	254	4	98b9945237670ef9fbb395830200d04e05a4a00a787ec50edac20200ee3cea02
 Client.exe	clientde_impl.obj	?ci_SetupSurfaceFunctions@@YAXPAVClientDE@@@Z	30	4	270696d298cc689d8e5bd75897918aa617a25a5030ccae98017053dddd974995
 Client.exe	clientde_impl.obj	?ci_SetupSurfaceFunctions@@YAXPAVClientDE@@@Z	36	4	1bfee50e1588c3d89ffe657689a2d42b4948f027620f279e4368482a1c0ecf6f
+Client.exe	clientde_impl.obj	?ci_CreateColor@@YAKMMMD@Z	6	4	270696d298cc689d8e5bd75897918aa617a25a5030ccae98017053dddd974995
+Client.exe	clientde_impl.obj	?ci_CreateColor@@YAKMMMD@Z	23	4	270696d298cc689d8e5bd75897918aa617a25a5030ccae98017053dddd974995
+Client.exe	clientde_impl.obj	?ci_CreateColor@@YAKMMMD@Z	40	4	270696d298cc689d8e5bd75897918aa617a25a5030ccae98017053dddd974995
 Client.exe	clientde_impl.obj	?cis_WarpSurfaceToSurface@@YAKPAUCisSurface@@0PAUDWarpPt_t@@HP6AK00PAX2HH@Z@Z	94	4	df3f619804a92fdb4057192dc43dd748ea778adc52bc498ce80524c014b81119
 Client.exe	clientde_impl.obj	?cis_WarpSurfaceToSurface@@YAKPAUCisSurface@@0PAUDWarpPt_t@@HP6AK00PAX2HH@Z@Z	107	4	df3f619804a92fdb4057192dc43dd748ea778adc52bc498ce80524c014b81119
 Client.exe	clientde_impl.obj	?cis_WarpSurfaceToSurface@@YAKPAUCisSurface@@0PAUDWarpPt_t@@HP6AK00PAX2HH@Z@Z	201	4	df3f619804a92fdb4057192dc43dd748ea778adc52bc498ce80524c014b81119
