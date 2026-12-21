@@ -10,6 +10,8 @@ retail` does.
 * **The submodules**: `git submodule update --init`.
   * `ext/toolchains/`, the compilers (`progress/COMPILERS.md` tells which).
   * `ext/tools/`, the reconstruction tools.
+  * `ext/openmiles/` (OpenMiles) and `ext/ffmpeg/` (FFmpeg), for the
+    modern build only: its open middleware (`build/ext.sh`).
 * **Your own image of the disc, and the 2.2 patch.** This repository does
   not supply them. Put them in `isos/` at the root of the checkout, or set
   `SHOGOSRC_ISOS=<directory>` (make mounts that directory read-only in the
@@ -42,10 +44,12 @@ retail` does.
   cd isos && sha256sum -c --ignore-missing SHA256SUMS
   ```
 
-* **About 5 GB of disk**: 2.6 GB for the docker image, 1.2 GB for the
-  disc image in `isos/` (none if it is a hard link), 0.5 GB for the
-  installed game in `out/retail/`, and 0.6 GB for the Wine prefix
-  (`out/wineprefix`, made by the first step that runs in the container).
+* **About 5.5 GB of disk**: 3.1 GB for the docker image (with Zig, for
+  the modern build), 1.2 GB for the disc image in `isos/` (none if it is
+  a hard link), 0.5 GB for the installed game in `out/retail/`, 0.6 GB
+  for the Wine prefix (`out/wineprefix`, made by the first step that runs
+  in the container), and 0.25 GB for the modern build's open middleware
+  (`out/ext/`).
 
 ## What `make` does
 
@@ -57,7 +61,8 @@ retail` does.
    inside the archives (the game DLLs of 1.0, 2.0 and 2.2) is overwritten
    with zeros. The archive stays valid, but its binaries are gone.
 2. **Third-party runtime.** Smacker, Miles and the Interactive Music
-   Architecture runtime, from the retail game.
+   Architecture runtime, from the retail game. (The modern build takes
+   only the Interactive Music Architecture runtime from it; below.)
 3. **Compile.** `make compile` (below).
 4. **Assemble.** Our four game DLLs go into `ShogoL.rez`
    (`ext/tools/rezpack.py`), and `ShogoSrv.exe` into the root. The
@@ -189,6 +194,14 @@ The resource scripts get the same defines (`/d`). The game code
 `src/lithshared/`), which blood2src shares, test `LITHTECH_MODERN` and
 `LITHTECH_DEBUG`. A variant always sets the two defines of a pair
 together (`docs/MODERN.md`).
+
+The modern builds have no RAD binary. `build/ext.sh` builds OpenMiles
+(`ext/openmiles`, `-Dmss-version=5.0f`) and our Smacker player on FFmpeg
+(`src/modern/smackw32/`, `ext/ffmpeg`) into `out/ext/` with Zig (in the
+build image), the first time and when their inputs change. The build
+installs them in place of Miles and Smacker, and it puts the two movies
+in the game directory (`docs/MODERN.md`, M-5, M-6). `make modern` checks
+that the two submodules are there (`make check-ext`).
 
 The variants use our engine (`Client.exe`, `server.dll`, `d3d.ren`,
 `soft.ren`, `SoftSnd.dll`, `cdaudio.dll`, `ima.dll`, `Launch.dll`) and our

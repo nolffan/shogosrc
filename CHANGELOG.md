@@ -36,6 +36,18 @@ There is no numbered release yet.
   one (M-4). The retail renderers list only 16-bit modes; the 32-bit
   display comes with a later renderer change.
 
+### Movies, sound and music
+
+- The movies play with an open Smacker player on FFmpeg
+  (`smackw32.dll`), in place of RAD's Smacker. The intro movie shows
+  without lines. The movies are in the game directory, so they play
+  without the CD (M-5).
+- The sound plays with OpenMiles (`mss32.dll`), in place of RAD's Miles
+  Sound System. OpenMiles has its own 3D provider, "OpenMiles Software
+  3D" (M-6).
+- The music still uses Microsoft's Interactive Music Architecture, as in
+  retail. Under Wine and Proton it is silent, as in retail (M-X1).
+
 ### Fixes
 
 - `RangeScale` (console) needs the six arguments that it reads (M-B01).
