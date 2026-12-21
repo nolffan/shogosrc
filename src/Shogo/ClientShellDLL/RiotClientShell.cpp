@@ -34,6 +34,9 @@
 #include "VarTrack.h"
 #include "ClientWeaponUtils.h"
 #include "SFXReg.h"
+#ifdef SHOGOSRC_MODERN
+#include "..\..\modern\cshell\m9_widescreen.h"
+#endif
 #include <mbstring.h>
 
 #include <stdarg.h>
@@ -759,6 +762,11 @@ void CRiotClientShell::ShowSplash()
 	rcSrc.left = rcSrc.top = 0;
 	rcSrc.right = nWidth;
 	rcSrc.bottom = nHeight;
+#ifdef SHOGOSRC_MODERN
+
+	// M-9: the splash keeps its shape on a wide screen.
+	M9_FitRect(&rcDst, nWidth, nHeight);
+#endif
 
 	pClientDE->ClearScreen (DNULL, CLEARSCREEN_SCREEN);
 	pClientDE->Start3D();
@@ -1056,6 +1064,14 @@ DDWORD CRiotClientShell::OnEngineInitialized(struct RMode_t *pMode, DGUID *pAppG
 		}
 	}
 
+#ifdef SHOGOSRC_MODERN
+	// M-9: the engine's Hor+ for Shogo's cameras. M-11: the player's
+	// field of view.
+
+	M9_Init(pClientDE);
+	m_fCurrentFovX = M11_PlayerFovX(pClientDE, DEG2RAD(FOV_NORMAL));
+
+#endif
 	// show the splash screen
 
 	ShowSplash();
@@ -5171,6 +5187,12 @@ void CRiotClientShell::OnMessage(DBYTE messageID, HMESSAGEREAD hMessage)
 			DFLOAT x, y;
 			x = pClientDE->ReadFromMessageFloat(hMessage);
 			y = pClientDE->ReadFromMessageFloat(hMessage);
+#ifdef SHOGOSRC_MODERN
+
+			// M-11: the player's field of view; M-9: y from the rectangle.
+			x = M11_PlayerFovX(pClientDE, x);
+			y = M9_FovY(pClientDE, m_hCamera, x);
+#endif
 
 			pClientDE->SetCameraFOV(m_hCamera, x, y);
 
@@ -5251,6 +5273,15 @@ void CRiotClientShell::OnMessage(DBYTE messageID, HMESSAGEREAD hMessage)
 
 			if (m_hCamera)
 			{
+#ifdef SHOGOSRC_MODERN
+				// M-11: the player's field of view. M-9: y comes from the
+				// camera's rectangle, as everywhere else.
+				// RETAIL BUG: the server gives a 4:3 pair (y = x * 3/4,
+				// CPlayerMode), which stretches the picture on a screen
+				// that is not 4:3 (1280x1024 too).
+				x = M11_PlayerFovX(pClientDE, x);
+				y = M9_FovY(pClientDE, m_hCamera, x);
+#endif
 				pClientDE->SetCameraFOV(m_hCamera, x, y);
 			}
 
@@ -7133,7 +7164,12 @@ DBOOL CRiotClientShell::DoLoadWorld(char* pWorldFile, char* pCurWorldSaveFile,
 
 		pClientDE->SetCameraRect(m_hCamera, DFALSE, 0, 0, dwWidth, dwHeight);
 		
+#ifdef SHOGOSRC_MODERN
+		// M-11: the player's field of view.
+		m_fCurrentFovX = M11_PlayerFovX(pClientDE, DEG2RAD(FOV_NORMAL));
+#else
 		m_fCurrentFovX = DEG2RAD(FOV_NORMAL);
+#endif
 
 		DFLOAT y = (m_fCurrentFovX * dwHeight) / dwWidth;
 		pClientDE->SetCameraFOV(m_hCamera, m_fCurrentFovX, y);
@@ -8062,6 +8098,15 @@ void CRiotClientShell::RenderCamera (DBOOL bDrawInterface)
 
 	pClientDE->Start3D();
 	pClientDE->RenderCamera (m_hCamera);
+#ifdef SHOGOSRC_MODERN
+	// M-12: a cinematic in the 4:3 area of a wide screen.
+	if (m_bUsingExternalCamera)
+	{
+		pClientDE->StartOptimized2D();
+		M12_DrawCinematicBars(pClientDE);
+		pClientDE->EndOptimized2D();
+	}
+#endif
 	if (bDrawInterface) 
 	{
 		pClientDE->StartOptimized2D();
@@ -8631,6 +8676,20 @@ void CRiotClientShell::RemoveMenuPolygrid()
 
 	if (m_hCamera)
 	{
+#ifdef SHOGOSRC_MODERN
+		// M-11: a new field of view from the menu. Not while zoomed.
+		if (!m_bZoomView && !m_bZooming && !m_bUsingExternalCamera &&
+			m_fMenuSaveFOVx == m_fCurrentFovX)
+		{
+			float fFovX = M11_PlayerFovX(pClientDE, DEG2RAD(FOV_NORMAL));
+			if (fFovX != m_fCurrentFovX)
+			{
+				m_fCurrentFovX = fFovX;
+				m_fMenuSaveFOVx = fFovX;
+				m_fMenuSaveFOVy = M9_FovY(pClientDE, m_hCamera, fFovX);
+			}
+		}
+#endif
 		pClientDE->SetCameraFOV(m_hCamera, m_fMenuSaveFOVx, m_fMenuSaveFOVy);
 	}
 

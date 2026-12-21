@@ -7,6 +7,7 @@ retail game. `docs/MODERN.md` is the plan and the record of the work.
 
 | Directory | What | Used by |
 |---|---|---|
+| `cshell/` | the client shell's (`CShell.dll`) modern code, in headers that retail files include in `SHOGOSRC_MODERN` blocks: `m9_widescreen.h` (Hor+ for the game's cameras, the splash screen, M-9; the field of view, M-11; 4:3 cinematics, M-12), `m9_displaymenu.h` and `m9_displaymenu_impl.h` (the "modern" page of OPTIONS) | `src/Shogo/ClientShellDLL/RiotClientShell.cpp`, `OptionsMenu.cpp`, `OptionsMenu.h` |
 | `launcher/` | the entry points of `ShogoLauncher.exe` (the launcher) and `Shogo.exe` (the game directly, as if Launch had been clicked): `m1_entry.cpp`, compiled two times; `m1_launch.h`, the start of the game and the wait for it (M-1) | `build/build.mk` |
 
 ## Rules
