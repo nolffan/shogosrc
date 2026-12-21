@@ -1645,8 +1645,19 @@ BOOL ChangeObjectDimensions(MoveState *pState, DVector *pNewDims, BOOL bCollide,
 // The rotation of world models.
 // ------------------------------------------------------------------ //
 
+// The world model of an object (the 3.x form, objectmgr.h).
+inline WorldModelInstance* ToWorldModel(LTObject *pObject)
+{
+	return (WorldModelInstance*)pObject;
+}
+
 // Client 0x43b540, server 0x10017e5c. The world model of pState
 // rotated: push pTestObj out of it.
+// ToWorldModel in the first DoesSegmentIntersectBSP gives the retail
+// load order (the server copy is identical).
+// NEAR (Client): same size. Two stores of the expanded code at Client
+// 0x43b8b8 are in the other order, and one DVector local is 4 bytes
+// from its retail stack slot (0x43b987).
 static void MaybeCollideWorldModel(MoveState *pState, LTObject *pTestObj)
 {
 	DVector pos1, pos2;
@@ -1666,7 +1677,7 @@ static void MaybeCollideWorldModel(MoveState *pState, LTObject *pTestObj)
 		&pTestObj->m_MinBox, &pTestObj->m_MaxBox, 0.01f))
 		return;
 
-	if (!DoesSegmentIntersectBSP(((WorldModelInstance*)pState->m_pObj)->m_pWorldData->m_pOriginalBsp->m_RootNode,
+	if (!DoesSegmentIntersectBSP(ToWorldModel(pState->m_pObj)->m_pWorldData->m_pOriginalBsp->m_RootNode,
 		&pTestObj->m_MinBox, &pTestObj->m_MaxBox))
 		return;
 
