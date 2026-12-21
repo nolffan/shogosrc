@@ -95,15 +95,15 @@ void CSoundStream::Term()
 
 // Reads the wave data of the file, not past the end of the data.
 // Returns the number of bytes read. Client 0x45b670.
-// NEAR: retail loads m_pSoundBuffer before m_dwFilePos (two mov instructions in the opposite order).
 DDWORD CSoundStream::ReadData(DBYTE *pDest, DDWORD dwSize)
 {
-	DDWORD dwPos;
+	DDWORD dwPos, dwEnd;
 
-	if (m_dwFilePos + dwSize > m_pSoundBuffer->m_dwDataEnd)
+	dwEnd = m_pSoundBuffer->m_dwDataEnd;
+	if (m_dwFilePos + dwSize > dwEnd)
 	{
-		if (m_dwFilePos < m_pSoundBuffer->m_dwDataEnd)
-			dwSize = m_pSoundBuffer->m_dwDataEnd - m_dwFilePos;
+		if (m_dwFilePos < dwEnd)
+			dwSize = dwEnd - m_dwFilePos;
 		else
 			return 0;
 	}
