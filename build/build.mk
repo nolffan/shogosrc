@@ -287,10 +287,17 @@ endef
 #   <the libraries' precompiled-header objects>,<env>,<link.exe>)
 # Through a response file, as Developer Studio links; with a map beside it
 # (the scoreboard reads both: progress/README.md).
+# Links in one Wine prefix run one at a time (LINK_LOCK): two links at once
+# can take the same temporary file name and one stops with LNK1104
+# ("cannot open file C:\windows\temp\lnk3"), or hangs, as blood2src and
+# avp2src found. The lock is beside the prefix, so each build tree
+# (release and each variant) has its own. The compiles still run in
+# parallel.
+LINK_LOCK := flock $(PFX)/../link.lock
 define binary
 $(call tool,$(1),$(4) | wine-drives,\
     cd $(2) && { printf '%s\n' $(call q,$(SHOGOSRC_LDFLAGS) $(3) /map:$(call ws,$(ROOT)/$(basename $(1))).map $(subst /,\,$(5))) > $(1:%=$(ROOT)/%).rsp; } && \
-    $(7) $(LINK_ENV) $(WINE) $(8) '@$(call ws,$(ROOT)/$(1)).rsp')
+    $(7) $(LINK_ENV) $(LINK_LOCK) $(WINE) $(8) '@$(call ws,$(ROOT)/$(1)).rsp')
 endef
 
 # $(call custom,<outputs>,<input>,<project dir>,<commands>): a source's
@@ -337,7 +344,7 @@ game: $(WANTED)
 $(eval $(call tool,out/build/launcher/miles/mss32imp.lib,$(LAUNCHER_DIR)/libs/mss32nm.c build/splitimplib.py | wine-drives,\
     mkdir -p $(LAUNCHER_LIB)/dll && cd $(LAUNCHER_LIB)/dll && rm -f mss32.obj mss32.dll mss32.exp mss32.lib && \
     $(ENV_MILES) $(WINE) $(VC5RTM)/BIN/cl.exe /nologo /c /Fomss32.obj '$(call ws,$(LAUNCHER_DIR))\libs\mss32nm.c' >/dev/null && \
-    $(ENV_MILES) $(WINE) $(VC5RTM)/BIN/link.exe /nologo /dll /noentry /nodefaultlib /machine:i386 /out:mss32.dll mss32.obj >/dev/null && \
+    $(ENV_MILES) $(LINK_LOCK) $(WINE) $(VC5RTM)/BIN/link.exe /nologo /dll /noentry /nodefaultlib /machine:i386 /out:mss32.dll mss32.obj >/dev/null && \
     python3 $(ROOT)/build/splitimplib.py mss32.lib ../mss32imp.lib ../mss32.lib >/dev/null))
 # Client.exe's and server.dll's Miles import libraries (below; not the
 # launcher's): mss32.lib (LIB /DEF: the import descriptor), mss32dec.lib
