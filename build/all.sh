@@ -27,7 +27,15 @@
 #                 shipped autoexec.cfg as autoexec.cfg.retail. No binary.
 #   2. third-party runtime  Smacker, Miles and the Interactive Music
 #                 Architecture runtime, from the retail game: licensed
-#                 middleware with no source.
+#                 middleware with no source. The modern build
+#                 (SHOGOSRC_MODERN) takes only the Interactive Music
+#                 Architecture runtime from the retail game; build/ext.sh
+#                 builds the open replacements of the others (OpenMiles for
+#                 Miles, our Smacker player on FFmpeg: out/ext/), and
+#                 `retailextract.py openruntime` installs them (EXT in
+#                 MANIFEST.txt). It also puts the two movies (intro.smk,
+#                 logo.smk) in the game directory, where the game finds
+#                 them without the CD (docs/MODERN.md, M-5, M-6).
 #   3. compile    every binary that has source, by build/build.mk
 #                 (build/compile.sh, or build/variant.sh for a variant):
 #                 CShell.dll, Object.lto, CRes.dll, SRes.dll, ShogoSrv.exe.
@@ -89,11 +97,56 @@ TREE="$REPO"
 T0=$(date +%s)
 step() { echo; echo "######## $* ($(( $(date +%s) - T0 ))s)"; }
 
+MODERN=""
+case "$VARIANT" in modern*) MODERN=1 ;; esac
+if [ -n "$MODERN" ]; then
+    step "0. open middleware: build/ext.sh (OpenMiles, FFmpeg, our Smacker player)"
+    bash build/ext.sh
+fi
+
 step "1. resources -> $OUT"
 python3 ext/tools/retailextract.py resources "$RETAIL" "$OUT"
 
-step "2. third-party runtime"
-python3 ext/tools/retailextract.py thirdparty "$RETAIL" "$OUT"
+if [ -n "$MODERN" ]; then
+    step "2. open runtime: OpenMiles and our Smacker player (build/ext.sh); the IMA runtime"
+    # what an earlier build took from the retail game: Miles (its 16-bit
+    # parts and its 3D providers too) and Smacker go; their MANIFEST.txt
+    # rows are written again below
+    sed -i '/^THIRD-PARTY /d' "$OUT/MANIFEST.txt"
+    for f in "$OUT"/*; do
+        case "$(basename "$f" | tr '[:upper:]' '[:lower:]')" in
+            smackw32.dll|mss32.dll|mss16.dll|mssb16.tsk|*.m3d) rm -f "$f"; echo "   (removed $(basename "$f"))" ;;
+        esac
+    done
+    # (build/retail.py: no Miles or Smacker in THIRD_PARTY_NAMES)
+    SHOGOSRC_MIDDLEWARE=open python3 ext/tools/retailextract.py thirdparty "$RETAIL" "$OUT"
+    python3 ext/tools/retailextract.py openruntime "${SHOGOSRC_EXT_OUT:-out/ext}" "$OUT"
+    # the movies, which the game plays from its own directory when
+    # intro.smk is there (CWinUtil::GetMoviesPath); else it looks for the
+    # CD. Hard links where they can be: they are the retail files.
+    python3 - "$RETAIL" "$OUT" "$RELEASE" <<'PY'
+import os, shutil, sys
+sys.path.insert(0, "ext/tools")
+from retailextract import Manifest
+retail, out, release = sys.argv[1:4]
+man = Manifest(out)
+for f in ("intro.smk", "logo.smk"):
+    src, dst = os.path.join(retail, f), os.path.join(out, f)
+    if not (os.path.exists(dst) and os.path.samefile(src, dst)):
+        if os.path.exists(dst):
+            os.unlink(dst)
+        try:
+            os.link(src, dst)
+        except OSError:
+            shutil.copyfile(src, dst)
+    man.add(f, f"data {release}:{f} (the movies, M-5)")
+    print(f"   {f}  <-  {release}:{f}")
+man.save()
+PY
+else
+    step "2. third-party runtime"
+    python3 ext/tools/retailextract.py thirdparty "$RETAIL" "$OUT"
+fi
 
 step "3. compile${VARIANT:+ ($VARIANT)}"
 bash build/compile.sh all
