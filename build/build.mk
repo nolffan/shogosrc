@@ -233,7 +233,12 @@ M1_CL := /nologo /MT /W3 /GX /O2 /D WIN32 /D NDEBUG /D _WINDOWS
 XLIBS_Launcher := $(if $(MODERN),src/Shogo/Launcher/Release/m1_game.obj)
 
 # The prefix: made the first time, then only checked; every tool run waits
-# for it (an order-only prerequisite, so it causes no rebuild).
+# for it (an order-only prerequisite, so it causes no rebuild). Then a
+# wineserver for the prefix starts before any tool runs, and it stays 60
+# seconds after the last one stops (-p60). Without it, the parallel jobs
+# start the server themselves, and a build from a new prefix hung three
+# times (all processes waiting, no CPU); with it, it did not hang again.
+# A server that runs already makes this do nothing.
 $(PFX)/.ready:
 	@echo "   WINE prefix $(@D)"
 	@mkdir -p $(@D) && export WINEPREFIX=$(@D) && { $(WINE) wineboot -i >/dev/null 2>&1; \
@@ -243,6 +248,7 @@ $(PFX)/.ready:
 wine-drives: $(PFX)/.ready
 	@ln -sfn $(ROOT)/src $(PFX)/dosdevices/s:
 	@ln -sfn $(TC) $(PFX)/dosdevices/t:
+	@WINEPREFIX=$(PFX) wineserver -p60 >/dev/null 2>&1 || true
 
 # ---------------------------------------------------------------------------
 # The machinery
