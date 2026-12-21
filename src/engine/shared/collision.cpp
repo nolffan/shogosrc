@@ -1093,7 +1093,19 @@ static int CollideBoxWithTree(D_WORD iNode, CollideInfo *pInfo, int bPushBack)
 // Moves the box up onto the floor polygons that it hits (the box is the
 // lower part of the object).
 // Client 0x413d30, server 0x100037b5.
-// NEAR: the velocity sum and the x87 order (7 blocks server, 13 Client).
+// The velocity sum is made only after the polygon and normal tests (a
+// separate if and a hit flag), the distance of the points is VEC_DOT
+// of the plane normal (not DIST_TO_PLANE of *pNode->m_pPlane), and the
+// front-side test has an empty arm that goes to the shared
+// iNode = pEntry[2] (srv-near-5).
+// NEAR: server 733 of 732 bytes, 2 blocks: retail puts the empty
+// front-side arm (fstp; jmp) in line, ours after the function body.
+// Client 813 of 825 bytes, 8 blocks (13 before). Tried (srv-near-5):
+// the velocity sum through DVector::Dot of an operator+ temporary, or
+// in a comma expression (worse); nested ifs with the push written two
+// times (Client worse); if (dot <= radius) around the rest (as the
+// empty arm). The front-side arm with iNode = pEntry[2]; continue
+// gives server 735 bytes, Client 7 blocks.
 static void StairStep(D_WORD iNode, CollideInfo *pInfo)
 {
 	D_WORD nodeStack[1000];
@@ -1103,6 +1115,7 @@ static void StairStep(D_WORD iNode, CollideInfo *pInfo)
 	Node *pNode;
 	float dot, dist, minDist;
 	int i;
+	DDWORD bHit;
 
 	pStack = nodeStack;
 	for(;;)
@@ -1122,8 +1135,7 @@ static void StairStep(D_WORD iNode, CollideInfo *pInfo)
 		dot = DIST_TO_PLANE(g_WholeSphere.m_Center, *pNode->m_pPlane);
 		if(dot > g_WholeSphere.m_Radius)
 		{
-			iNode = pEntry[2];
-			continue;
+			// To the front side (at the end of the loop).
 		}
 		else if(dot < -g_WholeSphere.m_Radius)
 		{
@@ -1132,10 +1144,17 @@ static void StairStep(D_WORD iNode, CollideInfo *pInfo)
 		}
 		else
 		{
-			VEC_ADD(vel, g_pRequest->m_pObject->m_Velocity, g_pInfo->m_VelOffset);
-			if(pNode->m_pPoly && pNode->m_pPlane->m_Normal.y > 0.3f &&
-				VEC_DOT(vel, pNode->m_pPlane->m_Normal) <= 0.0f &&
-				ClipPolyIntoBox(pNode->m_pPoly))
+			if(pNode->m_pPoly && pNode->m_pPlane->m_Normal.y > 0.3f)
+			{
+				VEC_ADD(vel, g_pRequest->m_pObject->m_Velocity, g_pInfo->m_VelOffset);
+				bHit = VEC_DOT(vel, pNode->m_pPlane->m_Normal) <= 0.0f && ClipPolyIntoBox(pNode->m_pPoly);
+			}
+			else
+			{
+				bHit = FALSE;
+			}
+
+			if(bHit)
 			{
 				minDist = 500.0f;
 				pInfo->m_nHits++;
@@ -1143,7 +1162,7 @@ static void StairStep(D_WORD iNode, CollideInfo *pInfo)
 
 				for(i=0; i < 4; i++)
 				{
-					dist = DIST_TO_PLANE(g_MovePts[1][i], *pNode->m_pPlane);
+					dist = VEC_DOT(pNode->m_pPlane->m_Normal, g_MovePts[1][i]) - pNode->m_pPlane->m_Dist;
 					if(dist < minDist)
 						minDist = dist;
 				}
