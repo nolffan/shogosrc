@@ -114,6 +114,7 @@ else
       "$REPO/ext/ffmpeg/configure" --prefix="$OUT/ffmpeg" \
           --enable-cross-compile --target-os=mingw32 --arch=x86 \
           --cc="zig cc -target $TARGET" --ar="zig ar" --ranlib="zig ranlib" \
+          --host-cc="zig cc" --host-ld="zig cc" \
           --nm=nm --disable-stripping \
           --disable-everything --disable-autodetect --disable-programs \
           --disable-doc --disable-network --disable-x86asm \
