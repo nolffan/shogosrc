@@ -2673,10 +2673,8 @@ static void sm_SendToClientCB(LTObject *pObject, void *pUser)
 
 
 // ServerDE::CacheFile. Client 0x455200, server 0x1002838b.
-// NEAR: (server) retail puts the LT_ERROR block directly after the
-// test; ours puts it at the end (5 bytes more). This is the same
-// difference as in DoStartWorld. (Client) the same size; the block
-// order is different.
+// NEAR: Client: the case FT_TEXTURE call of sfm_AddUsedFile uses eax
+// and ecx where retail uses ecx and edx (server identical).
 DRESULT sm_CacheFile(CServerMgr *pServerMgr, DDWORD fileType, char *pFilename)
 {
 	UsedFile *pFile;
@@ -2688,21 +2686,32 @@ DRESULT sm_CacheFile(CServerMgr *pServerMgr, DDWORD fileType, char *pFilename)
 	if (!g_CV_CacheFiles)
 		return DE_OK;
 
-	if (!pFilename || (pServerMgr->m_InternalFlags & SIF_BUILDINGCACHELIST) == 0)
+	if (!pFilename)
+	{
+		RETURN_ERROR(1, ServerDE::CacheFile, LT_ERROR);
+	}
+
+	if ((pServerMgr->m_InternalFlags & SIF_BUILDINGCACHELIST) == 0)
 	{
 		RETURN_ERROR(1, ServerDE::CacheFile, LT_ERROR);
 	}
 
 	switch (fileType)
 	{
-		case FT_SOUND:
+		case FT_MODEL:
 		{
-			if (!sfm_AddUsedFile(&pServerMgr->m_FileMgr, pFilename, 0, &pFile))
+			if (sm_GetModel(pServerMgr, pFilename, &pModel) == DE_OK)
+			{
+				MODEL_FLAGS(pModel) |= MODELFLAG_CACHED;
+#ifndef LT_SERVER_BUILD
+				// The client shows the progress of the load.
+				cm_LoadWorldHook(1);
+#endif
+			}
+			else
+			{
 				goto NotFound;
-
-			pSoundData = pServerMgr->GetSoundData(pFile);
-			if (pSoundData)
-				pSoundData->m_dwFlags |= SOUNDDATAFLAG_TOUCHED;
+			}
 		}
 		break;
 
@@ -2736,12 +2745,14 @@ DRESULT sm_CacheFile(CServerMgr *pServerMgr, DDWORD fileType, char *pFilename)
 		}
 		break;
 
-		case FT_MODEL:
+		case FT_SOUND:
 		{
-			if (sm_GetModel(pServerMgr, pFilename, &pModel) != DE_OK)
+			if (!sfm_AddUsedFile(&pServerMgr->m_FileMgr, pFilename, 0, &pFile))
 				goto NotFound;
 
-			MODEL_FLAGS(pModel) |= MODELFLAG_CACHED;
+			pSoundData = pServerMgr->GetSoundData(pFile);
+			if (pSoundData)
+				pSoundData->m_dwFlags |= SOUNDDATAFLAG_TOUCHED;
 		}
 		break;
 	}
