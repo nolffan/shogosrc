@@ -3693,9 +3693,8 @@ DRESULT ci_GetPolyGridInfo(HLOCALOBJ hObj, char **pBytes, DDWORD *pWidth, DDWORD
 }
 
 
-// Client 0x40a550.
-// NEAR: the x87 order of the scale (retail divides z before it
-// stores x).
+// Client 0x40a550. The half height and the two differences are locals,
+// z before x (the NOLF form). VEC_COPY to pPos keeps center.x in st.
 DRESULT ci_FitPolyGrid(HLOCALOBJ hObj, DVector *pMin, DVector *pMax, DVector *pPos, DVector *pScale)
 {
 	LTPolyGrid *pGrid;
@@ -3710,12 +3709,16 @@ DRESULT ci_FitPolyGrid(HLOCALOBJ hObj, DVector *pMin, DVector *pMax, DVector *pP
 	VEC_ADD(center, center, *pMin);
 
 	if (pPos)
-		*pPos = center;
+		VEC_COPY(*pPos, center);
 
 	if (pScale)
 	{
-		pScale->x = (pMax->x - center.x) / ((float)pGrid->m_Width * 0.5f);
-		pScale->z = (pMax->z - center.z) / ((float)pGrid->m_Height * 0.5f);
+		float halfHeight = (float)pGrid->m_Height * 0.5f;
+		float dz = pMax->z - center.z;
+		float dx = pMax->x - center.x;
+
+		pScale->x = dx / ((float)pGrid->m_Width * 0.5f);
+		pScale->z = dz / halfHeight;
 		pScale->y = (pMax->y - center.y) * (1.0f / 127.0f);
 	}
 
