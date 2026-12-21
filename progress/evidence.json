@@ -100,14 +100,14 @@
   }
  },
  "config": {
-  "progress/COMPILERS.md": "2cdefef817dcae11872832e497fdecf9f433b03e85eedd9263d94cb93aa37e02",
+  "progress/COMPILERS.md": "865eb7b07f0d9761fac04f7f4c51bb46a38001ecc0fecbf29d59d611c39e1534",
   "progress/Client-screen-exclude.csv": "4809078119bd770b0ef63f0b76857fcf38d69f0210eed8c6ceb262c7f86ccfc7",
-  "progress/d3d-screen-exclude.csv": "e02b8fc7be2310ed6bc08dbd9a8730e1673f101d100d36d829c3108de86b55a3",
+  "progress/d3d-screen-exclude.csv": "5909f5d791caf1406058401650aad1e145b5e4950fb052234cf9af0889efe6ae",
   "progress/data-known.txt": "da1a71d60465f55e0ae142ae9f431abb21d414aca0a09c7161a6edb648ea1698",
-  "progress/extent-splits.csv": "7d1a8a42c44fe3252ce7a082ca58c99605b705406c3238e32ebf576deada5045",
+  "progress/extent-splits.csv": "74d1c0b06abe927c86f77707c39312af2b10a995290f05dfe42884e6d047c059",
   "progress/reference.sha256": "9b067908a9770371efee18cc93830fbb350f30f42cb8f5ee7d8ed05b9aa63945",
-  "progress/soft-screen-exclude.csv": "0c9a3ef51ae15fc746174f6ad3aa5c40ef18d9e39cac89a02afdd87f94873d7f",
-  "progress/targets.py": "d1d18deab975a10b9fe7df29c768b28408046f4caeb27248202ba62467e4e42b"
+  "progress/soft-screen-exclude.csv": "f8f7b65432bbcc5271cf4267041a4c5c65cc85e451a060483cf99ad0e6e7f196",
+  "progress/targets.py": "33b78d1c053406519a1518f6e1ab7fbd7e3da54a83dd3e80627c2cdf85a9e9ae"
  },
  "reference": {
   "out/reference/CRes.dll": "20218210d4af2528efb734470df44e5b2a3bd6c758aa8398cfd9491b5ebfd211",
@@ -127,8 +127,8 @@
   "out/reference/soft.ren": "4a4d5c2bc070ea6cb38213c269c3a89d87a565bb1065229c3b09a81a49cf7e3e"
  },
  "result": {
-  "out/progress/functions.csv": "2825ef4b16caf37ee4c8c9578997cab23dbd97e643aa2366b3598ad493e0911c",
-  "out/progress/summary.json": "17ee808f04ae13313e5fe01d8f871eebba4e4defad7d8af282683391f942206b"
+  "out/progress/functions.csv": "4c854abdecbccba662d92f5c0ad087ff451c6f65cb235ed4b99ef9e4c1102649",
+  "out/progress/summary.json": "b91fa92fc9713e2b2541ec8bed17a3913b53ce6c93e3c9bc3b25128e724e5c76"
  },
  "source": {
   "revision": null
