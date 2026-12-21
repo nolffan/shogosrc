@@ -206,7 +206,8 @@ Done.
 
 ### 4. game
 
-The four game DLLs are done. `ShogoSrv.exe` is not.
+The four game DLLs and `ShogoSrv.exe` are done (`ShogoSrv.exe`: the
+MFC data below aside).
 
 - `CShell.dll` and `Object.lto`: every function is identical (1,232 and
   3,358, `linked_oracle="same-address"`), and all bytes of `.text`,
@@ -225,8 +226,15 @@ The four game DLLs are done. `ShogoSrv.exe` is not.
   - `MainMenu.cpp`: `PATCH_VERSION` is "v 2.2.14" in retail (0x1000a450,
     `CMainMenu::LoadSurfaces`), "v 2.2.15" in the source release. Marked
     `RETAIL:`.
-- `ShogoSrv.exe` (the dedicated server): 165 functions identical, 28
-  small, 14 todo. All the bytes that differ in `.rdata` and `.data` are
+- `ShogoSrv.exe` (the dedicated server): every function is identical
+  (191, `linked_oracle="same-address"`), and all bytes of `.text` and
+  `.rsrc` are retail's. The 14 "todo" functions of the earlier score were
+  MFC code (inline COMDATs of `nafxcw.lib` and `occmgr.obj`, 0x4084a0 to
+  0x4085db) inside the `app` range of `progress/targets.py`; the range now
+  ends at 0x4084a0. The 28 "small" functions (26 initialisers and thunks
+  of the server, 2 of `occmgr.obj`) were the same bytes, but the masked
+  compare could not prove them.
+  All the bytes that differ in `.rdata` and `.data` are
   in two objects of MFC's `nafxcw.lib`: `occsite.obj` and `olemsgf.obj`
   (the order of their type descriptors, interface maps and vtables). Thus
   retail linked another build of MFC 4.2 than VC5 SP3's, or link 5.10.7287
