@@ -189,10 +189,14 @@ DRESULT spr_Load(CClientMgr *pClientMgr, FileRef *pFilename, Sprite **ppSprite)
 
 
 // Client 0x455660 (LoadModel).
-// NEAR: retail keeps the result of the new expression in a second register
-// and tests it again before the dl_Insert; it also reads the list head
-// through pClientMgr. The same pattern is at Client 0x410fab. Tried: a
-// class operator new, an inline helper, sb_Allocate with placement new.
+// The sb_Allocate result in pRef, a placement new, and the list pointer
+// in a local between the two pRef tests give retail's two tests (as
+// clienthack_InheritModel, Client 0x410f60, which is identical).
+// NEAR: (502 bytes, retail 505) in the first dl_Insert retail reads
+// the head's m_pNext through pClientMgr (`mov edi,[edi+0xa38]`); ours
+// reads it through the head address (`mov eax,[eax+4]`), and the
+// registers of the bank code after it differ. Tried: a list pointer
+// local for the first insert.
 DRESULT LoadModel(CClientMgr *pClientMgr, FileRef *pFilename, Model **ppModel)
 {
 	Model *pModel;
@@ -200,6 +204,7 @@ DRESULT LoadModel(CClientMgr *pClientMgr, FileRef *pFilename, Model **ppModel)
 	FileData *pFileData;
 	char *pFilenameString;
 	ModelRef *pRef;
+	DLink *pRefs;
 
 	*ppModel = DNULL;
 
@@ -238,10 +243,13 @@ DRESULT LoadModel(CClientMgr *pClientMgr, FileRef *pFilename, Model **ppModel)
 			pModel->m_Filename = model_AddString(pModel, pFilenameString);
 
 			// The file data forgets the model when the model goes away.
-			pRef = new(&g_ModelRefBank) ModelRef(&g_ModelRefType, pFileData);
+			pRef = (ModelRef*)sb_Allocate(&g_ModelRefBank);
+			if (pRef)
+				new(pRef) ModelRef(&g_ModelRefType, pFileData);
+			pRefs = &pModel->m_Refs;
 			if (pRef)
 			{
-				dl_Insert(&pModel->m_Refs, &pRef->m_Link);
+				dl_Insert(pRefs, &pRef->m_Link);
 				pRef->m_Link.m_pData = pRef;
 			}
 
