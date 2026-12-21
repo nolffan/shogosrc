@@ -2572,9 +2572,10 @@ struct SendToVisibleInfo
 
 // Sends the packet to the clients that can see the position. A local
 // game with one client always sends. Client 0x455030, server 0x10028278.
-// NEAR: (server) the same size; retail uses ecx for the copies into
-// the SendToVisibleInfo, ours uses eax. (Client) the order of the
-// stores is different.
+// NEAR: (server) the same size. With the pLeaf local the copies into
+// the SendToVisibleInfo use ecx, as retail; retail computes &request
+// (eax) before &info (ecx), ours &info first. A permuter run (1500
+// forms) found nothing nearer. (Client) the inline budget.
 DRESULT sm_SendToVisibleClients(CServerMgr *pServerMgr, int packetID, CPacket *pPacket,
 	BOOL bUnknown, DVector &pos, DDWORD flags)
 {
