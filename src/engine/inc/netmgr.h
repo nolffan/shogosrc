@@ -463,6 +463,9 @@
 		void			NetDebugOut(int debugLevel, char *pMsg, ...);	// Client 0x43ec30, server 0x10019d4d
 		void			NetDebugOut2(CBaseConn *pConn, int debugLevel, char *pMsg, ...);	// Client 0x43eca0, server 0x10019da1
 
+		// The 3.x name (CServerMgr::TransferNetDriver). Inline.
+		void			SetMainDriver(CBaseDriver *pDriver)	{m_pMainDriver = pDriver;}
+
 	public:
 
 		DDWORD			m_Flags;			// +0x00 NETMGR_ (Client 0x43cf90; 0x43c19a constructor)

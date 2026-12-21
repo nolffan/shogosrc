@@ -761,8 +761,9 @@ BOOL CServerMgr::Listen(char *pDriverInfo, char *pListenInfo)
 
 // Moves a net driver from its net manager to this one. Client 0x4527e0.
 // Not in server.dll (not used: the linker removed it).
-// NEAR: retail calls the out of line CMoArray::Insert (Client
-// 0x426900) for Append; our compiler expands it (201 bytes more).
+// The 3.x form: the main driver is set with the inline
+// CNetMgr::SetMainDriver. With that call Client.exe calls the out of
+// line CMoArray::Insert (Client 0x426900) for Append, as retail.
 BOOL CServerMgr::TransferNetDriver(CBaseDriver *pDriver)
 {
 	DDWORD index;
@@ -772,7 +773,7 @@ BOOL CServerMgr::TransferNetDriver(CBaseDriver *pDriver)
 		pDriver->m_pNetMgr->m_Drivers.Remove(index);
 
 	m_NetMgr.m_Drivers.Append(pDriver);
-	m_NetMgr.m_pMainDriver = pDriver;
+	m_NetMgr.SetMainDriver(pDriver);
 	pDriver->m_pNetMgr = &m_NetMgr;
 	return TRUE;
 }
