@@ -222,17 +222,14 @@ int fts_AddFile(FTServ *pServ, char *pFilename, DDWORD fileSize, DDWORD fileID, 
 	CPacketRef cPacket;
 	FTFile *pFile;
 
-	// NEAR (Client.exe, 2 bytes): retail expands WriteType<DDWORD> and
-	// calls WriteType<D_WORD>; ours does the opposite (the inline
-	// budget). server.dll is identical.
 	if (!pServ)
 		return 0;
 
 	pFile = pServ->m_FTFileBank.Allocate();
 	pFile->m_FileID = fileID;
 	pFile->m_Link.m_pData = pFile;
-	pFile->m_FileSize = fileSize;
 	pFile->m_Flags = flags;
+	pFile->m_FileSize = fileSize;
 	pFile->m_Filename = pFilename;
 
 	if (pFile->m_Flags & FFLAG_NEEDED)
