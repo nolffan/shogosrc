@@ -1618,20 +1618,21 @@ void sm_UpdateClientInWorld(CServerMgr *pServerMgr, Client *pClient)
 
 // The leaf of a point: the last leaf on the way down the tree (3.x
 // name). Server 0x1001ce6f, Client 0x445d70.
-// NEAR: the loop is rotated and the dot product order is z, y, x in retail (3 blocks).
+// The loop test is a break at the top: retail does not rotate the loop.
 Leaf* FindLeaf(Node *pRoot, DVector *pPos)
 {
 	Leaf *pRet;
-	Node *pNode;
 
 	pRet = DNULL;
-	pNode = pRoot;
-	while (!(pNode->m_Flags & (NF_IN|NF_OUT)))
+	while (TRUE)
 	{
-		if (pNode->m_pLeaf)
-			pRet = pNode->m_pLeaf;
+		if (pRoot->m_Flags & (NF_IN|NF_OUT))
+			break;
 
-		pNode = pNode->m_Sides[DIST_TO_PLANE(*pPos, *pNode->m_pPlane) >= -0.0001f];
+		if (pRoot->m_pLeaf)
+			pRet = pRoot->m_pLeaf;
+
+		pRoot = pRoot->m_Sides[DIST_TO_PLANE(*pPos, *pRoot->m_pPlane) >= -0.0001f];
 	}
 
 	return pRet;
@@ -1868,23 +1869,3 @@ FileIDInfo* sm_GetClientFileIDInfo(Client *pClient, D_WORD wFileID)
 	return pInfo;
 }
 
-
-#ifdef LT_CLIENT_BUILD
-// ------------------------------------------------------------------ //
-// The memory operators of Client.exe. server.dll uses the operators
-// of the C library.
-// ------------------------------------------------------------------ //
-
-// Client 0x446510. The linker folds this function and
-// s_concommand.cpp's sm_ConsoleAlloc (the same code) into one copy.
-void* operator new(size_t size)
-{
-	return dalloc(size);
-}
-
-// Client 0x446520. Folded with s_concommand.cpp's sm_ConsoleFree.
-void operator delete(void *ptr)
-{
-	dfree(ptr);
-}
-#endif
