@@ -1387,7 +1387,8 @@ DRESULT ic_SetModelNodeHideStatus(HOBJECT hObj, char *pNodeName, DBOOL bHidden)
 
 			memcpy(pInstance->m_pHiddenNodes, pOldList, nHidden);
 			// NEAR: the retail code has the base and index registers of
-			// these two stores the other way around.
+			// these two stores the other way around. Tried: nHidden[p],
+			// an int nHidden.
 			pInstance->m_pHiddenNodes[nHidden] = (DBYTE)iNode;
 			pInstance->m_pHiddenNodes[nHidden+1] = 0xFF;
 

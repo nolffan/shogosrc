@@ -134,7 +134,10 @@ static void dsi_UnloadResourceModule();
 
 // NEAR (server only): 183 bytes, retail 186. Retail sets "xor eax,eax"
 // for the "len == 0" return in its own block; ours shares it. The Client
-// copy is identical.
+// copy is identical. With "result = LT_OK" for the maxBytes == 0 case
+// (no second return) the xor block is the retail one, but the value
+// goes into result (one store more). Also tried: one return at the end
+// of the function, "if(!len)".
 // Client 0x4201b0, server 0x1000a713.
 DRESULT DStream::ReadString(char *pStr, unsigned long maxBytes)
 {
@@ -427,6 +430,9 @@ static void dsi_UnloadResourceModule()
 // if it is in a directory tree, else a copy in the temp directory.
 // NEAR (server only): same size (198 bytes); only the block order of the
 // "return LT_OK" (xor eax,eax) is different. The Client copy is identical.
+// Tried: return LT_OK in place of return dResult, an inverted test for
+// dResult2, an else block, one return at the end. As ReadString: the
+// compiler keeps the last "return 0" block, retail keeps the first.
 // Client 0x4204c0, server 0x1000a97e.
 static DRESULT GetOrCopyFile(CServerMgr *pServerMgr, char *pTempPath, char *pFilename,
 	char *pOutName, int outNameLen)

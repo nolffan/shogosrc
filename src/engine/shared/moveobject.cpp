@@ -1313,7 +1313,9 @@ static void DetectAndProcessCollisions(MoveState *pState, DVector *pStartPos, DV
 // NEAR (Client): same size. In the expanded SetObjectBoundingBox, four
 // fadd instructions have the operands in the other order (Pos + Dims
 // against Dims + Pos), and one store moves. The server copy is
-// identical.
+// identical. The operand order of VEC_ADD does not change the code;
+// "(pObj->m_Pos.x)" in SetObjectBoundingBox fixes the x add here but
+// changes four identical functions.
 // Client 0x437a80, server 0x10015d53. THE function to move an object.
 // It moves MAX_CARRIED_OBJECTS objects that stand on it.
 void MoveObject(MoveState *pState, DVector P1, DDWORD flags)
