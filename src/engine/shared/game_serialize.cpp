@@ -674,25 +674,29 @@ DRESULT sav_RestoreObjects(CServerMgr *pServerMgr, DStream *pStream, DDWORD dwPa
 
 // Makes the next object of the stream (the engine data only) and
 // goes to the next object. SAV_DONE at the end of the list.
-// Client 0x4251b0, server 0x1000d7ec.
+// Client 0x4251b0..0x4259d9, server 0x1000d7ec. (The Client function
+// list has three false rows in it: 0x425246, 0x425345 and 0x425450 are
+// text in the C runtime's language table; see
+// progress/Client-screen-exclude.csv.)
 static DRESULT sm_CreateNextObject(CServerMgr *pServerMgr, DStream *pStream, LTObject **ppObj, DDWORD dwParam)
 {
-	CPacketRef cUnused;
-	ObjectCreateStruct theStruct;
+	// The saved fields are read into a temporary object and a temporary
+	// server part, as in LithTech 1.5 (savrest.cpp). The destructor of
+	// sData's packet reference runs at each return (Client 0x4251df).
+	SObjData sData;
+	LTObject tempObject;
+	MoveState moveState;
+	ObjectCreateStruct createStruct;
 	ClassDef *pClass;
 	LPBASECLASS pBaseClass;
 	LTObject *pObj;
 	ModelInstance *pModel;
 	ClientRef *pRef;
-	MoveState moveState;
 	DRESULT dResult;
-	DDWORD nextObjectPos, dataPos, flags, userFlags, internalFlags, clientFlags;
+	DDWORD nextObjectPos, dataPos, internalFlags, clientFlags;
 	DDWORD animIndex, animTime;
 	D_WORD skyIndex, specialEffectLen;
-	DVector pos, scale;
-	DRotation rotation;
-	float lightRadius, nextUpdate;
-	char objectType;
+	float lightRadius;
 	DBYTE bHasSpecialEffect, bHasClient;
 	char className[201];
 	char clientName[301];
@@ -703,49 +707,54 @@ static DRESULT sm_CreateNextObject(CServerMgr *pServerMgr, DStream *pStream, LTO
 
 	pStream->Read(&dataPos, 4);
 
-	INIT_OBJECTCREATESTRUCT(theStruct);
+	INIT_OBJECTCREATESTRUCT(createStruct);
 
 	pStream->ReadString(className, sizeof(className));
 	pClass = cb_FindClass(pServerMgr->m_ClassMgr.m_pClassModule, className);
 	if (!pClass)
-		goto CantRestore;
+	{
+		sm_SetupError(pServerMgr, DE_CANTRESTOREOBJECT, className);
+		RETURN_ERROR_PARAM(1, sm_CreateNextObject, DE_CANTRESTOREOBJECT, className);
+	}
 
-	pStream->Read(&objectType, 1);
-	pStream->Read(&flags, 4);
-	pStream->Read(&pos, sizeof(DVector));
-	pStream->Read(&scale, sizeof(DVector));
-	pStream->Read(&rotation, sizeof(DRotation));
-	pStream->Read(&userFlags, 4);
+	pStream->Read(&tempObject.m_ObjectType, 1);
+	pStream->Read(&tempObject.m_Flags, 4);
+	pStream->Read(&tempObject.m_Pos, sizeof(DVector));
+	pStream->Read(&tempObject.m_Scale, sizeof(DVector));
+	pStream->Read(&tempObject.m_Rotation, sizeof(DRotation));
+	pStream->Read(&tempObject.m_UserFlags, 4);
 
-	theStruct.m_ObjectType = objectType;
-	theStruct.m_Flags = flags;
-	theStruct.m_Pos = pos;
-	theStruct.m_Scale = scale;
-	theStruct.m_Rotation = rotation;
+	createStruct.m_ObjectType = tempObject.m_ObjectType;
+	createStruct.m_Flags = tempObject.m_Flags;
+	// Copies of each component: the server copy moves ten dwords
+	// (server 0x1000d916). A struct copy gives movsd.
+	VEC_COPY(createStruct.m_Pos, tempObject.m_Pos);
+	VEC_COPY(createStruct.m_Scale, tempObject.m_Scale);
+	ROT_COPY(createStruct.m_Rotation, tempObject.m_Rotation);
 
-	pStream->ReadString(theStruct.m_Name, MAX_CS_FILENAME_LEN);
-	pStream->ReadString(theStruct.m_Filename, MAX_CS_FILENAME_LEN);
-	pStream->ReadString(theStruct.m_SkinName, MAX_CS_FILENAME_LEN);
+	pStream->ReadString(createStruct.m_Name, MAX_CS_FILENAME_LEN);
+	pStream->ReadString(createStruct.m_Filename, MAX_CS_FILENAME_LEN);
+	pStream->ReadString(createStruct.m_SkinName, MAX_CS_FILENAME_LEN);
 
-	if (objectType == OT_LIGHT)
+	if (tempObject.m_ObjectType == OT_LIGHT)
 		pStream->Read(&lightRadius, 4);
 
-	if (objectType == OT_CONTAINER)
-		pStream->Read(&theStruct.m_ContainerCode, 2);
+	if (tempObject.m_ObjectType == OT_CONTAINER)
+		pStream->Read(&createStruct.m_ContainerCode, 2);
 
-	pStream->Read(&nextUpdate, 4);
-	theStruct.m_NextUpdate = nextUpdate;
+	pStream->Read(&sData.m_NextUpdate, 4);
+	createStruct.m_NextUpdate = sData.m_NextUpdate;
 
 	// Make the object.
 	pBaseClass = sm_AllocateObjectOfClass(pServerMgr, pClass);
-	pClass->m_EngineMessageFn(pBaseClass, MID_PRECREATE, &theStruct, PRECREATE_SAVEGAME);
+	pClass->m_EngineMessageFn(pBaseClass, MID_PRECREATE, &createStruct, PRECREATE_SAVEGAME);
 
-	dResult = sm_AddObjectToWorld(g_pServerMgr, pBaseClass, pClass, &theStruct,
+	dResult = sm_AddObjectToWorld(g_pServerMgr, pBaseClass, pClass, &createStruct,
 		INVALID_OBJECTID, INITIALUPDATE_SAVEGAME, &pObj);
 	if (dResult != LT_OK)
 		return dResult;
 
-	pObj->m_UserFlags = userFlags;
+	pObj->m_UserFlags = tempObject.m_UserFlags;
 	if (pObj->m_ObjectType == OT_LIGHT)
 		((DynamicLight*)pObj)->m_LightRadius = lightRadius;
 
@@ -782,7 +791,10 @@ static DRESULT sm_CreateNextObject(CServerMgr *pServerMgr, DStream *pStream, LTO
 	{
 		pStream->Read(&skyIndex, 2);
 		if (skyIndex >= MAX_SKYOBJECTS)
-			goto CantRestore;
+		{
+			sm_SetupError(pServerMgr, DE_CANTRESTOREOBJECT, className);
+			RETURN_ERROR_PARAM(1, sm_CreateNextObject, DE_CANTRESTOREOBJECT, className);
+		}
 	}
 
 	// The animation of a model.
@@ -809,7 +821,7 @@ static DRESULT sm_CreateNextObject(CServerMgr *pServerMgr, DStream *pStream, LTO
 	sm_SetObjectStateFlags(pServerMgr, pObj, internalFlags & IFLAG_INACTIVE_MASK);
 	pObj->m_InternalFlags = internalFlags;
 
-	FullMoveObject(pServerMgr, pObj, &theStruct.m_Pos, 10);
+	FullMoveObject(pServerMgr, pObj, &createStruct.m_Pos, 10);
 
 	if (internalFlags & IFLAG_INSKY)
 	{
@@ -836,10 +848,6 @@ static DRESULT sm_CreateNextObject(CServerMgr *pServerMgr, DStream *pStream, LTO
 	*ppObj = pObj;
 	pStream->SeekTo(nextObjectPos);
 	return LT_OK;
-
-CantRestore:
-	sm_SetupError(pServerMgr, DE_CANTRESTOREOBJECT, className);
-	RETURN_ERROR_PARAM(1, sm_CreateNextObject, DE_CANTRESTOREOBJECT, className);
 }
 
 
