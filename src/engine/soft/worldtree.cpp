@@ -480,6 +480,12 @@ void wt_FindObjectsInVisibleArea(FindObjInfo *pInfo)
 //		compare and the loop counter (retail: mov ecx,eax / dec eax; ours:
 //		lea) differ. Tried: __inline (it inlines into itself), static, a
 //		definition after the caller, a plain loop (912 bytes, 13 blocks).
+//		Also tried: the body here (plain) with /Qip and
+//		-mIPOPT_inline_max_stats=300 for this file (the plain body is 278
+//		statements+expressions, above the limit 230). Then icl puts it in
+//		line in wt_FindObjectsInVisibleArea and the function order is
+//		that of retail, but 0x10027b90 is not identical (the /Qip
+//		register entries) and the two functions do not get nearer.
 // ----------------------------------------------------------------------- //
 
 void wt_RecurseTree(ObjectTreeNode *pNode, LTObject **pList, int nObjects)

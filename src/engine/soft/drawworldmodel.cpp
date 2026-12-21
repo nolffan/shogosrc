@@ -13,7 +13,13 @@
 // /Qip). .bss 0x1005c1f0 .. 0x1005c1fb (the list) is used only here.
 // The pool .data1 0x100642d0 .. 0x10064343 is continuous.
 //
-// FLAGS: This file needs /Qip (the register entries).
+// FLAGS: This file needs /Qip (the register entries) and
+// /Qoption,0,-mIPOPT_inline_max_total_stats=2200. With the default
+// budget (2000) MatVMul_InPlace_H does not go in line in soft_DrawWMPoly
+// (the clippers use the budget first). Each value from 2190 to 2360 gives
+// retail's set: MatVMul_InPlace_H in line, soft_LightWMPoly not in line
+// (at 2361 and more it goes in line). soft_GetPolyMipmap stays out of
+// line with all values. See the d3d.ren files with a raised budget.
 //
 // Related source: d3d.ren drawworldmodel.cpp; PH drawworldmodel.cpp
 //
@@ -270,7 +276,11 @@ void soft_ProcessWorldModel(LTObject *pObject)
 }
 
 
+// Retail calls 0x10023e70 with its stack entry, and 0x10023e70 has no
+// register entry. A call through this constant pointer gives that: a
+// direct call with the arguments on the stack, not in line.
 void soft_DrawWorldModelPoly(WorldPoly *pPoly, BOOL bTranslucent, BOOL bReverse);
+static void (* const g_pDrawWorldModelPoly)(WorldPoly*, BOOL, BOOL) = soft_DrawWorldModelPoly;
 
 
 // ----------------------------------------------------------------------- //
@@ -280,19 +290,10 @@ void soft_DrawWorldModelPoly(WorldPoly *pPoly, BOOL bTranslucent, BOOL bReverse)
 //				surface of the first polygon tells if a world model is
 //				translucent: its polygons are drawn from the two sides.
 //
-//	NEAR:		3344 bytes, retail 3264. Our icl puts soft_DrawWorldModelPoly
-//				in line; retail calls it. The tests that did not change this
-//				(/Qip /O2, /Ob1, /Ob2, /Os, /Ox, /O1 /Oi, /Op, /Qprec,
-//				/Qscope_alloc, #pragma auto_inline(off), two call sites, the
-//				callee after the caller).
-//				Retail calls 0x10023e70 through its stack entry, and
-//				0x10023e70 has no register entry: at this call the compiler
-//				did not know the callee (an external call). In tests our
-//				icl /Qip puts a small wrapper in line also with three call
-//				sites, extern "C", __cdecl, a default argument or its
-//				address in a global; #pragma auto_inline, inline_depth and
-//				optimize have no effect. (/Qipo, the optimization across
-//				files, is not tested.)
+//	NEAR:		3312 bytes, retail 3264. The calls to soft_DrawWorldModelPoly
+//				go through g_pDrawWorldModelPoly, as in retail (the stack
+//				entry). The order of the matrix copies and the loads of
+//				the globals is different. Not examined more.
 // ----------------------------------------------------------------------- //
 
 void soft_DrawWorldModels()
@@ -335,15 +336,15 @@ void soft_DrawWorldModels()
 			{
 				pPlane = pPoly->m_pSurface->m_pPlane;
 				if(VEC_DOT(vCamPos, pPlane->m_Normal) - pPlane->m_Dist > 0.001f)
-					soft_DrawWorldModelPoly(pPoly, bTranslucent, FALSE);
+					g_pDrawWorldModelPoly(pPoly, bTranslucent, FALSE);
 				else
-					soft_DrawWorldModelPoly(pPoly, bTranslucent, TRUE);
+					g_pDrawWorldModelPoly(pPoly, bTranslucent, TRUE);
 			}
 			else
 			{
 				pPlane = pPoly->m_pSurface->m_pPlane;
 				if(VEC_DOT(vCamPos, pPlane->m_Normal) - pPlane->m_Dist > 0.0001f)
-					soft_DrawWorldModelPoly(pPoly, bTranslucent, FALSE);
+					g_pDrawWorldModelPoly(pPoly, bTranslucent, FALSE);
 			}
 		}
 
@@ -392,12 +393,14 @@ void soft_InitWorldModelList()
 //	PURPOSE:	Gives the mipmap of a projected polygon: 1 when its
 //				nearest vertex is farther than MipmapDist, else 0.
 //
-//	NEAR:		Not compared. Our icl puts it in line in soft_DrawWMPoly
-//				and does not write the register entry (see soft_DrawWMPoly).
 //				tagnodes.cpp (0x1001283b) also calls it (the stack entry).
+//
+//				The loop is in the inline soft_GetMaxRHW. This gives the
+//				retail code: the register entry with its register copies,
+//				and soft_DrawWMPoly calls it (it does not go in line).
 // ----------------------------------------------------------------------- //
 
-DWORD soft_GetPolyMipmap(ClipVert *pVerts, DWORD nVerts)
+inline float soft_GetMaxRHW(ClipVert *pVerts, DWORD nVerts)
 {
 	float maxRHW;
 
@@ -410,7 +413,12 @@ DWORD soft_GetPolyMipmap(ClipVert *pVerts, DWORD nVerts)
 		pVerts++;
 	}
 
-	return (1.0f / maxRHW) > g_CV_MipmapDist;
+	return maxRHW;
+}
+
+DWORD soft_GetPolyMipmap(ClipVert *pVerts, DWORD nVerts)
+{
+	return (1.0f / soft_GetMaxRHW(pVerts, nVerts)) > g_CV_MipmapDist;
 }
 
 
@@ -422,9 +430,12 @@ DWORD soft_GetPolyMipmap(ClipVert *pVerts, DWORD nVerts)
 //
 //	RETAIL BUG: the vertex loop uses m_nVertices, not nVerts.
 //
-//	NEAR:		Not compared. Our icl puts it in line in soft_DrawWMPoly
-//				and does not write the register entry (see soft_DrawWMPoly).
 //				tagnodes.cpp (0x1001153c) also calls it (the stack entry).
+//
+//	NEAR:		Same size. Only the abs of dist is different: our icl
+//				keeps one more copy of dist on the x87 stack (fld st(0),
+//				fxch, fstp). Tried: the Dot form, 0.0f - dist, dist *=
+//				-1.0f. delta.MagSqr() keeps delta in memory as retail.
 // ----------------------------------------------------------------------- //
 
 void soft_LightWMPoly(WorldPoly *pPoly, ClipVert *pVerts, DWORD nVerts)
@@ -447,7 +458,7 @@ void soft_LightWMPoly(WorldPoly *pPoly, ClipVert *pVerts, DWORD nVerts)
 		g_nLightTests++;
 
 		pPlane = pPoly->m_pSurface->m_pPlane;
-		dist = pPlane->m_Normal.x*pLight->m_Pos.x + pPlane->m_Normal.y*pLight->m_Pos.y + pPlane->m_Normal.z*pLight->m_Pos.z - pPlane->m_Dist;
+		dist = lightPos.x*pPlane->m_Normal.x + lightPos.y*pPlane->m_Normal.y + lightPos.z*pPlane->m_Normal.z - pPlane->m_Dist;
 		fIntensity = (float)intensity - (255.0f - (float)intensity);
 		if(dist < 0.0f)
 			dist = -dist;
@@ -455,16 +466,16 @@ void soft_LightWMPoly(WorldPoly *pPoly, ClipVert *pVerts, DWORD nVerts)
 		radius = pLight->m_LightRadius;
 		if(dist < radius)
 		{
-			oneOverRadius = 1.0f / radius;
 			radiusSqr = radius * radius;
+			oneOverRadius = 1.0f / radius;
 
 			pVert = pVerts;
-			for(i=pPoly->m_nVertices; i; i--)
+			for(i=pPoly->m_nVertices; i > 0; i--)
 			{
 				delta.x = pVert->x - lightPos.x;
 				delta.y = pVert->y - lightPos.y;
 				delta.z = pVert->z - lightPos.z;
-				distSqr = delta.x*delta.x + delta.y*delta.y + delta.z*delta.z;
+				distSqr = delta.MagSqr();
 				if(distSqr < radiusSqr)
 				{
 					val = pVert->r + (long)((1.0f - (float)sqrt(distSqr) * oneOverRadius) * fIntensity);
@@ -483,63 +494,158 @@ void soft_LightWMPoly(WorldPoly *pPoly, ClipVert *pVerts, DWORD nVerts)
 }
 
 
-// The clip of a polygon to one plane of the view. pInside gets the
-// vertices that are inside the plane. A polygon that is fully outside
-// ends the draw.
-#define CLIP_BEGIN(inside_test) \
-	{\
-		BOOL inside[MAX_CLIP_VERTS], *pIn;\
-		ClipVert *pVert, *pEnd, *pPrev, *pCur, *pStart;\
-		long count, iPrev, iCur;\
-		float t;\
-		\
-		g_nClipTests++;\
-		pEnd = &pVerts[nVerts];\
-		count = 0;\
-		pIn = inside;\
-		for(pVert=pVerts; pVert != pEnd; pVert++)\
-		{\
-			*pIn = (inside_test);\
-			count += *pIn;\
-			pIn++;\
-		}\
-		\
-		if(!count)\
-			return FALSE;\
-		\
-		if(count != (long)nVerts)\
-		{\
-			pStart = pScratch;\
-			iPrev = nVerts - 1;\
-			pPrev = &pVerts[iPrev];\
-			for(iCur=0; iCur < (long)nVerts; iCur++)\
-			{\
-				pCur = &pVerts[iCur];\
-				if(inside[iPrev])\
-					*pScratch++ = *pPrev;\
-				\
-				if(inside[iPrev] != inside[iCur])\
-				{
+// The clip helpers below (LerpClipVert, ClipEdge*, the CLIP_PLANE
+// clippers) give the retail code of the clip in soft_DrawWMPoly: the
+// same registers and stack slots. The clip written in one function body
+// gives other registers.
 
-#define CLIP_END() \
-					pScratch->u = pPrev->u + (pCur->u - pPrev->u) * t;\
-					pScratch->v = pPrev->v + (pCur->v - pPrev->v) * t;\
-					pScratch->r = (BYTE)soft_FtoL(pPrev->r + (int)(pCur->r - pPrev->r) * t);\
-					pScratch->g = (BYTE)soft_FtoL(pPrev->g + (int)(pCur->g - pPrev->g) * t);\
-					pScratch->b = (BYTE)soft_FtoL(pPrev->b + (int)(pCur->b - pPrev->b) * t);\
-					pScratch->a = (BYTE)soft_FtoL(pPrev->a + (int)(pCur->a - pPrev->a) * t);\
-					pScratch++;\
-				}\
-				\
-				iPrev = iCur;\
-				pPrev = pCur;\
-			}\
-			\
-			pVerts = pStart;\
-			nVerts = pScratch - pStart;\
-			pScratch += nVerts;\
-		}\
-	}
+// The lerp of the u, v and color values of a new vertex of the clip.
+inline void LerpClipVert(ClipVert *pPrev, ClipVert *pCur, ClipVert *pScratch, float t)
+{
+	pScratch->u = pPrev->u + (pCur->u - pPrev->u) * t;
+	pScratch->v = pPrev->v + (pCur->v - pPrev->v) * t;
+	pScratch->r = (BYTE)soft_FtoL(pPrev->r + (int)(pCur->r - pPrev->r) * t);
+	pScratch->g = (BYTE)soft_FtoL(pPrev->g + (int)(pCur->g - pPrev->g) * t);
+	pScratch->b = (BYTE)soft_FtoL(pPrev->b + (int)(pCur->b - pPrev->b) * t);
+	pScratch->a = (BYTE)soft_FtoL(pPrev->a + (int)(pCur->a - pPrev->a) * t);
+}
+
+
+// The new vertex on the edge pPrev, pCur of each plane.
+inline float ClipEdgeNear(ClipVert *pPrev, ClipVert *pCur, ClipVert *pScratch)
+{
+	float t;
+
+	t = (g_ViewParams.m_NearZ - pPrev->z) / (pCur->z - pPrev->z);
+	pScratch->x = pPrev->x + (pCur->x - pPrev->x) * t;
+	pScratch->y = pPrev->y + (pCur->y - pPrev->y) * t;
+	pScratch->z = g_ViewParams.m_NearZ;
+	return t;
+}
+
+inline float ClipEdgeLeft(ClipVert *pPrev, ClipVert *pCur, ClipVert *pScratch)
+{
+	float t;
+
+	t = -(pPrev->z + pPrev->x) / (pCur->x - pPrev->x + pCur->z - pPrev->z);
+	pScratch->y = pPrev->y + (pCur->y - pPrev->y) * t;
+	pScratch->z = pPrev->z + (pCur->z - pPrev->z) * t;
+	pScratch->x = -pScratch->z;
+	return t;
+}
+
+inline float ClipEdgeTop(ClipVert *pPrev, ClipVert *pCur, ClipVert *pScratch)
+{
+	float t;
+
+	t = -(pPrev->y - pPrev->z) / (pCur->y - pPrev->y - pCur->z + pPrev->z);
+	pScratch->x = pPrev->x + (pCur->x - pPrev->x) * t;
+	pScratch->y = pScratch->z = pPrev->z + (pCur->z - pPrev->z) * t;
+	return t;
+}
+
+inline float ClipEdgeRight(ClipVert *pPrev, ClipVert *pCur, ClipVert *pScratch)
+{
+	float t;
+
+	t = -(pPrev->x - pPrev->z) / (pCur->x - pPrev->x - pCur->z + pPrev->z);
+	pScratch->y = pPrev->y + (pCur->y - pPrev->y) * t;
+	pScratch->x = pScratch->z = pPrev->z + (pCur->z - pPrev->z) * t;
+	return t;
+}
+
+inline float ClipEdgeBottom(ClipVert *pPrev, ClipVert *pCur, ClipVert *pScratch)
+{
+	float t;
+
+	t = -(pPrev->z + pPrev->y) / (pCur->y - pPrev->y + pCur->z - pPrev->z);
+	pScratch->x = pPrev->x + (pCur->x - pPrev->x) * t;
+	pScratch->z = pPrev->z + (pCur->z - pPrev->z) * t;
+	pScratch->y = -pScratch->z;
+	return t;
+}
+
+inline float ClipEdgeFar(ClipVert *pPrev, ClipVert *pCur, ClipVert *pScratch)
+{
+	float t;
+
+	t = (g_ViewParams.m_FarZ2 - pPrev->z) / (pCur->z - pPrev->z);
+	pScratch->x = pPrev->x + (pCur->x - pPrev->x) * t;
+	pScratch->y = pPrev->y + (pCur->y - pPrev->y) * t;
+	pScratch->z = g_ViewParams.m_FarZ2;
+	return t;
+}
+
+
+// A clipper: clips the polygon *ppVerts (*pnVerts vertices) against one
+// plane into *ppOut. FALSE when nothing is left (the form of d3d.ren's
+// clippers).
+#define CLIP_PLANE(NAME, INSIDE, EDGE) \
+inline BOOL NAME(ClipVert **ppVerts, DWORD *pnVerts, ClipVert **ppOut) \
+{ \
+	DWORD bInside[MAX_CLIP_VERTS]; \
+	ClipVert *pV, *pEnd, *pPrev, *pCur, *pOutStart; \
+	DWORD *pFlag; \
+	int nInside, i, iPrev; \
+	float t; \
+ \
+	++g_nClipTests; \
+ \
+	nInside = 0; \
+	pV = *ppVerts; \
+	pEnd = pV + *pnVerts; \
+	pFlag = bInside; \
+	for(; pV != pEnd; ++pV) \
+	{ \
+		DWORD bIn = INSIDE; \
+ \
+		*pFlag = bIn; \
+		nInside += bIn; \
+		pFlag++; \
+	} \
+ \
+	if(nInside == 0) \
+		return FALSE; \
+ \
+	if(nInside != (int)*pnVerts) \
+	{ \
+		pOutStart = *ppOut; \
+		iPrev = *pnVerts - 1; \
+		pPrev = &(*ppVerts)[iPrev]; \
+		for(i=0; i < (int)*pnVerts; i++) \
+		{ \
+			pCur = &(*ppVerts)[i]; \
+ \
+			if(bInside[iPrev]) \
+			{ \
+				*(*ppOut)++ = *pPrev; \
+			} \
+ \
+			if(bInside[iPrev] != bInside[i]) \
+			{ \
+				t = EDGE(pPrev, pCur, *ppOut); \
+				LerpClipVert(pPrev, pCur, *ppOut, t); \
+				++(*ppOut); \
+			} \
+ \
+			iPrev = i; \
+			pPrev = pCur; \
+		} \
+ \
+		*pnVerts = *ppOut - pOutStart; \
+		*ppVerts = pOutStart; \
+		*ppOut += *pnVerts; \
+	} \
+ \
+	return TRUE; \
+}
+
+CLIP_PLANE(ClipNear,	(pV->z >= g_ViewParams.m_NearZ),	ClipEdgeNear)
+CLIP_PLANE(ClipLeft,	(-pV->z < pV->x),					ClipEdgeLeft)
+CLIP_PLANE(ClipTop,		(pV->y < pV->z),					ClipEdgeTop)
+CLIP_PLANE(ClipRight,	(pV->x < pV->z),					ClipEdgeRight)
+CLIP_PLANE(ClipBottom,	(-pV->z < pV->y),					ClipEdgeBottom)
+CLIP_PLANE(ClipFar,		(pV->z <= g_ViewParams.m_FarZ2),	ClipEdgeFar)
 
 
 // ----------------------------------------------------------------------- //
@@ -554,71 +660,45 @@ void soft_LightWMPoly(WorldPoly *pPoly, ClipVert *pVerts, DWORD nVerts)
 //				memory that it needs.
 // ----------------------------------------------------------------------- //
 
-inline BOOL soft_ClipWMPoly(ClipVert **ppVerts, DWORD *pnVerts)
+inline BOOL soft_ClipWMPoly(DWORD nClipFlags, ClipVert **ppVerts, DWORD *pnVerts)
 {
-	ClipVert *pVerts, *pScratch;
+	ClipVert *pOut;
+	ClipVert *pVerts;
 	DWORD nVerts;
 
-	pScratch = g_pClipScratch;
-	pVerts = *ppVerts;
 	nVerts = *pnVerts;
+	pOut = g_pClipScratch;
+	pVerts = *ppVerts;
 
-	if(g_ClipFlags & CLIP_NEAR)
+	if(nClipFlags & CLIP_NEAR)
 	{
-		CLIP_BEGIN(pVert->z >= g_ViewParams.m_NearZ)
-			t = (g_ViewParams.m_NearZ - pPrev->z) / (pCur->z - pPrev->z);
-			pScratch->x = pPrev->x + (pCur->x - pPrev->x) * t;
-			pScratch->y = pPrev->y + (pCur->y - pPrev->y) * t;
-			pScratch->z = g_ViewParams.m_NearZ;
-		CLIP_END()
+		if(!ClipNear(&pVerts, &nVerts, &pOut))
+			return FALSE;
 	}
-
-	if(g_ClipFlags & CLIP_LEFT)
+	if(nClipFlags & CLIP_LEFT)
 	{
-		CLIP_BEGIN(-pVert->z < pVert->x)
-			t = -(pPrev->z + pPrev->x) / (pCur->x - pPrev->x + pCur->z - pPrev->z);
-			pScratch->y = pPrev->y + (pCur->y - pPrev->y) * t;
-			pScratch->z = pPrev->z + (pCur->z - pPrev->z) * t;
-			pScratch->x = -pScratch->z;
-		CLIP_END()
+		if(!ClipLeft(&pVerts, &nVerts, &pOut))
+			return FALSE;
 	}
-
-	if(g_ClipFlags & CLIP_TOP)
+	if(nClipFlags & CLIP_TOP)
 	{
-		CLIP_BEGIN(pVert->y < pVert->z)
-			t = -(pPrev->y - pPrev->z) / (pCur->y - pPrev->y - pCur->z + pPrev->z);
-			pScratch->x = pPrev->x + (pCur->x - pPrev->x) * t;
-			pScratch->y = pScratch->z = pPrev->z + (pCur->z - pPrev->z) * t;
-		CLIP_END()
+		if(!ClipTop(&pVerts, &nVerts, &pOut))
+			return FALSE;
 	}
-
-	if(g_ClipFlags & CLIP_RIGHT)
+	if(nClipFlags & CLIP_RIGHT)
 	{
-		CLIP_BEGIN(pVert->x < pVert->z)
-			t = -(pPrev->x - pPrev->z) / (pCur->x - pPrev->x - pCur->z + pPrev->z);
-			pScratch->y = pPrev->y + (pCur->y - pPrev->y) * t;
-			pScratch->x = pScratch->z = pPrev->z + (pCur->z - pPrev->z) * t;
-		CLIP_END()
+		if(!ClipRight(&pVerts, &nVerts, &pOut))
+			return FALSE;
 	}
-
-	if(g_ClipFlags & CLIP_BOTTOM)
+	if(nClipFlags & CLIP_BOTTOM)
 	{
-		CLIP_BEGIN(-pVert->z < pVert->y)
-			t = -(pPrev->z + pPrev->y) / (pCur->y - pPrev->y + pCur->z - pPrev->z);
-			pScratch->x = pPrev->x + (pCur->x - pPrev->x) * t;
-			pScratch->z = pPrev->z + (pCur->z - pPrev->z) * t;
-			pScratch->y = -pScratch->z;
-		CLIP_END()
+		if(!ClipBottom(&pVerts, &nVerts, &pOut))
+			return FALSE;
 	}
-
-	if(g_ClipFlags & CLIP_FAR)
+	if(nClipFlags & CLIP_FAR)
 	{
-		CLIP_BEGIN(pVert->z <= g_ViewParams.m_FarZ2)
-			t = (g_ViewParams.m_FarZ2 - pPrev->z) / (pCur->z - pPrev->z);
-			pScratch->x = pPrev->x + (pCur->x - pPrev->x) * t;
-			pScratch->y = pPrev->y + (pCur->y - pPrev->y) * t;
-			pScratch->z = g_ViewParams.m_FarZ2;
-		CLIP_END()
+		if(!ClipFar(&pVerts, &nVerts, &pOut))
+			return FALSE;
 	}
 
 	*ppVerts = pVerts;
@@ -635,18 +715,16 @@ inline BOOL soft_ClipWMPoly(ClipVert **ppVerts, DWORD *pnVerts)
 //				the dynamic lights, transforms, clips and projects the
 //				vertices, and gives them to the polygon draw.
 //
-//	NEAR:		5828 bytes, retail 5204 (register entry). Our icl puts
-//				soft_GetPolyMipmap and soft_LightWMPoly in line (608 bytes
-//				in retail); retail calls their register entries. The tests
-//				that did not change this (/Qip /O2, /Ob1, /Ob2, /Os, /Ox, /O1 /Oi, /Op, /Qprec,
-//				/Qscope_alloc, #pragma auto_inline(off), two call sites, the
-//				callee after the caller, the clip written in the body (not
-//				an inline function)). The pool shows the copies: retail has
-//				one set of the constants of soft_LightWMPoly, ours two.
-//				Retail also has 12 constants (1.0 and 0.0) with no
-//				reference between the constants of soft_DrawWorldModels and
-//				soft_GetPolyMipmap: functions that the linker removed.
-//				The remainder is not compared instruction by instruction.
+//	NEAR:		Same size (5204 bytes, register entry). Only these are
+//				different: in soft_ClipWMPoly, the loads of g_pClipScratch,
+//				pVerts and nVerts come in a different order (the stack
+//				slots are the same), and the two stores at its end come in
+//				a different order; also two alignment fills. The order of
+//				the three statements at the start of soft_ClipWMPoly sets
+//				the stack slots; no order gives the retail loads also.
+//				The goto Done gives the one exit of retail (a return
+//				gives a second exit). The clippers are inline functions
+//				(our obj also has unused copies of them: "unlinked").
 // ----------------------------------------------------------------------- //
 
 void soft_DrawWMPoly(WorldPoly *pPoly, ViewParams *pParams, BOOL bTranslucent, BOOL bReverse, PolyFillFn fn)
@@ -658,21 +736,19 @@ void soft_DrawWMPoly(WorldPoly *pPoly, ViewParams *pParams, BOOL bTranslucent, B
 	int dir;
 
 	// The vertices.
-	if(!bReverse)
+	pOut = verts.m_Array;
+	if(bReverse)
 	{
-		dir = 1;
-		nVerts = pPoly->m_nVertices;
-		pSrc = pPoly->m_Vertices;
+		dir = -1;
+		pSrc = &pPoly->m_Vertices[pPoly->m_nVertices] - 1;
 	}
 	else
 	{
-		dir = -1;
-		nVerts = pPoly->m_nVertices;
-		pSrc = &pPoly->m_Vertices[nVerts] - 1;
+		dir = 1;
+		pSrc = pPoly->m_Vertices;
 	}
 
-	pOut = verts.m_Array;
-	for(i=nVerts; i; i--)
+	for(i=pPoly->m_nVertices; i > 0; i--)
 	{
 		*((DVector*)&pOut->x) = pSrc->m_Vertex->m_Vec;
 		pOut->r = pSrc->m_ColorR;
@@ -688,7 +764,16 @@ void soft_DrawWMPoly(WorldPoly *pPoly, ViewParams *pParams, BOOL bTranslucent, B
 	nVerts = pPoly->m_nVertices;
 	soft_LightWMPoly(pPoly, verts.m_Array, nVerts);
 
-	if(g_ClipFlags)
+	if(!g_ClipFlags)
+	{
+		pVert = pVerts;
+		for(i=nVerts; i; i--)
+		{
+			pVert->rhw = MatVMul_InPlace_H(&pParams->m_mFullTransform, (DVector*)&pVert->x);
+			pVert++;
+		}
+	}
+	else
 	{
 		// The transform, the clip and the projection.
 		pVert = pVerts;
@@ -698,8 +783,8 @@ void soft_DrawWMPoly(WorldPoly *pPoly, ViewParams *pParams, BOOL bTranslucent, B
 			pVert++;
 		}
 
-		if(!soft_ClipWMPoly(&pVerts, &nVerts))
-			return;
+		if(!soft_ClipWMPoly(g_ClipFlags, &pVerts, &nVerts))
+			goto Done;
 
 		pVert = pVerts;
 		for(i=nVerts; i; i--)
@@ -708,29 +793,22 @@ void soft_DrawWMPoly(WorldPoly *pPoly, ViewParams *pParams, BOOL bTranslucent, B
 			pVert++;
 		}
 	}
-	else
-	{
-		pVert = pVerts;
-		for(i=nVerts; i; i--)
-		{
-			pVert->rhw = MatVMul_InPlace_H(&pParams->m_mFullTransform, (DVector*)&pVert->x);
-			pVert++;
-		}
-	}
 
 	iMipmap = soft_GetPolyMipmap(pVerts, nVerts);
 
-	if(!g_CV_ShowSplits)
-		id = (WORD)(DWORD)pPoly->m_pSurface;
-	else
+	if(g_CV_ShowSplits)
 		id = (WORD)(DWORD)pPoly;
+	else
+		id = (WORD)(DWORD)pPoly->m_pSurface;
 
 	soft_SetTexture(pPoly->m_pSurface->m_pTexture, 0, iMipmap);
 
-	if(!g_CV_DrawFlat && g_pCurTexture)
-		soft_DrawPoly(pVerts, nVerts, id, 0xff, bTranslucent, fn);
-	else
+	if(g_CV_DrawFlat || !g_pCurTexture)
 		soft_DrawPoly(pVerts, nVerts, id, 0xff, bTranslucent, soft_DrawSolidSpans);
+	else
+		soft_DrawPoly(pVerts, nVerts, id, 0xff, bTranslucent, fn);
+
+Done:;
 }
 
 

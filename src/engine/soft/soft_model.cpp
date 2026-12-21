@@ -15,10 +15,11 @@
 // 0x10063dfc, and the first constant of 0x1000e300 is 0x10063e00 (a new
 // 16-byte block). The constants of 0x1000e300 end at 0x10063e14 and the
 // first constant of 0x1000ebe0 is 0x10063e18 (the same block): one
-// object. 0x1000e2a0, 0x1000e300 and 0x1000eb50 are the COMDAT copies of
-// inline functions (the header functions of the matrix and the light
-// grid). With /Qip, icl puts the COMDAT functions first. They keep the
-// stack calling convention (0x1000ed60 calls 0x1000e300 on the stack).
+// object. 0x1000e2a0 and 0x1000eb50 are the COMDAT copies of inline
+// functions (the header functions of the matrix). With /Qip, icl puts the
+// COMDAT functions first. 0x1000e300 (the light grid) is an "infreq"
+// function with the stack calling convention only (0x1000ed60 calls it
+// on the stack): see soft_GetDefaultLightColor.
 // Register entry 0x1000f39c is called from 0x1000f770. The module table
 // (.data 0x100379f4).
 //
@@ -33,7 +34,7 @@
 //
 // Functions (retail address, size, name):
 //   0x1000e2a0    96  MatVMul_3x3 (COMDAT)
-//   0x1000e300  2128  soft_GetLightGridColor (COMDAT)
+//   0x1000e300  2128  soft_GetDefaultLightColor (the light grid)
 //   0x1000eb50    64  MatVMul_InPlace_3x3 (COMDAT)
 //   0x1000eb90    80  soft_CallModelHook
 //   0x1000ebe0   384  soft_ApplyCloudShadow
@@ -380,10 +381,10 @@ inline long RoundFloatToLong(float val)
 
 
 // The extern __inline functions of the SDK (defined at the end of this
-// file).
+// file) and the light grid (defined below).
 void MatVMul_3x3(DVector *pDest, DMatrix *pMat, DVector *pSrc);
-void soft_GetLightGridColor(LightGridInfo *pGrid, DVector *pPos, DVector *pColorOut);
-void MatVMul_InPlace_3x3(DMatrix *pMat, DVector *pSrc);
+void soft_GetDefaultLightColor(LightGridInfo *pGrid, DVector *pPos, unsigned char *pColor);
+extern __inline void MatVMul_InPlace_3x3(DMatrix *pMat, DVector *pSrc);
 
 
 // Globals...
@@ -440,6 +441,136 @@ static DMatrix	*g_pNodeXFormsCur;				// 0x1003cf20 (the node transforms for the 
 
 
 // Functions...
+
+// ----------------------------------------------------------------------- //
+//	ROUTINE:	soft_GetDefaultLightColor   [0x1000e300]
+//
+//	PURPOSE:	Gets the light of the world's light grid at a point: the
+//				eight cells around it, blended along y, then x, then z.
+//				pColor gets b, g, r (3 bytes).
+//
+// The name is ours. Retail calls this function on the stack from
+// soft_LightModel (0x1000ef70) and from drawsprite.cpp, with no register
+// entry. icl 3.0 /Qip gives that only to an "infreq" function: a name
+// with one of the words of the inliner (here "default" has "fault").
+// As an inline function, or with a name without such a word, icl puts
+// it inline in soft_LightModel or gives it a register entry
+// (mcpcom -mIPOPT_trace=8).
+// ----------------------------------------------------------------------- //
+
+// NEAR: the x87 register order of the blends (2096 against 2128 bytes;
+// the frame is 0x1ac against 0x1b4).
+void soft_GetDefaultLightColor(LightGridInfo *pGrid, DVector *pPos, unsigned char *pColor)
+{
+	int iCell[3];
+	DVector v;
+	DVector vSample[8];
+	DVector vLeft, vRight, vNear, vFar;
+	DVector vInv;
+	DVector vColor;
+	LightGridSample *pCell;
+
+	v.x = pPos->x - pGrid->m_vBase.x;
+	v.y = pPos->y - pGrid->m_vBase.y;
+	v.z = pPos->z - pGrid->m_vBase.z;
+	v.x *= pGrid->m_vScale.x;
+	v.y *= pGrid->m_vScale.y;
+	v.z *= pGrid->m_vScale.z;
+
+	iCell[0] = (int)v.x;
+	iCell[1] = (int)v.y;
+	iCell[2] = (int)v.z;
+
+	iCell[0] = (iCell[0] < 0) ? 0 : ((iCell[0] > pGrid->m_nMaxX) ? pGrid->m_nMaxX : iCell[0]);
+	iCell[1] = (iCell[1] < 0) ? 0 : ((iCell[1] > pGrid->m_nMaxY) ? pGrid->m_nMaxY : iCell[1]);
+	iCell[2] = (iCell[2] < 0) ? 0 : ((iCell[2] > pGrid->m_nMaxZ) ? pGrid->m_nMaxZ : iCell[2]);
+
+	v.x -= floor(v.x);
+	v.y -= floor(v.y);
+	v.z -= floor(v.z);
+
+	vInv.y = 1.0f - v.y;
+	vInv.x = 1.0f - v.x;
+	vInv.z = 1.0f - v.z;
+
+	pCell = pGrid->m_pData + (pGrid->m_nZStride * iCell[2] + pGrid->m_nYStride * iCell[1] + iCell[0]);
+
+	vSample[0].x = pCell[pGrid->m_nYStride].m_r;
+	vSample[0].y = pCell[pGrid->m_nYStride].m_g;
+	vSample[0].z = pCell[pGrid->m_nYStride].m_b;
+	vSample[1].x = pCell[pGrid->m_nYStride + 1].m_r;
+	vSample[1].y = pCell[pGrid->m_nYStride + 1].m_g;
+	vSample[1].z = pCell[pGrid->m_nYStride + 1].m_b;
+	vSample[2].x = pCell[0].m_r;
+	vSample[2].y = pCell[0].m_g;
+	vSample[2].z = pCell[0].m_b;
+	vSample[3].x = pCell[1].m_r;
+	vSample[3].y = pCell[1].m_g;
+	vSample[3].z = pCell[1].m_b;
+
+	pCell += pGrid->m_nZStride;
+
+	vSample[4].x = pCell[pGrid->m_nYStride].m_r;
+	vSample[4].y = pCell[pGrid->m_nYStride].m_g;
+	vSample[4].z = pCell[pGrid->m_nYStride].m_b;
+	vSample[5].x = pCell[pGrid->m_nYStride + 1].m_r;
+	vSample[5].y = pCell[pGrid->m_nYStride + 1].m_g;
+	vSample[5].z = pCell[pGrid->m_nYStride + 1].m_b;
+	vSample[6].x = pCell[0].m_r;
+	vSample[6].y = pCell[0].m_g;
+	vSample[6].z = pCell[0].m_b;
+	vSample[7].x = pCell[1].m_r;
+	vSample[7].y = pCell[1].m_g;
+	vSample[7].z = pCell[1].m_b;
+
+	vLeft.x = v.y * vSample[0].x + vInv.y * vSample[2].x;
+	vLeft.y = v.y * vSample[0].y + vInv.y * vSample[2].y;
+	vLeft.z = v.y * vSample[0].z + vInv.y * vSample[2].z;
+
+	vRight.x = v.y * vSample[1].x + vInv.y * vSample[3].x;
+	vRight.y = v.y * vSample[1].y + vInv.y * vSample[3].y;
+	vRight.z = v.y * vSample[1].z + vInv.y * vSample[3].z;
+
+	vNear.x = v.x * vRight.x + vInv.x * vLeft.x;
+	vNear.y = v.x * vRight.y + vInv.x * vLeft.y;
+	vNear.z = v.x * vRight.z + vInv.x * vLeft.z;
+
+	vLeft.x = v.y * vSample[4].x + vInv.y * vSample[6].x;
+	vLeft.y = v.y * vSample[4].y + vInv.y * vSample[6].y;
+	vLeft.z = v.y * vSample[4].z + vInv.y * vSample[6].z;
+
+	vRight.x = v.y * vSample[5].x + vInv.y * vSample[7].x;
+	vRight.y = v.y * vSample[5].y + vInv.y * vSample[7].y;
+	vRight.z = v.y * vSample[5].z + vInv.y * vSample[7].z;
+
+	vFar.x = v.x * vRight.x + vInv.x * vLeft.x;
+	vFar.y = v.x * vRight.y + vInv.x * vLeft.y;
+	vFar.z = v.x * vRight.z + vInv.x * vLeft.z;
+
+	vColor.x = v.z * vFar.x + vInv.z * vNear.x;
+	vColor.y = v.z * vFar.y + vInv.z * vNear.y;
+	vColor.z = v.z * vFar.z + vInv.z * vNear.z;
+
+	pColor[2] = (unsigned char)vColor.x;
+	pColor[1] = (unsigned char)vColor.y;
+	pColor[0] = (unsigned char)vColor.z;
+}
+
+
+// ----------------------------------------------------------------------- //
+//	ROUTINE:	MatVMul_InPlace_3x3   [0x1000eb50] (COMDAT)
+// ----------------------------------------------------------------------- //
+
+extern __inline void MatVMul_InPlace_3x3(DMatrix *pMat, DVector *pSrc)
+{
+	DVector temp;
+
+	MatVMul_3x3(&temp, pMat, pSrc);
+	pSrc->x = temp.x;
+	pSrc->y = temp.y;
+	pSrc->z = temp.z;
+}
+
 
 // ----------------------------------------------------------------------- //
 //	ROUTINE:	soft_CallModelHook   [0x1000eb90]
@@ -513,16 +644,25 @@ void soft_ApplyCloudShadow()
 //	PURPOSE:	Finds the light add and the ambient light of the model.
 // ----------------------------------------------------------------------- //
 
+// The light grid color (b, g, r).
+struct ModelColor
+{
+	unsigned char	b, g, r, a;
+};
+
 #define CLAMP255(v) \
 	(v) = ((v) < 0.0f) ? 0.0f : (((v) > 255.0f) ? 255.0f : (v));
 
-// NEAR: icl inlines soft_GetLightGridColor here (3168 against 1056 bytes);
-// retail calls the COMDAT 0x1000e300 on the stack. The same in d3d.ren.
+// NEAR: the stack slots of vDynamic and vMax are exchanged (retail:
+// vDynamic at esp+0xc, vMax at esp+0x18). The order of the declarations
+// has no effect. Tried: vMax in the inner block, vMax as three floats.
+// The color as a structure (not a byte array) stops icl from keeping its
+// address in ebp.
 void soft_LightModel()
 {
 	ModelInstance *pInstance;
-	DVector vDynamic, vMax;
-	unsigned char color[4];
+	DVector vMax, vDynamic;
+	ModelColor color;
 
 	pInstance = g_pInstance;
 	g_ModelAlpha = pInstance->m_ColorA;
@@ -577,10 +717,10 @@ void soft_LightModel()
 
 		if (g_pRenderWorld)
 		{
-			soft_GetLightGridColor(&g_pRenderWorld->m_LightGrid, &g_pInstance->m_Pos, (DVector*)color);
-			g_ModelAmbient.x = (float)(DWORD)color[2];
-			g_ModelAmbient.y = (float)(DWORD)color[1];
-			g_ModelAmbient.z = (float)(DWORD)color[0];
+			soft_GetDefaultLightColor(&g_pRenderWorld->m_LightGrid, &g_pInstance->m_Pos, (unsigned char*)&color);
+			g_ModelAmbient.x = (float)(DWORD)color.r;
+			g_ModelAmbient.y = (float)(DWORD)color.g;
+			g_ModelAmbient.z = (float)(DWORD)color.b;
 		}
 		else
 		{
@@ -1286,6 +1426,10 @@ static int soft_ClipModel(ModelInstance *pInstance, DWORD *pClipFlags)
 
 // NEAR: /Qip inlines soft_ClipModel here (320 against 96 bytes); retail calls
 // 0x10010b70 with the register convention (eax, edx). The same in d3d.ren.
+// The inline budget does not stop it: icl inlines soft_ClipModel also with
+// -mIPOPT_inline_max_total_stats=120. Tried also: a do-while loop, a goto
+// loop, a void* parameter, extern "C". A static const function pointer (not
+// tried) gives a stack call, not the register entry of retail.
 void soft_DrawModel(ModelInstance *pInstance)
 {
 	CBaseCounter cnt;
@@ -1414,130 +1558,6 @@ void soft_InitModels()
 	g_fWarbleScale = 0.0f;
 	g_fWarbleSpeed = 0.0f;
 	g_TranslucentModels.m_pPrev = g_TranslucentModels.m_pNext = &g_TranslucentModels;
-}
-
-
-// ----------------------------------------------------------------------- //
-//	ROUTINE:	MatVMul_InPlace_3x3   [0x1000eb50] (COMDAT)
-// ----------------------------------------------------------------------- //
-
-extern __inline void MatVMul_InPlace_3x3(DMatrix *pMat, DVector *pSrc)
-{
-	DVector temp;
-
-	MatVMul_3x3(&temp, pMat, pSrc);
-	pSrc->x = temp.x;
-	pSrc->y = temp.y;
-	pSrc->z = temp.z;
-}
-
-
-// ----------------------------------------------------------------------- //
-//	ROUTINE:	soft_GetLightGridColor   [0x1000e300] (COMDAT)
-//
-//	PURPOSE:	Gets the light of the world's light grid at a point: the
-//				eight cells around it, blended along y, then x, then z.
-//				pColor gets b, g, r (3 bytes).
-// ----------------------------------------------------------------------- //
-
-// NEAR: the x87 register order of the blends (2096 against 2128 bytes).
-extern __inline void soft_GetLightGridColor(LightGridInfo *pGrid, DVector *pPos, DVector *pColorOut)
-{
-	int iCell[3];
-	DVector v;
-	DVector vSample[8];
-	DVector vLeft, vRight, vNear, vFar;
-	DVector vInv;
-	DVector vColor;
-	LightGridSample *pCell;
-	unsigned char *pColor;
-
-	pColor = (unsigned char*)pColorOut;
-
-	v.x = pPos->x - pGrid->m_vBase.x;
-	v.y = pPos->y - pGrid->m_vBase.y;
-	v.z = pPos->z - pGrid->m_vBase.z;
-	v.x *= pGrid->m_vScale.x;
-	v.y *= pGrid->m_vScale.y;
-	v.z *= pGrid->m_vScale.z;
-
-	iCell[0] = (int)v.x;
-	iCell[1] = (int)v.y;
-	iCell[2] = (int)v.z;
-
-	iCell[0] = (iCell[0] < 0) ? 0 : ((iCell[0] > pGrid->m_nMaxX) ? pGrid->m_nMaxX : iCell[0]);
-	iCell[1] = (iCell[1] < 0) ? 0 : ((iCell[1] > pGrid->m_nMaxY) ? pGrid->m_nMaxY : iCell[1]);
-	iCell[2] = (iCell[2] < 0) ? 0 : ((iCell[2] > pGrid->m_nMaxZ) ? pGrid->m_nMaxZ : iCell[2]);
-
-	v.x -= floor(v.x);
-	v.y -= floor(v.y);
-	v.z -= floor(v.z);
-
-	vInv.y = 1.0f - v.y;
-	vInv.x = 1.0f - v.x;
-	vInv.z = 1.0f - v.z;
-
-	pCell = pGrid->m_pData + (pGrid->m_nZStride * iCell[2] + pGrid->m_nYStride * iCell[1] + iCell[0]);
-
-	vSample[0].x = pCell[pGrid->m_nYStride].m_r;
-	vSample[0].y = pCell[pGrid->m_nYStride].m_g;
-	vSample[0].z = pCell[pGrid->m_nYStride].m_b;
-	vSample[1].x = pCell[pGrid->m_nYStride + 1].m_r;
-	vSample[1].y = pCell[pGrid->m_nYStride + 1].m_g;
-	vSample[1].z = pCell[pGrid->m_nYStride + 1].m_b;
-	vSample[2].x = pCell[0].m_r;
-	vSample[2].y = pCell[0].m_g;
-	vSample[2].z = pCell[0].m_b;
-	vSample[3].x = pCell[1].m_r;
-	vSample[3].y = pCell[1].m_g;
-	vSample[3].z = pCell[1].m_b;
-
-	pCell += pGrid->m_nZStride;
-
-	vSample[4].x = pCell[pGrid->m_nYStride].m_r;
-	vSample[4].y = pCell[pGrid->m_nYStride].m_g;
-	vSample[4].z = pCell[pGrid->m_nYStride].m_b;
-	vSample[5].x = pCell[pGrid->m_nYStride + 1].m_r;
-	vSample[5].y = pCell[pGrid->m_nYStride + 1].m_g;
-	vSample[5].z = pCell[pGrid->m_nYStride + 1].m_b;
-	vSample[6].x = pCell[0].m_r;
-	vSample[6].y = pCell[0].m_g;
-	vSample[6].z = pCell[0].m_b;
-	vSample[7].x = pCell[1].m_r;
-	vSample[7].y = pCell[1].m_g;
-	vSample[7].z = pCell[1].m_b;
-
-	vLeft.x = v.y * vSample[0].x + vInv.y * vSample[2].x;
-	vLeft.y = v.y * vSample[0].y + vInv.y * vSample[2].y;
-	vLeft.z = v.y * vSample[0].z + vInv.y * vSample[2].z;
-
-	vRight.x = v.y * vSample[1].x + vInv.y * vSample[3].x;
-	vRight.y = v.y * vSample[1].y + vInv.y * vSample[3].y;
-	vRight.z = v.y * vSample[1].z + vInv.y * vSample[3].z;
-
-	vNear.x = v.x * vRight.x + vInv.x * vLeft.x;
-	vNear.y = v.x * vRight.y + vInv.x * vLeft.y;
-	vNear.z = v.x * vRight.z + vInv.x * vLeft.z;
-
-	vLeft.x = v.y * vSample[4].x + vInv.y * vSample[6].x;
-	vLeft.y = v.y * vSample[4].y + vInv.y * vSample[6].y;
-	vLeft.z = v.y * vSample[4].z + vInv.y * vSample[6].z;
-
-	vRight.x = v.y * vSample[5].x + vInv.y * vSample[7].x;
-	vRight.y = v.y * vSample[5].y + vInv.y * vSample[7].y;
-	vRight.z = v.y * vSample[5].z + vInv.y * vSample[7].z;
-
-	vFar.x = v.x * vRight.x + vInv.x * vLeft.x;
-	vFar.y = v.x * vRight.y + vInv.x * vLeft.y;
-	vFar.z = v.x * vRight.z + vInv.x * vLeft.z;
-
-	vColor.x = v.z * vFar.x + vInv.z * vNear.x;
-	vColor.y = v.z * vFar.y + vInv.z * vNear.y;
-	vColor.z = v.z * vFar.z + vInv.z * vNear.z;
-
-	pColor[2] = (unsigned char)vColor.x;
-	pColor[1] = (unsigned char)vColor.y;
-	pColor[0] = (unsigned char)vColor.z;
 }
 
 
