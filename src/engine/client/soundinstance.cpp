@@ -195,7 +195,6 @@ CSoundInstance::~CSoundInstance()
 
 
 // Returns 0, or 1 on an error. Client 0x45b7e0.
-// NEAR: 3 bytes longer; not examined.
 DRESULT CSoundInstance::Init(CSoundBuffer *pSoundBuffer, PlaySoundInfo *pPlaySoundInfo, DDWORD dwOffsetTime)
 {
 	ObjectIDEntry *pEntry;
@@ -258,12 +257,12 @@ DRESULT CSoundInstance::Init(CSoundBuffer *pSoundBuffer, PlaySoundInfo *pPlaySou
 	// Check if there is an offset into the sound.
 	if (m_dwOffsetTime > 0)
 	{
-		if (m_dwOffsetTime > m_pSoundBuffer->m_dwDuration)
+		if (m_dwOffsetTime > m_dwTimer)
 		{
 			// Check if it should wrap.
 			if (m_dwPlaySoundFlags & PLAYSOUND_LOOP)
 			{
-				m_dwTimer = m_pSoundBuffer->m_dwDuration - (m_dwOffsetTime - m_pSoundBuffer->m_dwDuration) % m_pSoundBuffer->m_dwDuration;
+				m_dwTimer = m_dwTimer - (m_dwOffsetTime - m_dwTimer) % m_dwTimer;
 			}
 			else
 			{
@@ -273,7 +272,7 @@ DRESULT CSoundInstance::Init(CSoundBuffer *pSoundBuffer, PlaySoundInfo *pPlaySou
 		}
 		else
 		{
-			m_dwTimer = m_pSoundBuffer->m_dwDuration - m_dwOffsetTime;
+			m_dwTimer = m_dwTimer - m_dwOffsetTime;
 		}
 	}
 
