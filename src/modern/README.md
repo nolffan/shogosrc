@@ -8,6 +8,7 @@ retail game. `docs/MODERN.md` is the plan and the record of the work.
 | Directory | What | Used by |
 |---|---|---|
 | `launcher/` | the entry points of `ShogoLauncher.exe` (the launcher) and `Shogo.exe` (the game directly, as if Launch had been clicked): `m1_entry.cpp`, compiled two times; `m1_launch.h`, the start of the game and the wait for it (M-1) | `build/build.mk` |
+| `smackw32/` | `smackw32.dll`, a Smacker player on FFmpeg in place of RAD's (M-5): `m5_smackw32.c`, `m5_smackw32.def` | `build/ext.sh` |
 
 ## Rules
 
