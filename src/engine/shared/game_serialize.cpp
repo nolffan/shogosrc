@@ -522,6 +522,11 @@ static void sm_SaveInterlinks(CServerMgr *pServerMgr, LTObject *pObj, DStream *p
 // the objects (sm_CreateNextObject), then it gives the game data to
 // each object (sm_RestoreNextObject), then it makes the attachments
 // and the links. Client 0x424d20, server 0x1000d406.
+// The named loop test (bMore) stops the rotation of the loop of the
+// console variables, as in retail.
+// NEAR: server: retail loads pObjects before it pushes dwParam for the
+// first sm_RestoreNextObject call (one block). Client: the order of the
+// loads for the RestoreAttachments/RestoreInterlinks calls (size-exact).
 DRESULT sav_RestoreObjects(CServerMgr *pServerMgr, DStream *pStream, DDWORD dwParam, DDWORD flags)
 {
 	DDWORD version, nPortals, iPortal, streamPos;
@@ -530,7 +535,7 @@ DRESULT sav_RestoreObjects(CServerMgr *pServerMgr, DStream *pStream, DDWORD dwPa
 	WorldBsp *pBsp;
 	LTObject **pObjects, **ppCur;
 	DRESULT dResult;
-	char bAnyMore;
+	char bAnyMore, bMore;
 	char varName[201], varValue[201];
 	char command[500];
 
@@ -585,10 +590,11 @@ DRESULT sav_RestoreObjects(CServerMgr *pServerMgr, DStream *pStream, DDWORD dwPa
 	sm_CheckObjectIntegrity(pServerMgr);
 
 	// The console variables.
-	for (;;)
+	while (TRUE)
 	{
 		pStream->Read(&bAnyMore, 1);
-		if (!bAnyMore)
+		bMore = bAnyMore;
+		if (!bMore)
 			break;
 
 		pStream->ReadString(varName, sizeof(varName));
