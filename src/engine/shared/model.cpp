@@ -972,7 +972,7 @@ void model_SetupNodeTransforms(Model *pModel, ModelAnim *pAnim1, ModelAnim *pAni
 // expand it, thus the original source was a little larger. The
 // register allocation is then also different. In server.dll pNext is
 // in the stack slot of pMat (add [ebp+0x14],0x40); ours uses lea/mov.
-DMatrix* model_SetupNodeTransform(AnimNode *pNode1, AnimNode *pNode2, DMatrix *pParent, DMatrix *pMat)
+DMatrix* model_SetupNodeTransform(AnimNode *pNode1, AnimNode *pNode2, DMatrix *pParent, DMatrix *pNext)
 {
 	static DVector vScale;					// Client 0x48be00
 	static DVector vTranslation;			// Client 0x48be28
@@ -980,7 +980,7 @@ DMatrix* model_SetupNodeTransform(AnimNode *pNode1, AnimNode *pNode2, DMatrix *p
 	static float quat[4];					// Client 0x48be34
 	static DMatrix tempMat;					// Client 0x48be48
 	DMatrix mat;
-	DMatrix *pNext;
+	DMatrix *pMat;
 	DDWORD i;
 
 	pKey1 = &pNode1->m_KeyFrames[g_iTransformKey1];
@@ -993,11 +993,14 @@ DMatrix* model_SetupNodeTransform(AnimNode *pNode1, AnimNode *pNode2, DMatrix *p
 	mat.m[1][3] = pKey1->m_Translation.y + (pKey2->m_Translation.y - pKey1->m_Translation.y) * g_TransformPercent;
 	mat.m[2][3] = pKey1->m_Translation.z + (pKey2->m_Translation.z - pKey1->m_Translation.z) * g_TransformPercent;
 
+	pMat = pNext;
 	MatMul(pMat, pParent, &mat);
 
-	pNext = pMat + 1;
+	pNext++;
 	for(i=0; i < pNode1->m_pNode->m_nChildren; i++)
+	{
 		pNext = model_SetupNodeTransform(&pNode1->m_Children[i], &pNode2->m_Children[i], pMat, pNext);
+	}
 
 	// The vertices of a deformation node are bytes: scale and
 	// translate them first.
