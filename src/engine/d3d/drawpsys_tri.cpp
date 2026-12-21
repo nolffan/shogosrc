@@ -305,23 +305,15 @@ static PSParticle* d3d_DrawParticleBatch(LTParticleSystem *pSystem, PSParticle *
 //	PURPOSE:	Draws a particle system, and its shadow on the world
 //				polygon under it (PS_SHADOWS).
 //
-//	NEAR: 2992 vs 3872 bytes. Retail inlines all three MatMul calls. icl
-//		inlines only the two in the shadow block here: the first call
-//		stays a call to a static copy of MatMul. icl has limits on the
-//		statements that it inlines into one function (mcpcom.exe:
-//		IPOPT_inline_max_total_stats); thus the retail source is smaller
-//		somewhere. Tried: a second copy of MatMul for the first call, no
-//		pShadow pointer, /O2 without /Qip, /Ob2. Without the two shadow
-//		calls the first call is inlined.
-//		The cause (mcpcom -mIPOPT_trace=8): the inliner stops when the
-//		statements and expressions of the caller with its inlines are
-//		more than inline_max_total_stats (about 2000). With mShadow
-//		written directly (no pShadow), the four zero stores as separate
-//		statements and nLeft with "%", the three MatMul fit, but then
-//		the CountAdder constructor does not (it stays out of line,
-//		retail has it inline). Thus the retail function is about 15
-//		units smaller still. The texture test has the retail block
-//		order with "if(m_pCurTexture && d3d_SetTextureStage(...))".
+//	NEAR: 1092 instructions, retail 1088. This file is compiled with
+//		-mIPOPT_inline_max_total_stats=2100 (d3d.dsp): with the default
+//		limit (about 2000) icl stops inlining before the third MatMul
+//		and the CountAdder constructor. With the higher limit all three
+//		MatMul calls and the constructor are inline, as in retail. The
+//		texture test is "if(m_pCurTexture && d3d_SetTextureStage(...))"
+//		with the texture block first (the retail block order). The
+//		differences that remain are the x87 order in the inline MatMul
+//		code and some register choices.
 // ----------------------------------------------------------------------- //
 
 void d3d_DrawParticleSystem(LTParticleSystem *pSystem)
@@ -335,7 +327,15 @@ void d3d_DrawParticleSystem(LTParticleSystem *pSystem)
 	PSParticle *pParticle;
 	int i, nBatches, nLeft;
 
-	if(!pSystem->m_pCurTexture || !d3d_SetTextureStage((SharedTexture*)pSystem->m_pCurTexture, g_CurTextureStage))
+	if(pSystem->m_pCurTexture && d3d_SetTextureStage((SharedTexture*)pSystem->m_pCurTexture, g_CurTextureStage))
+	{
+		pTex = g_pCurTexture[g_CurTextureStage];
+		g_PSUMin = g_TextureScale[0][0] * 2.0f;
+		g_PSVMin = 2.0f * g_TextureScale[0][1];
+		g_PSUMax = ((float)pTex->m_pSelf->m_Width - 2.0f) * g_TextureScale[0][0];
+		g_PSVMax = ((float)pTex->m_pSelf->m_Height - 2.0f) * g_TextureScale[0][1];
+	}
+	else
 	{
 		g_PSVMax = g_PSUMax = g_PSVMin = g_PSUMin = 0.0f;
 
@@ -344,14 +344,6 @@ void d3d_DrawParticleSystem(LTParticleSystem *pSystem)
 			g_pD3DDevice->SetTexture(0, NULL);
 			g_pCurTexture[g_CurTextureStage] = NULL;
 		}
-	}
-	else
-	{
-		pTex = g_pCurTexture[g_CurTextureStage];
-		g_PSUMin = g_TextureScale[0][0] * 2.0f;
-		g_PSVMin = 2.0f * g_TextureScale[0][1];
-		g_PSUMax = ((float)pTex->m_pSelf->m_Width - 2.0f) * g_TextureScale[0][0];
-		g_PSVMax = ((float)pTex->m_pSelf->m_Height - 2.0f) * g_TextureScale[0][1];
 	}
 
 	d3d_SetupTransform(&pSystem->m_Pos, pSystem->m_Rotation, &pSystem->m_Scale, &mObj);
