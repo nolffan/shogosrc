@@ -1051,7 +1051,7 @@ void ic_WriteCompPosition(CPacket *pPacket, DVector *pPos, MainWorld *pWorld)
 void ic_ReadCompPos(CPacket *pPacket, DVector *pPos, MainWorld *pWorld)
 {
 	DDWORD xVal, yVal, zVal;
-	float fx, fy, fz;
+	DVector vScale;
 
 	if (!pWorld)
 	{
@@ -1066,15 +1066,19 @@ void ic_ReadCompPos(CPacket *pPacket, DVector *pPos, MainWorld *pWorld)
 	yVal = pPacket->ReadType((D_WORD)0);
 	zVal = pPacket->ReadType((D_WORD)0);
 
-	fx = (float)xVal / 65536.0f;
-	fy = (float)yVal / 65536.0f;
-	fz = (float)zVal / 65536.0f;
+	vScale.x = (float)xVal / 65536.0f;
+	vScale.y = (float)yVal / 65536.0f;
+	vScale.z = (float)zVal / 65536.0f;
 
-	// NEAR: the server copy stores fx and fy on the stack, and loads
-	// both box values before the subtraction (204 bytes, ours 184).
-	pPos->x = pWorld->m_MinBox.x + (pWorld->m_MaxBox.x - pWorld->m_MinBox.x) * fx;
-	pPos->y = pWorld->m_MinBox.y + (pWorld->m_MaxBox.y - pWorld->m_MinBox.y) * fy;
-	pPos->z = pWorld->m_MinBox.z + (pWorld->m_MaxBox.z - pWorld->m_MinBox.z) * fz;
+	// DLERP loads both box values before the subtraction and the
+	// minimum again for the add, as retail. The frame has the vector
+	// (0x14 bytes, as retail).
+	// NEAR (both): server.dll reads all three values before it converts
+	// them and uses no register for 0 (206 bytes, retail 204); Client.exe
+	// keeps one value in a stack slot (530 bytes, retail 534).
+	pPos->x = DLERP(pWorld->m_MinBox.x, pWorld->m_MaxBox.x, vScale.x);
+	pPos->y = DLERP(pWorld->m_MinBox.y, pWorld->m_MaxBox.y, vScale.y);
+	pPos->z = DLERP(pWorld->m_MinBox.z, pWorld->m_MaxBox.z, vScale.z);
 }
 
 
