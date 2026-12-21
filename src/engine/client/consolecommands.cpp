@@ -410,7 +410,12 @@ static void con_Scale(int argc, char *argv[])
 // RETAIL BUG: it accepts 5 arguments but it reads argv[5] (6 arguments).
 static void con_RangeScale(int argc, char *argv[])
 {
+#ifdef LITHTECH_MODERN
+	// M-B01 (docs/MODERN.md): the six arguments that it reads
+	if(argc >= 6)
+#else
 	if(argc >= 5)
+#endif
 	{
 		if(!INPUTMGR->ScaleTrigger(INPUTMGR, argv[0], argv[1], (float)atof(argv[2]),
 				(float)atof(argv[3]), (float)atof(argv[4]), (float)atof(argv[5])))
