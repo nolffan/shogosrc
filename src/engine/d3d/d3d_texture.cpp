@@ -1030,7 +1030,10 @@ static BOOL d3d_UploadTexture(TextureData *pData, LPDIRECTDRAWSURFACE4 pSurface,
 // ----------------------------------------------------------------------- //
 
 // NEAR: retail keeps pointers to the width and the height of mipmap 0
-// and puts the two counters at other frame offsets.
+// and puts the two counters at other frame offsets. Retail gets the
+// local addresses with "lea" before the "add esp" of the call (ours:
+// "mov reg,N; add reg,esp"). The memcpy of the pixel format gives the
+// retail copy (through a pointer register); a struct copy does not.
 static BOOL d3d_CreateTextureSurface(TextureData *pData, TextureSurfaceInfo *pInfo,
 	DWORD iFormat, DWORD startMip, long nMips, DWORD stage)
 {
@@ -1061,7 +1064,7 @@ static BOOL d3d_CreateTextureSurface(TextureData *pData, TextureSurfaceInfo *pIn
 	desc.ddsCaps.dwCaps = DDSCAPS_TEXTURE | DDSCAPS_MIPMAP | DDSCAPS_COMPLEX;
 	desc.ddsCaps.dwCaps2 = DDSCAPS2_TEXTUREMANAGE | DDSCAPS2_HINTSTATIC;
 	desc.dwTextureStage = stage;
-	desc.ddpfPixelFormat = g_TextureFormats[iFormat]->m_PF;
+	memcpy(&desc.ddpfPixelFormat, &g_TextureFormats[iFormat]->m_PF, sizeof(DDPIXELFORMAT));
 
 	if(g_D3DCaps.m_TriCaps.dwTextureCaps & D3DPTEXTURECAPS_SQUAREONLY)
 	{
@@ -1293,17 +1296,23 @@ static RTexture* d3d_CreateRTexture(void *pSharedTexture, TextureData *pData,
 }
 
 
-// Makes one lightmap texture.
-static inline RTexture* d3d_CreateLMTexture(long size, DWORD caps)
+// Makes one lightmap texture. iSize indexes g_LMSizes: retail reads the
+// size after the format test. pFormat is the pointer of the test and of
+// the copy (retail does not read g_TextureFormats again).
+static inline RTexture* d3d_CreateLMTexture(DWORD iSize, DWORD caps)
 {
 	DDSURFACEDESC2 desc;
 	LPDIRECTDRAWSURFACE4 pSurface;
 	LPDIRECT3DTEXTURE2 pD3DTexture;
 	RTexture *pTexture;
+	TextureFormat *pFormat;
+	long size;
 
-	if(!g_TextureFormats[TF_LIGHTMAP])
+	pFormat = g_TextureFormats[TF_LIGHTMAP];
+	if(!pFormat)
 		return(NULL);
 
+	size = g_LMSizes[iSize];
 	memset(&desc, 0, sizeof(desc));
 	desc.dwSize = sizeof(desc);
 	desc.dwFlags = DDSD_CAPS | DDSD_HEIGHT | DDSD_WIDTH | DDSD_PIXELFORMAT | DDSD_TEXTURESTAGE;
@@ -1311,7 +1320,7 @@ static inline RTexture* d3d_CreateLMTexture(long size, DWORD caps)
 	desc.dwTextureStage = g_b1PassLightmaps;
 	desc.dwWidth = size;
 	desc.dwHeight = size;
-	desc.ddpfPixelFormat = g_TextureFormats[TF_LIGHTMAP]->m_PF;
+	memcpy(&desc.ddpfPixelFormat, &pFormat->m_PF, sizeof(DDPIXELFORMAT));
 
 	if(g_pDirectDraw->CreateSurface(&desc, &pSurface, NULL) != DD_OK)
 		return(NULL);
@@ -1339,7 +1348,7 @@ static inline RTexture* d3d_CreateLMTexture(long size, DWORD caps)
 	pTexture->m_bFullbrite = FALSE;
 	pTexture->m_FrameCode = 0;
 	pTexture->m_Height = (WORD)size;
-	pTexture->m_fInvWidth = pTexture->m_fInvHeight = 1.0f / (float)size;
+	pTexture->m_fInvHeight = pTexture->m_fInvWidth = 1.0f / (float)size;
 	return(pTexture);
 }
 
@@ -1351,7 +1360,16 @@ static inline RTexture* d3d_CreateLMTexture(long size, DWORD caps)
 //				lightmap textures in system memory.
 // ----------------------------------------------------------------------- //
 
-// NEAR: 16 bytes larger; other code for the inlined d3d_CreateLMTexture.
+// NEAR: 1184 bytes, retail 1232. The two inline d3d_CreateLMTexture have
+// the retail code for the most part. The differences: (1) retail does
+// not thread the NULL returns of the inline code to the end of
+// "if(pTexture)": each failure path sets eax and jumps to one test.
+// Here icl jumps past the test. A form with one return at the end
+// (nested ifs) is worse. (2) Retail puts pSurface of the first copy
+// after its desc on the stack (0x110); here it is at 0x10. (3) The
+// stores of the zero members of the RTexture are in source order in
+// retail; icl puts them in another order here, and the source order
+// has no effect.
 static void d3d_CreateLMTextures()
 {
 	DWORD i, j;
@@ -1364,7 +1382,7 @@ static void d3d_CreateLMTextures()
 	{
 		for(j=0; j < g_LMCounts[i]; j++)
 		{
-			pTexture = d3d_CreateLMTexture(g_LMSizes[i], DDSCAPS_TEXTURE | DDSCAPS_VIDEOMEMORY);
+			pTexture = d3d_CreateLMTexture(i, DDSCAPS_TEXTURE | DDSCAPS_VIDEOMEMORY);
 			if(pTexture)
 			{
 				pTexture->m_Link.m_pData = pTexture;
@@ -1374,7 +1392,7 @@ static void d3d_CreateLMTextures()
 			// RETAIL BUG: This is in the loop. It makes g_LMCounts[i]
 			// system memory textures and keeps only the last one. The
 			// others are not freed.
-			g_pLMTextures[i] = d3d_CreateLMTexture(g_LMSizes[i], DDSCAPS_TEXTURE | DDSCAPS_SYSTEMMEMORY);
+			g_pLMTextures[i] = d3d_CreateLMTexture(i, DDSCAPS_TEXTURE | DDSCAPS_SYSTEMMEMORY);
 		}
 	}
 }
