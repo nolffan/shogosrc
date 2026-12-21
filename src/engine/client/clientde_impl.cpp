@@ -3777,9 +3777,9 @@ DBOOL ci_GetContainerCode(HLOCALOBJ hObj, D_WORD *pCode)
 
 
 // Finds the containers that hold the point (ClientDE::GetPointContainers).
-// Client 0x40a7c0.
-// NEAR: the head of the loop is in a different block order, and
-// the x term of the plane distance has its operands swapped.
+// Client 0x40a7c0. The named loop test (bLeaf) stops the loop rotation;
+// the parentheses of the x term of the plane distance load the normal
+// first.
 static DDWORD ci_FindPointContainers(ObjectTreeNode *pNode, DVector *pPoint, HLOCALOBJ *pList, DDWORD maxListSize)
 {
 	DDWORD nFound;
@@ -3789,11 +3789,14 @@ static DDWORD ci_FindPointContainers(ObjectTreeNode *pNode, DVector *pPoint, HLO
 	DVector vTransformed;
 	float radius, w;
 	DMatrix *pMat;
+	DPlane *pPlane;
+	DDWORD bLeaf;
 
 	nFound = 0;
-	for (;;)
+	while (TRUE)
 	{
-		if (pNode->m_pNode->m_Flags & (NF_IN|NF_OUT))
+		bLeaf = pNode->m_pNode->m_Flags & (NF_IN|NF_OUT);
+		if (bLeaf)
 			break;
 
 		for (pCur=pNode->m_Objects.m_pPrev; pCur != &pNode->m_Objects; pCur=pCur->m_pPrev)
@@ -3829,7 +3832,8 @@ static DDWORD ci_FindPointContainers(ObjectTreeNode *pNode, DVector *pPoint, HLO
 			}
 		}
 
-		pNode = pNode->m_Sides[DIST_TO_PLANE(*pPoint, *pNode->m_pNode->m_pPlane) > 0.0f];
+		pPlane = pNode->m_pNode->m_pPlane;
+		pNode = pNode->m_Sides[(pPoint->x * (pPlane->m_Normal.x) + pPlane->m_Normal.y*pPoint->y + pPlane->m_Normal.z*pPoint->z - pPlane->m_Dist) > 0.0f];
 	}
 
 	return nFound;
