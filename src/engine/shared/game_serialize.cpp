@@ -271,10 +271,26 @@ void sav_SaveObjects(CServerMgr *pServerMgr, DStream *pStream, ObjectList *pList
 }
 
 
+// The file name of a used file of the server (LithTech 3.x has the
+// member form, server_filemgr->GetUsedFilename). As an inline function
+// it uses the inline budget of the caller (sm_SaveObjectData).
+inline char* gs_GetUsedFilename(CServerMgr *pServerMgr, void *pFile)
+{
+	return sfm_GetUsedFilename(&pServerMgr->m_FileMgr, (UsedFile*)pFile);
+}
+
+
 // Saves one object: two offsets (the end of the data and the start
 // of the game data), the class name, the engine data, then the data
 // of the object (MID_SAVEOBJECT) with its size and checksum.
 // Client 0x4246d0, server 0x1000ce29.
+// NEAR: (Client) retail expands CPacket::Init but calls each
+// CMoArray::SetSize and _InitArray (0x4269e0). Here _InitArray is
+// expanded. With gs_GetUsedFilename the first SetSize is a call, as in
+// retail. Tried with no change: inline wrappers around hs_GetElementKey,
+// net_Checksum and CPacket::Init; GetPos into dummy (other code). The
+// server copy is identical.
+
 static void sm_SaveObjectData(CServerMgr *pServerMgr, LTObject *pObj, DStream *pStream, DDWORD dwParam)
 {
 	CPacket *pPacket;
@@ -323,11 +339,11 @@ static void sm_SaveObjectData(CServerMgr *pServerMgr, LTObject *pObj, DStream *p
 	}
 	else
 	{
-		pStr = sfm_GetUsedFilename(&pServerMgr->m_FileMgr, (UsedFile*)pObj->sd->m_pModelFile);
+		pStr = gs_GetUsedFilename(pServerMgr, pObj->sd->m_pModelFile);
 		pStream->WriteString(pStr);
 	}
 
-	pStr = sfm_GetUsedFilename(&pServerMgr->m_FileMgr, (UsedFile*)pObj->sd->m_pSkinFile);
+	pStr = gs_GetUsedFilename(pServerMgr, pObj->sd->m_pSkinFile);
 	pStream->WriteString(pStr);
 
 	if (pObj->m_ObjectType == OT_LIGHT)
