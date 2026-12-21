@@ -33,9 +33,9 @@
 // source form that gives the retail order.
 //
 // Functions (retail address, size, name; NEAR: see the ROUTINE comment):
-//   0x10013620    48  CSpanDrawer::`scalar deleting destructor' (NEAR)
+//   0x10013620    48  CSpanDrawer::`scalar deleting destructor'
 //   0x10013650    16  CSpanDrawer::CSpanDrawer
-//   0x10013660    32  CSpanDrawer::~CSpanDrawer (register entry 0x10013664) (NEAR)
+//   0x10013660    32  CSpanDrawer::~CSpanDrawer (register entry 0x10013664)
 //   0x10013680   304  CSpanDrawer::DrawSpans (EH; the EH handler is at 0x100137a0)
 //   0x100137b0   880  CSpanDrawer::DrawLine (register entry 0x100137b4) (NEAR)
 //   0x10013b20  1696  CSpanDrawer::DrawSpan (register entry 0x10013b24) (NEAR)
@@ -472,6 +472,7 @@ protected:
 public:
 
 	int				Begin();
+	void			End() {m_bInFrame = FALSE;}	// inline only (no retail copy)
 
 
 
@@ -499,17 +500,19 @@ CSpanDrawer::CSpanDrawer()
 // ----------------------------------------------------------------------- //
 //	ROUTINE:	CSpanDrawer::~CSpanDrawer   [0x10013660]
 //
-//	NEAR:		Retail has a stack entry (mov eax,[esp+4]) before the
+//	NOTES:		Retail has a stack entry (mov eax,[esp+4]) before the
 //				register entry 0x10013664, and the scalar deleting
-//				destructor calls the register entry. Our icl gives no stack
-//				entry (SPLIT.md, rule 10) and puts the destructor in line in
-//				the scalar deleting destructor (64 bytes, retail 48).
+//				destructor calls the register entry. The call of the inline
+//				End makes the destructor too large for the icl inliner
+//				(mcpcom -mIPOPT_trace=8: no INLINE of ??1 into ??_G). With
+//				"m_bInFrame = FALSE" here, icl put the destructor in line
+//				in the scalar deleting destructor (64 bytes, retail 48).
 // ----------------------------------------------------------------------- //
 
 CSpanDrawer::~CSpanDrawer()
 {
 	if(m_bInFrame)
-		m_bInFrame = FALSE;
+		End();
 }
 
 
