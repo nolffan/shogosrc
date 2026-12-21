@@ -4035,9 +4035,9 @@ DBOOL si_GetModelFilenames(HOBJECT hObj, char *pFilename, int fileBufLen, char *
 
 
 // Inline wrappers for si_SetObjectFilenames (see there).
-inline BOOL si_FindNode(Model *pModel, char *pName, DDWORD *pIndex)
+inline BOOL si_FindNode(Model *pNewModel, Model *pOldModel, DDWORD iNode, DDWORD *pIndex)
 {
-	return model_FindNode(pModel, pName, pIndex);
+	return model_FindNode(pNewModel, pOldModel->m_FlatNodeList[iNode]->m_pName, pIndex);
 }
 
 
@@ -4053,12 +4053,10 @@ inline void si_SendToClient(Client *pClient, DBYTE packetID, CPacket *pPacket, D
 // (si_SendToClient, si_FindNode; names ours). In Client.exe the calls
 // out of them take part of the inline budget, so the first two
 // CPacket::WriteType are calls (Client 0x4222a0) and the third is
-// expanded, as retail.
-// NEAR: server 594 bytes, retail 591: ours keeps the constant 1 in ebx
-// and 0 in edi; retail keeps 0 in ebx and uses the immediate 1. Client
-// 806 bytes, retail 807: the registers of the client loop differ
-// (retail keeps the list head in ebx and loads g_pServerMgr in the
-// loop).
+// expanded, as retail. si_FindNode gets the node name itself, so the
+// arguments of model_FindNode are pushed in the order of a plain call.
+// The object type is read from hObj at each test, and the client loop
+// keeps the list head in a local (the 3.x form, server_iltcommon.cpp).
 DRESULT si_SetObjectFilenames(HOBJECT hObj, char *pFilename, char *pSkinName)
 {
 	CPacketRef packet;
@@ -4071,14 +4069,14 @@ DRESULT si_SetObjectFilenames(HOBJECT hObj, char *pFilename, char *pSkinName)
 	DRESULT dResult;
 	DDWORD index;
 	D_WORD fileID;
-	char type;
+	DLink *pListHead;
 
 	// The debug level of this error is 0: it always goes to the console.
-	if (!hObj || ((type = hObj->m_ObjectType) != OT_MODEL && type != OT_SPRITE) || !pFilename)
+	if (!hObj || (hObj->m_ObjectType != OT_MODEL && hObj->m_ObjectType != OT_SPRITE) || !pFilename)
 		RETURN_ERROR(0, SetObjectFilenames, DE_INVALIDPARAMS);
 
 	pOldModel = DNULL;
-	if (type == OT_MODEL)
+	if (hObj->m_ObjectType == OT_MODEL)
 		pOldModel = ((ModelInstance*)hObj)->m_AnimTracker.m_pModel;
 
 	packet = packet_Get();
@@ -4097,14 +4095,14 @@ DRESULT si_SetObjectFilenames(HOBJECT hObj, char *pFilename, char *pSkinName)
 	}
 
 	// Tell the clients.
-	packet->m_Pos = 1;
-	packet->m_DataLen = 1;
+	packet->Reset();
 	packet->WriteType(hObj->m_ObjectID);
 	packet->WriteType((D_WORD)SD_MODELFILE(hObj)->m_FileID);
 	fileID = SD_SKINFILE(hObj) ? (D_WORD)SD_SKINFILE(hObj)->m_FileID : (D_WORD)0xFFFF;
 	packet->WriteType(fileID);
 
-	for (pCur = g_pServerMgr->m_Clients.m_Head.m_pNext; pCur != &g_pServerMgr->m_Clients.m_Head; pCur = pCur->m_pNext)
+	pListHead = &g_pServerMgr->m_Clients.m_Head;
+	for (pCur = pListHead->m_pNext; pCur != pListHead; pCur = pCur->m_pNext)
 	{
 		pClient = (Client*)pCur->m_pData;
 		if (pClient->m_ObjInfos[hObj->m_ObjectID].m_ChangeFlags & 0x1000)
@@ -4119,7 +4117,7 @@ DRESULT si_SetObjectFilenames(HOBJECT hObj, char *pFilename, char *pSkinName)
 		{
 			if (pAttachment->m_iSocket != (DDWORD)-1 && pAttachment->m_iSocket < pOldModel->m_nNodes)
 			{
-				if (si_FindNode(pNewModel, pOldModel->m_FlatNodeList[pAttachment->m_iSocket]->m_pName, &index))
+				if (si_FindNode(pNewModel, pOldModel, pAttachment->m_iSocket, &index))
 					pAttachment->m_iSocket = index;
 			}
 		}
