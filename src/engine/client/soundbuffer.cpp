@@ -438,7 +438,7 @@ DRESULT CStreamingSoundBuffer::Init(ClientFileIdent *pFileIdent, DDWORD dwFlags)
 
 	m_dwDuration = (DDWORD)((float)m_dwDataSize * 1000.0f / (float)m_WaveFormat.nAvgBytesPerSec + 0.5f);
 
-	m_dwBufferSize = GetStreamBufferSize(&m_WaveFormat, m_nSampleType);
+	m_dwBufferSize = GetStreamBufferSize(this);
 	if (!m_dwBufferSize)
 	{
 		m_pStream->Release();
@@ -542,7 +542,7 @@ DRESULT CStreamingSoundBuffer::Reload()
 
 	m_dwDuration = (DDWORD)((float)m_dwDataSize * 1000.0f / (float)m_WaveFormat.nAvgBytesPerSec + 0.5f);
 
-	m_dwBufferSize = GetStreamBufferSize(&m_WaveFormat, m_nSampleType);
+	m_dwBufferSize = GetStreamBufferSize(this);
 	if (!m_dwBufferSize)
 	{
 		m_pStream->Release();

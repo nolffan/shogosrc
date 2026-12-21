@@ -559,23 +559,26 @@
 	// The size of the stream buffer of a streamed sound (name ours).
 	// The size is at least the Miles minimum, at least
 	// SOUNDMGR_MINSTREAMBUFFERSIZE, and at least the data of half of
-	// m_fStreamBufferTime seconds, in full blocks.
+	// m_fStreamBufferTime seconds, in full blocks. It takes the buffer:
+	// retail reads m_nSampleType after AIL_lock (Client 0x45b561).
 	// ---------------------------------------------------------------- //
 
-	inline DDWORD GetStreamBufferSize(WAVEFORMATEX *pWaveFormat, long nSampleType)
+	inline DDWORD GetStreamBufferSize(CSoundBuffer *pBuffer)
 	{
 		CSoundMgr *pSoundMgr;
+		WAVEFORMATEX *pWaveFormat;
 		DDWORD dwSize, dwTimeSize;
 
 		pSoundMgr = GetSoundMgr();
+		pWaveFormat = &pBuffer->m_WaveFormat;
 		if (!pWaveFormat)
 			return 0;
 
 		AIL_lock();
-		dwSize = AIL_minimum_sample_buffer_size(pSoundMgr->m_hDigDriver, pWaveFormat->nSamplesPerSec, nSampleType);
+		dwSize = AIL_minimum_sample_buffer_size(pSoundMgr->m_hDigDriver, pWaveFormat->nSamplesPerSec, pBuffer->m_nSampleType);
 		AIL_unlock();
 
-		if (dwSize < SOUNDMGR_MINSTREAMBUFFERSIZE + 1)
+		if (dwSize <= SOUNDMGR_MINSTREAMBUFFERSIZE)
 			dwSize = SOUNDMGR_MINSTREAMBUFFERSIZE;
 
 		dwTimeSize = (DDWORD)((float)pWaveFormat->nAvgBytesPerSec * pSoundMgr->m_fStreamBufferTime * 0.5f);
