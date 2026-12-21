@@ -1447,19 +1447,26 @@ static DRESULT OnLightGridPacket(CClientShell *pShell, CPacket *pPacket)
 
 // Client 0x458bf0. Sets the light of each vertex of the world from the
 // light grid (trilinear; names ours).
-// NEAR: retail converts the eight grid values to floats before it
-//       interpolates; the instruction order is different.
+// The form of w_DoLightLookup (clientde_impl.cpp, Client 0x405470):
+// the eight grid values in a float array first, then the blend in the
+// order y, x, z through a[] and b[].
+// NEAR: (595 bytes, the same size) retail keeps the vertex pointer at
+//       the color byte (`add edi,0x5b`, m_Vertex at [edi-0x17]); ours
+//       keeps it at m_Vertex. The retail frame is 8 bytes larger, so
+//       the stack offsets differ. Tried: the index expression in the
+//       other order (no change), a vertex pointer that moves with j
+//       (worse), fz for the z fraction as in w_DoLightLookup (worse).
+//       As in w_DoLightLookup, our compiler puts ix in the slot of the
+//       int-to-float temporary; retail gives them separate slots.
 static void RelightWorld(WorldBsp *pBsp, LightGrid *pGrid)
 {
 	DDWORD i, j;
 	WorldPoly *pPoly;
 	SPolyVertex *pVert;
-	DVector pos;
+	DVector pos, vInv;
 	int ix, iy, iz;
 	DBYTE *pData;
-	float invX, invY, invZ;
-	float z0, z1;
-	float v000, v100, v010, v110, v001, v101, v011, v111;
+	float s[8], a[2], b[2];
 
 	for (i=0; i < pBsp->m_nPolies; i++)
 	{
@@ -1478,25 +1485,34 @@ static void RelightWorld(WorldBsp *pBsp, LightGrid *pGrid)
 			pos.x -= (float)floor(pos.x);
 			pos.y -= (float)floor(pos.y);
 			pos.z -= (float)floor(pos.z);
-
-			invX = 1.0f - pos.x;
-			invY = 1.0f - pos.y;
-			invZ = 1.0f - pos.z;
+			vInv.x = 1.0f - pos.x;
+			vInv.y = 1.0f - pos.y;
+			vInv.z = 1.0f - pos.z;
 
 			pData = &pGrid->m_pData[iz * pGrid->m_ZStride + iy * pGrid->m_XSize + ix];
-			v010 = pData[pGrid->m_XSize];
-			v110 = pData[pGrid->m_XSize + 1];
-			v000 = pData[0];
-			v100 = pData[1];
+			s[0] = pData[pGrid->m_XSize];
+			s[1] = pData[pGrid->m_XSize + 1];
+			s[2] = pData[0];
+			s[3] = pData[1];
 			pData += pGrid->m_ZStride;
-			v011 = pData[pGrid->m_XSize];
-			v111 = pData[pGrid->m_XSize + 1];
-			v001 = pData[0];
-			v101 = pData[1];
+			s[4] = pData[pGrid->m_XSize];
+			s[5] = pData[pGrid->m_XSize + 1];
+			s[6] = pData[0];
+			s[7] = pData[1];
 
-			z0 = (v000 * invY + v010 * pos.y) * invX + (v100 * invY + v110 * pos.y) * pos.x;
-			z1 = (v001 * invY + v011 * pos.y) * invX + (v101 * invY + v111 * pos.y) * pos.x;
-			pVert->m_Color[3] = (DBYTE)(z0 * invZ + z1 * pos.z);
+			a[0] = s[2] * vInv.y;
+			a[0] = a[0] + s[0] * pos.y;
+			a[1] = s[3] * vInv.y;
+			a[1] = a[1] + s[1] * pos.y;
+			b[0] = a[0] * vInv.x;
+			b[0] = b[0] + a[1] * pos.x;
+			a[0] = s[6] * vInv.y;
+			a[0] = a[0] + s[4] * pos.y;
+			a[1] = s[7] * vInv.y;
+			a[1] = a[1] + s[5] * pos.y;
+			b[1] = a[0] * vInv.x;
+			b[1] = b[1] + a[1] * pos.x;
+			pVert->m_Color[3] = (DBYTE)(b[0] * vInv.z + b[1] * pos.z);
 		}
 	}
 }
