@@ -417,6 +417,12 @@ limits. The container draws only 25 to 35 frames a second in the level
 in a window there. Thus the high frame rates (above 100) were not
 measured: the fixes above for them come from the code.
 
+Vertical sync: in full screen `d3d.ren` flips with `DDFLIP_WAIT`, and
+the card can hold the frame rate to the refresh rate of the display. The
+window and the borderless window (M-6) copy the picture with `Blt` and
+do not wait. A `VSync` setting (`DDFLIP_NOVSYNC`, DirectDraw 7) is not
+done yet.
+
 ### M-11: field of view
 
 `FieldOfView` (75..120, 90 by default) is the player's horizontal view at
