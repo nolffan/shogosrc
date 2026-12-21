@@ -1462,7 +1462,7 @@ inline BOOL sm_IsClientInTrouble(Client *pClient);
 void sm_TellClientAboutSky(CServerMgr *pServerMgr, Client *pClient);
 
 // Server 0x1001cab1, Client 0x445660.
-// NEAR: server: two registers are swapped in the sent list loop (same size). Client: the inline expansion is different.
+// NEAR: Client: the inline expansion is different (server identical).
 void sm_UpdateClientInWorld(CServerMgr *pServerMgr, Client *pClient)
 {
 	UpdateInfo updateInfo;
@@ -1471,7 +1471,7 @@ void sm_UpdateClientInWorld(CServerMgr *pServerMgr, Client *pClient)
 	static CPacketMeasure gMeasure("Net_G.tbl");		// server 0x1004e088
 	static CPacketMeasure ugMeasure("Net_UG.tbl");		// server 0x1004e098
 	Leaf *pLeaf;
-	SentList *pPrevList;
+	SentList *pPrevList, *pCurList;
 	DDWORD i, iSent;
 	LTObject *pViewObject, *pObject;
 	LTObject *forceObjects[MAX_FORCEUPDATE_OBJECTS];
@@ -1512,19 +1512,20 @@ void sm_UpdateClientInWorld(CServerMgr *pServerMgr, Client *pClient)
 
 	// Swap the sent lists.
 	pPrevList = &pClient->m_SentLists[pClient->m_iPrevSentList];
-	g_pCurSentList = &pClient->m_SentLists[pClient->m_iPrevSentList == 0];
+	pCurList = &pClient->m_SentLists[pClient->m_iPrevSentList == 0];
+	g_pCurSentList = pCurList;
 	for (iSent=0; iSent < pPrevList->m_nObjectIDs; iSent++)
 	{
 		pClient->m_ObjInfos[pPrevList->m_ObjectIDs[iSent]].m_ChangeFlags &= ~CF_SENTINFO;
 	}
-	g_pCurSentList->m_nObjectIDs = 0;
+	pCurList->m_nObjectIDs = 0;
 
 	// The objects that the client can see.
 	if (pLeaf)
 	{
 		request.m_pLeaf = pLeaf;
-		request.m_ObjectCB = sm_VisObjectFn;
 		request.m_ListCB = sm_VisListFn;
+		request.m_ObjectCB = sm_VisObjectFn;
 		request.m_pUser = &updateInfo;
 		sm_IterateVisList(pServerMgr, &request);
 	}
@@ -1580,8 +1581,8 @@ void sm_UpdateClientInWorld(CServerMgr *pServerMgr, Client *pClient)
 	pCur = pClient->m_Messages.m_Head.m_pNext;
 	while (pCur != &pClient->m_Messages.m_Head)
 	{
-		pMsg = (SMessage*)pCur->m_pData;
 		pNext = pCur->m_pNext;
+		pMsg = (SMessage*)pCur->m_pData;
 
 		sm_FlushUpdate(&updateInfo, updateInfo.m_pGPacket, SMSG_UPDATE, 35);
 		sm_WriteSoundMessage(pServerMgr, pMsg, pClient, updateInfo.m_pGPacket);
