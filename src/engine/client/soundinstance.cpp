@@ -394,7 +394,6 @@ DRESULT CSoundInstance::Resume()
 
 // Moves the timer. Returns FALSE when the sound is done. Client
 // 0x45bb60.
-// NEAR: esi/edi register swap.
 BOOL CSoundInstance::UpdateTimer(DDWORD dwFrameTime)
 {
 	DDWORD dwCurTime, dwDuration;
@@ -441,10 +440,9 @@ BOOL CSoundInstance::UpdateTimer(DDWORD dwFrameTime)
 		// A looped sound stays in the loop period.
 		if (m_dwPlaySoundFlags & PLAYSOUND_LOOP)
 		{
-			if (m_dwTimer + dwDuration <= dwFrameTime)
-				m_dwTimer = dwDuration - (dwFrameTime - m_dwTimer) % dwDuration;
-			else
-				m_dwTimer = m_dwTimer - dwFrameTime + dwDuration;
+			m_dwTimer = (m_dwTimer + dwDuration <= dwFrameTime) ?
+				dwDuration - (dwFrameTime - m_dwTimer) % dwDuration :
+				m_dwTimer - dwFrameTime + dwDuration;
 		}
 		else
 		{
