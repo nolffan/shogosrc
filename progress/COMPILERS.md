@@ -17,7 +17,7 @@ row "id 0x00, build 0".
 |---|---|---|---|---|---|
 | `Client.exe` | 1999-03-05 15:13 | no `@comp.id` ×377; cl 12.00.8168 "C" ×130 | 5.10 (no row) | the hybrid (`msvc-6.00-8168-c1xx7307`), `/O2`, no `/GX` | Shown: 10 test functions (`docs/surveys/engine-client-server.md`) |
 | `server.dll` | 1999-03-05 15:30 | no `@comp.id` ×338; cl 12.00.8168 "C" ×88 | 5.10; `.exp` row 7287 | the hybrid, `/O1`, no `/GX` | Shown: the test functions (`docs/surveys/engine-client-server.md`) |
-| `d3d.ren` | 1999-03-09 16:56 | no `@comp.id` ×260; cl 12.00.8168 "C" ×1 | 5.10; `.exp` row 7287 | Intel C/C++ 2.4 (`icl-2.4`) `/O1`; StdLith's `struct_bank.obj` the hybrid (the 8168 row) | Shown: 6 test functions (`docs/surveys/engine-renderers.md`) |
+| `d3d.ren` | 1999-03-09 16:56 | no `@comp.id` ×260; cl 12.00.8168 "C" ×1 | 5.10; `.exp` row 7287 | Intel C/C++ 2.4, a build between B97013 and P98012 that we do not hold (below); `icl-2.4` (P98012) `/O1` is the nearest; StdLith's `struct_bank.obj` the hybrid (the 8168 row) | Shown: 6 test functions (`docs/surveys/engine-renderers.md`) |
 | `soft.ren` | 1999-03-01 22:44 | no `@comp.id` ×276 | 5.10; `.exp` row 7287 | Intel C/C++ 3.0 (`icl-3.0`, build 98309) `/O2`, its `libm.lib`; `struct_bank.obj` VC5 | Shown: 4 of 6 test functions, a fifth with an `int` counter; `MyStrUpr` differs in one `lea` form (perhaps an earlier 3.0 build). The code is Blood II's `SOFT.REN` |
 | `SoftSnd.dll` | 1998-12-04 00:29 | no `@comp.id` ×262 | 5.10; `.exp` row 7287 | `msvc-5.00-7303` | Provisional |
 | `cdaudio.dll` | 1998-10-08 09:12 | no `@comp.id` ×579 (with MFC 4.2) | 5.10; `.exp` row 7287 | `msvc-5.00-7303` with its MFC | Provisional |
@@ -204,8 +204,180 @@ objects without `@comp.id` are VC5's, as all of Blood II's are.
 | `RegMgr`, `DibMgr`, `MusicMgr` | `msvc-5.00-7303`, `/O2 /GX` | 48 of 49 functions the same as retail (`CDib::InitBmp(BYTE*)` near by one `lea`) |
 | `RegMgr32` | VC 4.x: `msvc-4.20-6166`, `/O2 /GX`, its own headers and MFC | All 6 functions the same. 4.0 (`msvc-4.00-5270`) and 4.1 (`msvc-4.10-6038`) give the same bytes; 4.2 is used because it is the last of the three, and the nearest in time. No VC5 or VC6 build (40 tried) gives them: the EH functions have an EBP frame and their funclets in the body, which is VC4's code. Run with Microsoft's `msvcrt40.dll` and `msvcrt.dll` (`WINEDLLOVERRIDES`) |
 
+## The Intel compiler of d3d.ren: a 2.4 build that we do not hold
+
+About 24 functions of `d3d.ren` are near only because of two code
+generation marks. No flag of a held Intel compiler gives them. They are
+marks of a 2.4 build earlier than P98012 (`icl-2.4`).
+
+**Mark 1: the stack address before the argument block.** Before a call,
+the Intel compiler makes the argument block with "add esp,-N". Retail
+`d3d.ren` reads the stack (`lea reg,[esp+N]`, `mov reg,[esp+N]`) before
+that instruction, and never between it and the call. `icl-2.4` P98012
+moves the "add esp,-N" up and reads the stack after it. After the add, it
+uses "mov reg,N; add reg,esp" in place of `lea` (it does not use esp as
+an address just after a change of esp). Example, `d3d_GetAlphaBlendEnable`
+(0x100209d0), `/O1 /Qip /Ot`:
+
+| Retail | `icl-2.4` P98012 |
+|---|---|
+| `sub esp,0x14` | `sub esp,0x14` |
+| `mov eax,[g_pD3DDevice]` | `mov eax,[g_pD3DDevice]` |
+| `lea edx,[esp+0xc]` | `add esp,-12` |
+| `add esp,-12` | `mov edx,0x18` / `add edx,esp` |
+
+Count over the whole image (an `add esp,-N` with a stack read between it
+and its call):
+
+| Image | Date | `add esp,-N` | stack read after it | `fcom st(1)` after `fld` | `fcom mem` after `fxch` |
+|---|---|--:|--:|--:|--:|
+| Shogo 1.0 `D3D.REN` | 1998-09-15 | 371 | 1 | 31 | 0 |
+| Blood II 1.0 `D3D.REN` | 1998-11-03 | 377 | 2 | 32 | 0 |
+| Blood II 2.1 `D3D.REN` | 1999-02-24 | 413 | 76 | 0 | 46 |
+| Shogo 2.2 `d3d.ren` (retail) | 1999-03-09 | 318 | 1 | 33 | 0 |
+| Shogo 2.2 `d3d.ren`, our build (`icl-2.4` P98012) | | 324 | 74 | 0 | 47 |
+| Shogo 2.2 `soft.ren` (retail) | 1999-03-01 | 157 | 37 | 1 | 18 |
+
+All 74 places in our build are in near functions (24 functions). No
+identical function has the mark.
+
+**Mark 2: the x87 compare.** Retail compares two loaded values with
+`fld b; fld a; fcom st(1)`. P98012 loads them in the other order and
+uses `fxch st(1); fcom [mem]`. The table shows that the two marks come
+together: the same images have them.
+
+**What was tried, without a result:**
+
+* `icl-2.4` P98012 with `/G3`, `/G4`, `/G5`, `/G6`, `/GB`, `/Qxi`, `/O1`,
+  `/O2`, `/Ox`, `/Os`, `/Ot`, `/Op`, `/Oy-`, `/Oa`, `/Ow`, `/Og`, `/Gs`,
+  `/Gy`, `/Gd`, `/Gr`, `/Gz`, `/Qpc32`, `/Qpc64`, `/Qprec`,
+  `/Qlong_double`, `/Qscope_alloc`, `/Qrcd`, `/Qieee`, `/Qipo`, `/Qip-`.
+* The internal options of `mcpcom.exe` (run with the argument list of
+  `icl /#`): `-mP2OPT_optimize_call_stack`, `-mP2OPT_arg_block_alloc`,
+  `-mP2OPT_local_parg_copy_alloc`, `-mP2OPT_ret_block_alloc`,
+  `-mGLOB_spill_alloc`, `-mGLOB_scope_allocation`,
+  `-mP3OPT_pcg_opt_level=0..3`, `-mP3OPT_opt_mask`, `-mP3OPT_pcg_srel_*`,
+  `-mGLOB_machine_model=P4/P5/PA/PX`, `-mGLOB_use_base_pointer`.
+* `icl-3.0` 98309: the same as P98012 (it also calls through memory,
+  `call [ecx+N]`, where retail `d3d.ren` and P98012 use
+  `mov ecx,[ecx+N]; call ecx`).
+* `icl-4.0`, `icl-4.5`: they keep an EBP frame (also with `/Oy`).
+  `icl-5.0.1`, `icl-6.0.078`: other code (`push` arguments).
+* The whole of `d3d.ren` with `icl-3.0` (`/Qvc5`, the per-file flags):
+  88 identical, against 222 with P98012. With P98012 and `/G6`: 109. In
+  every object, these give the same number of identical functions as
+  P98012 or fewer. `d3d_SetupPanCoords` (0x10021810) and
+  `d3d_LockSurface` (0x100164c0) are identical with P98012 and `icl-3.0`,
+  and near with P98012 `/G6`. Thus all of Shogo's `d3d.ren` is 2.4 with
+  the default `/G5`. (Blood II 2.1's `D3D.REN` is `icl-3.0`: blood2src;
+  its `d3d_GetAlphaBlendEnable` is the `icl-3.0` `/O1 /Ot` code.)
+* Multi-file IPO: `icl-2.4`'s `xilink -qipo_c` stops with an internal
+  error on the `d3d.ren` objects (`[cf]com: Illegal READ`).
+
+**The test with an earlier build.** The Intel C Compiler 2.4 Beta B97013
+(January 1997; the CD folder `INTELCPP.24`, found on discmaster at
+`ibm1006.tar/ibm1006/LNDIC244.ZIP/INTCPP24.A03/INTELCPP.24/`) is not in
+`ext/toolchains/`. A copy from an earlier session was used for the test
+only. It has neither mark: `d3d_GetAlphaBlendEnable` (`/O1 /Ot /Qip`) is
+byte-identical to retail, and `d3d_EnumDDrawCallbackEx` has the retail
+order. Its objects of `d3d.ren` have 38 `lea` reads before
+`add esp,-N` and `fcom st(1)` after `fld`. But B97013 is too old for
+the whole build:
+
+* It does not know `bool` (VC5's `<yvals.h>`) or `-Qvc5`; its
+  `_MSC_VER` is 1000. With `--bool` and `-D_MSC_VER=1100` given to
+  `mcpcom.exe` directly, it compiles the files.
+* It has no member templates (`AppHeaders/dstream.h`).
+* It converts float to int with `fistp dword` where retail (and P98012)
+  use `fistp qword` (`d3d_SetGamma`).
+* VC5's link stops on its objects (LNK1136, "invalid or corrupt file";
+  LNK2005 for inline constructors, which it does not put in COMDATs).
+
+`exematch.py` on its objects: 177 functions at one place in retail,
+against 235 for P98012. It gains 22: `d3d_Clear`,
+`d3d_EnumDDrawCallbackEx`, `d3d_GetAlphaBlendEnable`, `d3d_SetTransforms`
+(4 of the mark-1 functions), `Mat_Identity`, `D3DMat_Identity`,
+`MatMul_Inline`, `MatVMul_InPlace_3x3_Inline`, `cnt_StartCounter`,
+`GetSupportedModes`, inline constructors and the libm stubs.
+
+**Conclusion.** Monolith compiled Shogo 2.2's `d3d.ren` with an Intel
+C/C++ 2.4 build after B97013 (it knows `bool` and member templates, and
+uses `fistp qword`) and before P98012 (it does not have the new
+scheduler and compare order). Shogo 1.0's and Blood
+II 1.0's `D3D.REN` have the same marks. The candidates are the 2.4 release **P97176** (June
+1997) and the update **P97241** (August 1997, on the VTune 2.5.2 CD). We
+do not hold them (`ext/toolchains/README.md`, "Wanted: other Intel C/C++
+2.4 and 3.0 builds"). Until one is found, `icl-2.4` P98012 stays: no held
+tool or flag fixes a function without a loss. A file of Shogo 1.0's
+`D3D.REN` or Blood II 1.0's can test a candidate build.
+
+`soft.ren` (1999-03-01) does not have the marks: its compiler has the new
+scheduler. Its `MyStrUpr` encodes `lea ebx,[ebp+esi*1+0]` (base ebp), as
+the 2.4 builds do; `icl-3.0` 98309 encodes `[esi+ebp*1]`. This agrees
+with an earlier 3.0 build (B98121, B98152 or B98171), also not held.
+
+**Function order.** The `.text` of Shogo's `d3d.ren` and `soft.ren` is
+in link order: the runs of each object follow the `.dsp` order, with
+COMDAT copies of other objects between them. It is not a `proforder`
+order (Blood II 2.1's `D3D.REN` is: blood2src).
+
+**Multi-file IPO for `soft.ren`.** `icl-3.0` `/Qipo`, then
+`xilink -qipo_c` over all the objects of `soft.ren`, gives one object
+(`ipo_out.obj`) with more inlining, not less: `soft_LightModel` grows,
+and `exematch.py` finds 154 functions against 172 for the objects of
+one file each. The functions of all files are mixed in one object, which
+does not agree with the link order of retail. Thus retail `soft.ren` is
+not a multi-file IPO build of 98309.
+
+## The linker: what the Rich header and the folded copies show
+
+**Shogo.exe.** The PE header of retail and of our build both give link
+5.10. The two Rich header rows that only our build has are not from the
+linker. They are from the Miles import libraries that the build makes:
+
+* "`Linker510` 7303 ×2": `out/build/launcher/mss32.lib`, made by VC5
+  SP3's `lib.exe` (`@comp.id` 0x021c87).
+* "`Import0` ×9": `mss32dec.lib` (`ext/tools/mkimplib.py`), short import
+  members, one for each of the 9 Miles functions.
+
+A test link with an `mss32.lib` made by VC5 RTM's `lib.exe`
+(`msvc-5.00-7022`, no `@comp.id`) and no `mss32dec.lib` gives the retail
+Rich header rows (no `@comp.id` ×677, cvtres ×1) and the retail
+`e_lfanew` (0xb0, ours 0xc0). The bytes of `.text` that differ from
+retail at the same offset go from 81,494 to 64,148. The import names are
+then not decorated. Retail imports the decorated names
+(`_AIL_open_3D_provider@4`) with the hints of the `mss32.dll` of Blood II
+Nightmares (1999-02-03: hint 0x76 for `_AIL_open_3D_provider@4`, 0x109
+for `_AIL_startup@0`, 0x11d for `_AIL_waveOutOpen@16`), not of the
+Shogo 2.2 `mss32.dll` (0x81, 0x11a, 0x12e). Thus the launcher linked the
+Miles SDK's own `mss32.lib` of early 1999: a library without
+`@comp.id`. A library made from that DLL's export list, with
+decorated import names, by a `lib.exe` that writes no `@comp.id`, can
+give the retail header and hints. (Not done here: the build's import
+libraries are another task.)
+
+The first code difference of `Shogo.exe` is at 0x4088ed: retail keeps
+the copy of `CObject::~CObject` from `cmdtarg.obj`; our link keeps the
+identical copy from `except.obj` (identical-function folding with
+`~CException` and others).
+
+**Folded copies in d3d.ren.** Retail has two copies of the empty
+function (`ret`): 0x10009380 for `NullVertFn` and `d3d_NullPost` (both
+`__fastcall`), 0x10032fa0 for `Unknown58` and `d3d_NullPre` (both
+`__cdecl`). Our link also makes two copies, but in other groups:
+`NullVertFn` with `Unknown58`, and the two static functions of
+`drawmodel.obj` together. The COMDAT sections of the four functions are
+the same (16 bytes, align 16) in the objects of P98012 and of B97013.
+The `msvcrt.dll` of the linker does not change the groups: 4.20.6164,
+4.20.6201, 5.00.7022, 5.00.7128 and 5.00.7303 give the same map. Thus
+the difference is in link 5.10.7287 itself, or in objects of the 2.4
+build that we do not hold. No held linker gives the retail groups.
+
 ## Gaps
 
+* **Intel C/C++ 2.4 P97176 or P97241** (`d3d.ren`): not held (above,
+  "The Intel compiler of d3d.ren"). B97013 (a beta, not in
+  `ext/toolchains/`) shows the code marks, but it is too old for the build.
 * **link 5.10.7287**: not held, not identified (above). `msvc-5.00-7303`'s
   linker stands in for it. It gives the same sections; the PE header (the
   Rich header and the time stamp) is different.
