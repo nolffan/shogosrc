@@ -1516,14 +1516,21 @@ void CNetMgr::AddToGroup(CPacket *pGroup, CPacket *pPacket)
 }
 
 
-// NEAR (Client): the inline budget. Retail expands WriteType<D_WORD>
-// but calls CMoArray<DBYTE>::Insert (0x40fbb0); our Client.exe build
-// expands Insert too. The server copy is identical.
+// A one-line inline wrapper around CPacket::WriteRaw (name ours). The
+// call from inside an inline function uses the inline budget of the
+// caller: Client.exe then expands WriteType<D_WORD> but calls
+// CMoArray<DBYTE>::Insert (0x40fbb0), as retail (AddRawToGroup).
+inline void nm_WriteRaw(CPacket *pPacket, void *pData, D_WORD len)
+{
+	pPacket->WriteRaw(pData, len);
+}
+
+
 // Client 0x43eae0, server 0x10019cfe.
 void CNetMgr::AddRawToGroup(CPacket *pGroup, void *pData, DDWORD dataLen)
 {
 	pGroup->WriteType((D_WORD)dataLen);
-	pGroup->WriteRaw(pData, (D_WORD)dataLen);
+	nm_WriteRaw(pGroup, pData, (D_WORD)dataLen);
 }
 
 
