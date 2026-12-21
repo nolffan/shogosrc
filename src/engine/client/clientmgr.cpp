@@ -567,7 +567,11 @@ void CClientMgr::OnExitWorld(CClientShell *pShell)
 
 
 // Client 0x40de50. NEAR: in the inline CPacket::WriteType, eax and edx
-// are swapped (register allocation, 6 instructions).
+// are swapped (register allocation, 6 instructions). Tries that do not
+// change this: CMSG_HELLO stored first, the CPacketRef made before the
+// assignment or at the top of the function, DoWriteType called directly,
+// a CPacket pointer local, m_Data[0] for GetArray()[0], and no D_WORD
+// cast on the WriteRaw length. A D_WORD length local is worse.
 DRESULT CClientMgr::StartShell(StartGameRequest *pRequest)
 {
 	CClientShell *pShell;

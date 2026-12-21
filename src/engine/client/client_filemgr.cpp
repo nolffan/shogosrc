@@ -463,6 +463,11 @@ void* cfm_GetFileIdentifier(ClientFileMgr *pMgr, FileRef *pFileRef, int typeCode
 	// Is it already there?
 	// NEAR: retail computes the bucket address as `lea 0x144(%edx,%edx,2)`;
 	// ours is `add $0x6c,%edx; lea (%edx,%edx,2)` (one byte less).
+	// Tries that do not change this: `m_ClientFiles + n`, `&[0] + n`,
+	// `hashCode %=` first, an index local, an (int) index, a (DDWORD)
+	// divisor, a two-step pointer, byte pointer arithmetic, and a
+	// `pCur = pList->m_pNext;` before the loop. Indexing m_ClientFiles
+	// in the loop head makes the code 6 bytes longer.
 	pList = &pMgr->m_ClientFiles[hashCode % CFM_NUM_CLIENTFILE_BUCKETS];
 	for (pCur=pList->m_pNext; pCur != pList; pCur=pCur->m_pNext)
 	{

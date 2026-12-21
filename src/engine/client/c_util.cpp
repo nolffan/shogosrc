@@ -631,6 +631,10 @@ void cm_UntagAllTextures(CClientMgr *pClientMgr)
 
 
 // Client 0x402190. The 3.x CClientMgr::TagUsedTextures.
+// NEAR (data layout only): the object code is identical. The end of the
+// global pan loop is g_RenderStruct + 0x108. In retail g_hRenderDLL is
+// at that address; in our build render.obj puts its .bss globals in a
+// different order, so the data reference check does not agree.
 void cm_TagUsedTextures(CClientMgr *pClientMgr)
 {
 	DLink *pCur, *pListHead;
