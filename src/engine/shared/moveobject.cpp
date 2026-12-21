@@ -678,6 +678,14 @@ inline void DoNonsolidCollision(MoveAbstract *pAbstract, LTObject *pObj1, LTObje
 
 // Client 0x4389e0, server 0x10016916. Collides two solid objects; one of
 // them is a world model. TRUE if the mover is stopped.
+// NEAR (both): server 926 of 930 bytes, 28 blocks; the x87 order and
+// the stores of vecTo, pos1 and vDir (retail keeps vecTo.x on the FPU
+// stack and copies vDir with movsd after pos1). Client 1898 of 2009
+// bytes: the inline budget. Retail calls MagSqr (in vDir.Norm()) and
+// the DVector(x,y,z) constructor (0x43bc50, 0x43bc30) and other
+// callees out of line; ours expands other calls. Tried (srv-near-5):
+// VEC_SUB and VEC_ADD for vecTo and pos1, VEC_SUB only, and
+// vecTo + pos2 (server 16 or 17 blocks but smaller, Client worse).
 inline BOOL DoSolidWMCollision(MoveState *pState, LTObject *pTestObj,
 	DVector *pStartPos, DVector *pDestPos, BOOL bResponse, BOOL *bCollision)
 {
@@ -975,6 +983,11 @@ inline BOOL IsWorldModel(LTObject *pObj1, LTObject *pObj2)
 // Client 0x4398a0, server 0x1001714e. The object moves more than its
 // size: test the object at the planes of the blocker on its path. TRUE
 // if the mover is stopped.
+// NEAR (both): server 1165 of 1183 bytes (41 blocks), Client 3561 of
+// 3664. Retail strength-reduces the index i into pointers to
+// m_vDeltaPos[i] and m_MaxBox[i] and computes t1 as fld min; fsub
+// start; fdiv delta. Tried (srv-near-5): DDWORD i; an if/else for
+// bPushAway (no change).
 static BOOL CheckIntersectOnMovement(MoveState *pState, LTObject *pTestObj)
 {
 	float t1, t2, tClosest, tFarthest;

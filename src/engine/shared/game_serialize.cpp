@@ -271,30 +271,26 @@ void sav_SaveObjects(CServerMgr *pServerMgr, DStream *pStream, ObjectList *pList
 }
 
 
-// The file name of a used file of the server (LithTech 3.x has the
-// member form, server_filemgr->GetUsedFilename). As an inline function
-// it uses the inline budget of the caller (sm_SaveObjectData).
-inline char* gs_GetUsedFilename(CServerMgr *pServerMgr, void *pFile)
-{
-	return sfm_GetUsedFilename(&pServerMgr->m_FileMgr, (UsedFile*)pFile);
-}
-
-
 // Saves one object: two offsets (the end of the data and the start
 // of the game data), the class name, the engine data, then the data
 // of the object (MID_SAVEOBJECT) with its size and checksum.
 // Client 0x4246d0, server 0x1000ce29.
-// NEAR: (Client) retail expands CPacket::Init but calls each
-// CMoArray::SetSize and _InitArray (0x4269e0). Here _InitArray is
-// expanded. With gs_GetUsedFilename the first SetSize is a call, as in
-// retail. Tried with no change: inline wrappers around hs_GetElementKey,
-// net_Checksum and CPacket::Init; GetPos into dummy (other code). The
-// server copy is identical. The header forms tried for this are listed
-// at CPacket::Init (packet.h). Also tried (srv-near-4): pPacket->GetMsg()
-// for the MID_SAVEOBJECT message, and the CPacketRef operators (-> and
-// CPacket*) for the four uses of the special effect packet (the forms
-// that fixed CLTServer::StartHMessageWrite and
-// sm_SetObjectSpecialEffectMessage): no change.
+// NEAR: (Client) one block. Retail expands CPacket::Init but calls
+// each CMoArray::SetSize and _InitArray (0x4269e0). Here _InitArray is
+// expanded. The CPacketRef operators (CPacket* and ->) at the four
+// uses of the special effect packet spend inline budget: with them
+// the first SetSize is a call, as in retail. sfm_GetUsedFilename is
+// called directly (an inline wrapper around it, used before, gave
+// other registers for its arguments). The server copy is identical.
+// Tried with no change (srv-near-5, with this form): pPacket->GetMsg()
+// for the MID_SAVEOBJECT message; one-call inline wrappers around
+// net_Checksum (other registers), hs_GetElementKey and the
+// EngineMessageFn call; a two-statement helper for the two packet
+// flag stores; an inline helper for the animation index;
+// &m_Data[0] (operator[]) in place of GetArray(); a helper for the
+// end-offset patch (server worse). Tried before: inline wrappers
+// around CPacket::Init, GetPos into dummy, and the header forms listed
+// at CPacket::Init (packet.h).
 
 static void sm_SaveObjectData(CServerMgr *pServerMgr, LTObject *pObj, DStream *pStream, DDWORD dwParam)
 {
@@ -344,11 +340,11 @@ static void sm_SaveObjectData(CServerMgr *pServerMgr, LTObject *pObj, DStream *p
 	}
 	else
 	{
-		pStr = gs_GetUsedFilename(pServerMgr, pObj->sd->m_pModelFile);
+		pStr = sfm_GetUsedFilename(&pServerMgr->m_FileMgr, (UsedFile*)pObj->sd->m_pModelFile);
 		pStream->WriteString(pStr);
 	}
 
-	pStr = gs_GetUsedFilename(pServerMgr, pObj->sd->m_pSkinFile);
+	pStr = sfm_GetUsedFilename(&pServerMgr->m_FileMgr, (UsedFile*)pObj->sd->m_pSkinFile);
 	pStream->WriteString(pStr);
 
 	if (pObj->m_ObjectType == OT_LIGHT)
@@ -361,13 +357,13 @@ static void sm_SaveObjectData(CServerMgr *pServerMgr, LTObject *pObj, DStream *p
 	pStream->Write(&pObj->m_BPriority, 1);
 
 	// The special effect message.
-	bHasSpecialEffect = !!pObj->sd->m_cSpecialEffectMsg.m_pPacket;
+	bHasSpecialEffect = !!(CPacket*)pObj->sd->m_cSpecialEffectMsg;
 	pStream->Write(&bHasSpecialEffect, 1);
 	if (bHasSpecialEffect)
 	{
-		pStream->Write(&pObj->sd->m_cSpecialEffectMsg.m_pPacket->m_DataLen, 2);
-		pStream->Write(pObj->sd->m_cSpecialEffectMsg.m_pPacket->m_Data.GetArray(),
-			pObj->sd->m_cSpecialEffectMsg.m_pPacket->m_DataLen);
+		pStream->Write(&pObj->sd->m_cSpecialEffectMsg->m_DataLen, 2);
+		pStream->Write(pObj->sd->m_cSpecialEffectMsg->m_Data.GetArray(),
+			pObj->sd->m_cSpecialEffectMsg->m_DataLen);
 	}
 
 	pStream->Write(&pObj->m_ColorR, 1);
@@ -539,27 +535,40 @@ static void sm_SaveInterlinks(CServerMgr *pServerMgr, LTObject *pObj, DStream *p
 // Restoring.
 // ------------------------------------------------------------------ //
 
+// The first object of the list (name ours). As an inline function it
+// changes the server code of sav_RestoreObjects.
+inline LTObject* gs_GetFirstObject(LTObject **pObjects)
+{
+	return pObjects[0];
+}
+
+
 // Restores the objects that sav_SaveObjects saved. First it makes all
 // the objects (sm_CreateNextObject), then it gives the game data to
 // each object (sm_RestoreNextObject), then it makes the attachments
 // and the links. Client 0x424d20, server 0x1000d406.
 // The named loop test (bMore) stops the rotation of the loop of the
 // console variables, as in retail.
-// NEAR: server: retail loads pObjects before it pushes dwParam for the
-// first sm_RestoreNextObject call (one block). Client: the order of the
-// loads for the RestoreAttachments/RestoreInterlinks calls (size-exact).
-// Tried (srv-near-4): *pObjects; ppCur = pObjects then *ppCur or
-// ppCur[0]; a second pointer for the restore loop; ppCur =
-// &pObjects[1]; *ppCur++ in the first call (worse); streamPos in a block
-// of its own (NOLF's form: the Client slots move, not to retail's); a
-// while loop with the call in its test (worse).
+// The first object of the second pass comes from an inline accessor
+// (gs_GetFirstObject): with it, the server copy loads pObjects before it
+// pushes dwParam, as retail (srv-near-5). The block-scoped locals are
+// NOLF's form (sm_RestoreObjects, saveio.cpp).
+// NEAR (Client only): the same instructions; the frame slots of
+// nPortals, streamPos and ppCur differ (10 instructions). Retail puts
+// streamPos in the slot of pBsp and i (0x14), ppCur at 0x20, nPortals at
+// 0x24. Tried (srv-near-5): the 16 combinations of block scope for
+// pBsp/iPortal, streamPos, i and ppCur (24, 14 or 10 differences); the
+// order of the function-scope declarations (no change). Tried before
+// (srv-near-4): *pObjects; ppCur = pObjects then *ppCur or ppCur[0]; a
+// second pointer for the restore loop; ppCur = &pObjects[1]; *ppCur++
+// in the first call (worse); a while loop with the call in its test
+// (worse).
 DRESULT sav_RestoreObjects(CServerMgr *pServerMgr, DStream *pStream, DDWORD dwParam, DDWORD flags)
 {
-	DDWORD version, nPortals, iPortal, streamPos;
-	int nObjects, i;
+	DDWORD version, nPortals;
+	int nObjects;
 	float dummy1, dummy2, dummy3, dummy4, dummy5, dummy6, dummy7;
-	WorldBsp *pBsp;
-	LTObject **pObjects, **ppCur;
+	LTObject **pObjects;
 	DRESULT dResult;
 	char bAnyMore, bMore;
 	char varName[201], varValue[201];
@@ -594,6 +603,9 @@ DRESULT sav_RestoreObjects(CServerMgr *pServerMgr, DStream *pStream, DDWORD dwPa
 	pStream->Read(&nPortals, 4);
 	if (nPortals != (DDWORD)-1)
 	{
+		WorldBsp *pBsp;
+		DDWORD iPortal;
+
 		if (!pServerMgr->m_pWorldData ||
 			nPortals != (pBsp = pServerMgr->m_pWorldData->m_pWorldBsp)->m_nUnknown_0x60)
 		{
@@ -636,6 +648,9 @@ DRESULT sav_RestoreObjects(CServerMgr *pServerMgr, DStream *pStream, DDWORD dwPa
 	}
 
 	// Make the objects.
+	{
+	DDWORD streamPos;
+
 	pStream->GetPos(&streamPos);
 	pObjects = (LTObject**)dalloc_z(nObjects * sizeof(LTObject*));
 	pStream->SeekTo(streamPos);
@@ -643,6 +658,8 @@ DRESULT sav_RestoreObjects(CServerMgr *pServerMgr, DStream *pStream, DDWORD dwPa
 	dResult = sm_CreateNextObject(pServerMgr, pStream, pObjects, dwParam);
 	if (dResult == SAV_MORE)
 	{
+		LTObject **ppCur;
+
 		ppCur = pObjects + 1;
 		do
 		{
@@ -653,6 +670,8 @@ DRESULT sav_RestoreObjects(CServerMgr *pServerMgr, DStream *pStream, DDWORD dwPa
 
 	if (dResult == SAV_DONE)
 	{
+		int i;
+
 		om_ClearSerializeIDs(&pServerMgr->m_ObjectMgr);
 		for (i=0; i < nObjects; i++)
 			pObjects[i]->m_SerializeID = (D_WORD)i;
@@ -662,9 +681,11 @@ DRESULT sav_RestoreObjects(CServerMgr *pServerMgr, DStream *pStream, DDWORD dwPa
 		// Give the data to the objects.
 		pStream->SeekTo(streamPos);
 
-		dResult = sm_RestoreNextObject(pServerMgr, pStream, pObjects[0], dwParam);
+		dResult = sm_RestoreNextObject(pServerMgr, pStream, gs_GetFirstObject(pObjects), dwParam);
 		if (dResult == SAV_MORE)
 		{
+			LTObject **ppCur;
+
 			ppCur = pObjects + 1;
 			do
 			{
@@ -686,6 +707,8 @@ DRESULT sav_RestoreObjects(CServerMgr *pServerMgr, DStream *pStream, DDWORD dwPa
 					break;
 			}
 		}
+	}
+
 	}
 
 	dfree(pObjects);
@@ -877,11 +900,21 @@ static DRESULT sm_CreateNextObject(CServerMgr *pServerMgr, DStream *pStream, LTO
 }
 
 
+// Sets the NOREWIND flag of a packet (name ours).
+inline void gs_SetNoRewind(CPacket *pPacket)
+{
+	pPacket->m_Flags |= PACKETFLAG_NOREWIND;
+}
+
+
 // Gives the game data of the next object to the object
 // (MID_LOADOBJECT). The checksum and the size of the data must be
 // correct. Client 0x4259e0, server 0x1000de25.
-// NEAR (Client): the store of m_Unknown3a comes before the store of
-// m_Flags in retail (the server copy is identical).
+// The NOREWIND flag is set through an inline helper (gs_SetNoRewind):
+// with it, Client.exe stores m_Unknown3a before m_Flags, as retail
+// (srv-near-5). With the store written in the caller, or with both
+// stores in the helper (server worse), or with the helper given
+// cPacket.m_pPacket (Client worse), the code is different.
 static DRESULT sm_RestoreNextObject(CServerMgr *pServerMgr, DStream *pStream, LTObject *pObj, DDWORD dwParam)
 {
 	CPacketRef cPacket;
@@ -896,7 +929,7 @@ static DRESULT sm_RestoreNextObject(CServerMgr *pServerMgr, DStream *pStream, LT
 	cPacket = pServerMgr->CreatePacket();
 	cPacket->Release();
 	cPacket->Init(0x2000, 0x400);
-	cPacket->m_Flags |= PACKETFLAG_NOREWIND;
+	gs_SetNoRewind(cPacket);
 	cPacket->m_Unknown3a = 0;
 
 	pStream->Read(&dataPos, 4);

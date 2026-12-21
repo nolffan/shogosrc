@@ -776,7 +776,11 @@ static void SetupStairStepBox(DVector *pMin, DVector *pMax)
 // Client 0x413b20, server 0x100034e9.
 // NEAR: same size; the operand order of one product and the frame slots.
 // At the end retail loads g_P1 first in "g_P1 += move"; ours loads move
-// first. VEC_ADD for "pts[j] += move" is worse.
+// first. VEC_ADD for "pts[j] += move" is worse. Tried (srv-near-5):
+// VEC_DOT of the normal and of the point in place of DIST_TO_PLANE
+// (one block more in each), g_P1 += move, g_P1 = g_P1 + move,
+// g_P1 = move + g_P1 (worse), VEC_ADD(g_P1, move, g_P1) and three
+// component += (no change).
 inline void PushOutOfPlanes()
 {
 	DVector center, move;
@@ -947,19 +951,23 @@ inline int HandleHit(Node *pNode, CollideInfo *pInfo, ClassifyPoints *pClassify)
 // Client 0x413270, server 0x10002eb8.
 // The classify setup is in the 3.x order (points, the chained
 // m_bCalcMinMax, spheres): the server stores are then as retail.
-// NEAR: in the push-back loop retail adds g_P1 to pos (pos loaded
-// first); ours loads g_P1 first ("VEC_ADD(g_P1, pos, g_P1)" and
-// parentheses do not change it). Client: also the x87 order of the
-// move/dot product in the inline SlideBack/PushBack (retail keeps
-// move.z in st). Also tried (srv-near-4): g_P1 += pos (Client worse),
-// *&pos as the operand (no change).
+// The push direction is a local of its own (vPush), not pos: with it
+// the server copy adds the push to g_P1 as retail (srv-near-5).
+// NEAR (Client only): the same instructions. In the inline SlideBack
+// retail loads move.y and move.z and multiplies by t (fld move; fmul
+// t); ours loads t first (2 pairs). Tried (srv-near-5) in SlideBack:
+// t * (move.x), (move.x) * t and move.x * (t) (no change); t as an
+// array (no change); the products in z y x order and g_P1 = move * t
+// (worse, and the server SlideBack changes). Tried before
+// (srv-near-4): g_P1 += pos (Client worse), *&pos as the operand,
+// VEC_ADD(g_P1, pos, g_P1) and parentheses (no change).
 static int CollideBoxWithTree(D_WORD iNode, CollideInfo *pInfo, int bPushBack)
 {
 	D_WORD nodeStack[1000];
 	D_WORD *pStack;
 	ClassifyPoints classify[2];
 	DDWORD bCalcMinMax;
-	DVector pos, move;
+	DVector pos, move, vPush;
 	D_WORD *pEntry;
 	Node *pNode;
 	float dot;
@@ -1025,9 +1033,9 @@ static int CollideBoxWithTree(D_WORD iNode, CollideInfo *pInfo, int bPushBack)
 					{
 						// Push the end point back until the box is out of the polygon.
 						VEC_SUB(move, g_P1, g_P0);
-						VEC_NEGATE(pos, move);
-						VEC_NORM(pos);
-						VEC_ADD(pos, pos, pNode->m_pPlane->m_Normal);
+						VEC_NEGATE(vPush, move);
+						VEC_NORM(vPush);
+						VEC_ADD(vPush, vPush, pNode->m_pPlane->m_Normal);
 
 						DoObjectCollisionResponse(g_pRequest->m_pCollisionInfo, pInfo, g_pRequest->m_pObject,
 							g_pRequest->m_pWorld->m_WorldModels[g_pRequest->m_iWorldObj], pNode);
@@ -1038,7 +1046,7 @@ static int CollideBoxWithTree(D_WORD iNode, CollideInfo *pInfo, int bPushBack)
 							if(!ClipPolyIntoBox(pNode->m_pPoly))
 								break;
 
-							VEC_ADD(g_P1, g_P1, pos);
+							VEC_ADD(g_P1, g_P1, vPush);
 							if(!SetupBox())
 								return FALSE;
 						}
@@ -1089,7 +1097,19 @@ static int CollideBoxWithTree(D_WORD iNode, CollideInfo *pInfo, int bPushBack)
 // Moves the box up onto the floor polygons that it hits (the box is the
 // lower part of the object).
 // Client 0x413d30, server 0x100037b5.
-// NEAR: the velocity sum and the x87 order (7 blocks server, 13 Client).
+// The velocity sum is made only after the polygon and normal tests (a
+// separate if and a hit flag), the distance of the points is VEC_DOT
+// of the plane normal (not DIST_TO_PLANE of *pNode->m_pPlane), and the
+// front-side test has an empty arm that goes to the shared
+// iNode = pEntry[2] (srv-near-5).
+// NEAR: server 733 of 732 bytes, 2 blocks: retail puts the empty
+// front-side arm (fstp; jmp) in line, ours after the function body.
+// Client 813 of 825 bytes, 8 blocks (13 before). Tried (srv-near-5):
+// the velocity sum through DVector::Dot of an operator+ temporary, or
+// in a comma expression (worse); nested ifs with the push written two
+// times (Client worse); if (dot <= radius) around the rest (as the
+// empty arm). The front-side arm with iNode = pEntry[2]; continue
+// gives server 735 bytes, Client 7 blocks.
 static void StairStep(D_WORD iNode, CollideInfo *pInfo)
 {
 	D_WORD nodeStack[1000];
@@ -1099,6 +1119,7 @@ static void StairStep(D_WORD iNode, CollideInfo *pInfo)
 	Node *pNode;
 	float dot, dist, minDist;
 	int i;
+	DDWORD bHit;
 
 	pStack = nodeStack;
 	for(;;)
@@ -1118,8 +1139,7 @@ static void StairStep(D_WORD iNode, CollideInfo *pInfo)
 		dot = DIST_TO_PLANE(g_WholeSphere.m_Center, *pNode->m_pPlane);
 		if(dot > g_WholeSphere.m_Radius)
 		{
-			iNode = pEntry[2];
-			continue;
+			// To the front side (at the end of the loop).
 		}
 		else if(dot < -g_WholeSphere.m_Radius)
 		{
@@ -1128,10 +1148,17 @@ static void StairStep(D_WORD iNode, CollideInfo *pInfo)
 		}
 		else
 		{
-			VEC_ADD(vel, g_pRequest->m_pObject->m_Velocity, g_pInfo->m_VelOffset);
-			if(pNode->m_pPoly && pNode->m_pPlane->m_Normal.y > 0.3f &&
-				VEC_DOT(vel, pNode->m_pPlane->m_Normal) <= 0.0f &&
-				ClipPolyIntoBox(pNode->m_pPoly))
+			if(pNode->m_pPoly && pNode->m_pPlane->m_Normal.y > 0.3f)
+			{
+				VEC_ADD(vel, g_pRequest->m_pObject->m_Velocity, g_pInfo->m_VelOffset);
+				bHit = VEC_DOT(vel, pNode->m_pPlane->m_Normal) <= 0.0f && ClipPolyIntoBox(pNode->m_pPoly);
+			}
+			else
+			{
+				bHit = FALSE;
+			}
+
+			if(bHit)
 			{
 				minDist = 500.0f;
 				pInfo->m_nHits++;
@@ -1139,7 +1166,7 @@ static void StairStep(D_WORD iNode, CollideInfo *pInfo)
 
 				for(i=0; i < 4; i++)
 				{
-					dist = DIST_TO_PLANE(g_MovePts[1][i], *pNode->m_pPlane);
+					dist = VEC_DOT(pNode->m_pPlane->m_Normal, g_MovePts[1][i]) - pNode->m_pPlane->m_Dist;
 					if(dist < minDist)
 						minDist = dist;
 				}
