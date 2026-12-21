@@ -1413,13 +1413,13 @@ void MoveObject(MoveState *pState, DVector P1, DDWORD flags)
 		if (!(flags & MO_TELEPORT))
 		{
 			// Remove the small parts of the move.
-			if (fabs(delta.x) < 0.001)
+			if (fabs(delta.x) < 0.001f)
 				delta.x = 0.0f;
 
-			if (fabs(delta.y) < 0.001)
+			if (fabs(delta.y) < 0.001f)
 				delta.y = 0.0f;
 
-			if (fabs(delta.z) < 0.001)
+			if (fabs(delta.z) < 0.001f)
 				delta.z = 0.0f;
 
 			VEC_ADD(P1, startPos, delta);
