@@ -2061,13 +2061,18 @@ ObjectProp* si_FindProp(char *pPropName);
 static void si_ConeFindRecurse(ObjectTreeNode *pNode);
 
 // Server 0x10023030, Client 0x44d9b0.
-// NEAR: 830 of 897 bytes (server), 890 of 966 (Client). The code that
-// makes the cone points has a different FPU register use. The retail code
-// keeps the temporary values in the parameter slots.
+// NEAR: 917 of 897 bytes (server), 982 of 966 (Client). The frame, the
+// two loops and the center are as retail (the sum goes directly into
+// g_ConeCenter; each corner pair is two VEC_ADD/VEC_SUB from vEnd, which
+// puts the common sums in the dead parameter slots as retail does).
+// Remaining: retail multiplies the sides as `fld st(0); fmul [v]` (t
+// first), ours as `fld [v]; fmul st(1)` (tried t*v, v*t, parentheses,
+// double t, tan() written at each use), and retail keeps the x sum of
+// each corner pair in a register.
 ObjectList* si_FindObjectsTouchingCone(DVector *pPos, DVector *pDir, float angle, float dist)
 {
 	DVector vRight, vNewUp, vForward, vUp;
-	DVector vEnd, vSide1, vSide2, vSum, vTemp;
+	DVector vEnd, vSide1, vSide2;
 	float t, distSqr;
 	int i;
 
@@ -2094,37 +2099,31 @@ ObjectList* si_FindObjectsTouchingCone(DVector *pPos, DVector *pDir, float angle
 	// and not vRight. Thus two corners are in front of the end point,
 	// two corners are behind it, and the points are on a line.
 	t = (float)tan(angle) * dist;
-	vSide1.x = t * vForward.x;
-	vSide1.y = t * vForward.y;
-	vSide1.z = t * vForward.z;
-	vSide2.x = t * vNewUp.x;
-	vSide2.y = t * vNewUp.y;
-	vSide2.z = t * vNewUp.z;
+	VEC_MULSCALAR(vSide1, vForward, t);
+	VEC_MULSCALAR(vSide2, vNewUp, t);
 	VEC_MULSCALAR(vEnd, g_ConeDir, dist);
 	VEC_ADD(vEnd, vEnd, *pPos);
 
 	VEC_COPY(g_ConePoints[0], *pPos);
 
-	VEC_ADD(vTemp, vEnd, vSide1);
-	VEC_COPY(g_ConePoints[1], vTemp);
-	VEC_COPY(g_ConePoints[2], vTemp);
+	VEC_ADD(g_ConePoints[1], vEnd, vSide1);
+	VEC_ADD(g_ConePoints[2], vEnd, vSide1);
 	VEC_ADD(g_ConePoints[1], g_ConePoints[1], vSide2);
 	VEC_SUB(g_ConePoints[2], g_ConePoints[2], vSide2);
 
-	VEC_SUB(vTemp, vEnd, vSide1);
-	VEC_COPY(g_ConePoints[3], vTemp);
-	VEC_COPY(g_ConePoints[4], vTemp);
+	VEC_SUB(g_ConePoints[3], vEnd, vSide1);
+	VEC_SUB(g_ConePoints[4], vEnd, vSide1);
 	VEC_SUB(g_ConePoints[3], g_ConePoints[3], vSide2);
 	VEC_ADD(g_ConePoints[4], g_ConePoints[4], vSide2);
 
 	// The center and the radius of a sphere around the points.
-	VEC_INIT(vSum);
+	VEC_INIT(g_ConeCenter);
 	for (i=0; i < 5; i++)
 	{
-		VEC_ADD(vSum, vSum, g_ConePoints[i]);
+		VEC_ADD(g_ConeCenter, g_ConeCenter, g_ConePoints[i]);
 	}
 
-	VEC_MULSCALAR(g_ConeCenter, vSum, 0.2f);
+	VEC_MULSCALAR(g_ConeCenter, g_ConeCenter, 0.2f);
 
 	g_ConeRadius = 0.0f;
 	for (i=0; i < 5; i++)
@@ -3866,7 +3865,7 @@ void si_GetLightColor(HOBJECT hObj, float *r, float *g, float *b)
 void si_SetLightColor(HOBJECT hObj, float r, float g, float b)
 {
 	if (hObj)
-		si_SetObjectColor(hObj, r, g, b, hObj->m_ColorA * (1.0f / 255.0f));
+		si_SetObjectColor(hObj, r, g, b, hObj->m_ColorA / 255.0f);
 }
 
 
@@ -4238,7 +4237,8 @@ DDWORD si_GetPointContainers(DVector *pPoint, HOBJECT *pList, DDWORD maxListSize
 // pPoint->x before m_Normal.x. Tried: the operand order, parentheses,
 // z-y-x order, VEC_DOT and DIST_TO_PLANE with and without the pPlane
 // local (without it the server copy changes the order, not the Client
-// copy).
+// copy), a named loop test (bLeaf), and parentheses on each operand of
+// the x term and on the x product.
 DDWORD sm_GetPointContainers(ObjectTreeNode *pNode, DVector *pPoint, HOBJECT *pList, DDWORD maxListSize)
 {
 	DLink *pCur;
