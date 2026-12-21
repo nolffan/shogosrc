@@ -1252,7 +1252,8 @@ static BOOL input_EnableDevice( InputMgr *pMgr, char *pDeviceName )
 // axisOffsets into edi at the end of the axis branch. Ours reloads it
 // at the end of the interpolation block, and the compiler then shares
 // the tail (6 bytes shorter). The scope of dwLeft/dwStep, the branch
-// order and the place of the m_Scale multiply do not change this.
+// order, the place of the m_Scale multiply, `addAmt = addAmt * m_Scale`
+// and the 3.x block local fCurTriggerState do not change this.
 // --------------------------------------------------------------------- //
 
 static void input_ReadInput( InputMgr *pMgr, DBYTE *pActionsOn, float axisOffsets[3] )
