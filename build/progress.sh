@@ -20,7 +20,7 @@
 #           (COMPLETE=1: also unless every function matches; COVERED=1:
 #           unless nothing is unwritten or unplaced)
 #   update  ext/tools/progress.py, then ext/tools/ratchet.py update: records
-#           the run in progress/ and rewrites README.md's table
+#           the run in progress/ and rewrites the table in progress/README.md
 #           (ACCEPT_LOSSES=1 to record a run that lost functions). Each check
 #           also records what it compared against as hashes (--hashes), into
 #           progress/hashes/ when every check passes: what `ci` checks against
