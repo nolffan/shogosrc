@@ -492,6 +492,7 @@
 		DVector&		GetListenerForward()	{return m_vListenerForward;}
 		DVector&		GetListenerRight()		{return m_vListenerRight;}
 		DVector&		GetListenerUp()			{return m_vListenerUp;}
+		float			GetDistanceFactor()		{return m_fDistanceFactor;}
 
 	public:
 

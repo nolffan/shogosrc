@@ -1072,8 +1072,10 @@ DRESULT C3DSoundInstance::Preupdate(DVector *pListenerPos)
 }
 
 
-// Client 0x45cb00.
-// NEAR: retail gets the three distance factor values before it pushes the arguments; fDistSqrd stack slot use is different.
+// Client 0x45cb00. The distance factor comes from the inline
+// GetDistanceFactor (the 3.x name): retail gets the three values before
+// it pushes the arguments. fScale starts as a copy of fDistSqrd (retail
+// copies the stack slot).
 DRESULT C3DSoundInstance::UpdateOutput(DDWORD dwFrameTime)
 {
 	ReverbProperties reverbProperties;
@@ -1109,12 +1111,13 @@ DRESULT C3DSoundInstance::UpdateOutput(DDWORD dwFrameTime)
 		if (m_hSample)
 		{
 			// The volume scale from the distance.
-			if (fDistSqrd <= m_fInnerRadius * m_fInnerRadius)
+			fScale = fDistSqrd;
+			if (fScale <= (m_fInnerRadius * m_fInnerRadius))
 				fScale = 1.0f;
-			else if (fDistSqrd >= m_fOuterRadius * m_fOuterRadius)
+			else if (fScale >= m_fOuterRadius * m_fOuterRadius)
 				fScale = 0.0f;
 			else
-				fScale = 1.0f - ((float)sqrt(fDistSqrd) - m_fInnerRadius) / (m_fOuterRadius - m_fInnerRadius);
+				fScale = 1.0f - ((float)sqrt(fScale) - m_fInnerRadius) / (m_fOuterRadius - m_fInnerRadius);
 
 			// A sound behind the listener is quieter, by at most 25%.
 			fFrontScale = VEC_DOT(vNormRelPos, GetSoundMgr()->GetListenerForward());
@@ -1169,9 +1172,9 @@ DRESULT C3DSoundInstance::UpdateOutput(DDWORD dwFrameTime)
 			if (VEC_DISTSQR(vTemp, vVelocity) > 0.5f)
 			{
 				AIL_set_3D_velocity_vector(m_h3DSample,
-					vVelocity.x * GetSoundMgr()->m_fDistanceFactor,
-					vVelocity.y * GetSoundMgr()->m_fDistanceFactor,
-					vVelocity.z * GetSoundMgr()->m_fDistanceFactor);
+					vVelocity.x * GetSoundMgr()->GetDistanceFactor(),
+					vVelocity.y * GetSoundMgr()->GetDistanceFactor(),
+					vVelocity.z * GetSoundMgr()->GetDistanceFactor());
 			}
 			AIL_unlock();
 		}
