@@ -503,10 +503,10 @@ static void i_FindIntersections(WorldBsp *pWorldBsp, Node **pNodeIntersectionPtr
 
 // Tests the segment against the BSP of each world model in the list.
 // Client 0x423e3c, server 0x1000c74b.
-// NEAR: in the three products of planePt, retail loads the plane pointer
-// for m_Normal first but puts m_Dist on the FPU stack first (fld m_Dist,
-// fmul m_Normal). No source form found gives this order. Also two frame
-// slots (pCur and pNodeIntersection) are swapped (local names).
+// VEC_MULSCALAR (its parenthesized scalar) gives retail's FPU order of
+// planePt.
+// NEAR: two frame slots (pCur and pNodeIntersection) are swapped (the
+// names of the locals decide the slots).
 static void i_TestWorldModels()
 {
 	Node *pNodeIntersection;
@@ -543,9 +543,7 @@ static void i_TestWorldModels()
 			{
 				if (distToIntersectionSqr < g_IntersectionBestDistSqr)
 				{
-					planePt.x = pNodeIntersection->m_pPlane->m_Normal.x * pNodeIntersection->m_pPlane->m_Dist;
-					planePt.y = pNodeIntersection->m_pPlane->m_Normal.y * pNodeIntersection->m_pPlane->m_Dist;
-					planePt.z = pNodeIntersection->m_pPlane->m_Normal.z * pNodeIntersection->m_pPlane->m_Dist;
+					VEC_MULSCALAR(planePt, pNodeIntersection->m_pPlane->m_Normal, pNodeIntersection->m_pPlane->m_Dist);
 					MatVMul_3x3(&tempPlane.m_Normal, &pWorldModel->m_Transform, &pNodeIntersection->m_pPlane->m_Normal);
 					tempPlane.m_Dist = tempPlane.m_Normal.x*planePt.x + tempPlane.m_Normal.y*planePt.y + tempPlane.m_Normal.z*planePt.z;
 
@@ -554,9 +552,7 @@ static void i_TestWorldModels()
 			}
 			else
 			{
-				planePt.x = pNodeIntersection->m_pPlane->m_Normal.x * pNodeIntersection->m_pPlane->m_Dist;
-				planePt.y = pNodeIntersection->m_pPlane->m_Normal.y * pNodeIntersection->m_pPlane->m_Dist;
-				planePt.z = pNodeIntersection->m_pPlane->m_Normal.z * pNodeIntersection->m_pPlane->m_Dist;
+				VEC_MULSCALAR(planePt, pNodeIntersection->m_pPlane->m_Normal, pNodeIntersection->m_pPlane->m_Dist);
 				MatVMul_3x3(&tempPlane.m_Normal, &pWorldModel->m_Transform, &pNodeIntersection->m_pPlane->m_Normal);
 				tempPlane.m_Dist = tempPlane.m_Normal.x*planePt.x + tempPlane.m_Normal.y*planePt.y + tempPlane.m_Normal.z*planePt.z;
 
