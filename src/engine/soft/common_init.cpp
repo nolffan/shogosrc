@@ -149,11 +149,20 @@ void soft_FreeDeviceList()
 //	ROUTINE:	soft_IsNullRender   [0x10003f30]
 //
 //	PURPOSE:	Returns TRUE if the console variable "nullrender" is set.
+//
+//	NOTES:		The local hVar gives the same code here, but it makes the
+//				function too large for the icl inliner (more than 15
+//				statements and expressions, mcpcom -mIPOPT_trace=8). Thus
+//				soft_Init calls it, as retail does. With the call in one
+//				expression, icl put it in line in soft_Init.
 // ----------------------------------------------------------------------- //
 
 BOOL soft_IsNullRender()
 {
-	return(g_pStruct->GetParameterValueFloat(g_pStruct->GetParameter("nullrender")) != 0.0f);
+	HRENDERVAR hVar;
+
+	hVar = g_pStruct->GetParameter("nullrender");
+	return(g_pStruct->GetParameterValueFloat(hVar) != 0.0f);
 }
 
 
@@ -420,12 +429,13 @@ extern "C" void RenderDLLSetup(RenderStruct *pStruct)
 //				the device that the mode names (or the first device
 //				that starts), and sets up the window.
 //
-// NEAR: 32 bytes more. Retail keeps soft_IsNullRender as a call; /Qip
-// puts it inline in ours. The selection of the device also differs a
-// little: retail sets pDevice (ebp) to NULL before the test of the name
-// and saves it around the search loop. Tried: the condition as
-// "!g_bWindowed && !soft_IsNullRender()", soft_FindDevice as a function
-// and inline, the place of "pDevice = NULL".
+// NEAR: 16 bytes more. The selection of the device differs: retail
+// sets pDevice (ebp) to NULL before the test of the name, keeps pTest in
+// ebp in the first loop and saves pDevice around the loops. Tried: the
+// condition as "!g_bWindowed && !soft_IsNullRender()", soft_FindDevice
+// as a function and inline, the place of "pDevice = NULL", the order of
+// the declarations, pDevice as the variable of the second loop (same
+// size, 11 blocks).
 // ----------------------------------------------------------------------- //
 
 int soft_Init(RenderStructInit *pInit)

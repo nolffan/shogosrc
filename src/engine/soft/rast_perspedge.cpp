@@ -61,8 +61,8 @@ CPerspEdge::~CPerspEdge()
 void CPerspEdge::Setup(CPerspGradients &gradients, SpanVert *pVerts,
 	int top, int bottom)
 {
-	long yEnd, dN, dM, initialNumerator;
-	float yPrestep, xPrestep;
+	long yEnd, dM, dN, initialNumerator;
+	float xPrestep, yPrestep;
 
 	Y = Ceil28_4(pVerts[top].Y);
 	yEnd = Ceil28_4(pVerts[bottom].Y);
