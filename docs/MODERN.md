@@ -52,8 +52,6 @@ To bring in next (each checked against Shogo's code first;
 
 * up to 8x antialiasing (a modern renderer: nolfsrc's Direct3D 9
   renderer shows the way; M-8 tells why `d3d.ren` cannot do it);
-* raw mouse input;
-* controllers through XInput, in place of DirectInput joysticks;
 * multiplayer again, through services such as OpenSpy, in place of the
   closed GameSpy master servers;
 * the music under Wine and Proton: the Interactive Music Architecture
@@ -116,6 +114,8 @@ Found in the first step (M-1..M-4), for the items above:
 | M-12 | 4:3 cinematics: with `RestrictCinematicsTo4x3 1`, black bars fill the screen beside the 4:3 area while a cinematic camera is active | `src/modern/cshell/m9_widescreen.h`; `RiotClientShell.cpp` | compiled; see M-12 |
 | M-B01 | `RangeScale` needs the six arguments that it reads (`RETAIL_BUGS.md`) | `src/engine/client/consolecommands.cpp` | compiled; the legacy function stays identical |
 | M-13 | The movies play with our `smackw32.dll`, a Smacker player on FFmpeg, in place of RAD's Smacker. The movies (`intro.smk`, `logo.smk`) are in the game directory | `src/modern/smackw32/`, `build/ext.sh`, `build/all.sh`, `build/retail.py`, `ext/ffmpeg` | the movies play in the game (below) |
+| M-16 | Raw mouse input: the engine reads the mouse's motion from `WM_INPUT` (raw input), not from DirectInput, and gives all of the frame's motion to the mouse's axes in that frame. `OldMouseLook 1` gives the retail mouse | `src/engine/client/input.cpp`, `m16_rawmouse.h` | `make test` (the level script turns with the mouse); `build/playtest-mouse.txt` with raw input and with `OldMouseLook 1` (below) |
+| M-17 | Controllers through XInput: the engine gives an XInput pad as the device `##gamepad`, in place of the DirectInput joysticks. Default bindings for movement, look, fire, jump, weapon change and the menu; the Joystick menu changes them (16 buttons). The pad also operates the menus | `src/engine/client/input.cpp`, `m17_gamepad.h`, `m17_padread.h`; `src/modern/cshell/m17_pad.h`; `RiotClientShell.cpp`, `RiotMenu.cpp`, `RiotSettings.cpp`, `JoystickMenu.cpp`/`.h`, `BaseMenu.h`; `build/playtest.sh` | the test pad (`LITHTECH_PADTEST`): `build/playtest-pad.txt`, `build/playtest-pad-menus.txt` (below); no real pad |
 | M-14 | The sound plays with OpenMiles (`mss32.dll`, the Miles 5.0f export table) in place of RAD's Miles 5.0h. No Miles 3D provider (`.m3d`) and no 16-bit Miles in the game directory | `ext/openmiles` (fork commits 6b811e9, aba37a4), `build/ext.sh`, `build/all.sh`, `build/retail.py` | `make test`; the sound of a level, with and without the OpenMiles 3D provider (below) |
 
 ### M-1: the launchers
@@ -541,6 +541,151 @@ the options page applies when the menu closes (not while zoomed).
 the middle with black. With Hor+ that area shows the 4:3 view of the
 camera. Not checked in a cinematic yet: the test scripts do not start
 one.
+
+### M-16: raw mouse input
+
+The retail engine reads the mouse through DirectInput, one buffered event
+at a time. It spreads each event over the time to the next read
+(`InputRate`), thus a part of the motion comes in the next frames.
+
+The design is that of avp2src M-6 and nolfsrc M-P1-03 (raw input with
+flags 0, the functions found with `GetProcAddress`), but here it is in the
+engine, not in the client shell. Thus blood2src gets it with the engine.
+
+In the modern build, `input_Init` registers the mouse for raw input
+(`RegisterRawInputDevices`, usage page 1, usage 2, flags 0) and subclasses
+the main window (`SetWindowLong`, `GWL_WNDPROC`) to get `WM_INPUT`. The
+new window procedure adds the counts of each `WM_INPUT` and then calls the
+procedure of the engine. Thus `client.cpp` and its window procedure do not
+change. `input_ReadInput` then:
+
+* ignores the DirectInput X and Y events of the system mouse (the buttons
+  and the wheel stay on DirectInput);
+* puts all of the raw counts of the frame into the triggers of the mouse's
+  X and Y axes, with no interpolation;
+* keeps the counts for the next frame if DirectInput did not read the
+  mouse in this frame.
+
+The scale and the bindings do not change (`Axis1`, `Axis2` and the mouse
+sensitivity of the game), thus one count turns the view as in retail.
+
+* `OldMouseLook 1` (console or `autoexec.cfg`) gives the retail
+  DirectInput mouse.
+* Raw input is not used if `RegisterRawInputDevices` is not in
+  `user32.dll` (Windows 95, 98 and NT 4). Then the mouse is as in retail.
+* Raw input gives relative motion. If a device gives absolute positions (a
+  tablet, or a remote desktop), the change from the last position is used.
+* The engine still puts the cursor in the middle of the window each
+  frame (retail, `client.cpp`). Raw input does not see that move.
+
+Checked (Wine 9.0, Xvfb, `xdotool mousemove_relative`):
+`build/playtest-mouse.txt` turns the view by 200 counts and back, in 10
+and in 50 steps, and down by 100 counts and back. With raw input, all of
+the counts come to the game (a temporary log of the counts in
+`input_ReadInput`: 200 and -200 in 10 steps, 200 and -196 in 50 steps,
+100 and -100). One event of 4 counts did not come to the game. The cause
+is not known: in that run the log shows no reset of the counts and no
+frame without a read of the mouse. The view comes back to the start after each turn and
+the turn back. The view is the same for 10 steps and 50 steps. With
+`OldMouseLook 1` the shots are the same. `make test` (the level script
+has `turn 300 0`) is ALIVE and the view turns.
+
+### M-17: controllers through XInput
+
+The retail engine finds DirectInput joysticks with `EnumDevices`. The game
+binds them in its Joystick menu (OPTIONS, JOYSTICK), and the bindings stay
+in `autoexec.cfg`.
+
+**The engine** (`m17_gamepad.h`, `m17_padread.h`; from avp2src M-7 and
+nolfsrc M-P7-01). In the modern build, `input_Init` adds the system
+keyboard, the system mouse and the XInput pad. It does not call
+`EnumDevices` (it can stop the game on Windows 11 with some devices, and
+DirectInput joysticks are not used). The pad is a DirectInput device of
+our own, `##gamepad` ("XInput Gamepad"), that reads `XInputGetState`
+(`xinput1_4.dll`, `xinput1_3.dll` or `xinput9_1_0.dll`, found with
+`LoadLibrary`). It has 6 axes (the two sticks; the triggers) and 16
+buttons (A, B, X, Y, the bumpers, Back, Start, the stick clicks, the
+d-pad, and the triggers as buttons). The pad is the first connected
+XInput pad (slots 0 to 3); while no pad is connected, the slots are
+examined a maximum of one time each second. If there is no
+XInput DLL, there is no `##gamepad` and the game has no joystick, as in
+retail with no joystick.
+
+**The default bindings** (`m17_pad.h`). At the first start (when
+`PadLayout` is not 1), the game binds the pad:
+
+| Control | Command |
+|---|---|
+| left stick | move: forward, backward, step left, step right |
+| right stick | look (below) |
+| right trigger | fire |
+| left trigger | double jump |
+| A | jump |
+| B | duck |
+| X | tractor beam (special move) |
+| Y | vehicle mode |
+| left bumper, right bumper | previous weapon, next weapon |
+| Back | inventory (`ShowOrdinance`) |
+| Start | the menu (Escape) |
+| left stick click | always run (`RunLock`) |
+| right stick click | center view |
+| d-pad up, down, left | chase view, turn around, frag count |
+
+Then the game sets `PadLayout 1`, which `autoexec.cfg` keeps. The Joystick
+menu shows and changes these bindings, as for a retail joystick. In the
+modern build it shows all 16 buttons with their names ("a button", "left
+trigger"). `PadLayout 0` gives the defaults again at the next start.
+
+**The look with the right stick.** The engine's bindings give a position,
+not a rate, thus the game reads the right stick itself
+(`M17Pad_AddLook`, in `CalculateCameraRotation`). The stick gives a turn
+rate. It is multiplied by the frame time, thus the turn does not change
+with the frame rate (M-10).
+
+* `PadLookSpeed` (default 1): 3 radians a second across and 2 up and down
+  at full travel.
+* `PadLookDeadZone` (default 0.2, 0 to 0.9): a radial dead zone.
+* `PadLookCurve` (default 2, 1 to 4): the exponent of the response.
+* "invert y axis" in the Joystick menu (`JoyInvertY`) inverts it.
+
+**The menus with the pad** (`M17Pad_Update`, in `CRiotClientShell::Update`).
+The game reads the pad and sends keys to its own `OnKeyDown` and
+`OnKeyUp`. Out of play: the d-pad or the left stick gives the arrow keys
+(they repeat after 0.4 s, then each 0.12 s), A gives Enter, B and Start
+give Escape. In a yes/no box, A is yes and B is no. In play, Start gives
+Escape. Thus the bindings do not operate the menus.
+
+**The test pad.** There is no real pad here. When the environment
+variable `LITHTECH_PADTEST` names a file, the engine and the game read
+the pad from that file in place of XInput: one line `<buttons> <lx> <ly>
+<rx> <ry> <lt> <rt>`, as `XINPUT_GAMEPAD` (the `wButtons` bits, in
+decimal or `0x` hexadecimal; the sticks -32768..32767, Y up positive; the
+triggers 0..255). They read it again each 15 ms. No file, or a line that
+does not read, is "no pad connected". The test script commands `pad` and `tap` write the file
+(`build/playtest.sh`), as in nolf2src and avp2src.
+
+Checked with the test pad (Wine 9.0, Xvfb):
+
+* `build/playtest-pad.txt`: in the first level, the right stick turns the
+  view across and up; the right stick click centers it; the left stick
+  moves forward; the right trigger fires (the ammunition goes from 50 to
+  46); A jumps; Start opens the menu and B goes back to the game. ALIVE.
+* `build/playtest-pad-menus.txt`: the d-pad moves in the main menu, A
+  opens SINGLE PLAYER, B goes back, A opens OPTIONS and JOYSTICK. The
+  Joystick menu shows the 16 buttons with their default commands. ALIVE.
+* With the menu's QUIT and A (yes), the game stops and `autoexec.cfg`
+  has the `##gamepad` bindings.
+
+Not done:
+
+* No check with a real XInput pad (no hardware here).
+* The left stick moves with the speed of the keys (the retail bindings
+  give a command when the stick is past 32 percent). There is no analog
+  movement.
+* No rumble.
+* Only one pad (the first connected one).
+* No look with a DirectInput joystick: the modern build has no
+  DirectInput joysticks.
 
 ### soft.ren
 
