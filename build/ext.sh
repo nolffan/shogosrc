@@ -58,7 +58,8 @@ mkdir -p "$OUT"
 # A submodule counts by its checked-out commit, read without git (which the
 # image does not have); where its git directory is out of reach of the
 # container (a worktree of ext/tools/agentwt.sh keeps it outside the
-# checkout), by its files' names, sizes and times instead.
+# checkout), or where it has none (a tree whose submodule is a copy), by
+# its files' names, sizes and times instead.
 gitrev() { local g="$1/.git" h
            [ -f "$g" ] && g="$1/$(sed -n 's/^gitdir: //p' "$g")"
            if [ -f "$g/HEAD" ]; then
@@ -68,7 +69,7 @@ gitrev() { local g="$1/.git" h
                find -H "$1" -name .git -prune -o -type f -printf '%P %s %T@\n' | sort | sha256sum
            fi; }
 inputs() { for f in "$@"; do
-               if [ -e "$f/.git" ]; then echo "$f $(gitrev "$f")"
+               if [ -e "$f/.git" ] || [ -d "$f" ]; then echo "$f $(gitrev "$f")"
                else sha256sum "$f"; fi
            done; zig version; }
 fresh()  { local s="$OUT/.$1.stamp"; shift
