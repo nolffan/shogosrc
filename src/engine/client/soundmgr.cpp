@@ -1154,7 +1154,9 @@ void CSoundMgr::SetVolume(DBYTE nVolume)
 // The sort function of the sound instances (name ours). The order is:
 // local sounds first, high priority first, playing sounds first, then
 // the sounds with more time played. Client 0x45f260.
-// NEAR: retail loads both priorities with fld and uses fcompp; we get fcomp with a memory operand. The !pA block is at the end in retail.
+// The inline GetModifiedPriority gives the fld/fld/fcompp of retail.
+// NEAR: retail jumps to the return 1 block of the type test when the
+//       priorities are not equal; our compiler makes a second block.
 int CompareSoundInstances(const void *pElem1, const void *pElem2)
 {
 	CSoundInstance *pA, *pB;
@@ -1163,52 +1165,55 @@ int CompareSoundInstances(const void *pElem1, const void *pElem2)
 	pA = *(CSoundInstance**)pElem1;
 	pB = *(CSoundInstance**)pElem2;
 
-	if (!pA)
-		return pB != DNULL;
-	if (!pB)
-		return -1;
-
-	if (pA->m_eType == SOUNDTYPE_LOCAL)
+	if (pA)
 	{
-		if (pB->m_eType != SOUNDTYPE_LOCAL)
+		if (!pB)
 			return -1;
-	}
-	else if (pB->m_eType == SOUNDTYPE_LOCAL)
-	{
-		return 1;
-	}
 
-	if (pB->m_fModifiedPriority < pA->m_fModifiedPriority)
-		return -1;
-	if (!(pB->m_fModifiedPriority == pA->m_fModifiedPriority))
-		return 1;
+		if (pA->m_eType == SOUNDTYPE_LOCAL)
+		{
+			if (pB->m_eType != SOUNDTYPE_LOCAL)
+				return -1;
+		}
+		else if (pB->m_eType == SOUNDTYPE_LOCAL)
+		{
+			return 1;
+		}
 
-	if (pA->m_dwSoundInstanceFlags & SOUNDINSTANCEFLAG_PLAYING)
-	{
-		if (!(pB->m_dwSoundInstanceFlags & SOUNDINSTANCEFLAG_PLAYING))
+		if (pA->GetModifiedPriority() > pB->GetModifiedPriority())
 			return -1;
-	}
-	else if (pB->m_dwSoundInstanceFlags & SOUNDINSTANCEFLAG_PLAYING)
-	{
-		return 1;
-	}
-
-	if (pA->m_pSoundBuffer && pB->m_pSoundBuffer)
-	{
-		nA = pA->m_pSoundBuffer->m_dwDuration - pA->m_dwTimer;
-		if (nA < 0)
+		if (pA->GetModifiedPriority() != pB->GetModifiedPriority())
 			return 1;
 
-		nB = pB->m_pSoundBuffer->m_dwDuration - pB->m_dwTimer;
-		if (nB < 0)
-			return -1;
+		if (pA->m_dwSoundInstanceFlags & SOUNDINSTANCEFLAG_PLAYING)
+		{
+			if (!(pB->m_dwSoundInstanceFlags & SOUNDINSTANCEFLAG_PLAYING))
+				return -1;
+		}
+		else if (pB->m_dwSoundInstanceFlags & SOUNDINSTANCEFLAG_PLAYING)
+		{
+			return 1;
+		}
 
-		if (nA < nB)
-			return -1;
-		return nA > nB;
+		if (pA->m_pSoundBuffer && pB->m_pSoundBuffer)
+		{
+			nA = pA->m_pSoundBuffer->m_dwDuration - pA->m_dwTimer;
+			if (nA < 0)
+				return 1;
+
+			nB = pB->m_pSoundBuffer->m_dwDuration - pB->m_dwTimer;
+			if (nB < 0)
+				return -1;
+
+			if (nA < nB)
+				return -1;
+			return nA > nB;
+		}
+
+		return 0;
 	}
 
-	return 0;
+	return pB != DNULL;
 }
 
 

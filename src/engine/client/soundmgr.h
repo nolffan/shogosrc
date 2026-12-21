@@ -339,6 +339,8 @@
 		DDWORD			m_dwPlaySoundFlags;	// +0x14 PLAYSOUND_ (Client 0x45b804)
 		DDWORD			m_hSound;			// +0x18 the object ID of the server, or SOUNDINSTANCE_NOID (Client 0x45b8d9)
 		DBYTE			m_nPriority;		// +0x1c (Client 0x45b80d)
+		// The sort reads the priority through this (Client 0x45f2a0: fld/fld/fcompp).
+		float			GetModifiedPriority() {return m_fModifiedPriority;}
 		float			m_fModifiedPriority;	// +0x20 (Client 0x45b84d)
 		DBYTE			m_nVolume;			// +0x24 0..100 (Client 0x45b81d)
 		DDWORD			m_dwTimer;			// +0x28 the time left, ms (Client 0x45b956)
