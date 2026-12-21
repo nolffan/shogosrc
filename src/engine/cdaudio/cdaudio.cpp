@@ -504,7 +504,10 @@ void cdaudio_SetVolume(unsigned short vol)
 // copy after the track test. VC5 gives two copies here. The zero register
 // and all other code are the same. Tried: the AVP2 shape (one nTrack for
 // the two paths, at each place of its declaration), goto, if/else and
-// early-return forms.
+// early-return forms. The AVP2 shape gives the retail block order, but
+// it keeps g_pMusicMgr in esi and loses the zero register in edx. With
+// "if (!bLoop) { clear; return; }" in the else branch, VC5 keeps two
+// copies of the clear block (175 bytes).
 
 void cdaudio_OnMCINotify()
 {
