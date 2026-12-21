@@ -423,11 +423,8 @@ static void dsi_UnloadResourceModule()
 
 // Gives the name of a file that LoadLibrary can open: the file itself
 // if it is in a directory tree, else a copy in the temp directory.
-// NEAR (server only): same size (198 bytes); only the block order of the
-// "return LT_OK" (xor eax,eax) is different. The Client copy is identical.
-// Tried: return LT_OK in place of return dResult, an inverted test for
-// dResult2, an else block, one return at the end. As ReadString: the
-// compiler keeps the last "return 0" block, retail keeps the first.
+// One if/else chain in which each arm returns, also the inner tests:
+// server.dll then keeps the first "return LT_OK" block, as retail.
 // Client 0x4204c0, server 0x1000a97e.
 static DRESULT GetOrCopyFile(CServerMgr *pServerMgr, char *pTempPath, char *pFilename,
 	char *pOutName, int outNameLen)
@@ -442,27 +439,34 @@ static DRESULT GetOrCopyFile(CServerMgr *pServerMgr, char *pTempPath, char *pFil
 		df_GetFullFilename(pTreeLink->m_hTree, pFilename, pOutName, outNameLen);
 		return LT_OK;
 	}
-
-	// Copy it to the temp directory.
-	sprintf(pOutName, "%s%s", pTempPath, pFilename);
-	dResult = sfm_CopyFile(&pServerMgr->m_FileMgr, pFilename, pOutName);
-	if(dResult == LT_OK)
-		return dResult;
-
-	// Try a temp file name.
-	if(GetTempFileName(pTempPath, pFilename, 0, tempName))
+	else
 	{
-		DRESULT dResult2 = sfm_CopyFile(&pServerMgr->m_FileMgr, pFilename, tempName);
-		if(dResult2 == LT_OK)
+		// Copy it to the temp directory.
+		sprintf(pOutName, "%s%s", pTempPath, pFilename);
+		dResult = sfm_CopyFile(&pServerMgr->m_FileMgr, pFilename, pOutName);
+		if(dResult == LT_OK)
 		{
-			strncpy(pOutName, tempName, outNameLen-1);
 			return LT_OK;
 		}
-
-		return dResult2;
+		else if(GetTempFileName(pTempPath, pFilename, 0, tempName))
+		{
+			// Try a temp file name.
+			DRESULT dResult2 = sfm_CopyFile(&pServerMgr->m_FileMgr, pFilename, tempName);
+			if(dResult2 == LT_OK)
+			{
+				strncpy(pOutName, tempName, outNameLen-1);
+				return LT_OK;
+			}
+			else
+			{
+				return dResult2;
+			}
+		}
+		else
+		{
+			return dResult;
+		}
 	}
-
-	return dResult;
 }
 
 
