@@ -1660,9 +1660,13 @@ inline void sm_VisListFn(DLink *pListHead, LTObject ***pppList, DDWORD *pCount)
 }
 
 
+// The ID of an object link (the 3.x GetLinkID).
+inline DDWORD sm_GetLinkID(DLink *pLink) {return (DDWORD)pLink->m_pData;}
+
 // Writes the sound tracks that the client can hear (name ours). Server
 // 0x1001cf2a, Client 0x445e00.
-// NEAR: server: retail loads the ID as a DWORD, ours as a WORD (1 instruction).
+// The ID goes through the inline sm_GetLinkID (3.x GetLinkID): retail
+// loads it as a DWORD.
 void sm_SendSoundTracks(UpdateInfo *pInfo, CPacket *pPacket)
 {
 	DLink *pCur;
@@ -1694,7 +1698,7 @@ void sm_SendSoundTracks(UpdateInfo *pInfo, CPacket *pPacket)
 		sm_FlushUpdate(pInfo, pPacket, SMSG_UPDATE, 45);
 
 		pObjInfo = &pInfo->m_pClient->m_ObjInfos[(DDWORD)pSoundTrack->m_pIDLink->m_pData];
-		ADD_TO_SENT_LIST((D_WORD)pSoundTrack->m_pIDLink->m_pData);
+		ADD_TO_SENT_LIST((D_WORD)sm_GetLinkID(pSoundTrack->m_pIDLink));
 
 		if (pObjInfo->m_ChangeFlags && !(pObjInfo->m_nSoundFlags & OBJINFOSOUNDF_CLIENTDONE))
 			sm_WriteSoundTrackChangeInfo(pInfo->m_pServerMgr, pSoundTrack, pObjInfo, pInfo->m_pClient, pPacket);
@@ -1801,28 +1805,28 @@ void sm_TellClientAboutSky(CServerMgr *pServerMgr, Client *pClient)
 }
 
 
-// Server 0x1001d289, Client 0x446280.
-// NEAR: retail has one exit with no address temp (2 blocks).
+// Server 0x1001d289, Client 0x446280. The form of 3.x: an early
+// return, and a return in the loop.
 DRESULT sm_RemoveObjectFromSky(CServerMgr *pServerMgr, LTObject *pObject)
 {
-	DDWORD i, flags;
+	DDWORD i;
 
-	flags = pObject->m_InternalFlags;
-	if (~flags & IFLAG_INSKY)
-		return DE_OK;
-
+	// Is it in the sky?
+	if (~pObject->m_InternalFlags & IFLAG_INSKY)
 	{
-		pObject->m_InternalFlags = flags & ~IFLAG_INSKY;
-		sm_MarkSkyChanged(pServerMgr);
+		return DE_OK;
+	}
 
-		for (i=0; i < MAX_SKYOBJECTS; i++)
+	pObject->m_InternalFlags &= ~IFLAG_INSKY;
+
+	sm_MarkSkyChanged(pServerMgr);
+	for (i=0; i < MAX_SKYOBJECTS; i++)
+	{
+		if (g_pServerMgr->m_SkyObjects[i] == pObject->m_ObjectID)
 		{
-			if (g_pServerMgr->m_SkyObjects[i] == pObject->m_ObjectID)
-			{
-				pServerMgr->m_SkyObjects[i] = 0xFFFF;
-				sm_MarkSkyChanged(g_pServerMgr);
-				break;
-			}
+			pServerMgr->m_SkyObjects[i] = 0xFFFF;
+			sm_MarkSkyChanged(g_pServerMgr);
+			return DE_OK;
 		}
 	}
 
@@ -1863,3 +1867,24 @@ FileIDInfo* sm_GetClientFileIDInfo(Client *pClient, D_WORD wFileID)
 	hs_SetElementUserData(hElement, pInfo);
 	return pInfo;
 }
+
+
+#ifdef LT_CLIENT_BUILD
+// ------------------------------------------------------------------ //
+// The memory operators of Client.exe. server.dll uses the operators
+// of the C library.
+// ------------------------------------------------------------------ //
+
+// Client 0x446510. The linker folds this function and
+// s_concommand.cpp's sm_ConsoleAlloc (the same code) into one copy.
+void* operator new(size_t size)
+{
+	return dalloc(size);
+}
+
+// Client 0x446520. Folded with s_concommand.cpp's sm_ConsoleFree.
+void operator delete(void *ptr)
+{
+	dfree(ptr);
+}
+#endif
