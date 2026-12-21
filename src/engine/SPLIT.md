@@ -300,7 +300,7 @@ Ranges: Client 0x442b00..0x44b490; server 0x1001b20c..0x10020f1a. Functions: 147
 
 | File | Client.exe | C fns | server.dll | S fns | Jupiter (3.x) | NOLF (1.5) |
 |---|---|---|---|---|---|---|
-| shared/s_client.cpp | 0x442b00..0x44652c | 55 | 0x1001b20c..0x1001d2ec | 51 | server/src/s_client.cpp | server/smgr.cpp |
+| shared/s_client.cpp | 0x442b00..0x44650c | 55 | 0x1001b20c..0x1001d2ec | 51 | server/src/s_client.cpp | server/smgr.cpp |
 | shared/s_concommand.cpp | 0x446530..0x4490de | 37 | 0x1001d2ec..0x1001e91a | 41 | server/src/s_concommand.cpp | server/console.cpp |
 | shared/s_object.cpp | 0x4490e0..0x44a0ab | 17 | 0x1001e91a..0x1001f5c9 | 21 | server/src/s_object.cpp | server/servermodel.cpp |
 | shared/server_demo.cpp | 0x44a0b0..0x44a8f0 | 17 | 0x1001f5c9..0x1001fc6e | 17 | none | none |
@@ -316,7 +316,7 @@ Notes:
 - server_interface.cpp (server only) has CreateServer (0x10020bf3) and DeleteServer (0x10020e51), exported, identical; the inline CServerMgr constructor (0x10020c96) and destructor (0x10020dd4) from servermgr.h are identical too. Its 27 ServerInterface functions are STAND-INs: four are identical in ht/b/b_smgr2.cpp.
 - s_net.cpp is new (header agents B and D): server about 0x1001d973..0x1001e9db (the CServerMgr CNetHandler virtuals, then the CMSG_ handlers from 0x1001e6cd). The survey gave this code to s_concommand.cpp and s_object.cpp. Locate it in Client.exe.
 - server_demo.cpp and server_extload.cpp are the survey's `?serverdemo` and `?server_load` (renamed for the alphabetical order: they must sort between s_object and server_extradata).
-- Client.exe has its own operator new / delete at 0x446510 / 0x446520 (end of s_client.cpp's range); server.dll uses libcmt's.
+- Client.exe has its own operator new / delete (s_client.cpp, Client only); server.dll uses libcmt's. The linker folds them with s_concommand.cpp's sm_ConsoleAlloc / sm_ConsoleFree (same bytes) and keeps those copies, at 0x446510 / 0x446520: s_concommand.cpp starts at 0x446510.
 
 ### P9: the ServerDE implementation
 
