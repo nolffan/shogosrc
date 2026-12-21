@@ -36,6 +36,21 @@
 	class CBaseConn;
 
 
+	// A net service handle (HNETSERVICE) points to one: the base of
+	// the services of the drivers (CDPlayService, and TCPDriver's
+	// m_Service). Its driver is at +4. One class: one vtable in retail
+	// (Client 0x47b87c, server 0x100423d4) and one scalar deleting
+	// destructor (Client 0x41e610). Name ours.
+	class CBaseService
+	{
+	public:
+
+		virtual			~CBaseService() {}
+
+		CBaseDriver		*m_pDriver;		// +0x04 (Client 0x43c385)
+	};
+
+
 	// Error code of the CNetMgr functions when no driver is selected
 	// (Client 0x43c3ea `mov eax,49h`).
 	// LT_NOTINITIALIZED (73) is in de_codes.h.

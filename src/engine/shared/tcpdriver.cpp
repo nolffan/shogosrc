@@ -190,24 +190,6 @@ typedef char __check_TCPSession[(sizeof(TCPSession) == 0x10b0) ? 1 : -1];
 
 
 // ------------------------------------------------------------------ //
-// TCPService: the HNETSERVICE of the driver (TCPDriver::m_Service).
-// Vtable Client 0x47b87c, server 0x100423d4 (shared with
-// dplaydriver.cpp's CDPlayServiceBase: the same code).
-// ------------------------------------------------------------------ //
-
-class TCPService
-{
-public:
-
-	virtual			~TCPService() {}
-
-public:
-
-	TCPDriver		*m_pDriver;			// +0x04 set by GetServiceList
-};
-
-
-// ------------------------------------------------------------------ //
 // TCPDriver (0xa8 bytes, Client 0x4634d0).
 // Vtable Client 0x47befc, server 0x100429b4.
 // ------------------------------------------------------------------ //
@@ -260,7 +242,7 @@ public:
 	char			*m_pSessionName;	// +0x90
 	CMultiLinkList<TCPConnection*>	m_Connections;	// +0x94
 	BOOL			m_bWinsockUp;		// +0x9c WSAStartup was successful
-	TCPService		m_Service;			// +0xa0
+	CBaseService	m_Service;			// +0xa0 the HNETSERVICE (m_pDriver set by GetServiceList)
 };
 
 typedef char __check_TCPDriver[(sizeof(TCPDriver) == 0xa8) ? 1 : -1];
