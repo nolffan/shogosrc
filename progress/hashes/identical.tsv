@@ -1516,6 +1516,7 @@ C	Client.exe	004062a0	97	clientde_impl.obj:?SetupEuler@CLTClient@@UAEKPAUDRotati
 C	Client.exe	00406310	39	clientde_impl.obj:?StartMessage@CLTClient@@UAEPAVLMessage@@E@Z	7+4	5f51e3fca08617a658ce28cf1cdcc193487763ee696e040e0e18105df72ab597
 C	Client.exe	00406340	101	clientde_impl.obj:?EndMessage2@CLTClient@@UAEKPAVLMessage@@K@Z	12+4,17+4,30+4,35+4,40+4,45+4,51+4	58a19e0398b9c4c8b0854f45ab3422caffc920727a76ce8602571d213cc49616
 C	Client.exe	004063b0	21	clientde_impl.obj:?EndMessage@CLTClient@@UAEKPAVLMessage@@@Z	-	49cc1adbb7697b33466ecca1ae5abc415017d5630840001850a48dcda9a35558
+C	Client.exe	004063d0	130	clientde_impl.obj:?StartHMessageWrite@CLTClient@@UAEPAVLMessage@@XZ	9+4,69+4,80+4,107+4	f2d24a148bd5a86aa9a8b560cfd53bfe8d4a3b3949f8fece40650bd728edb2a0
 C	Client.exe	00406460	69	clientde_impl.obj:??_GCLTClient@@UAEPAXI@Z	11+4,33+4,48+4,56+4	b1b58767013957956316a2c3451f9ce0939744f3ac70f7212a95875bb0c7f432
 C	Client.exe	004064b0	32	clientde_impl.obj:??_GClientDE@@MAEPAXI@Z	11+4,19+4	ea7c5b9f45bb374cb70aa4ca26d11c7741d217678e901f3600790685c69a61b9
 C	Client.exe	004064d0	331	clientde_impl.obj:?ci_GetSurfaceBounds@@YADPAUSurfaceData_t@@PAV?$_CVector@M@@1@Z	1+4	4d819d52a228eb49ef85421f9516d79a805de66df0e89b1651c9f1954b506a34
@@ -1819,6 +1820,7 @@ C	Client.exe	00410eb0	66	clientshell.obj:?UnbindWorlds@CClientShell@@QAEXXZ	18+4
 C	Client.exe	00410f00	38	clientshell.obj:?clienthack_PreLoadWorld@@YAXPAD@Z	1+4	329d088d0a16d7f02fa60d709fc49b02ba2586ca02f6fa2a76da7179bd067fc2
 C	Client.exe	00410f30	31	clientshell.obj:?clienthack_UnloadWorld@@YAXXZ	1+4,19+4,25+4	388c293d63c9f9493579e98482eb682428a688b5843cc990731448edc4e9893a
 C	Client.exe	00410f50	12	clientshell.obj:?cm_GetUnknown_0xd28@@YAKXZ	1+4	945988d13659d3a37257e615bba3875478176ee0b74ef2b3c9f004fd64dc3cbf
+C	Client.exe	00410f60	220	clientshell.obj:?clienthack_InheritModel@@YAXPAVModel@@@Z	5+4,47+4,76+4,86+4,92+4,97+4,102+4,125+4,133+4,170+4,179+4,196+4,202+4,207+4	4f0bcacb07ed6b1578d65abce65bbf5b789e21c710372648d3659ab67936a499
 C	Client.exe	00411040	23	clientshell.obj:?cm_LoadWorldHook@@YAXH@Z	1+4,17+4	73bd9c30a553c9179447878fb5f4b5ce4e36593124dc39396215d90c5ab4d00f
 C	Client.exe	00411060	62	clientshell.obj:?cm_TouchClientModels@@YAXXZ	1+4	f58f2d3f01b8ca48b0ed3a21aa9bc6295ed0a667965aed69703902986d187093
 C	Client.exe	004110a0	187	clientshell.obj:?GetClientFileIDInfo@CClientShell@@QAEPAUFileIDInfo@@G@Z	20+4,33+4,50+4,76+4,142+4,155+4,172+4	232bcc95a1ddada36ba0e64def8e0cdd778b940f4fb5287e467306fd43a99c6e
@@ -2270,8 +2272,8 @@ C	Client.exe	00426650	14	huffman.obj:?Clear@CHuffCounter@@QAEKXZ	-	e07bc01e699b1
 C	Client.exe	00426660	50	huffman.obj:?AddData@CHuffCounter@@QAEKPAEK@Z	-	0529ed8c29553c85dc48ef219e6d4c7f1d72cba5e740a384731b5475923d7b6b
 C	Client.exe	004266a0	309	huffman.obj:?SaveTree@CHuffCounter@@QAEHPAVDStream@@@Z	34+4,45+4,55+4,64+4,82+4,111+4,140+4,152+4,161+4,175+4,222+4,240+4,274+4,291+4	51ac318fc03f437383290236abd163585f48c32102da6e6b543a938b273275cd
 C	Client.exe	004267e0	283	huffman.obj:?huf_RemoveSmallest@@YAPAVCHuffBuildNode@@AAV?$CMoArray@PAVCHuffBuildNode@@VDefaultCache@@@@@Z	105+4,194+4	8522880e2e0d66b42b6f6c70e3717eba3520c071ce7d8cbe06441684e5182399
-C	Client.exe	00426900	211	servermgr.obj:?Insert@?$CMoArray@PAVCBaseDriver@@VDefaultCache@@@@QAEHKABQAVCBaseDriver@@@Z	38+4,123+4	adc434524603aced541c69a86055cd679b0797f5b1215bea0e156928717aa65b
-C	Client.exe	004269e0	23	netmgr.obj:?_InitArray@?$CMoArray@EVDefaultCache@@@@AAEXG@Z	-	3891e792293c8beef0fbc9372a36367a73d66eb53d923fd4cd22db59d456c8d8
+C	Client.exe	00426900	211	huffman.obj:?Insert@?$CMoArray@PAVCHuffBuildNode@@VDefaultCache@@@@QAEHKABQAVCHuffBuildNode@@@Z	38+4,123+4	adc434524603aced541c69a86055cd679b0797f5b1215bea0e156928717aa65b
+C	Client.exe	004269e0	23	huffman.obj:?_InitArray@?$CMoArray@PAVCHuffBuildNode@@VDefaultCache@@@@AAEXG@Z	-	3891e792293c8beef0fbc9372a36367a73d66eb53d923fd4cd22db59d456c8d8
 C	Client.exe	00426a00	21	impl_common.obj:?Parse@CLTCommonShared@@UAEKPAVConParse@@@Z	5+4	0673dc4a293c050f015e9272974d0f22d20a801ecc91168e172cdd89de949443
 C	Client.exe	00426a20	80	impl_common.obj:?GetObjectType@CLTCommonShared@@UAEKPAVLTObject@@PAK@Z	11+4,16+4,29+4,34+4,39+4,44+4,50+4	346ba1ba352642f514f24502dc5dca8376dcae36dbe0137fff11c87db4ccd7fe
 C	Client.exe	00426a70	237	impl_common.obj:?GetModelAnimUserDims@CLTCommonShared@@UAEKPAVLTObject@@PAV?$_CVector@M@@K@Z	44+4,49+4,66+4,71+4,76+4,81+4,87+4,181+4,186+4,200+4,205+4,210+4,215+4,221+4	ad38ab33fc94d79ec7eea746b3f4be001f88015e006680dc81d06f396c065e05
@@ -2317,6 +2319,7 @@ C	Client.exe	004289e0	655	impl_common.obj:?ic_ReadCompVector@@YAXPAVCPacket@@PAV
 C	Client.exe	00428c70	124	impl_common.obj:?ic_CompressPos@@YAXPAUCompPos@@PAV?$_CVector@M@@PAVMainWorld@@@Z	25+4,30+4,50+4,55+4,75+4,80+4	52d714e67dbb381fae22729bb315c865c1f099d99b4417dc933cf9f09e0682bb
 C	Client.exe	00428cf0	502	impl_common.obj:?ic_WriteCompPos@@YAXPAVCPacket@@PAUCompPos@@@Z	73+4,118+4,123+4,136+4,141+4,146+4,151+4,157+4,233+4,278+4,283+4,297+4,302+4,307+4,312+4,318+4,394+4,442+4,447+4,461+4,466+4,471+4,476+4,482+4	adb2ecef73ba992609e571ff970a0a5b2c945691564def360bced6c3386c379e
 C	Client.exe	00428ef0	42	impl_common.obj:?ic_WriteCompPosition@@YAXPAVCPacket@@PAV?$_CVector@M@@PAVMainWorld@@@Z	19+4,34+4	4a3a12d528590b33e809d34fef1d53d8b1ea7e7da8da4c5c53749a622dc5a6b7
+C	Client.exe	00428f20	534	impl_common.obj:?ic_ReadCompPos@@YAXPAVCPacket@@PAV?$_CVector@M@@PAVMainWorld@@@Z	108+4,113+4,126+4,131+4,136+4,141+4,147+4,225+4,230+4,243+4,248+4,253+4,258+4,264+4,343+4,348+4,361+4,366+4,371+4,376+4,382+4,429+4,451+4,465+4	021949e07d74ae77cccdca0384722c7bcbd20adeca4bb70a3e46b669f32d6323
 C	Client.exe	00429140	699	impl_common.obj:?ic_CompressRotation@@YAXPAUDRotation_t@@PAUCompRot@@@Z	45+4,150+4,187+4,197+4,203+4,208+4,218+4,232+4,239+4,249+4,259+4,269+4,281+4,289+4,297+4,307+4,315+4,339+4,357+4,373+4,379+4,395+4,409+4,537+4,556+4,610+4,623+4	6494094a82b3915c3c0a78b88df43b72e9ccec49fdf4d78e152c8b4eb946e97a
 C	Client.exe	00429400	796	impl_common.obj:?ic_WriteCompRot@@YAXPAVCPacket@@PAUCompRot@@@Z	19+4,77+4,120+4,125+4,138+4,143+4,148+4,153+4,159+4,228+4,271+4,276+4,289+4,294+4,299+4,304+4,310+4,389+4,432+4,437+4,450+4,455+4,460+4,465+4,471+4,540+4,583+4,588+4,601+4,606+4,611+4,616+4,622+4,691+4,737+4,742+4,755+4,760+4,765+4,770+4,776+4	233772c10d6b3167c00dfb03da22e73d480b904ba8b1052ba03ed9cc368758fe
 C	Client.exe	00429720	37	impl_common.obj:?ic_WriteCompRotation@@YAXPAVCPacket@@PAUDRotation_t@@@Z	14+4,29+4	511ba2f92424da64af24fd9a061675bc7f618578d66a05b79ea09082994b68d2
@@ -2332,7 +2335,7 @@ C	Client.exe	0042a5f0	16	impl_common.obj:?ci_FreeString@@YAXPAUHSTRING_t@@@Z	10+
 C	Client.exe	0042a7b0	51	impl_common.obj:?ic_IsFileInList@@YAHPAUFileEntry_t@@PAD@Z	20+4	d6e430552d5d887bfd1ffecfef2cc124df6c2e5d75f2b08e309a35d066c7229a
 C	Client.exe	0042a7f0	29	impl_common.obj:?ci_FreeFileList@@YAXPAUFileEntry_t@@@Z	14+4	24d958f188d7d04624f0ca83dea4bc725d6049411c03c534d2b084bf78b1daad
 C	Client.exe	0042a810	36	impl_common.obj:?ci_Random@@YAMMM@Z	2+4,16+4	3fc8817c5f178761edc1a29906dbff0df24d8c9876e26eaa1a573159b7af16d4
-C	Client.exe	0042a840	119	lmessage.obj:?DoReadType@CPacket@@QAEEE@Z	63+4,68+4,81+4,86+4,91+4,96+4,102+4	9bae7e708c0ff2c439aafc50af6cbbeba3ba55481ed3a82820d306e3ff874632
+C	Client.exe	0042a840	119	impl_common.obj:?DoReadType@CPacket@@QAEDD@Z	63+4,68+4,81+4,86+4,91+4,96+4,102+4	9bae7e708c0ff2c439aafc50af6cbbeba3ba55481ed3a82820d306e3ff874632
 C	Client.exe	0042a8c0	530	impl_common.obj:?Mul@IC_Matrix@@QAEXPAUDMatrix@@0@Z	-	07c18518a20dd4dbdbf27644c84ffdb6ffa03d035a485bf6368bc8eaba29d3b8
 C	Client.exe	0042aae0	5	input.obj:_$E2	1+4	e8ebd827d1f36d7cfa5e5220610aa6370284d1589989363f48ac40166362d449
 C	Client.exe	0042aaf0	16	input.obj:_$E1	1+4,6+4,11+4	0f02091e999f90c59410389dc46fcc62485e742587414b0db23097fc560b791a
@@ -2769,7 +2772,7 @@ C	Client.exe	00446280	109	s_client.obj:?sm_RemoveObjectFromSky@@YAKPAVCServerMgr
 C	Client.exe	004462f0	186	s_client.obj:?sm_GetClientFileIDInfo@@YAPAUFileIDInfo@@PAUClient@@G@Z	22+4,35+4,52+4,78+4,145+4,158+4,173+4	a958dc6d01f83e0f8b1b97122b9c1bf707b653acd18f19efef6a7a6f52708c76
 C	Client.exe	004463b0	12	s_client.obj:??1CPacketRef@@QAE@XZ	-	e35e8b0261f9e68f7e4771a66bff6099579a0c658c484de93f823b5c07c0e0fd
 C	Client.exe	004463c0	334	s_client.obj:?DoWriteType@CPacket@@QAEXM@Z	81+4,152+4,274+4,279+4,293+4,298+4,303+4,308+4,314+4	26e9883dab588d03847b7caa8dbdf35fbd124f89e5c849ac489601ab90a3455b
-C	Client.exe	00446510	14	s_client.obj:??2@YAPAXI@Z	6+4	961e9c66fddd7e1028f5c34531408a3df46b092f0140f0dd69e319313f88b645
+C	Client.exe	00446510	14	s_concommand.obj:??2@YAPAXI@Z	6+4	961e9c66fddd7e1028f5c34531408a3df46b092f0140f0dd69e319313f88b645
 C	Client.exe	00446520	12	s_concommand.obj:?sm_ConsoleFree@@YAXPAX@Z	6+4	df684d9f6dea5226ff22e99243731c91c47b10010d2322caecac5fb7aeecb34a
 C	Client.exe	00446530	42	s_concommand.obj:?con_Portal@@YAXHQAPAD@Z	17+4,25+4,33+4	5b5c3f6f286faa80973c8bfdf8caa5219172bf60897e1da2eb773d891f4103c7
 C	Client.exe	00446560	75	s_concommand.obj:?con_ShowUsedFiles@@YAXHQAPAD@Z	2+4,18+4,39+4,47+4,53+4,58+4	9239a5765535446e339b36067f1e340fb4772475e73fcb4f7c276e0b2c263def
@@ -2805,6 +2808,7 @@ C	Client.exe	00448cd0	275	s_net.obj:?OnSoundUpdatePacket@@YAKPAVCServerMgr@@PAVC
 C	Client.exe	00448df0	665	s_net.obj:?OnClientUpdatePacket@@YAKPAVCServerMgr@@PAVCPacket@@PAUClient@@@Z	43+4,190+4,195+4,209+4,214+4,219+4,224+4,230+4,265+4,288+4,352+4,357+4,371+4,376+4,381+4,386+4,392+4,478+4,483+4,497+4,502+4,507+4,512+4,518+4,609+4,636+4	14bb352ba54b524dcf90901c0e0ebee3cd9148c7e4019179476e954c1bf079ab
 C	Client.exe	00449090	32	s_net.obj:?OnClientDisconnectPacket@@YAKPAVCServerMgr@@PAVCPacket@@PAUClient@@@Z	25+4	533ce2180a792d3236b37a59bb6a84718430cdac7d29c9294f1d9ec2301e05eb
 C	Client.exe	004490b0	46	s_net.obj:?OnCommandStringPacket@@YAKPAVCServerMgr@@PAVCPacket@@PAUClient@@@Z	18+4,35+4	1b25fd58dd712e5092bf9e0d265a9efd949cded91241a53a84ddb49f222e0041
+C	Client.exe	004490e0	128	s_net.obj:?OnMessagePacket@@YAKPAVCServerMgr@@PAVCPacket@@PAUClient@@@Z	23+4,45+4	70fc81299d522f8bdf44703e5d0dca86fc046346fc446abc26616fed75208f5f
 C	Client.exe	00449160	158	s_net.obj:?OnConnectStagePacket@@YAKPAVCServerMgr@@PAVCPacket@@PAUClient@@@Z	67+4,72+4,86+4,91+4,96+4,101+4,107+4	7464b977a09799dcaf1db657039d17cdbe73002e1c74630b684cf58ab7fc7aa4
 C	Client.exe	00449200	180	s_net.obj:?OnHelloPacket@@YAKPAVCServerMgr@@PAVCPacket@@PAUClient@@@Z	70+4,75+4,89+4,94+4,99+4,104+4,110+4,137+4,156+4	8e3d28707630cc5facca5e4e7c53eedd97e3160d8b6c38c75146e097a1f3573e
 C	Client.exe	004492c0	222	s_object.obj:?sm_PostLoadWorld@@YAKPAVCServerMgr@@@Z	129+4,187+4	a5f79cff94c205344585f7ace7a6ebc12ca7df6208caddb7f0a6ccc7d7268ec2
@@ -2821,6 +2825,7 @@ C	Client.exe	00449ea0	84	s_object.obj:?sm_RemoveObjectsThatNeedToGetRemoved@@YAX
 C	Client.exe	00449f00	42	s_object.obj:?sm_FindObject@@YAPAVLTObject@@PAVCServerMgr@@G@Z	-	8dd7d654d1b74316847d414ebca8fcd48c02cd5d9d44b5a3714cf24b9ce4b46e
 C	Client.exe	00449f30	34	s_object.obj:?sm_FindRecord@@YAPAULTRecord@@PAVCServerMgr@@G@Z	-	cdd41539286b30dba9352233e7ec0629707a5322240ffa8a5973e8b43a71faad
 C	Client.exe	00449f60	55	s_object.obj:?sm_FindInFreeList@@YAPAVDLink@@PAVCServerMgr@@G@Z	-	81f7cc15bf5f1e56b04a5f0c36079b5e7f02ed827787dce6f2d4f21225fe7c73
+C	Client.exe	00449fa0	267	s_object.obj:?sm_SetObjectSpecialEffectMessage@@YAXPAVCServerMgr@@PAVLTObject@@PAVCPacket@@@Z	27+4,151+4,160+4,172+4,180+4,255+4	ef07449e11b2fc358f903e2aa2c48c4aa9d1e68c9d468653e7cbf8ecfa0d3cd1
 C	Client.exe	0044a0b0	152	s_object.obj:?sm_SetObjectStateFlags@@YAXPAVCServerMgr@@PAVLTObject@@K@Z	44+4,91+4,111+4	66aaadf15c654d1f9b7712f2f8a804d152051d868f69e46e5dea60c4d33279a0
 C	Client.exe	0044a150	69	s_object.obj:?sm_ClearClientReferenceList@@YAXPAVCServerMgr@@@Z	31+4	2b910e25452af967c684ee7197296c64c3328bc0700a2fd09c526cf81098db03
 C	Client.exe	0044a1a0	49	s_object.obj:?sm_FindClientRefFromObject@@YAPAUClientRef@@PAVCServerMgr@@PAVLTObject@@@Z	-	bc6d2f1bbba4fcbc11d3b07efaacb9ed9274ef75638eee8716e638f5f30c2471
@@ -2902,6 +2907,7 @@ C	Client.exe	0044c200	44	serverde_impl.obj:?StartMessage@CLTServer@@UAEPAVLMessa
 C	Client.exe	0044c230	120	serverde_impl.obj:?StartMessageToServer@CLTServer@@UAEKPAUBaseClass_t@@KPAPAVLMessage@@@Z	25+4,64+4,69+4,82+4,87+4,92+4,97+4,103+4	f6406c69ffffa4e4083d639e379e59d4ade316756ae9e54bfd741eeae61d16d1
 C	Client.exe	0044c2b0	108	serverde_impl.obj:?StartInstantSpecialEffectMessage@CLTServer@@UAEPAVLMessage@@PAV?$_CVector@M@@@Z	11+4,16+4,29+4,34+4,39+4,44+4,50+4,70+4	10b7cc9b37b2dec2622c89c2e4627a248d303402a611c05836699a7572a5c118
 C	Client.exe	0044c320	94	serverde_impl.obj:?StartSpecialEffectMessage@CLTServer@@UAEPAVLMessage@@PAUBaseClass_t@@@Z	11+4,16+4,29+4,34+4,39+4,44+4,50+4,70+4	c92b7b70f2c94fae6a839c4520dbdb4be06404849ff1bbd5cc1bfc41d27bcbd0
+C	Client.exe	0044c380	130	serverde_impl.obj:?StartHMessageWrite@CLTServer@@UAEPAVLMessage@@XZ	9+4,69+4,80+4,107+4	574ab227ea4df0ad41aeb6db9b20de7a240ddc7004c4820b3e0d43a51c042120
 C	Client.exe	0044c410	340	serverde_impl.obj:?EndMessage2@CLTServer@@UAEKPAVLMessage@@K@Z	13+4,18+4,31+4,36+4,41+4,46+4,52+4,84+4,263+4,268+4,281+4,286+4,291+4,296+4,302+4,320+20	e82cf9ce45bc40b434cfdb52dd1daec7d47397bd7fa240b4aa8f70dea7e3f98c
 C	Client.exe	0044c570	21	serverde_impl.obj:?EndMessage@CLTServer@@UAEKPAVLMessage@@@Z	-	ca26950087e00683c9b207e98d111162e4f9afaced2e0e541a6a38b8b7cb8047
 C	Client.exe	0044c590	464	serverde_impl.obj:?SendToClient@CLTServer@@UAEKAAVLMessage@@EPAUHCLIENT_t@@K@Z	90+4,161+4,277+4,282+4,296+4,301+4,306+4,311+4,317+4,364+4,426+4	0b3e2aac11cf08ea363fa21816e9fc5141b4d44a0fc6677cd89efc49f63e8254
@@ -3129,11 +3135,14 @@ C	Client.exe	00455c60	207	shellnet.obj:?InitShellNetHandlers@@YAXXZ	9+4,17+8,27+
 C	Client.exe	00455d30	284	shellnet.obj:?OnYourIDPacket@@YAKPAVCClientShell@@PAVCPacket@@@Z	71+4,76+4,90+4,95+4,100+4,105+4,111+4,191+4,196+4,210+4,215+4,220+4,225+4,231+4,256+4,271+4	5d5cec04e090eddb83cb8cea2660db000b03931682e024611bb7ab1735041cf9
 C	Client.exe	00455f70	25	shellnet.obj:?OnUnloadWorldPacket@@YAKPAVCClientShell@@PAVCPacket@@@Z	15+4	851c0f84cb1d97093cec4c94e07e898ca40c3011f3378c16132ac1d5c40841a6
 C	Client.exe	00455f90	467	shellnet.obj:?OnMessageGroupPacket@@YAKPAVCClientShell@@PAVCPacket@@@Z	13+4,77+4,170+4,179+4,191+4,199+4,223+4,262+4,348+4,355+4,360+4,373+4,378+4,383+4,388+4,394+4	079aee15cedea5cc179922f58892deb71b7eefc6ccc1b7ccbc0ec9624aee8566
+C	Client.exe	00456580	2238	shellnet.obj:?UnpackObjectChange@@YAKPAVCClientShell@@GPAVLTObject@@PAVCPacket@@@Z	25+4,65+4,78+4,112+4,140+4,160+4,188+4,209+4,222+4,304+4,341+4,358+4,371+4,401+4,423+4,459+4,472+4,546+4,551+4,564+4,569+4,574+4,579+4,585+4,620+4,655+4,744+4,749+4,762+4,767+4,772+4,777+4,783+4,856+4,861+4,874+4,879+4,884+4,889+4,895+4,968+4,973+4,986+4,991+4,996+4,1001+4,1007+4,1088+4,1093+4,1106+4,1111+4,1116+4,1121+4,1127+4,1155+4,1190+4,1312+4,1317+4,1330+4,1335+4,1340+4,1345+4,1351+4,1431+4,1436+4,1450+4,1455+4,1460+4,1465+4,1471+4,1540+4,1545+4,1558+4,1563+4,1568+4,1573+4,1579+4,1656+4,1661+4,1674+4,1679+4,1684+4,1689+4,1695+4,1772+4,1777+4,1790+4,1795+4,1800+4,1805+4,1811+4,1833+4,1874+4,1908+4,1985+4,1990+4,2004+4,2009+4,2014+4,2019+4,2025+4,2053+4,2140+4,2145+4,2159+4,2164+4,2169+4,2174+4,2180+4	c89c1a43fd074c6d78ccd1839da2b9d3d212a9a53255556eb633775f449e83ce
 C	Client.exe	00456e40	280	shellnet.obj:?SwitchModelAnim@@YAKPAVCClientShell@@PAVLTObject@@KKHH@Z	70+4,77+4,82+4,96+4,101+4,106+4,111+4,117+4,223+4,240+4,266+4	7e38f91dca1b8c010c7705247e4fed3aaf9284771cce105272e64d94948f69d5
 C	Client.exe	00456f60	270	shellnet.obj:?PrintPacketDebugInfo@@YAXPAVLTObject@@K@Z	1+4,16+4,21+4,47+4,52+4,65+4,70+4,83+4,88+4,101+4,106+4,119+4,124+4,137+4,142+4,155+4,160+4,173+4,178+4,191+4,196+4,219+4,224+4,246+4,251+4,256+4,261+4	93825aa33610776a58de2c6f7de685631f2b15b4d6ea243bcb72501591cc19ec
 C	Client.exe	00457070	921	shellnet.obj:?ReadNewObjectInfo@@YAKPAVCPacket@@PAUInternalObjectSetup@@0@Z	13+4,52+4,137+4,142+4,156+4,161+4,166+4,171+4,177+4,228+4,256+4,269+4,308+4,321+4,415+4,420+4,434+4,439+4,444+4,449+4,455+4,565+4,570+4,584+4,589+4,594+4,599+4,605+4,685+4,690+4,704+4,709+4,714+4,719+4,725+4,841+4,846+4,860+4,865+4,870+4,875+4,881+4	f273dbb57e57a8f8ba3a5b0f624b2c0716cf5336e0883a92ba08d3fb6b0c0698
+C	Client.exe	00457410	980	shellnet.obj:?ReadPlaySound@@YAKPAVCClientShell@@PAVCPacket@@@Z	40+4,62+4,83+4,161+4,166+4,179+4,184+4,189+4,194+4,200+4,303+4,308+4,321+4,326+4,331+4,336+4,342+4,450+4,455+4,468+4,473+4,478+4,483+4,489+4,564+4,569+4,582+4,587+4,592+4,597+4,603+4,660+4,746+4,751+4,764+4,769+4,774+4,779+4,785+4,855+4,965+4	86dde613a330890fd383bb4535759eb00df26fdeb12705614f49f608bfb60bd2
 C	Client.exe	004577f0	3	shellnet.obj:??0CSkyDef@@QAE@XZ	-	58367ffa2a0179375018fa0f5c26da24391e42ebe0ed8fdda35a21fc7bdc396f
 C	Client.exe	00457800	317	shellnet.obj:?ReadSoundSubPacket@@YAKPAVCClientShell@@PAVCPacket@@GG@Z	61+4,95+4,105+4,112+4,141+4,187+4,246+4,293+4,304+4	4fd645467c390275fc64858cb30b152261df7828537109a791bcf0a1b5e219eb
+C	Client.exe	00457940	1078	shellnet.obj:?ReadNewSoundInfo@@YAKPAVCClientShell@@PAVCPacket@@PAUPlaySoundInfo_t@@PAVFileRef@@PAM@Z	40+4,56+4,75+4,90+4,183+4,188+4,202+4,207+4,212+4,217+4,223+4,334+4,339+4,353+4,358+4,363+4,368+4,374+4,450+4,455+4,469+4,474+4,479+4,484+4,490+4,545+4,631+4,636+4,650+4,655+4,660+4,665+4,671+4,769+4,774+4,788+4,793+4,798+4,803+4,809+4,894+4,899+4,913+4,918+4,923+4,928+4,934+4,965+4	409999ed44894e2f49d86f23598378893f2c7160c394e38703f8cd5617799cfe
 C	Client.exe	00457d80	265	shellnet.obj:?ReadObjectRemoves@@YAKPAVCClientShell@@PAVCPacket@@@Z	92+4,97+4,111+4,116+4,121+4,126+4,132+4,141+4,158+4,163+4,173+4,201+4,211+4,218+4	05bdb2e06d6396a5d76de359742b0cd0a642b6eeef7b62427aed4b54f11abf6a
 C	Client.exe	00457e90	159	shellnet.obj:?OnUpdatePacket_C@@YAKPAVCClientShell@@PAVCPacket@@@Z	16+4,21+4,34+4,39+4,44+4,49+4,55+4,77+4,91+4,104+4,109+4,123+4,128+4,133+4,138+4,144+4	48bcd320d51e8f148662c1352820de841dc5325af774753495525d8a0b061abb
 C	Client.exe	00457f30	549	shellnet.obj:?OnUnguaranteedUpdatePacket@@YAKPAVCClientShell@@PAVCPacket@@@Z	32+4,123+4,128+4,142+4,147+4,152+4,157+4,163+4,180+4,217+4,245+4,268+4,287+4,321+4,344+4,425+4,430+4,444+4,449+4,454+4,459+4,465+4,502+4	0abf1a1b554f9660de347eeb252be3cd5f3d72af55275aabd45ad1c821d5a950
@@ -8005,6 +8014,7 @@ C	server.dll	1000fbc9	217	impl_common.obj:?ic_ReadCompVector@@YAXPAVCPacket@@PAV
 C	server.dll	1000fca2	123	impl_common.obj:?ic_CompressPos@@YAXPAUCompPos@@PAV?$_CVector@M@@PAVMainWorld@@@Z	5+4,32+4,53+4,75+4	c4b93c06407628886cbac91955e5f115c660b1c5dab055293d05d53b2a589aae
 C	server.dll	1000fd1d	48	impl_common.obj:?ic_WriteCompPos@@YAXPAVCPacket@@PAUCompPos@@@Z	14+4,28+4,42+4	9af244f4f06f2c8a5f856de5efd38bdfb5d9789c24a81a0a3d0b78642ba7e09b
 C	server.dll	1000fd4d	37	impl_common.obj:?ic_WriteCompPosition@@YAXPAVCPacket@@PAV?$_CVector@M@@PAVMainWorld@@@Z	16+4,28+4	9db1e515ceb217e81af493f5a6899c791271d0f11ae75a9cc6b086c280cd93c2
+C	server.dll	1000fd72	204	impl_common.obj:?ic_ReadCompPos@@YAXPAVCPacket@@PAV?$_CVector@M@@PAVMainWorld@@@Z	52+4,65+4,78+4,84+4	dd6d8e75acc31b00b70fdb6607ab2d9f742fa2611bd09db921dc3d8755564001
 C	server.dll	1000fe3e	322	impl_common.obj:?ic_CompressRotation@@YAXPAUDRotation_t@@PAUCompRot@@@Z	15+4,27+4,45+4,53+4,62+4,71+4,78+4,84+4,97+4,110+4,123+4,136+4,155+4,186+4,201+4,207+4,253+4,264+4	804f742352c79ad16f35d4c70181ae1d58f03561345086f5f5f3a33fbe89c6aa
 C	server.dll	1000ff80	194	impl_common.obj:?ic_UncompressSuperRotation@@YAXPADPAV?$_CVector@M@@1@Z	8+4,18+4,35+4,56+4,96+4	0c694a20a566cf5189a2134e8957ed89368b8e4be5be2c1da8677ba3521775df
 C	server.dll	10010042	83	impl_common.obj:?ic_WriteCompRot@@YAXPAVCPacket@@PAUCompRot@@@Z	16+4,27+4,38+4,54+4,65+4,76+4	b237f68be084307e7679f047d91100dd6128129620eaf3a825d0fb0de9a7c49b
@@ -8018,6 +8028,7 @@ C	server.dll	100104e8	122	impl_common.obj:?ci_GetModelNodeName@@YAKPAVLTObject@@
 C	server.dll	10010562	169	impl_common.obj:?ci_GetModelNodeHideStatus@@YAKPAVLTObject@@PAD1@Z	31+4,45+4,51+4,60+4,65+4,70+4,76+4,81+4,101+4,120+4,126+4,135+4,140+4,145+4,151+4,156+4	c45b77df2f37c996858ae6bd5a17ce14d5a31394f952f1ef541f28e88f7973ef
 C	server.dll	10010776	56	impl_common.obj:?ci_GetAnimIndex@@YAKPAVLTObject@@PAD@Z	27+4	169e184b05ae12975d327c54f2a3ab292378f4e46f557e0d5d82ab87c0f8c43a
 C	server.dll	100107ae	18	impl_common.obj:?ci_FreeString@@YAXPAUHSTRING_t@@@Z	12+4	2487a3e8312a5e53d8774b401bc2ab12a6ed7f643c83da9fad9d1992b419697f
+C	server.dll	100107c0	303	impl_common.obj:?ic_GetFileList@@YAPAUFileEntry_t@@PAPAUFileTree@@HPAD@Z	48+4,72+4,105+4,123+4,129+4,144+4,158+4,168+4,188+4,207+4,224+4,236+4,253+4	d849f49df193e0c09f78a0e6ef2564945b6ce4e9834f3d5e403838e784a0ecf3
 C	server.dll	100108ef	41	impl_common.obj:?ic_IsFileInList@@YAHPAUFileEntry_t@@PAD@Z	17+4	0c0be5394b0e835d57edbe6beafe5e06b16e8eca3665bc87290d62720e2ad387
 C	server.dll	10010918	27	impl_common.obj:?ci_FreeFileList@@YAXPAUFileEntry_t@@@Z	14+4	cd81d2afc0c42feccdba5e88626eb50532e7393ab87872f6a720edb571462129
 C	server.dll	10010933	34	impl_common.obj:?ci_Random@@YAMMM@Z	5+4,17+4	3435b482b4007d595a2263b8ac4048b24fd1c04e01b9c6714a13761d1145e2f2

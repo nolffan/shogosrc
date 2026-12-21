@@ -1512,6 +1512,7 @@ Client.exe	sub_4062a0
 Client.exe	sub_406310
 Client.exe	sub_406340
 Client.exe	sub_4063b0
+Client.exe	sub_4063d0
 Client.exe	sub_406460
 Client.exe	sub_4064b0
 Client.exe	sub_4064d0
@@ -1815,6 +1816,7 @@ Client.exe	sub_410eb0
 Client.exe	sub_410f00
 Client.exe	sub_410f30
 Client.exe	sub_410f50
+Client.exe	sub_410f60
 Client.exe	sub_411040
 Client.exe	sub_411060
 Client.exe	sub_4110a0
@@ -2313,6 +2315,7 @@ Client.exe	sub_4289e0
 Client.exe	sub_428c70
 Client.exe	sub_428cf0
 Client.exe	sub_428ef0
+Client.exe	sub_428f20
 Client.exe	sub_429140
 Client.exe	sub_429400
 Client.exe	sub_429720
@@ -2801,6 +2804,7 @@ Client.exe	sub_448cd0
 Client.exe	sub_448df0
 Client.exe	sub_449090
 Client.exe	sub_4490b0
+Client.exe	sub_4490e0
 Client.exe	sub_449160
 Client.exe	sub_449200
 Client.exe	sub_4492c0
@@ -2817,6 +2821,7 @@ Client.exe	sub_449ea0
 Client.exe	sub_449f00
 Client.exe	sub_449f30
 Client.exe	sub_449f60
+Client.exe	sub_449fa0
 Client.exe	sub_44a0b0
 Client.exe	sub_44a150
 Client.exe	sub_44a1a0
@@ -2898,6 +2903,7 @@ Client.exe	sub_44c200
 Client.exe	sub_44c230
 Client.exe	sub_44c2b0
 Client.exe	sub_44c320
+Client.exe	sub_44c380
 Client.exe	sub_44c410
 Client.exe	sub_44c570
 Client.exe	sub_44c590
@@ -3125,11 +3131,14 @@ Client.exe	sub_455c60
 Client.exe	sub_455d30
 Client.exe	sub_455f70
 Client.exe	sub_455f90
+Client.exe	sub_456580
 Client.exe	sub_456e40
 Client.exe	sub_456f60
 Client.exe	sub_457070
+Client.exe	sub_457410
 Client.exe	sub_4577f0
 Client.exe	sub_457800
+Client.exe	sub_457940
 Client.exe	sub_457d80
 Client.exe	sub_457e90
 Client.exe	sub_457f30
@@ -8001,6 +8010,7 @@ server.dll	sub_1000fbc9
 server.dll	sub_1000fca2
 server.dll	sub_1000fd1d
 server.dll	sub_1000fd4d
+server.dll	sub_1000fd72
 server.dll	sub_1000fe3e
 server.dll	sub_1000ff80
 server.dll	sub_10010042
@@ -8014,6 +8024,7 @@ server.dll	sub_100104e8
 server.dll	sub_10010562
 server.dll	sub_10010776
 server.dll	sub_100107ae
+server.dll	sub_100107c0
 server.dll	sub_100108ef
 server.dll	sub_10010918
 server.dll	sub_10010933

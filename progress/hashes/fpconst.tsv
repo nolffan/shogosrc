@@ -212,6 +212,9 @@ Client.exe	impl_common.obj	?ic_ReadCompVector@@YAXPAVCPacket@@PAV?$_CVector@M@@@
 Client.exe	impl_common.obj	?ic_CompressPos@@YAXPAUCompPos@@PAV?$_CVector@M@@PAVMainWorld@@@Z	25	4	c57897b6c9d44e8cb9a73227a9e206cdb59cc4c3fc5094fdb3815bbb6a885cf8
 Client.exe	impl_common.obj	?ic_CompressPos@@YAXPAUCompPos@@PAV?$_CVector@M@@PAVMainWorld@@@Z	50	4	c57897b6c9d44e8cb9a73227a9e206cdb59cc4c3fc5094fdb3815bbb6a885cf8
 Client.exe	impl_common.obj	?ic_CompressPos@@YAXPAUCompPos@@PAV?$_CVector@M@@PAVMainWorld@@@Z	75	4	c57897b6c9d44e8cb9a73227a9e206cdb59cc4c3fc5094fdb3815bbb6a885cf8
+Client.exe	impl_common.obj	?ic_ReadCompPos@@YAXPAVCPacket@@PAV?$_CVector@M@@PAVMainWorld@@@Z	429	4	54e347282ecf0fd46f002970fa012534725e0bf3b2ad2f4ca0efc0134d7e1d28
+Client.exe	impl_common.obj	?ic_ReadCompPos@@YAXPAVCPacket@@PAV?$_CVector@M@@PAVMainWorld@@@Z	451	4	54e347282ecf0fd46f002970fa012534725e0bf3b2ad2f4ca0efc0134d7e1d28
+Client.exe	impl_common.obj	?ic_ReadCompPos@@YAXPAVCPacket@@PAV?$_CVector@M@@PAVMainWorld@@@Z	465	4	54e347282ecf0fd46f002970fa012534725e0bf3b2ad2f4ca0efc0134d7e1d28
 Client.exe	impl_common.obj	?ic_CompressRotation@@YAXPAUDRotation_t@@PAUCompRot@@@Z	45	4	d88c86f15bbea365d658ad95a81d45367c465f7af6f7264fb077f01747ddc77d
 Client.exe	impl_common.obj	?ic_CompressRotation@@YAXPAUDRotation_t@@PAUCompRot@@@Z	150	4	e00e5eb9444182f352323374ef4e08ebcb784725fdd4fd612d7730540b3e0c8c
 Client.exe	impl_common.obj	?ic_CompressRotation@@YAXPAUDRotation_t@@PAUCompRot@@@Z	187	4	e00e5eb9444182f352323374ef4e08ebcb784725fdd4fd612d7730540b3e0c8c
@@ -612,6 +615,7 @@ server.dll	impl_common.obj	?ic_ReadCompVector@@YAXPAVCPacket@@PAV?$_CVector@M@@@
 server.dll	impl_common.obj	?ic_ReadCompVector@@YAXPAVCPacket@@PAV?$_CVector@M@@@Z	108	4	c68830a25204a09f8e77aada6bc5807f607cccaaa0ebb2a7122d317584478a8b
 server.dll	impl_common.obj	?ic_ReadCompVector@@YAXPAVCPacket@@PAV?$_CVector@M@@@Z	151	4	c68830a25204a09f8e77aada6bc5807f607cccaaa0ebb2a7122d317584478a8b
 server.dll	impl_common.obj	?ic_CompressPos@@YAXPAUCompPos@@PAV?$_CVector@M@@PAVMainWorld@@@Z	5	4	c57897b6c9d44e8cb9a73227a9e206cdb59cc4c3fc5094fdb3815bbb6a885cf8
+server.dll	impl_common.obj	?ic_ReadCompPos@@YAXPAVCPacket@@PAV?$_CVector@M@@PAVMainWorld@@@Z	84	4	54e347282ecf0fd46f002970fa012534725e0bf3b2ad2f4ca0efc0134d7e1d28
 server.dll	impl_common.obj	?ic_CompressRotation@@YAXPAUDRotation_t@@PAUCompRot@@@Z	27	4	e00e5eb9444182f352323374ef4e08ebcb784725fdd4fd612d7730540b3e0c8c
 server.dll	impl_common.obj	?ic_CompressRotation@@YAXPAUDRotation_t@@PAUCompRot@@@Z	45	4	4f1c65d9c43e0379c701ea44ebebb4e43346927ee30cd6cac562dd9296f48ef3
 server.dll	impl_common.obj	?ic_CompressRotation@@YAXPAUDRotation_t@@PAUCompRot@@@Z	62	4	e00e5eb9444182f352323374ef4e08ebcb784725fdd4fd612d7730540b3e0c8c
