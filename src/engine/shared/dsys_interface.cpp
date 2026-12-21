@@ -132,12 +132,8 @@ static void dsi_UnloadResourceModule();
 // A string is a 16-bit length and the characters (no terminator).
 // ----------------------------------------------------------------------- //
 
-// NEAR (server only): 183 bytes, retail 186. Retail sets "xor eax,eax"
-// for the "len == 0" return in its own block; ours shares it. The Client
-// copy is identical. With "result = LT_OK" for the maxBytes == 0 case
-// (no second return) the xor block is the retail one, but the value
-// goes into result (one store more). Also tried: one return at the end
-// of the function, "if(!len)".
+// One if/else chain in which each arm returns: server.dll then puts the
+// shared "return LT_OK" in the "len == 0" block, as retail.
 // Client 0x4201b0, server 0x1000a713.
 DRESULT DStream::ReadString(char *pStr, unsigned long maxBytes)
 {
@@ -152,8 +148,7 @@ DRESULT DStream::ReadString(char *pStr, unsigned long maxBytes)
 		pStr[0] = 0;
 		return LT_OK;
 	}
-
-	if(maxBytes == 0)
+	else if(maxBytes == 0)
 	{
 		for(i=0; i < len; i++)
 			*this >> dummy;
@@ -179,9 +174,9 @@ DRESULT DStream::ReadString(char *pStr, unsigned long maxBytes)
 			result = Read(pStr, len);
 			pStr[len] = 0;
 		}
-	}
 
-	return result;
+		return result;
+	}
 }
 
 
