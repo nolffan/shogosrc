@@ -2578,6 +2578,7 @@ DRESULT sm_SendToVisibleClients(CServerMgr *pServerMgr, int packetID, CPacket *p
 	VisitPVSRequest request;
 	SendToVisibleInfo info;
 	Client *pClient;
+	Leaf *pLeaf;
 
 	if (pServerMgr->m_Clients.m_nElements == 0)
 		return DE_OK;
@@ -2592,13 +2593,15 @@ DRESULT sm_SendToVisibleClients(CServerMgr *pServerMgr, int packetID, CPacket *p
 		}
 	}
 
-	request.m_pLeaf = FindLeaf(pServerMgr->m_pWorldData->m_pWorldBsp->m_RootNode, &pos);
+	pLeaf = FindLeaf(pServerMgr->m_pWorldData->m_pWorldBsp->m_RootNode, &pos);
 
 	info.m_pPacket = pPacket;
 	info.m_bUnknown = bUnknown;
 	info.m_PacketID = (DBYTE)packetID;
 	info.m_Flags = flags;
 	info.m_pServerMgr = pServerMgr;
+
+	request.m_pLeaf = pLeaf;
 
 	request.m_ListCB = sm_AddClientObjects;
 	request.m_ObjectCB = sm_SendToClientCB;

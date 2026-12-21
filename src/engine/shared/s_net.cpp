@@ -761,15 +761,14 @@ void sm_WriteSoundMessage(CServerMgr *pServerMgr, SMessage *pMsg, Client *pClien
 
 // Writes a sound for the client (3.x). Client 0x4484f0, server
 // 0x1001e3c9.
-// NEAR (server, 1 byte): retail reads wFlags as a DWORD for the
-//       PLAYSOUND_3D|PLAYSOUND_AMBIENT mask (`mov eax,[ebp+8]`); ours
-//       reads the low byte. Retail also keeps 255 in a register for the
-//       nInner clamp.
+// As 3.x: the PLAYSOUND_3D|PLAYSOUND_AMBIENT test is written three
+// times (the compiler keeps it in a DWORD temporary), and nInner is a
+// MIN.
 // NEAR (Client): the inline budget, as sm_WriteSoundTrackChangeInfo.
 static void FillInPlaysoundMessage(SMessage *pEvent, Client *pClient, CPacket *pPacket)
 {
 	PlaySoundInfo *pPlaySoundInfo;
-	D_WORD wFlags, wPosFlags;
+	D_WORD wFlags;
 	BOOL bLocalOverride;
 	DDWORD nOuter, nInner;
 	FileIDInfo *pFileIDInfo, fileIDInfoCurrent;
@@ -792,8 +791,7 @@ static void FillInPlaysoundMessage(SMessage *pEvent, Client *pClient, CPacket *p
 	}
 
 	// Check if sound is in range.
-	wPosFlags = wFlags & (PLAYSOUND_3D | PLAYSOUND_AMBIENT);
-	if (wPosFlags)
+	if (wFlags & (PLAYSOUND_3D | PLAYSOUND_AMBIENT))
 	{
 		if (VEC_DISTSQR(pPlaySoundInfo->m_vPosition, pClient->m_pObject->m_Pos) > pPlaySoundInfo->m_fOuterRadius * pPlaySoundInfo->m_fOuterRadius * 4.0f)
 			return;
@@ -805,9 +803,7 @@ static void FillInPlaysoundMessage(SMessage *pEvent, Client *pClient, CPacket *p
 	pPacket->WriteType((D_WORD)pEvent->m_pFile->m_FileID);
 
 	nOuter = (DDWORD)MIN(pPlaySoundInfo->m_fOuterRadius, 65535.0f);
-	nInner = (DDWORD)(pPlaySoundInfo->m_fInnerRadius * 255.0f / nOuter);
-	if (nInner >= 255)
-		nInner = 255;
+	nInner = MIN((DDWORD)(pPlaySoundInfo->m_fInnerRadius * 255.0f / nOuter), 255);
 
 	pFileIDInfo = sm_GetClientFileIDInfo(pClient, (D_WORD)pEvent->m_pFile->m_FileID);
 	if (!pFileIDInfo)
@@ -839,7 +835,7 @@ static void FillInPlaysoundMessage(SMessage *pEvent, Client *pClient, CPacket *p
 		pPacket->WriteType(pPlaySoundInfo->m_nPriority);
 	}
 
-	if (wPosFlags)
+	if (wFlags & (PLAYSOUND_AMBIENT | PLAYSOUND_3D))
 	{
 		if (pFileIDInfo->m_nChangeFlags & FILEIDINFOF_RADIUS)
 		{
@@ -852,7 +848,7 @@ static void FillInPlaysoundMessage(SMessage *pEvent, Client *pClient, CPacket *p
 	if (wFlags & PLAYSOUND_CTRL_VOL)
 		pPacket->WriteType(pPlaySoundInfo->m_nVolume);
 
-	if (!bLocalOverride && wPosFlags)
+	if (!bLocalOverride && (wFlags & (PLAYSOUND_AMBIENT | PLAYSOUND_3D)))
 	{
 		ic_WriteCompPosition(pPacket, &pPlaySoundInfo->m_vPosition, g_pServerMgr->m_pWorldData);
 	}
