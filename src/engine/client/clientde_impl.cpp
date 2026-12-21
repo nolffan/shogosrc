@@ -4736,7 +4736,9 @@ DRESULT cis_BlitSolidColor(D_WORD *pSrc, D_WORD *pDest, DDWORD srcPitch, DDWORD 
 
 
 // Client 0x40bd10.
-// NEAR: esi and edi are swapped.
+// NEAR: esi and edi are swapped (pDest). Tried: the NULL tests in the
+// other order, the declaration order of the data pointers and of bOK,
+// the bOK test after the block, the screen test first.
 DRESULT cis_DrawSurfaceToSurface(CisSurface *pDest, CisSurface *pSrc, DRect *pSrcRect, int destX, int destY,
 	DRESULT (*fn)(D_WORD*, D_WORD*, DDWORD, DDWORD, DRect*, CisPoint*))
 {

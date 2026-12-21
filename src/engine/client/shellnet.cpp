@@ -1027,6 +1027,7 @@ static DRESULT ReadSoundSubPacket(CClientShell *pShell, CPacket *pPacket, D_WORD
 // Client 0x457940.
 // NEAR: the ReadType calls and copies are at the retail sites. Retail
 //       keeps bLocalOverride in a stack slot; ours keeps it in bl.
+//       Tried: bool, BOOL and DDWORD for bLocalOverride (smaller).
 static DRESULT ReadNewSoundInfo(CClientShell *pShell, CPacket *pPacket, PlaySoundInfo *pPlaySoundInfo, FileRef *pFileRef, float *pfOffsetTime)
 {
 	DBOOL bLocalOverride;
