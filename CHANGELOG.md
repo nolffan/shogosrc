@@ -11,7 +11,19 @@ the retail bugs.
 
 ## Unreleased
 
-There is no numbered release yet.
+There is no numbered release yet. CI publishes the modern build as the
+pre-release "nightly" at each change of `master`
+([`docs/INSTALL.md`](docs/INSTALL.md)).
+
+### Packaging
+
+- The release archive installs the game from the disc image alone: the
+  files of the 2.2 patch that the game needs are in the archive
+  ([`assets/README.md`](assets/README.md)). Install scripts for Linux,
+  Windows and a Mac copy the game's data out of the image, prepare it and
+  check it (`--prepare`, `--verify`).
+- Run scripts: `linux-run.sh`, `linux-server.sh` (the dedicated server)
+  and `windows-run.bat`.
 
 ## The modern build, compared with retail
 

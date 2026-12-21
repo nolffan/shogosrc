@@ -128,7 +128,7 @@ Architecture (`IMUSIC25.DLL`, `IMRT*.DLL`, `MSynth25.dll`, `AM18.dll`).
 | 7 | `boot`: the built binaries in the game under Wine, to the menu, a level, saving and loading (`make test`, `build/playtest.sh`) | 4-6 | done with the retail engine and with ours (d3d.ren and soft.ren; `out/shogo-ours-engine`) |
 | 8 | `match`: byte-matching, module by module, held by `make progress` | 4-6 | |
 | 9 | `modern`: the modern build (`SHOGOSRC_MODERN`, `docs/MODERN.md`) | 7 | |
-| 10 | `release`: `-private`/`-public` archives, install scripts from the player's own disc and patch (`ext/tools/mkinstall.py`), and the GitHub Actions workflow that builds the public archives with `make progress` on the legacy release | 7, 9 | |
+| 10 | `release`: `-private`/`-public` archives, install scripts from the player's own disc (`build/package.sh`, `build/mkinstall.py`, `build/game-scripts/`; the 2.2 patch's files in `assets/update/`), and the GitHub Actions workflow that builds the four variants without the retail game (`NODISCS=1`, `assets/art/`) with `make progress-ci` on the legacy release, and publishes the modern build (nightly, tags) | 7, 9 | done: `.github/workflows/ci.yml`, `docs/INSTALL.md`, `docs/BUILDING.md` (CI) |
 
 ## Notes per package
 

@@ -56,9 +56,13 @@ engine and the launcher in it are still the retail ones (`INTERIM` in its
 
 ## Play
 
-There is no release to download yet. See
-[`docs/INSTALL.md`](docs/INSTALL.md) for what there is now, and
-[`docs/BUILDING.md`](docs/BUILDING.md) to play a build of your own. What
+CI publishes the modern build as the pre-release "nightly" (and a
+release for each tag). Unpack it, and its installer copies the game's
+data out of your own image of the disc: you need no patch.
+[`docs/INSTALL.md`](docs/INSTALL.md) gives the steps for Linux, the Steam
+Deck, Windows and a Mac, and
+[`docs/BUILDING.md`](docs/BUILDING.md) tells how to play a build of your
+own. What
 the modern build is to change is in [`docs/MODERN.md`](docs/MODERN.md).
 The retail bugs that it is to fix are in
 [`docs/RETAIL_BUGS.md`](docs/RETAIL_BUGS.md). The console and its
@@ -75,10 +79,12 @@ retail machine code to the compiler quirks that decide the last few
 bytes. `make progress` (after `make`) shows where things stand, and it
 fails when a change breaks a function that matched before. When a change
 makes more functions identical, run `make progress-update` and commit
-`progress/` with the subject `progress: N -> M identical`. There is no CI
-yet: `make progress-ci` checks a build against the hashes that `make
-progress-update` records, but it finds no new matches
-(`progress/README.md`).
+`progress/` with the subject `progress: N -> M identical`. CI
+(`.github/workflows/ci.yml`) builds the four variants without the retail
+game (`make NODISCS=1`) and runs `make progress-ci`: it checks the build
+against the hashes that `make progress-update` records, and fails when a
+recorded function stops matching, but it finds no new matches
+(`progress/README.md`). `make ci` does the same locally.
 
 ## Credits
 

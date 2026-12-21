@@ -1,7 +1,7 @@
 # Building
 
-This file tells what the build needs, what `make` compiles and what `make
-retail` does.
+This file tells what the build needs, what `make` compiles, what `make
+retail` does, and how CI builds without the retail game.
 
 ## What you need
 
@@ -56,8 +56,17 @@ retail` does.
    music, the joystick configurations, `Custom/` and `Save/`. Each binary
    inside the archives (the game DLLs of 1.0, 2.0 and 2.2) is overwritten
    with zeros. The archive stays valid, but its binaries are gone.
-2. **Third-party runtime.** Smacker, Miles and the Interactive Music
-   Architecture runtime, from the retail game.
+   **1b. Update.** The files of the 2.2 patch that the game needs and
+   that we do not build are in `assets/update/` (`assets/README.md`):
+   `ShogoP.rez` to `SHOGOP4.REZ` (their game DLLs as zeros), the joystick
+   configurations, Miles, `DE_Msg.dll` and `console.pcx`.
+   `build/assets.py install` copies them into the game directory. They
+   are the same bytes as the copies of step 1: a build with the retail
+   game first checks `assets/update/`, `assets/art/` and
+   `build/retail-ranges.txt` against it.
+2. **Third-party runtime.** Smacker and the Interactive Music
+   Architecture runtime, from the retail game. (Miles is the patch's:
+   step 1b.)
 3. **Compile.** `make compile` (below).
 4. **Assemble.** Our four game DLLs go into `ShogoL.rez`
    (`ext/tools/rezpack.py`), and `ShogoSrv.exe` into the root. The
@@ -70,9 +79,21 @@ retail` does.
    and launcher, with the origin `INTERIM` in `MANIFEST.txt`, until ours
    are byte-identical (`docs/PLAN.md`, packages 5 and 6). The variants
    use ours (below).
+   The run scripts go into the root too: `linux-run.sh`,
+   `linux-server.sh` and `windows-run.bat` (`build/game-scripts/`).
 5. **Audit.** Each PE file in the directory, with its origin. The build
    fails if a file has no known origin, or if a retail archive still holds
    a binary.
+6. **Package.** `build/package.sh` writes two archives of the game
+   directory: `out/<name>-private.tar.gz`, the whole directory, for your
+   own machines; and `out/<name>-public.tar.gz`, without the files of the
+   disc, with the install scripts (`linux-install.sh`,
+   `windows-install.bat`, `mac-install.command`), `RETAIL.sha256` and
+   `SHA256SUMS` (`build/mkinstall.py`; `docs/INSTALL.md`). The legacy
+   release build has no public archive: its engine is still the 2.2
+   patch's (`INTERIM`), which no install script can take from the disc.
+   `SHOGOSRC_ARCHIVES` selects the archives (default `private public`).
+   `make package PACKAGE_GAME=<dir>` makes them again.
 
 ## Other targets
 
@@ -192,7 +213,9 @@ together (`docs/MODERN.md`).
 
 The variants use our engine (`Client.exe`, `server.dll`, `d3d.ren`,
 `soft.ren`, `SoftSnd.dll`, `cdaudio.dll`, `ima.dll`, `Launch.dll`) and our
-launcher, built in their tree. Only `DE_Msg.dll` is still the retail one.
+launcher, built in their tree. Only `DE_Msg.dll` is still the retail one
+(the 2.2 patch's, from `assets/update/`). Each variant is packaged as
+`out/<name>-private.tar.gz` and `out/<name>-public.tar.gz`.
 The modern build has two programs from the launcher: `Shogo.exe` starts
 the game directly, and `ShogoLauncher.exe` is the launcher (M-1). The
 debug builds put the `.pdb` and `.map` of each built program beside it.
@@ -206,8 +229,10 @@ build. `build/env.sh` refuses them outside an `out/build-*/` tree.
 
 ## Playing your build
 
-Start the game with `Shogo.exe`. Under Wine: `cd out/shogo-legacy-release
-&& wine Shogo.exe`.
+Start the game with `linux-run.sh` in the game directory (Wine), or
+`windows-run.bat` on Windows. It starts the engine as the launcher does
+(`docs/INSTALL.md`). The legacy launcher is `Shogo.exe`. Under Wine:
+`cd out/shogo-legacy-release && wine Shogo.exe`.
 
 The modern build starts the same way with its `Shogo.exe` (the game
 directly) or `ShogoLauncher.exe` (the launcher). It keeps its settings
@@ -240,8 +265,49 @@ each run has its own copies of `autoexec.cfg` and `Save/`.
 
 ## Without the retail game: the CI build
 
+`make NODISCS=1 <target>` builds any variant without the retail game
+(`make NODISCS=1`, `make NODISCS=1 modern`, ...). It compiles every
+binary as always: the only retail data that the compile reads is the
+launcher's art, which is in `assets/art/` (`assets/README.md`;
+`build/build.mk` copies it into `src/Shogo/Launcher/res/`). Steps 1 and 2
+copy no data: `build/nodiscs.py` writes only their `MANIFEST.txt` rows,
+from `build/retail-files.txt`. Step 1b copies `assets/update/` as always.
+The game directory is `out/<name>-nodiscs/`, with `NOT-PLAYABLE.txt` in
+it; it does not play. Its public archive, `out/<name>-public.tar.gz`, is
+the same as the public archive of a build with the retail game.
+
+| File | What it is | Written by | Checked by |
+|---|---|---|---|
+| `assets/art/` | the retail art of the launcher | `make art` (`build/art.py write`) | `make art-check`; each build with the retail game |
+| `assets/update/` | the 2.2 patch's files that the game needs | `build/assets.py write <retaildir>` | `make art-check`; each build with the retail game |
+| `build/retail-ranges.txt` | the game DLLs inside the disc's `SHOGO.REZ` that the build zeroes, and the archive's SHA-256 after that | `make retail-ranges` (`build/discs.py ranges write`) | each build with the retail game |
+
 `make progress-ci` checks the build against `progress/hashes/`. It does
 not need the retail game: it finds no new matches, but it fails when a
-recorded function or resource changes. A build from nothing without the
-retail discs (`NODISCS=1`, `assets/art/`, `make ci`) is not done yet
-(`docs/PLAN.md`, package 10).
+recorded function or resource changes. `make progress-update` records
+these hashes from the full check.
+
+`make ci` is what CI does for the legacy release build: `make NODISCS=1`,
+then `make progress-ci`.
+
+### CI
+
+`.github/workflows/ci.yml` runs on each push and pull request. The job
+`prepare` builds the docker image into the cache. Then four jobs build the
+four variants at the same time, each with `make NODISCS=1 <target>` and
+`SHOGOSRC_ARCHIVES=public`: `shogo-legacy-release` (`make`, then `make
+progress-ci`: the byte check), `shogo-legacy-debug`,
+`shogo-modern-release` and `shogo-modern-debug`. Each job but the legacy
+release uploads its public archive as a workflow artifact. Each job needs
+only the submodules `ext/tools` and `ext/toolchains`.
+
+The job `release` publishes the modern build:
+
+* On each push to `master` whose builds pass, the pre-release `nightly`
+  moves to the commit. Its archives are `shogosrc-nightly-<commit>.tar.gz`
+  and `shogosrc-debug-nightly-<commit>.tar.gz`. Its text is
+  `.github/nightly_notes.md` and `.github/release_notes.md`.
+* On a tag `v*` (for example `v0.1.0-alpha`), a release of that tag, with
+  `shogosrc-<tag>.tar.gz` and `shogosrc-debug-<tag>.tar.gz`. A tag with a
+  hyphen is a pre-release. Its text is `.github/release_notes.md` and
+  GitHub's list of changes.

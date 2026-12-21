@@ -88,7 +88,11 @@ Found in the first step (M-1..M-4), for the items above:
   `soundinstance.cpp`. The launcher's sound dialog
   (`src/Shogo/Launcher/dlgsound.cpp`) lists the Miles 3D providers. The
   game DLLs call Miles only through the engine. OpenMiles
-  (`ext/openmiles`) as in nolfsrc and avp2src.
+  (`ext/openmiles`) as in nolfsrc and avp2src. The disc has no Miles:
+  the release archive now carries the 2.2 patch's Miles in
+  `assets/update/` (`assets/README.md`). When OpenMiles replaces it,
+  remove those files from `assets/update/` (and from the rule in
+  `build/retail.py`, which takes the patch's third-party files).
 * **Music**: `ima.dll` (`src/engine/ima/`, `src/engine/lib/IMAMgr/`) plays
   the music with Microsoft's Interactive Music Architecture
   (`IMUSIC25.DLL` and the others); `cdaudio.dll` plays CD audio through
