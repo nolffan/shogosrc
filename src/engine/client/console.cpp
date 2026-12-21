@@ -527,7 +527,13 @@ BOOL con_Init(DRect *pRect, CommandHandler handler, RenderStruct *pStruct)
 }
 
 
-// NEAR: 587 bytes, retail 592: the register choice differs.
+// NEAR: 587 bytes, retail 592: the register choice differs (retail:
+// bRet in esi, pPcx in ebx, pConsole in edi, the m_pFontBitmapData
+// base and its charWidth << 5 step in stack slots). The chained height
+// store gives the retail order (m_FontHeight first). Tried: pitch * y,
+// bRet = FALSE at three places, no fontID local, pDestBase +=
+// charWidth * 16, pDest as an index of the base (four forms; nearer in
+// the first half, but larger).
 // Client 0x4158d0. Loads the font from a resource of Client.exe (type
 // "#12345"): a PCX image with 16 x 16 characters.
 static BOOL con_InitFont(CConsole *pConsole)
@@ -587,7 +593,7 @@ static BOOL con_InitFont(CConsole *pConsole)
 				charHeight = pPcx->m_Height >> 4;
 
 				pConsole->m_FontPitch = charWidth << 9;
-				pConsole->m_FontHeight = pConsole->m_LineHeight = (D_WORD)charHeight;
+				pConsole->m_LineHeight = pConsole->m_FontHeight = (D_WORD)charHeight;
 
 				offset = 0;
 				for(i=0; i < CON_NUMCHARS; i++)
