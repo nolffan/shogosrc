@@ -1656,14 +1656,11 @@ static DRESULT OnCTablePacket(CClientShell *pShell, CPacket *pPacket)
 // CClientShell functions.
 // ------------------------------------------------------------------ //
 
-// Client 0x459710.
-// NEAR: retail calls CNetMgr::StartGettingPackets/EndGettingPackets out
-//       of line (0x43cf90, 0x43cfa0; netmgr.h has them inline) and
-//       CNetMgr::GetPacket returns a 32-bit value (netmgr.h: DBOOL).
+// Client 0x459710. The handler comes from the table twice (no local):
+// then the compiler keeps packetID in a stack slot, as retail.
 DRESULT CClientShell::ProcessPackets()
 {
 	DBYTE packetID;
-	ShellPacketHandler handler;
 	DRESULT dResult;
 	CPacketRef pPacket = (CPacket*)packet_Get();
 
@@ -1671,10 +1668,9 @@ DRESULT CClientShell::ProcessPackets()
 	while (CLIENT_NETMGR(m_pClientMgr)->GetPacket(pPacket))
 	{
 		packetID = pPacket->m_Data[0] & PACKETID_MASK;
-		handler = g_ShellHandlers[packetID];
-		if (handler)
+		if (g_ShellHandlers[packetID])
 		{
-			dResult = handler(this, pPacket);
+			dResult = g_ShellHandlers[packetID](this, pPacket);
 			if (dResult != DE_OK)
 			{
 				CLIENT_NETMGR(m_pClientMgr)->EndGettingPackets();
