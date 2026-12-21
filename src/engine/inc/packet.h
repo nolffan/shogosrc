@@ -147,6 +147,9 @@
 		//   no combination keeps the constructor and packet_Get and also
 		//   fixes StartHMessageWrite.
 		// So the difference is probably in the callers, not here.
+		// The fix is in the callers: CLTClient::StartHMessageWrite
+		// returns pPacket->GetMsg() (an inline accessor with no call
+		// that uses budget) and is identical (cs-near-6).
 		void			Init(D_WORD maxDataLen, D_WORD growBy)
 		{
 			m_DataLen = 1;
@@ -181,6 +184,12 @@
 		// 0x1001beea; the two stores written in the caller load the
 		// CPacketRef twice).
 		void			Reset()			{m_Pos = 1; m_DataLen = 1;}
+
+		// The message interface of the packet (name ours). The inline
+		// accessor uses inline budget in the caller: with it,
+		// StartHMessageWrite (Client 0x4063d0) expands Init as retail
+		// does (the SetSize calls stay out of line).
+		LMessageImpl*	GetMsg()		{return &m_Msg;}
 
 		// THE INLINE ORDER (Client.exe, /O2). Each inline helper of
 		// this class that retail calls out of line at some sites is two

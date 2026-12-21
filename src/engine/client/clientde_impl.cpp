@@ -1121,22 +1121,17 @@ DRESULT CLTClient::EndMessage(HMESSAGEWRITE hMessage)
 }
 
 
-// Client 0x4063d0.
-// NEAR: ours inlines CMoArray::SetSize; retail calls Client 0x40ab90
-// and 0x43edf0. Retail expands only the SetSize of the first Term();
-// ours also expands the last SetSize and both _DeleteAndDestroyArray
-// calls, as the out-of-line CPacket::Init (Client 0x43fe10) does. Tried:
-// a declaration with the call, the Init body written in the caller, an
-// inline wrapper of AllocPacket, one comma expression, an inline helper
-// that does the Init and the return. None changes the expansion.
-// The header forms tried for this are listed at CPacket::Init (packet.h).
+// Client 0x4063d0. The inline GetMsg uses inline budget: then only the
+// SetSize of the first Term() and _InitArray are expanded, as in retail
+// (with &pPacket->m_Msg written here, the other SetSize calls and both
+// _DeleteAndDestroyArray calls are expanded too).
 HMESSAGEWRITE CLTClient::StartHMessageWrite()
 {
 	CPacket *pPacket;
 
 	pPacket = m_pClientMgr->AllocPacket();
 	pPacket->Init(0x2000, PACKET_DEFAULTSIZE);
-	return (HMESSAGEWRITE)&pPacket->m_Msg;
+	return (HMESSAGEWRITE)pPacket->GetMsg();
 }
 
 
