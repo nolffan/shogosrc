@@ -851,7 +851,11 @@ BOOL CDisplayModes::ReadDisplayConfig(const char* sFile)
 
 	strcpy(sWidth,  "640");
 	strcpy(sHeight, "480");
+#ifdef SHOGOSRC_MODERN
+	strcpy(sDepth,  "32");		// M-4: 32-bit colour by default
+#else
 	strcpy(sDepth,  "16");
+#endif
 
 	// RETAIL BUG: a line can have 511 characters, but the value buffers
 	// have only 128 or 64. strcpy does not examine the length, so a long
@@ -1133,6 +1137,17 @@ CString CDisplayModes::GetCommands()
 // expansion. Hardware cards start at 640 x 480, software cards at the
 // lowest mode.
 
+#ifdef SHOGOSRC_MODERN
+// M-4 (docs/MODERN.md): the mode of this size with 32 bits for each pixel
+// if the card has one, else the mode with 16 bits
+static CDisplayMode* FindMode32(CCard* pCard, int nWidth, int nHeight)
+{
+	CDisplayMode* pMode = pCard->FindMode(nWidth, nHeight, 32);
+	if (!pMode) pMode = pCard->FindMode(nWidth, nHeight, 16);
+	return(pMode);
+}
+
+#endif
 void CDisplayModes::SetDefaultModes()
 {
 	CRenderer* pRenderer = GetFirstRenderer();
@@ -1147,6 +1162,23 @@ void CDisplayModes::SetDefaultModes()
 			{
 				CDisplayMode* pMode;
 
+#ifdef SHOGOSRC_MODERN
+				// M-4: the same sizes, at 32 bits when the card has them
+				if (!pCard->m_bHardware)
+				{
+					pMode = FindMode32(pCard, 320, 200);
+					if (!pMode) pMode = FindMode32(pCard, 320, 240);
+					if (!pMode) pMode = FindMode32(pCard, 512, 384);
+					if (!pMode) pMode = FindMode32(pCard, 640, 400);
+					if (!pMode) pMode = FindMode32(pCard, 640, 480);
+				}
+				else
+				{
+					pMode = FindMode32(pCard, 640, 480);
+					if (!pMode) pMode = FindMode32(pCard, 512, 384);
+					if (!pMode) pMode = FindMode32(pCard, 800, 600);
+				}
+#else
 				if (!pCard->m_bHardware)
 				{
 					pMode = pCard->FindMode(320, 200, 16);
@@ -1161,6 +1193,7 @@ void CDisplayModes::SetDefaultModes()
 					if (!pMode) pMode = pCard->FindMode(512, 384, 16);
 					if (!pMode) pMode = pCard->FindMode(800, 600, 16);
 				}
+#endif
 
 				pCard->m_pCurMode = pMode;
 			}
