@@ -339,6 +339,7 @@ static DRESULT OnYourIDPacket(CClientShell *pShell, CPacket *pPacket)
 
 // Client 0x455e50.
 // NEAR: register order only (eax/edx swap in the inline WriteType).
+// Tried: DoWriteType, m_Data.GetArray()[0].
 static DRESULT OnLoadWorldPacket(CClientShell *pShell, CPacket *pPacket)
 {
 	DRESULT dResult;
@@ -411,7 +412,7 @@ static DRESULT OnMessageGroupPacket(CClientShell *pShell, CPacket *pPacket)
 //       calls the first three and expands the last three. Retail also
 //       calls the ObjectCreateStruct constructor (0x4577f0),
 //       CPacketRef::operator= (0x459860) and ~CPacketRef (0x4463b0) out
-//       of line.
+//       of line. DoReadType for the object id expands more, not less.
 static DRESULT OnUpdatePacket(CClientShell *pShell, CPacket *pPacket)
 {
 	D_WORD flags, objectID;
@@ -1356,7 +1357,8 @@ static DRESULT OnPortalFlagsPacket(CClientShell *pShell, CPacket *pPacket)
 // sphere (the light grid and the vertex colors; names ours).
 // NEAR: the inline budget: retail calls the first ReadType<float> and
 //       expands the other three; our build expands all four. The sum in
-//       the distance adds dy*dy first in retail.
+//       the distance adds dy*dy first in retail. An inline wrapper of
+//       RelightWorld does not change the expansion.
 static DRESULT OnLightGridPacket(CClientShell *pShell, CPacket *pPacket)
 {
 	DVector pos;
@@ -1465,7 +1467,8 @@ static void RelightWorld(WorldBsp *pBsp, LightGrid *pGrid)
 
 // Client 0x458e50.
 // NEAR: the ReadType calls and copies are at the retail sites. One
-//       virtual call uses eax where retail uses edx.
+//       virtual call uses eax where retail uses edx (the AddRef of
+//       pOut). `CPacketRef pOut(packet_Get())` removes the temporary.
 static DRESULT OnPreloadListPacket(CClientShell *pShell, CPacket *pPacket)
 {
 	DBYTE type;
