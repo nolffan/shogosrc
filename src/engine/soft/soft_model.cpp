@@ -598,7 +598,6 @@ void soft_CallModelHook()
 //				the ground under the model shows the sky.
 // ----------------------------------------------------------------------- //
 
-// NEAR: /Qip inlines the DPlane constructor (retail calls 0x10008080 with ecx).
 void soft_ApplyCloudShadow()
 {
 	DPlane plane;

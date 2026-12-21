@@ -5022,7 +5022,6 @@ DRESULT ci_WarpSurfaceToSurface(HSURFACE hDest, HSURFACE hSrc, DWarpPt *pCoords,
 #define MAX_WARP_LINES		1500
 
 // Client 0x40ca60.
-// NEAR: the error block of "nCoords < 3".
 DRESULT cis_WarpSurfaceToSurface(CisSurface *pDest, CisSurface *pSrc, DWarpPt *pCoords, int nCoords, WarpFn fn)
 {
 	DDWORD leftEdges[MAX_WARP_LINES][2];

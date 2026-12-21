@@ -608,9 +608,8 @@ SMessage* sm_AllocateMessage(CServerMgr *pServerMgr, void *pType)
 // Writes what changed in the sound track (3.x:
 // FillSoundTrackPacketFromInfo_Internal). Client 0x447f10, server
 // 0x1001e0fd.
-// NEAR (Client): the inline budget. Retail calls the out-of-line
-//       WriteType for the first writes and expands the 5 last ones;
-//       our build expands the 5 first ones. server.dll is identical.
+// Client: the first writes call the out-of-line WriteType and the 5
+// last ones are expanded (the inline order, packet.h).
 void sm_WriteSoundTrackChangeInfo(CServerMgr *pServerMgr, CSoundTrack *pSoundTrack, ObjInfo *pInfo, Client *pClient, CPacket *pPacket)
 {
 	D_WORD wFlags;
@@ -764,7 +763,7 @@ void sm_WriteSoundMessage(CServerMgr *pServerMgr, SMessage *pMsg, Client *pClien
 // As 3.x: the PLAYSOUND_3D|PLAYSOUND_AMBIENT test is written three
 // times (the compiler keeps it in a DWORD temporary), and nInner is a
 // MIN.
-// NEAR (Client): the inline budget, as sm_WriteSoundTrackChangeInfo.
+// Client: the inline order of sm_WriteSoundTrackChangeInfo.
 static void FillInPlaysoundMessage(SMessage *pEvent, Client *pClient, CPacket *pPacket)
 {
 	PlaySoundInfo *pPlaySoundInfo;
