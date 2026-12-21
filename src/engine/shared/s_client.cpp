@@ -792,10 +792,11 @@ DRESULT sm_AttachClient(CServerMgr *pServerMgr, Client *pParent, Client *pChild)
 
 
 // Server 0x1001bf32, Client 0x443f20.
-// NEAR: Client: ours expands CMoArray::Append; retail calls 0x40fbb0. Server is identical.
+// The packet is a CPacketRef, as in sm_AttachClient: its operator->
+// makes Client.exe read m_Pos back after the store, as retail.
 DRESULT sm_DetachClient(CServerMgr *pServerMgr, Client *pClient)
 {
-	CPacket *pPacket;
+	CPacketRef packet;
 
 	if (pClient->m_pAttachmentParent)
 	{
@@ -805,14 +806,13 @@ DRESULT sm_DetachClient(CServerMgr *pServerMgr, Client *pClient)
 		// Tell the client to use its normal object.
 		if (pClient->m_pObject)
 		{
-			// RETAIL BUG: the packet is never allocated. The writes go to
-			// address 0x34..0x3a and the game crashes when a client that
-			// has an object is detached.
-			pPacket = DNULL;
-			pPacket->m_Pos = 1;
-			pPacket->m_DataLen = 1;
-			pPacket->WriteType((D_WORD)pClient->m_pObject->m_ObjectID);
-			sm_SendToClient(pServerMgr, pClient, SMSG_CLIENTOBJECTID, pPacket, TRUE, MESSAGE_GUARANTEED);
+			// RETAIL BUG: the packet is never allocated (sm_AttachClient
+			// has packet = packet_Get()). The writes go to address
+			// 0x34..0x3a and the game crashes when a client that has an
+			// object is detached.
+			packet->Reset();
+			packet->WriteType((D_WORD)pClient->m_pObject->m_ObjectID);
+			sm_SendToClient(pServerMgr, pClient, SMSG_CLIENTOBJECTID, packet, TRUE, MESSAGE_GUARANTEED);
 		}
 	}
 
