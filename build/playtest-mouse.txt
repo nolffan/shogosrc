@@ -1,0 +1,27 @@
+# The mouse look (docs/MODERN.md, M-16): in the first level, turn by known
+# mouse counts and take a shot after each turn. With raw input the view
+# turns the same for the same counts, in large or small steps, and comes
+# back to the start after a turn and the same turn back.
+#   PLAYTEST_SCRIPT=build/playtest-mouse.txt build/playtest.sh out/shogo-modern-release
+# (+OldMouseLook 1 in PLAYTEST_ARGS gives the retail mouse, to compare)
+window
+wait 20
+shot 1-start
+turn 200 0 10
+wait 1
+shot 2-right-200
+turn -200 0 10
+wait 1
+shot 3-back
+turn 200 0 50
+wait 1
+shot 4-right-200-small-steps
+turn -200 0 50
+wait 1
+shot 5-back-small-steps
+turn 0 100 10
+wait 1
+shot 6-down-100
+turn 0 -100 10
+wait 1
+shot 7-up-back

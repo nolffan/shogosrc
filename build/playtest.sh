@@ -49,6 +49,18 @@
 #   shot <name>        a screenshot, shots/<name>.png
 #   expect <file>      fail (EXITED) unless the game wrote <file> (a path
 #                      in the run directory, e.g. Save/Quick.sav)
+#   turn <dx> <dy> [steps]  move the mouse by dx, dy counts, in steps
+#                      (default 10) 0.03 s apart (xdotool mousemove_relative)
+#   pad [<control>...] the test controller (docs/MODERN.md, M-17): its
+#                      state is now the controls given, all others released;
+#                      `pad` alone releases all. Controls: a b x y lb rb back
+#                      start ls rs up down left right (buttons; up..right the
+#                      d-pad), lx=<n> ly=<n> rx=<n> ry=<n> (sticks, -100..100
+#                      percent, y up positive), lt=<n> rt=<n> (triggers,
+#                      0..100). The game reads it from the file that
+#                      LITHTECH_PADTEST names (the run directory's pad.txt);
+#                      before the first `pad` there is no pad
+#   tap <control>...   push and release each control in turn
 # The default keys (defkeybd.cfg): arrows move and turn, Left Ctrl fires,
 # Space jumps, F6 quick save, F7 quick load, Escape the menu.
 #
@@ -139,6 +151,23 @@ mapfile -t ARGV < argv.txt
 wine "$(cat exe.txt)" "${ARGV[@]}" > wine.log 2>&1 &
 PID=$!
 alive() { kill -0 $PID 2>/dev/null; }
+# the test controller's state -> $LITHTECH_PADTEST (see `pad`), written
+# whole and renamed, so the game never reads half a line
+padset() {
+    local b=0 lx=0 ly=0 rx=0 ry=0 lt=0 rt=0 a v
+    for a in "$@"; do
+        case "$a" in
+            up) b=$((b|0x1)) ;; down) b=$((b|0x2)) ;; left) b=$((b|0x4)) ;; right) b=$((b|0x8)) ;;
+            start) b=$((b|0x10)) ;; back) b=$((b|0x20)) ;; ls) b=$((b|0x40)) ;; rs) b=$((b|0x80)) ;;
+            lb) b=$((b|0x100)) ;; rb) b=$((b|0x200)) ;;
+            a) b=$((b|0x1000)) ;; b) b=$((b|0x2000)) ;; x) b=$((b|0x4000)) ;; y) b=$((b|0x8000)) ;;
+            l[xy]=*|r[xy]=*) v=$(( ${a#*=} * 32767 / 100 )); eval "${a%%=*}=$v" ;;
+            l[t]=*|r[t]=*) v=$(( ${a#*=} * 255 / 100 )); eval "${a%%=*}=$v" ;;
+            *) echo "pad: unknown $a" >&2 ;;
+        esac
+    done
+    echo "$b $lx $ly $rx $ry $lt $rt" > "$LITHTECH_PADTEST.part" && mv -f "$LITHTECH_PADTEST.part" "$LITHTECH_PADTEST"
+}
 WIN=""
 STOPPED=""
 if [ -f script.txt ]; then
@@ -162,6 +191,10 @@ if [ -f script.txt ]; then
             hold) xdotool keydown "$1"; sleep "$2"; xdotool keyup "$1" ;;
             shot) import -window root "shots/$1.png" ;;
             expect) [ -s "$1" ] || { STOPPED="script: $1 was not written"; break; } ;;
+            turn) st=${3:-10}; dx=$(( $1 / st )); dy=$(( $2 / st ))
+                  for _ in $(seq "$st"); do xdotool mousemove_relative -- $dx $dy; sleep 0.03; done ;;
+            pad)  padset "$@" ;;
+            tap)  for k in "$@"; do padset "$k"; sleep 0.1; padset; sleep 0.25; done ;;
             *) STOPPED="script: unknown command $cmd"; break ;;
         esac
     done < script.txt
@@ -181,6 +214,12 @@ wineserver -k 2>/dev/null
 RUNNER
 
 export WINEPREFIX="$REPO/out/play/prefix"
+# The test controller of the modern build (M-17), only for a script that
+# uses it: the file is made by the script's first `pad`; Wine passes the
+# variable on to the game. Else the game uses XInput (no pad here).
+if [ -n "$SCRIPT" ] && grep -qE '^[[:space:]]*(pad|tap)([[:space:]]|$)' "$RUN/script.txt"; then
+    export LITHTECH_PADTEST="$RUN/pad.txt"
+fi
 export WINEDEBUG="${PLAYTEST_WINEDEBUG:--all,+seh}"
 export WINEDLLOVERRIDES="mscoree,mshtml=;winedbg.exe=d"
 if [ ! -d "$WINEPREFIX" ]; then
