@@ -244,7 +244,7 @@ SOURCE=.\drawsprite.cpp
 # Begin Source File
 
 SOURCE=.\drawworldmodel.cpp
-# ADD CPP /Qip
+# ADD CPP /Qip /Qoption,0,-mIPOPT_inline_max_total_stats=2200
 # End Source File
 # Begin Source File
 
