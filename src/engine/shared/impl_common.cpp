@@ -1308,23 +1308,19 @@ void ci_AlignRotation(DRotation *pRotation, DVector *pVector, DVector *pUp)
 // Client 0x42a210, server 0x10010481.
 DRESULT ci_GetNextModelNode(HOBJECT hObject, HMODELNODE hNode, HMODELNODE *pNext)
 {
+	DDWORD iNode;
 	Model *pModel;
 
 	if (hObject && hObject->m_ObjectType == OT_MODEL)
 	{
 		pModel = OBJ_MODEL(hObject);
 
-		// NEAR: the server copy loads pModel before hNode and has no
-		// jump in the increment (103 bytes, ours 105).
-		if (hNode == INVALID_MODEL_NODE)
-			hNode = 0;
-		else
-			hNode++;
+		iNode = ((hNode == INVALID_MODEL_NODE) ? (DDWORD)-1 : hNode) + 1;
 
-		if (hNode >= pModel->m_nNodes)
+		if (iNode >= pModel->m_nNodes)
 			return DE_FINISHED;
 
-		*pNext = hNode;
+		*pNext = iNode;
 		return DE_OK;
 	}
 
