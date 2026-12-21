@@ -344,7 +344,10 @@ static DRESULT OnYourIDPacket(CClientShell *pShell, CPacket *pPacket)
 // (8 bytes shorter), and in packet.h `m_MaxDataLen > m_Pos + sizeof(T)`
 // (the registers stay; the jump becomes jbe). Also (cs-near-7): the
 // operator CPacket* for the store, the WriteType or both, an inline
-// helper for the ID store, a DBYTE local for the written value.
+// helper for the ID store, a DBYTE local for the written value, the
+// DoWriteType body written out, `CPacketRef pOut; pOut = packet_Get();`
+// (also with the CPacket* cast), packet_Get().m_pPacket.
+// CClientMgr::StartShell (Client 0x40de50) has the same swap.
 static DRESULT OnLoadWorldPacket(CClientShell *pShell, CPacket *pPacket)
 {
 	DRESULT dResult;
@@ -1481,22 +1484,25 @@ static DRESULT OnLightGridPacket(CClientShell *pShell, CPacket *pPacket)
 // The form of w_DoLightLookup (clientde_impl.cpp, Client 0x405470):
 // the eight grid values in a float array first, then the blend in the
 // order y, x, z through a[] and b[].
-// NEAR: (595 bytes, the same size) retail keeps the vertex pointer at
-//       the color byte (`add edi,0x5b`, m_Vertex at [edi-0x17]); ours
-//       keeps it at m_Vertex. The retail frame is 8 bytes larger, so
-//       the stack offsets differ. Tried: the index expression in the
-//       other order (no change), a vertex pointer that moves with j
-//       (worse), fz for the z fraction as in w_DoLightLookup (worse).
-//       As in w_DoLightLookup, our compiler puts ix in the slot of the
-//       int-to-float temporary; retail gives them separate slots
-//       (DDWORD ix, iy, iz: no change).
+// The three cell indexes in an array (the srv-near-4 form) give the
+// retail frame: ix no longer shares the slot of the int-to-float
+// temporary.
+// NEAR: (595 bytes, the same size; 3 instructions) retail keeps the
+//       vertex pointer at the color byte (`add edi,0x5b`, m_Vertex at
+//       [edi-0x17]); ours keeps it at m_Vertex. Tried: the index
+//       expression in the other order (no change), a vertex pointer
+//       that moves with j (worse), fz for the z fraction as in
+//       w_DoLightLookup (worse), DDWORD ix, iy, iz (no change).
+//       Tried (cs-near-7, with the array): the color store through
+//       pPoly->m_Vertices[j], also the m_Vertex read, pVert set again
+//       before the store, a DBYTE pointer to the color.
 static void RelightWorld(WorldBsp *pBsp, LightGrid *pGrid)
 {
 	DDWORD i, j;
 	WorldPoly *pPoly;
 	SPolyVertex *pVert;
 	DVector pos, vInv;
-	int ix, iy, iz;
+	int ii[3];
 	DBYTE *pData;
 	float s[8], a[2], b[2];
 
@@ -1510,9 +1516,9 @@ static void RelightWorld(WorldBsp *pBsp, LightGrid *pGrid)
 			VEC_SUB(pos, pVert->m_Vertex->m_Vec, pGrid->m_Origin);
 			VEC_MULSCALAR(pos, pos, (1.0f / LIGHTGRID_CELLSIZE));
 
-			ix = (int)pos.x;
-			iy = (int)pos.y;
-			iz = (int)pos.z;
+			ii[0] = (int)pos.x;
+			ii[1] = (int)pos.y;
+			ii[2] = (int)pos.z;
 
 			pos.x -= (float)floor(pos.x);
 			pos.y -= (float)floor(pos.y);
@@ -1521,7 +1527,7 @@ static void RelightWorld(WorldBsp *pBsp, LightGrid *pGrid)
 			vInv.y = 1.0f - pos.y;
 			vInv.z = 1.0f - pos.z;
 
-			pData = &pGrid->m_pData[iz * pGrid->m_ZStride + iy * pGrid->m_XSize + ix];
+			pData = &pGrid->m_pData[ii[2] * pGrid->m_ZStride + ii[1] * pGrid->m_XSize + ii[0]];
 			s[0] = pData[pGrid->m_XSize];
 			s[1] = pData[pGrid->m_XSize + 1];
 			s[2] = pData[0];
