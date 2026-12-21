@@ -259,12 +259,7 @@ DRESULT LMessageImpl::ReadCompRotationFL(DRotation &rot)
 // Client 0x432520, server 0x10012ba3. The message inside comes into
 // a new packet. The caller owns the reference that AddRef adds.
 //
-// NEAR: Client.exe calls the out-of-line ReadType<D_WORD> (0x4221a0),
-// ReadType<DBYTE> (0x42a840) and WriteType<DBYTE> (0x401830); our
-// compile expands them. server.dll keeps the byte in the stack slot of
-// pMsg before the push (`mov [ebp+8],al; push [ebp+8]`); ours pushes eax.
-// With a named byte local the slot comes back but ebx is then not used
-// for 0 and for the packet. Blood II has the same code (0x4342a0).
+// Blood II has the same code (0x4342a0).
 DRESULT LMessageImpl::ReadMessageFL(LMessage* &pMsg)
 {
 	CPacketRef ref;
@@ -447,9 +442,6 @@ DRESULT LMessageImpl::GetStatus(DDWORD &flags)
 // Client 0x4333c0, server 0x10012e35. The same length word as
 // ReadHStringFL.
 //
-// NEAR (Client.exe): in the expanded CMoArray<DBYTE>::Insert of the
-// 0xFFFF write, three addresses have base and index in the other order
-// (`[ecx+eax-1]` against our `[eax+ecx-1]`). The code is from Dynarray.h.
 DRESULT LMessageImpl::WriteHString(HSTRING hString)
 {
 	DBYTE *pBytes;

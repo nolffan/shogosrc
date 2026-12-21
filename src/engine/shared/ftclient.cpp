@@ -112,10 +112,6 @@ void ftc_ProcessPacket(FTClient *pClient, CPacket *pPacket)
 	DDWORD i, fileID, fileSize;
 	char *pFilename;
 
-	// NEAR: retail calls ReadType<D_WORD>, ReadType<DDWORD> and
-	// WriteType<D_WORD> out of line (the COMDATs at 0x4221a0, 0x422220,
-	// 0x4222a0); ours expands them (the inline budget).
-
 	if (!pClient)
 		return;
 

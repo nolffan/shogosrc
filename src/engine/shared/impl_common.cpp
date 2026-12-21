@@ -1147,8 +1147,6 @@ void ic_CompressRotation(DRotation *pRot, CompRot *pCompRot)
 
 
 // Client 0x429400, server 0x10010042.
-// NEAR (Client): the retail code calls the first WriteType and expands
-// the other five; this code calls two.
 void ic_WriteCompRot(CPacket *pPacket, CompRot *pRot)
 {
 	pPacket->WriteType(pRot->m_Bytes[0]);
@@ -1227,7 +1225,7 @@ void ic_UncompressRotation(char *bytes, DRotation *pRot)
 
 // Client 0x429750, server 0x100100b7.
 // NEAR (Client): the retail code calls the first ReadType and expands
-// the other five; this code expands all six.
+// the other five; this code expands all six (the inline budget).
 void ic_ReadCompRotation(CPacket *pPacket, DRotation *pRot)
 {
 	CompRot compRot;

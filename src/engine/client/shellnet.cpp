@@ -368,9 +368,6 @@ static DRESULT OnUnloadWorldPacket(CClientShell *pShell, CPacket *pPacket)
 
 
 // Client 0x455f90.
-// NEAR: the inline budget: retail calls the out-of-line ReadType (and
-//       CPacketRef helpers) for the first reads; our build expands all
-//       of them. Dead locals do not change it.
 static DRESULT OnMessageGroupPacket(CClientShell *pShell, CPacket *pPacket)
 {
 	D_WORD subLen;
@@ -409,10 +406,10 @@ static DRESULT OnMessageGroupPacket(CClientShell *pShell, CPacket *pPacket)
 
 
 // Client 0x456170.
-// NEAR: the inline budget: retail calls the out-of-line ReadType (and
-//       CPacketRef helpers) for the first reads; our build expands all
-//       of them. Dead locals do not change it. Retail also calls the
-//       ObjectCreateStruct constructor (0x4577f0),
+// NEAR: the inline budget: retail expands only the ReadType<D_WORD> of
+//       the object id and calls the other ReadType sites; our build
+//       calls the first three and expands the last three. Retail also
+//       calls the ObjectCreateStruct constructor (0x4577f0),
 //       CPacketRef::operator= (0x459860) and ~CPacketRef (0x4463b0) out
 //       of line.
 static DRESULT OnUpdatePacket(CClientShell *pShell, CPacket *pPacket)
@@ -549,9 +546,8 @@ static DRESULT OnUpdatePacket(CClientShell *pShell, CPacket *pPacket)
 
 
 // Client 0x456580.
-// NEAR: the inline budget: retail calls the out-of-line ReadType (and
-//       CPacketRef helpers) for the first reads; our build expands all
-//       of them. Dead locals do not change it.
+// NEAR: the inline budget: retail calls the first 13 ReadType sites
+//       and expands the last 12; our build calls 11 and expands 14.
 static DRESULT UnpackObjectChange(CClientShell *pShell, D_WORD changeFlags, LTObject *pObject, CPacket *pPacket)
 {
 	DVector newPos, newScale;
@@ -802,9 +798,9 @@ static void PrintPacketDebugInfo(LTObject *pObject, DDWORD flags)
 
 
 // Client 0x457070.
-// NEAR: the inline budget: retail calls the out-of-line ReadType (and
-//       CPacketRef helpers) for the first reads; our build expands all
-//       of them. Dead locals do not change it.
+// NEAR: the ReadType calls and copies are at the retail sites. The
+//       register use of the flag tests and the last stores is
+//       different (6 blocks).
 static DRESULT ReadNewObjectInfo(CPacket *pPacket, InternalObjectSetup *pStruct, CPacket *pSFXData)
 {
 	DBYTE objectType, bSFXMessage, longSFXMark;
@@ -861,9 +857,8 @@ static DRESULT ReadNewObjectInfo(CPacket *pPacket, InternalObjectSetup *pStruct,
 
 
 // Client 0x457410.
-// NEAR: the inline budget: retail calls the out-of-line ReadType (and
-//       CPacketRef helpers) for the first reads; our build expands all
-//       of them. Dead locals do not change it.
+// NEAR: the inline budget: retail calls the first two ReadType sites
+//       and expands the last five; our build calls only the first.
 static DRESULT ReadPlaySound(CClientShell *pShell, CPacket *pPacket)
 {
 	PlaySoundInfo playSoundInfo;
@@ -989,9 +984,8 @@ static DRESULT ReadSoundSubPacket(CClientShell *pShell, CPacket *pPacket, D_WORD
 
 
 // Client 0x457940.
-// NEAR: the inline budget: retail calls the out-of-line ReadType (and
-//       CPacketRef helpers) for the first reads; our build expands all
-//       of them. Dead locals do not change it.
+// NEAR: the ReadType calls and copies are at the retail sites. Retail
+//       keeps bLocalOverride in a stack slot; ours keeps it in bl.
 static DRESULT ReadNewSoundInfo(CClientShell *pShell, CPacket *pPacket, PlaySoundInfo *pPlaySoundInfo, FileRef *pFileRef, float *pfOffsetTime)
 {
 	DBOOL bLocalOverride;
@@ -1347,10 +1341,9 @@ static DRESULT OnPortalFlagsPacket(CClientShell *pShell, CPacket *pPacket)
 
 // Client 0x458960. The server changes the light of the world in a
 // sphere (the light grid and the vertex colors; names ours).
-// NEAR: the inline budget: retail calls the out-of-line ReadType (and
-//       CPacketRef helpers) for the first reads; our build expands all
-//       of them. Dead locals do not change it. The sum in the distance
-//       adds dy*dy first in retail.
+// NEAR: the inline budget: retail calls the first ReadType<float> and
+//       expands the other three; our build expands all four. The sum in
+//       the distance adds dy*dy first in retail.
 static DRESULT OnLightGridPacket(CClientShell *pShell, CPacket *pPacket)
 {
 	DVector pos;
@@ -1458,9 +1451,8 @@ static void RelightWorld(WorldBsp *pBsp, LightGrid *pGrid)
 
 
 // Client 0x458e50.
-// NEAR: the inline budget: retail calls the out-of-line ReadType (and
-//       CPacketRef helpers) for the first reads; our build expands all
-//       of them. Dead locals do not change it.
+// NEAR: the ReadType calls and copies are at the retail sites. One
+//       virtual call uses eax where retail uses edx.
 static DRESULT OnPreloadListPacket(CClientShell *pShell, CPacket *pPacket)
 {
 	DBYTE type;
