@@ -938,7 +938,13 @@ inline int HandleHit(Node *pNode, CollideInfo *pInfo, ClassifyPoints *pClassify)
 
 // Walks the PBlock tree of the world with the moving box.
 // Client 0x413270, server 0x10002eb8.
-// NEAR: the operand order of two fadd groups and a few frame slots.
+// The classify setup is in the 3.x order (points, the chained
+// m_bCalcMinMax, spheres): the server stores are then as retail.
+// NEAR: in the push-back loop retail adds g_P1 to pos (pos loaded
+// first); ours loads g_P1 first ("VEC_ADD(g_P1, pos, g_P1)" and
+// parentheses do not change it). Client: also the x87 order of the
+// move/dot product in the inline SlideBack/PushBack (retail keeps
+// move.z in st).
 static int CollideBoxWithTree(D_WORD iNode, CollideInfo *pInfo, int bPushBack)
 {
 	D_WORD nodeStack[1000];
@@ -956,11 +962,10 @@ static int CollideBoxWithTree(D_WORD iNode, CollideInfo *pInfo, int bPushBack)
 
 	VEC_ADD(pos, g_P0, g_Offset);
 	classify[0].m_pPoints = g_MovePts[0];
-	classify[0].m_pSphere = &g_StartSphere;
-	classify[0].m_bCalcMinMax = &bCalcMinMax;
 	classify[1].m_pPoints = g_MovePts[1];
+	classify[0].m_bCalcMinMax = classify[1].m_bCalcMinMax = &bCalcMinMax;
+	classify[0].m_pSphere = &g_StartSphere;
 	classify[1].m_pSphere = &g_EndSphere;
-	classify[1].m_bCalcMinMax = &bCalcMinMax;
 
 	VEC_SUB(classify[0].m_MinPos, pos, g_pRequest->m_Dims);
 	VEC_ADD(classify[0].m_MaxPos, pos, g_pRequest->m_Dims);
