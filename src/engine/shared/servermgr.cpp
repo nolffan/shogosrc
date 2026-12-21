@@ -1839,9 +1839,6 @@ typedef DBYTE ClientCommands[MAX_CLIENT_COMMANDS];
 #define CLIENT_CURCOMMANDS(pClient)	(*(int*)((char*)(pClient) + 0x2a0))	// the current set (server 0x100279ef)
 
 // Loads the world and its objects. Client 0x453e10, server 0x100275ae.
-// NEAR: (both) retail puts the DE_MISSINGWORLDFILE error block
-// directly after the test; ours puts it at the end of the function
-// (8 bytes more). Four forms of the test gave the same result.
 DRESULT CServerMgr::DoStartWorld(char *pWorldName, DDWORD flags, float curTime)
 {
 	char worldName[256];
@@ -1883,9 +1880,9 @@ DRESULT CServerMgr::DoStartWorld(char *pWorldName, DDWORD flags, float curTime)
 	// Reset the sky.
 	memset(m_SkyObjects, 0xFF, sizeof(m_SkyObjects));
 
+	m_GameTime = 0.0f;
 	m_ChangedObjectHead = DNULL;
 	m_Unknown_0x450 = 0;
-	m_GameTime = 0.0f;
 
 	// Tie this off in case they remove some objects.
 	dl_TieOff(&m_RemovedObjectHead);
@@ -1893,7 +1890,13 @@ DRESULT CServerMgr::DoStartWorld(char *pWorldName, DDWORD flags, float curTime)
 	// See if the world exists.
 	sprintf(worldName, "%s.dat", pWorldName);
 	pStream = sfm_OpenFile(&m_FileMgr, worldName);
-	if (!pStream || !sfm_AddUsedFile(&m_FileMgr, worldName, 1, (UsedFile**)&m_Unknown_0x1a4))
+	if (!pStream)
+	{
+		sm_SetupError(this, DE_MISSINGWORLDFILE, pWorldName);
+		RETURN_ERROR_PARAM(1, CServerMgr::DoStartWorld, DE_MISSINGWORLDFILE, pWorldName);
+	}
+
+	if (sfm_AddUsedFile(&m_FileMgr, worldName, 1, (UsedFile**)&m_Unknown_0x1a4) == 0)
 	{
 		sm_SetupError(this, DE_MISSINGWORLDFILE, pWorldName);
 		RETURN_ERROR_PARAM(1, CServerMgr::DoStartWorld, DE_MISSINGWORLDFILE, pWorldName);
