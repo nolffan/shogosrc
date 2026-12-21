@@ -1179,7 +1179,10 @@ inline DWORD CalcTimeLeft(float fPlayed, float fDuration)
 // temporaries and fdivp, but then the fraction stays on the FPU stack
 // as a variable (fld st(0)), and the two returns are no longer one
 // shared tail as in retail. A common tail after the if/else puts
-// fPlayed in memory.
+// fPlayed in memory. In the stream branch, retail subtracts from dwPos
+// (esi) and adds dwPlay last; VC5 here always computes dwPlay - dwChunk
+// - size first. Tried: parentheses, compound statements in each branch,
+// dwPlay first, dwPlay added after the if/else, and (dwChunk + size).
 DWORD si_GetTimeLeft(CSoundInstance *pInstance)
 {
 	CDirectSoundBuffer *pBuffer;
@@ -1331,6 +1334,11 @@ BOOL si_CheckLocal(CSoundInstance *pInstance, DVector *pListenerPos)
 // NEAR: about 27 bytes short. Register allocation differs (retail keeps
 // m_bLoop in ebp across IsLooping and loads the members again after each
 // call); the pitch test and the start of the buffer have the retail shape.
+// Our code keeps m_dwTimeLeft in ebp across si_GetDuration; retail loads
+// it again for the dwFrameTime test. Tried: the two operand orders of
+// both tests, one condition for the stream flag and the loop test, and
+// /Ow. VC5 RTM and SP2 give the same code. si_UpdateAmbient and
+// si_Update3D have the same difference at the IsLooping call.
 void si_UpdateLocal(CSoundInstance *pInstance, SoundListener *pListener, DWORD dwFrameTime)
 {
 	CDirectSoundBuffer *pBuffer;
@@ -1545,6 +1553,10 @@ void si_UpdateAmbient(CSoundInstance *pInstance, SoundListener *pListener, DWORD
 // 0x10002740
 // NEAR: 3 bytes short. Retail loads m_fOuterRadius twice from memory
 // (fld; fld; fxch); ours loads it once and copies it (fld st(1)).
+// Tried: the assignment inside the test, a float local for the distance,
+// a float local for the radius (r * r, r * member, member * r), a local
+// for the squared radius, the reversed test, no pData local, and the
+// radius through pInstance->m_pData.
 BOOL si_CheckRange(CSoundInstance *pInstance, DVector *pListenerPos)
 {
 	SoundData *pData;
@@ -1865,6 +1877,9 @@ BOOL CSoundStream::FillBuffer(void *p1, DWORD n1, DWORD *pWritten1, void *p2, DW
 
 // NEAR: about 38 bytes short. Retail has a separate epilogue for each
 // return (ours shares one) and keeps 0 in ebx for the whole function.
+// Tried: no goto (the cleanup in each failure branch), "== NULL" tests,
+// the six orders of the first three assignments, 1 to 6 more
+// declarations before the function, and /Ox, /Oa, /Ow, /Ob2, /O1.
 BOOL CSoundMgr::Init(WORD nTypedChannels, WORD nExtraChannels, BYTE *pChannelTypes,
 	BYTE nPriorities, BYTE *pPriorities)
 {
@@ -2139,7 +2154,9 @@ CSoundInstance* CSoundMgr::FindInstance(SoundData *pData)
 
 // NEAR: 18 bytes short. Retail keeps 'this' in edi and 0 in ebx through
 // all four loops; ours keeps 'this' in ebp. The logic and the branch
-// shapes are the same.
+// shapes are the same. Tried: 0 to 15 more declarations before the
+// function (one or nine give 907 bytes, still near), and VC5 RTM and
+// SP2.
 void CSoundMgr::Update(SoundListener *pListener, DWORD dwFrameTime)
 {
 	DLink *pCur;

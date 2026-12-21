@@ -478,7 +478,12 @@ void ima_SetVolume(unsigned short vol)
 // NEAR: retail keeps &pList->m_iCurSong in edx (lea before the compare)
 // and the size in esi (push esi), 4 bytes more. Tried: an inline
 // SetCurSong or NextSong of CPlayList, a reference, a pointer, an index
-// variable, if and else in other orders (11 forms).
+// variable, if and else in other orders (11 forms). Also tried: a goto
+// to one clear block (from either branch); a DWORD pointer. The AVP2
+// form (pNext = NULL, one "if (!pNext)" after the if and else) gives
+// the retail block order (the clear block after the song test, the loop
+// branch at the end), but it keeps zero in edx and the loop branch
+// jumps to the test, not to the clear block.
 
 void ima_OnSongEnd(void *pSong)
 {
