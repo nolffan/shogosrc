@@ -2015,10 +2015,11 @@ void ci_PlayJoystickEffect(char *pEffectName, float x, float y)
 }
 
 
-// Client 0x407c20.
+// Client 0x407c20. Retail tests only the low byte of the result (neg al).
+// The result is TRUE when InitMusic gives DE_OK.
 DBOOL ci_InitMusic(char *szMusicDLL)
 {
-	return g_pClientMgr->InitMusic(szMusicDLL) ? DE_OK : DE_ERROR;
+	return (DBOOL)g_pClientMgr->InitMusic(szMusicDLL) ? DE_OK : DE_ERROR;
 }
 
 
@@ -2438,19 +2439,26 @@ void ci_KillSound(HSOUNDDE pSoundHandle)
 }
 
 
-// Client 0x408520.
-// NEAR: retail calls GetSoundMgr() six times before it uses the
-// results.
+// NOLF's form: CSoundMgr::GetLastListenerPos gives a pointer.
+inline DVector* ci_GetLastListenerPos(CSoundMgr *pSoundMgr)
+{
+	return &pSoundMgr->m_vLastListenerPosition;
+}
+
+// Client 0x408520. NOLF's form (sndinst2.cpp): the pointer helper and the
+// local fDistSqr give the six GetSoundMgr() calls before the arithmetic.
 void ci_SetListener(DBOOL bListenerInClient, DVector *pPos, DRotation *pRot)
 {
 	DMatrix mat;
 	DVector vUp, vForward;
 	BOOL bTeleport;
+	float fDistSqr;
 
 	bTeleport = FALSE;
 	if (pPos)
 	{
-		if (VEC_DISTSQR(*pPos, GetSoundMgr()->m_vLastListenerPosition) > 1024.0f * 1024.0f)
+		fDistSqr = VEC_DISTSQR(*pPos, *ci_GetLastListenerPos(GetSoundMgr()));
+		if (fDistSqr > 1024.0f * 1024.0f)
 			bTeleport = TRUE;
 	}
 
@@ -4168,23 +4176,24 @@ void cis_DrawBitmapToSurface(CisSurface *pDest, LoadedBitmap *pBitmap, DRect *pS
 	if (!pDestData)
 		return;
 
-	srcWidth = srcRect.right - srcRect.left;
 	pSrcLine = &pBitmap->m_Data[pBitmap->m_Pitch * srcRect.top + srcRect.left];
+	y = srcRect.bottom - srcRect.top;
+	srcWidth = srcRect.right - srcRect.left;
 	pDestPos = &pDestData[destRect.top * destPitch + destRect.left];
-	for (y=srcRect.bottom - srcRect.top; y != 0; y--)
+	for (; y > 0; y--)
 	{
 		pSrcEnd = pSrcLine + srcWidth;
 		pDestData = pDestPos;
-		for (pSrcPos=pSrcLine; pSrcPos < pSrcEnd; pSrcPos++)
+		for (pSrcPos=pSrcLine; pSrcPos < pSrcEnd; )
 		{
-			pColor = pBitmap->m_Palette[*pSrcPos];
+			pColor = pBitmap->m_Palette[*pSrcPos++];
 			*pDestData++ = (D_WORD)(((D_WORD)(pColor[2] >> g_BlueRShift) << g_BlueLShift) |
 				((D_WORD)(pColor[1] >> g_GreenRShift) << g_GreenLShift) |
 				((D_WORD)(pColor[0] >> g_RedRShift) << g_RedLShift));
 		}
 
-		pSrcLine += pBitmap->m_Pitch;
 		pDestPos += destPitch;
+		pSrcLine += pBitmap->m_Pitch;
 	}
 
 	cis_Unlock(pDest);
