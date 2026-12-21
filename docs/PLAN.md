@@ -272,7 +272,7 @@ The layout of `src/engine/`:
 | Directory | Binary | Status |
 |---|---|---|
 | `launch/` | `Launch.dll` | all code bytes the same as retail |
-| `softsnd/`, `cdaudio/`, `ima/` | the sound DLLs | written, link; SoftSnd 144 identical, cdaudio 50, ima 67 (near functions left) |
+| `softsnd/`, `cdaudio/`, `ima/` | the sound DLLs | written, link; SoftSnd 145 identical, cdaudio 50, ima 69 (near functions left) |
 | `d3d/` | `d3d.ren` (Intel C 2.4) | written, links; about 232 identical, 89 near (most of them need an older 2.4 build that is not held: progress/COMPILERS.md) |
 | `soft/` | `soft.ren` (Intel C 3.0) | written, links; about 214 identical, 62 near |
 | `shared/`, `client/`, `server/`, `inc/` | `Client.exe`, `server.dll` | written, both link; Client 1899+ identical, server 1285+ (baseline a10b2b4); near functions in progress |
