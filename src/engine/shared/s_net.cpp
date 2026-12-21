@@ -877,7 +877,10 @@ static void FillInPlaysoundMessage(SMessage *pEvent, Client *pClient, CPacket *p
 // Gives each packet from the net manager to its handler. Client
 // 0x448b80, server 0x1001e5ef.
 // NEAR (Client, 2 bytes): retail loads pClient->m_hFTServ into eax,
-//       ours into ecx (as OnMessagePacket). server.dll is identical.
+//       ours into ecx. server.dll is identical. Tried (srv-near-4): an
+//       FTServ local; an inline helper for the test and the call (no
+//       change); an inline helper with sm_FindClient in it (server
+//       worse).
 DRESULT ProcessIncomingPackets(CServerMgr *pServerMgr)
 {
 	CPacketRef cPacket;
@@ -1043,11 +1046,30 @@ static DRESULT OnCommandStringPacket(CServerMgr *pServerMgr, CPacket *pPacket, C
 }
 
 
+// The last byte of a packet (the message id), for the Client.exe copy
+// of OnMessagePacket. Client.exe expands it; this form (NOLF's
+// ReadByteFromEnd, with a return in each arm) puts the id in eax as
+// retail does. The template CPacket::ReadTypeFromEnd puts it in ecx.
+// server.dll calls the out-of-line ReadTypeFromEnd<DBYTE> (0x1001e9dc).
+// The name is ours.
+#ifdef LT_CLIENT_BUILD
+inline DBYTE sn_ReadByteFromEnd(CPacket *pPacket)
+{
+	if ((DDWORD)(pPacket->m_DataLen - pPacket->m_Pos) >= 1)
+	{
+		DBYTE val = pPacket->m_Data.GetArray()[pPacket->m_DataLen - 1];
+
+		pPacket->m_DataLen--;
+
+		return val;
+	}
+
+	return 0;
+}
+#endif
+
 // A message for the server shell. The message id is the last byte.
 // Client 0x4490e0, server 0x1001e91a.
-// NEAR (Client, 2 bytes): retail loads the message id into eax, ours
-//       into ecx. Tried: with and without a shell local. server.dll is
-//       identical.
 static DRESULT OnMessagePacket(CServerMgr *pServerMgr, CPacket *pPacket, Client *pClient)
 {
 	DBYTE messageID;
@@ -1059,7 +1081,11 @@ static DRESULT OnMessagePacket(CServerMgr *pServerMgr, CPacket *pPacket, Client 
 		if (pServerMgr->m_ClassMgr.m_pServerShell)
 		{
 			pServerMgr->SetPacketObjectIO(pPacket);
+#ifdef LT_CLIENT_BUILD
+			messageID = sn_ReadByteFromEnd(pPacket);
+#else
 			messageID = pPacket->ReadTypeFromEnd((DBYTE)0);
+#endif
 
 			pServerMgr->m_ClassMgr.m_pServerShell->OnMessage(pServerMgr->m_ClassMgr.m_pServerShell, (HCLIENT)pClient, messageID, (HMESSAGEREAD)&pPacket->m_Msg);
 		}
