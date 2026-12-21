@@ -464,9 +464,10 @@ Error:
 
 
 // Client 0x410080.
-// NEAR: our compiler expands MotionInfo::SetForce and
-// CMoArray<LTRecord>::Init in the inline CServerMgr constructor.
-// Retail calls them (Client 0x40ef50, 0x411160). The rest is the same.
+// The inline GetGuid (the 3.x GetAppGuid) uses the inline budget, so
+// MotionInfo::SetForce and CMoArray<LTRecord>::Init of the inline
+// CServerMgr constructor stay out of line (Client 0x40ef50, 0x411160)
+// as in retail.
 DRESULT CClientShell::CreateServerMgr()
 {
 	m_pServerMgr = new CServerMgr;
@@ -479,7 +480,7 @@ DRESULT CClientShell::CreateServerMgr()
 	}
 
 	if (m_pClientMgr)
-		m_pServerMgr->m_NetMgr.SetGuid(&CLIENT_NETMGR(m_pClientMgr)->m_Guid);
+		m_pServerMgr->m_NetMgr.SetGuid(CLIENT_NETMGR(m_pClientMgr)->GetGuid());
 
 	return DE_OK;
 }

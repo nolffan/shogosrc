@@ -460,6 +460,7 @@
 		void			AddToGroup(CPacket *pGroup, CPacket *pPacket);	// Client 0x43eac0, server 0x10019ce6
 		void			AddRawToGroup(CPacket *pGroup, void *pData, DDWORD dataLen);	// Client 0x43eae0, server 0x10019cfe
 		void			SetGuid(DGUID *pGuid);						// Client 0x43eba0, server 0x10019d1e
+		DGUID*			GetGuid()	{return &m_Guid;}			// the 3.x GetAppGuid (Client 0x410165 inline)
 		void			NetDebugOut(int debugLevel, char *pMsg, ...);	// Client 0x43ec30, server 0x10019d4d
 		void			NetDebugOut2(CBaseConn *pConn, int debugLevel, char *pMsg, ...);	// Client 0x43eca0, server 0x10019da1
 
