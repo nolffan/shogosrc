@@ -1249,24 +1249,38 @@ static DRESULT OnUnguaranteedUpdatePacket_C(CClientShell *pShell, CPacket *pPack
 }
 
 
+// The last byte of a packet (the message id), as NOLF's
+// ReadByteFromEnd, with a return in each arm (name ours). The template
+// CPacket::ReadTypeFromEnd puts the id in another register. s_net.cpp
+// has the same helper for the server's OnMessagePacket.
+inline DBYTE sn_ReadByteFromEnd(CPacket *pPacket)
+{
+	if ((DDWORD)(pPacket->m_DataLen - pPacket->m_Pos) >= 1)
+	{
+		DBYTE val = pPacket->m_Data.GetArray()[pPacket->m_DataLen - 1];
+
+		pPacket->m_DataLen--;
+
+		return val;
+	}
+
+	return 0;
+}
+
 // Client 0x4582a0.
-// NEAR: register only at the OnMessage call: retail loads the client
-// manager into eax, ours into edi (the pClientMgr local fixes the msgID
-// register). Tried: a ClientShellDE local (also with pClientMgr, also
-// through m_pClientShell), a DDWORD msgID, no HMESSAGEREAD cast,
-// CPacket::GetMsg, an HMESSAGEREAD local, an inline helper that makes
-// the call (with the ClientShellDE or with the client manager).
+// The helper above stores the id in the dead slot of pPacket and lets
+// the compiler load the client manager two times, as retail. Earlier
+// forms with a CClientMgr local (needed with ReadTypeFromEnd) kept the
+// client manager in edi.
 static DRESULT OnMessagePacket(CClientShell *pShell, CPacket *pPacket)
 {
 	DBYTE msgID;
-	CClientMgr *pClientMgr;
 
 	// The message ID is the last byte.
-	msgID = pPacket->ReadTypeFromEnd((DBYTE)0);
+	msgID = sn_ReadByteFromEnd(pPacket);
 
 	pShell->m_pClientMgr->SetupPacketIO(pPacket);
-	pClientMgr = pShell->m_pClientMgr;
-	CLIENT_SHELLDE(pClientMgr)->OnMessage(CLIENT_SHELLDE(pClientMgr), msgID, (HMESSAGEREAD)&pPacket->m_Msg);
+	CLIENT_SHELLDE(pShell->m_pClientMgr)->OnMessage(CLIENT_SHELLDE(pShell->m_pClientMgr), msgID, (HMESSAGEREAD)&pPacket->m_Msg);
 	return DE_OK;
 }
 
