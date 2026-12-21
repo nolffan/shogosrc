@@ -9,7 +9,10 @@
 #     same as in a build with the retail game. It takes no game data from
 #     the disc, and no Smacker or Interactive Music Architecture runtime.
 #     The files of the 2.2 patch are committed in assets/update/ and come
-#     into every build.
+#     into every build (the patch's Miles into the legacy builds only).
+#     The modern builds also build their open middleware (build/ext.sh:
+#     OpenMiles, FFmpeg, our Smacker player, dslite.dll) with the Zig of
+#     the image (docker/Dockerfile).
 #   * Its game directory, out/<name>-nodiscs/, does not play. Its public
 #     archive, out/<name>-public.tar.gz, does: the same archive as a build
 #     with the retail game makes (build/package.sh). Its install scripts
@@ -98,21 +101,28 @@ jobs:
       fail-fast: false         # one build failing still lets the others finish
       matrix:
         include:
-          # submodules: every build needs only ext/tools (the build's
-          # scripts) and ext/toolchains (the compilers, the DirectX 6.0
-          # SDK). archive: whether the build has a public archive (not the
-          # legacy release build: its engine is the 2.2 patch's, INTERIM)
+          # submodules: every build needs ext/tools (the build's scripts)
+          # and ext/toolchains (the compilers, the DirectX 6.0 SDK); the
+          # modern builds also need ext/openmiles and ext/ffmpeg, the
+          # sources of OpenMiles and of our Smacker player, which
+          # build/ext.sh builds with the image's Zig. archive: whether the
+          # build has a public archive (not the legacy release build: its
+          # engine is the 2.2 patch's, INTERIM)
           - name: shogo-legacy-release
             target: all
+            submodules: ext/tools ext/toolchains
             archive: false
           - name: shogo-legacy-debug
             target: debug
+            submodules: ext/tools ext/toolchains
             archive: true
           - name: shogo-modern-release
             target: modern
+            submodules: ext/tools ext/toolchains ext/openmiles ext/ffmpeg
             archive: true
           - name: shogo-modern-debug
             target: modern-debug
+            submodules: ext/tools ext/toolchains ext/openmiles ext/ffmpeg
             archive: true
     name: ${{ matrix.name }}
     env:
@@ -130,12 +140,14 @@ jobs:
       - uses: actions/checkout@v4
 
       # .gitmodules names the submodules by SSH; all of them are public, so
-      # fetch them over HTTPS instead, at the commit this one records.
+      # fetch them over HTTPS instead, at the commit this one records. Only
+      # that commit (--depth 1): FFmpeg's history is large. (The commit of
+      # ext/openmiles, on the fork's branch miles6-fixes, must be pushed.)
       - name: Submodules
         run: |
           git config --global url."https://github.com/".insteadOf "git@github.com:"
           git submodule sync
-          git submodule update --init --depth 1 --jobs 4 ext/tools ext/toolchains
+          git submodule update --init --depth 1 --jobs 4 ${{ matrix.submodules }}
 
       # Loaded as shogosrc-build, which the Makefile then uses (IMAGE_BUILD=0).
       - uses: docker/setup-buildx-action@v3

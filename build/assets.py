@@ -66,6 +66,9 @@ def wanted():
     "data", "third-party" or "interim"."""
     ns = layout()
     rez = {n.lower() for n in ns["REZ"]}
+    # every third-party name, also in the modern build's layout
+    # (SHOGOSRC_MIDDLEWARE=open), which takes no Miles
+    third = ns["THIRD_PARTY_SMACKER"] | ns["THIRD_PARTY_MILES"] | ns["THIRD_PARTY_IMA"]
     out = {}
     for f in discs.List().files:
         if f.kind != "patch":
@@ -75,7 +78,7 @@ def wanted():
             out[p] = "rez"
         elif "/" in p and p.split("/", 1)[0] in ns["DATA_DIRS"]:
             out[p] = "data"
-        elif "/" not in p and rx.is_third_party(p):
+        elif "/" not in p and low in third:
             out[p] = "third-party"
     paths = {f.path.lower(): f for f in discs.List().files}
     for name in ns["UPDATE_EXTRA"]:
@@ -135,8 +138,13 @@ def install(gamedir):
     if set(files) != have:
         sys.exit("assets.py: assets/update/ is not the list build/retail.py gives "
                  f"(missing {sorted(set(files) - have)[:5]}, extra {sorted(have - set(files))[:5]})")
-    n = 0
+    n = skipped = 0
     for p, kind in sorted(files.items(), key=lambda i: i[0].lower()):
+        # the modern build (SHOGOSRC_MIDDLEWARE=open, build/retail.py) has
+        # OpenMiles: the patch's Miles is for the legacy build only
+        if kind == "third-party" and not rx.is_third_party(p):
+            skipped += 1
+            continue
         src, dest = os.path.join(UPDATE, p), os.path.join(gamedir, p)
         # (over a copy of another case that an earlier build left)
         d = os.path.dirname(dest)
@@ -151,7 +159,8 @@ def install(gamedir):
             n += 1
         man.add(p, origin(p, kind))
     man.save()
-    print(f"   {len(files)} files of the 2.2 patch from assets/update/ ({n} copied)")
+    print(f"   {len(files) - skipped} files of the 2.2 patch from assets/update/ ({n} copied"
+          + (f"; not its Miles: {skipped} files" if skipped else "") + ")")
 
 
 def main():

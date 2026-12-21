@@ -131,10 +131,13 @@ earlier version to 2.2:
 The patch was released free to the public. The archive holds the files of
 the patch that the game needs and that we do not build: the archives
 `ShogoP.rez` to `SHOGOP4.REZ` (with the retail game DLLs inside them as
-zeros), the joystick configurations, the Miles Sound System, `DE_Msg.dll`
-and `console.pcx` ([`assets/README.md`](../assets/README.md)). The
-engine, the launcher, the dedicated server and the game DLLs of the patch
-are built from source. Thus, you need only the disc.
+zeros), the joystick configurations, `DE_Msg.dll` and `console.pcx`
+([`assets/README.md`](../assets/README.md)), and for the legacy builds
+the Miles Sound System. The engine, the launcher, the dedicated server and
+the game DLLs of the patch are built from source. The modern builds use
+open replacements of Miles and Smacker, which we build: OpenMiles
+(`mss32.dll`), our Smacker player (`smackw32.dll`) and `dslite.dll` for
+the music. Thus, you need only the disc.
 
 ## Linux
 
@@ -602,8 +605,8 @@ The files of the game, from the directory of the installed game:
 | `SOUND.REZ` | `SOUND.REZ` |  |
 <!-- end retail-files game -->
 
-The third-party runtime (Smacker and the Interactive Music Architecture
-runtime), from the same directory:
+The third-party runtime (the Interactive Music Architecture runtime),
+from the same directory:
 
 <!-- retail-files runtime -->
 | Retail file (in the installed game) | Copy it to | Note |
@@ -614,8 +617,27 @@ runtime), from the same directory:
 | `IMRT3225.DLL` | `IMRT3225.DLL` |  |
 | `IMUSIC25.DLL` | `IMUSIC25.DLL` |  |
 | `MSynth25.dll` | `MSynth25.dll` |  |
-| `Smackw32.dll` | `Smackw32.dll` |  |
 <!-- end retail-files runtime -->
+
+The legacy builds only (`shogo-legacy-*`) also need Smacker, from the same
+directory. The modern builds have our Smacker player in its place:
+
+<!-- retail-files legacy -->
+| Retail file (in the installed game) | Copy it to | Note |
+|---|---|---|
+| `Smackw32.dll` | `Smackw32.dll` |  |
+<!-- end retail-files legacy -->
+
+The modern builds only (`shogo-modern-*`, and the nightly and versioned
+releases) also need the two movies, from the root of the disc. The game
+plays them from its directory. The legacy builds play them from the disc:
+
+<!-- retail-files movies -->
+| Retail file (in the installed game) | Copy it to | Note |
+|---|---|---|
+| `intro.smk` | `intro.smk` |  |
+| `logo.smk` | `logo.smk` |  |
+<!-- end retail-files movies -->
 
 `build/mkinstall.py` makes these tables from the same data as
 `RETAIL.sha256`. Each build of the public archive compares them with this

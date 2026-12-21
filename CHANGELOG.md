@@ -21,7 +21,9 @@ pre-release "nightly" at each change of `master`
   files of the 2.2 patch that the game needs are in the archive
   ([`assets/README.md`](assets/README.md)). Install scripts for Linux,
   Windows and a Mac copy the game's data out of the image, prepare it and
-  check it (`--prepare`, `--verify`).
+  check it (`--prepare`, `--verify`). The modern archive has OpenMiles,
+  our Smacker player and `dslite.dll`, and no RAD binary; its install
+  scripts also copy the two movies from the disc.
 - Run scripts: `linux-run.sh`, `linux-server.sh` (the dedicated server)
   and `windows-run.bat`.
 

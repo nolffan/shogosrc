@@ -5,6 +5,7 @@ retail game (NODISCS=1: build/all.sh, SHOGOSRC_NODISCS=1).
   build/nodiscs.py resources  <gamedir>
   build/nodiscs.py thirdparty <gamedir>
   build/nodiscs.py interim    <gamedir> <file>...
+  build/nodiscs.py movies     <gamedir>    (the modern build: intro.smk, logo.smk)
 
 A build with the retail game copies its data into the game directory
 (ext/tools/retailextract.py resources and thirdparty, with build/retail.py's
@@ -28,7 +29,7 @@ import discs as disclist  # noqa: E402
 
 def main():
     a = sys.argv[1:]
-    if len(a) < 2 or a[0] not in ("resources", "thirdparty", "interim"):
+    if len(a) < 2 or a[0] not in ("resources", "thirdparty", "interim", "movies"):
         sys.exit(__doc__)
     cmd, gamedir = a[0], Path(a[1])
     release = disclist.RELEASE
@@ -57,6 +58,11 @@ def main():
         for p in files:
             if "/" not in p and rx.is_third_party(p):
                 man.add(p, f"THIRD-PARTY {release}:{p}")
+    elif cmd == "movies":
+        # as build/all.sh writes them with the retail game
+        for name in ("intro.smk", "logo.smk"):
+            p = find(name)
+            man.add(p, f"data {release}:{p} (the movies, M-13)")
     else:
         for name in a[2:]:
             man.add(name, f"INTERIM {release}:{find(name)} (no source yet)")

@@ -141,6 +141,9 @@ NODISCS_MARK = "NOT-PLAYABLE.txt"       # build/all.sh, SHOGOSRC_NODISCS=1
 # build/retail.py RETAIL_COPIES), and the live file each starts, which
 # --prepare writes only if there is none.
 SETTINGS = {"autoexec.cfg.retail": "autoexec.cfg"}
+# the movies, which only the modern build puts in the game directory
+# (build/all.sh; docs/MODERN.md, M-13): a table of their own in INSTALL.md
+MOVIES = {"intro.smk", "logo.smk"}
 
 
 def layout():
@@ -386,7 +389,7 @@ def main():
     # Each file of ours: the retail file as it is; the archives --prepare
     # zeroes; the settings it makes.
     records, preps, sums, written = [], [], [], []
-    rows = {"game": [], "runtime": [], "legacy": []}    # INSTALL.md's tables
+    rows = {"game": [], "runtime": [], "legacy": [], "movies": []}    # INSTALL.md's tables
     crosschecked = 0
     for rel in sorted(wanted, key=str.lower):
         rp = wanted[rel]
@@ -435,7 +438,9 @@ def main():
         if rel in SETTINGS:
             records.append(f"O {SETTINGS[rel]} {rel}")
             written.append(SETTINGS[rel])
-        if origin[rel] in ("data", "INTERIM"):
+        if rel.lower() in MOVIES:
+            block = "movies"
+        elif origin[rel] in ("data", "INTERIM"):
             block = "game"
         elif os.path.basename(rel).lower() in open_runtime:
             block = "legacy"

@@ -50,8 +50,9 @@ are (`build/assets.py list`; `build/retail.py` gives the rule):
 - the Miles Sound System that the 2.2 engine uses: `mss32.dll`,
   `mss16.dll`, `mssb16.tsk` and the six 3D providers `*.M3D`. This is
   licensed middleware with no source (third-party runtime). The disc has
-  no Miles: only the patch has it. The modern build is to replace it with
-  OpenMiles (`docs/MODERN.md`);
+  no Miles: only the patch has it. Only the legacy builds take it: the
+  modern builds have OpenMiles in its place (`docs/MODERN.md`), and
+  `build/assets.py install` does not copy these files into them;
 - `DE_Msg.dll`, the engine's message strings (resources only). It has no
   project yet, thus every build uses the patch's;
 - `console.pcx`, the console's background, which `Client.exe` reads from
@@ -105,7 +106,8 @@ sizes and SHA-256 are in `build/retail-files.txt`).
 ### How the build uses them
 
 `build/all.sh` (step 1b, `build/assets.py install`) copies `update/` into
-every game directory, with or without the retail game. Their rows in
+every game directory, with or without the retail game (into a modern
+build, all but Miles). Their rows in
 `MANIFEST.txt` start with `asset assets/update/` (`THIRD-PARTY
 assets/update/` for Miles, `INTERIM assets/update/` for `DE_Msg.dll`).
 The public archive (`build/package.sh`) holds these files; its install
