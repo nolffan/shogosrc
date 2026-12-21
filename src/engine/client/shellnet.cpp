@@ -339,7 +339,8 @@ static DRESULT OnYourIDPacket(CClientShell *pShell, CPacket *pPacket)
 
 // Client 0x455e50.
 // NEAR: register order only (eax/edx swap in the inline WriteType).
-// Tried: DoWriteType, m_Data.GetArray()[0].
+// Tried: DoWriteType, m_Data.GetArray()[0], the WriteType before the
+// message ID store, a cast of the written value.
 static DRESULT OnLoadWorldPacket(CClientShell *pShell, CPacket *pPacket)
 {
 	DRESULT dResult;
@@ -1244,17 +1245,21 @@ static DRESULT OnUnguaranteedUpdatePacket_C(CClientShell *pShell, CPacket *pPack
 
 
 // Client 0x4582a0.
-// NEAR: register order only (eax/ecx) at the OnMessage call. Tried: a
-// ClientShellDE local for the call.
+// NEAR: register only at the OnMessage call: retail loads the client
+// manager into eax, ours into edi (the pClientMgr local fixes the msgID
+// register). Tried: a ClientShellDE local (also with pClientMgr, also
+// through m_pClientShell), a DDWORD msgID, no HMESSAGEREAD cast.
 static DRESULT OnMessagePacket(CClientShell *pShell, CPacket *pPacket)
 {
 	DBYTE msgID;
+	CClientMgr *pClientMgr;
 
 	// The message ID is the last byte.
 	msgID = pPacket->ReadTypeFromEnd((DBYTE)0);
 
 	pShell->m_pClientMgr->SetupPacketIO(pPacket);
-	CLIENT_SHELLDE(pShell->m_pClientMgr)->OnMessage(CLIENT_SHELLDE(pShell->m_pClientMgr), msgID, (HMESSAGEREAD)&pPacket->m_Msg);
+	pClientMgr = pShell->m_pClientMgr;
+	CLIENT_SHELLDE(pClientMgr)->OnMessage(CLIENT_SHELLDE(pClientMgr), msgID, (HMESSAGEREAD)&pPacket->m_Msg);
 	return DE_OK;
 }
 

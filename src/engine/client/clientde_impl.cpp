@@ -699,7 +699,9 @@ struct LightSample
 
 // The light of the world at a point: the eight cells of the light
 // grid around it, blended along y, then x, then z. Client 0x405470.
-// NEAR: only the stack slot of iy differs.
+// NEAR: only the stack slot of iy differs (retail does not share it
+// with the int-to-float temporary). Tried: five orders of the
+// declarations, the index expression with iy first.
 void w_DoLightLookup(LightTable *pTable, DVector *pPos, DBYTE *pRGB)
 {
 	DVector v, vInv;
@@ -3289,7 +3291,8 @@ DDWORD ci_GetObjectType(HLOCALOBJ hObj)
 
 
 // Client 0x4098f0.
-// NEAR: only the place of "pop edi" differs.
+// NEAR: only the place of "pop edi" differs. Tried: component adds
+// of the camera position, operator +=.
 DRESULT ci_Get3DCameraPt(HLOCALOBJ hCamera, int sx, int sy, DVector *pOut)
 {
 	CameraInstance *pCamera;
@@ -4411,16 +4414,23 @@ void ci_SetupSurfaceFunctions(ClientDE *pClientDE)
 
 
 // Client 0x40b570.
-// NEAR: retail keeps the three ftol results in registers and then
-// combines them.
+// NEAR: (80 bytes, retail 79) ours sets the transparency bit before the
+// copy of the result to eax; retail copies, then sets it in eax. The
+// two SETRGB forms in an if/else keep the three ftol results in
+// registers as retail. Tried: one expression, SETRGB_F with |=, three
+// locals with |=, return in each branch (also the test negated, also
+// the float forms), ?:, ret set then set again.
 HDECOLOR ci_CreateColor(float r, float g, float b, DBOOL bTransparent)
 {
-	HDECOLOR ret;
+	DDWORD ir, ig, ib, ret;
 
-	ret = (((DDWORD)(r * 255.0f) << 8) | (DDWORD)(g * 255.0f)) << 8 | (DDWORD)(b * 255.0f);
+	ir = (DDWORD)(r * 255.0f);
+	ig = (DDWORD)(g * 255.0f);
+	ib = (DDWORD)(b * 255.0f);
 	if (bTransparent)
-		ret |= 0x80000000;
-
+		ret = SETRGB_T(ir, ig, ib);
+	else
+		ret = SETRGB(ir, ig, ib);
 	return ret;
 }
 
