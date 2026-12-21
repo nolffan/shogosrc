@@ -118,7 +118,14 @@ DBOOL CCriticalHitFX::CreateObject(CClientDE *pClientDE)
 		VEC_SET(vTintColor, 1.0f, 0.0f, 0.5f);
 		DFLOAT fRampUp = 0.2f, fRampDown = 0.6f, fTintTime = 0.1f;
 	
+#ifdef SHOGOSRC_MODERN
+		// M-B08. RETAIL BUG: retail gives the ramp-up time as the
+		// hold time and the hold time as the ramp-up time
+		// (TintScreen(..., fTime, fRampUp, fRampDown)).
+		g_pRiotClientShell->TintScreen(vTintColor, m_vPos, 1000.0f, fTintTime, fRampUp, fRampDown);
+#else
 		g_pRiotClientShell->TintScreen(vTintColor, m_vPos, 1000.0f, fRampUp, fTintTime, fRampDown);
+#endif
 	}
 
 	char* pSound = "Sounds\\Weapons\\CriticalHit.wav";

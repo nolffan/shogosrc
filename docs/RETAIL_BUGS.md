@@ -35,7 +35,8 @@ frame; M-10); the music is silent on Windows NT and later (M-15);
 LeakFile with no file name (M-B02); the Z speed of the sky shadows
 (M-B03); the fade of the screen tint (M-B04); the night colour and the
 "Double jump" option of a hosted game (M-B05, M-B06); the window
-position of the renderers (M-6, M-B07).
+position of the renderers (M-6, M-B07); the times of the screen tint
+(M-B08).
 
 The engine and Monolith's libraries (`src/engine/`, `src/lithshared/`)
 are shared with blood2src. Their fixes go behind `#ifdef
@@ -1006,15 +1007,33 @@ function reads `PanSkyOffsetZ`.
 the function divides by `m_fTintRampUp`, not by `m_fTintRampDown`
 (retail: `fdiv DWORD PTR [esi+0x70]` at 0x1003332f, 0x1003333e and
 0x10033350; `+0x70` is `m_fTintRampUp`, `+0x74` is `m_fTintRampDown`).
-All the callers give a ramp-up of 0.2 seconds and a ramp-down of 0.2 to
-2.5 seconds. Thus the tint goes to zero 0.2 seconds after the hold
-time, and then stays at zero until the ramp-down time ends. The red
+All the callers give a ramp-up of 0.1 or 0.2 seconds (0.1 in most
+calls, because of the next bug) and a ramp-down of 0.2 to 2.5 seconds.
+Thus the tint goes to zero 0.1 or 0.2 seconds after the hold time, and then stays at zero until the ramp-down time ends. The red
 flash when the player is hit (ramp-down 0.5 to 2.5 seconds, more for
 more damage) and the flashes of the weapons and the critical hits
 (0.6 seconds) are shorter than their design.
 
 Fixed in the modern build: `RiotClientShell.cpp`, MODERN.md M-B04. The
 ramp-down divides by `m_fTintRampDown`.
+
+### The screen tint swaps its ramp-up time and its hold time
+
+`CShell.dll` 0x10015680 (`CCriticalHitFX::CreateObject`,
+`src/Shogo/ClientShellDLL/CriticalHitFX.cpp`), 0x10037df0
+(`CRiotClientShell::HandlePlayerDamage`), 0x1003c130
+(`CRiotClientShell::DoPickupItemScreenTint`, both
+`RiotClientShell.cpp`) and 0x10048350 (`CWeaponFX::TintScreen`,
+`WeaponFX.cpp`). `CRiotClientShell::TintScreen` (0x10036300) takes
+`fTime, fRampUp, fRampDown`. Each of the four callers gives
+`fRampUp, fTintTime, fRampDown`: the ramp-up time as the hold time, and
+the hold time as the ramp-up time. The callers set a ramp-up of 0.2
+seconds and a hold of 0.1 seconds (one weapon case: 0.2 and 0.2). Thus
+the tint rises in 0.1 seconds and holds for 0.2 seconds, not the
+reverse. The total time does not change.
+
+Fixed in the modern build: the same files, MODERN.md M-B08. The callers
+give the times in the order of the parameters.
 
 ### The night colour of a game hosted from the game has no effect
 

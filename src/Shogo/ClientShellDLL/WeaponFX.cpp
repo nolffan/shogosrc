@@ -686,7 +686,14 @@ void CWeaponFX::TintScreen()
 	}
 
 	DFLOAT fRange = GetWeaponRange(m_nWeaponId) / 5.0f;
+#ifdef SHOGOSRC_MODERN
+	// M-B08. RETAIL BUG: retail gives the ramp-up time as the
+	// hold time and the hold time as the ramp-up time
+	// (TintScreen(..., fTime, fRampUp, fRampDown)).
+	g_pRiotClientShell->TintScreen(vTintColor, m_vPos, fRange, fTintTime, fRampUp, fRampDown);
+#else
 	g_pRiotClientShell->TintScreen(vTintColor, m_vPos, fRange, fRampUp, fTintTime, fRampDown);
+#endif
 
 	
 	// If close enough, shake the screen...

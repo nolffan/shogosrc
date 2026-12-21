@@ -3435,8 +3435,8 @@ void CRiotClientShell::UpdateScreenTint()
 
 #ifdef SHOGOSRC_MODERN
 		// M-B04. RETAIL BUG: retail divides by the ramp-up time, so the
-		// tint goes to zero in the ramp-up time (0.2 seconds), not in the
-		// ramp-down time.
+		// tint goes to zero in the ramp-up time (0.1 or 0.2 seconds; M-B08),
+		// not in the ramp-down time.
 		vLightAdd.x = m_vTintColor.x - (fDelta * (m_vTintColor.x) / m_fTintRampDown);
 		vLightAdd.y = m_vTintColor.y - (fDelta * (m_vTintColor.y) / m_fTintRampDown);
 		vLightAdd.z = m_vTintColor.z - (fDelta * (m_vTintColor.z) / m_fTintRampDown);
@@ -6718,7 +6718,14 @@ void CRiotClientShell::HandlePlayerDamage(HMESSAGEREAD hMessage)
 	VEC_MULSCALAR(vF, vF, 10.0f);
 	VEC_ADD(vCamPos, vCamPos, vF);
 
+#ifdef SHOGOSRC_MODERN
+	// M-B08. RETAIL BUG: retail gives the ramp-up time as the
+	// hold time and the hold time as the ramp-up time
+	// (TintScreen(..., fTime, fRampUp, fRampDown)).
+	TintScreen(vTintColor, vCamPos, 1000.0f, fTintTime, fRampUp, fRampDown, DTRUE);
+#else
 	TintScreen(vTintColor, vCamPos, 1000.0f, fRampUp, fTintTime, fRampDown, DTRUE);
+#endif
 
 
 	// Shake the camera based on the direction the damage came from...
@@ -9836,7 +9843,14 @@ void CRiotClientShell::DoPickupItemScreenTint(PickupItemType eType)
 	VEC_MULSCALAR(vF, vF, 10.0f);
 	VEC_ADD(vCamPos, vCamPos, vF);
 
+#ifdef SHOGOSRC_MODERN
+	// M-B08. RETAIL BUG: retail gives the ramp-up time as the
+	// hold time and the hold time as the ramp-up time
+	// (TintScreen(..., fTime, fRampUp, fRampDown)).
+	TintScreen(vTintColor, vCamPos, 1000.0f, fTintTime, fRampUp, fRampDown, DTRUE);
+#else
 	TintScreen(vTintColor, vCamPos, 1000.0f, fRampUp, fTintTime, fRampDown, DTRUE);
+#endif
 }
 
 

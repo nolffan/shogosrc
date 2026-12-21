@@ -121,3 +121,5 @@ pre-release "nightly" at each change of `master`
   double jump command makes a normal jump (M-B06).
 - The software renderer's window is at the center of the desktop, and
   its bottom is not below the screen (M-B07).
+- The screen tint rises in its ramp-up time and then holds, not the
+  reverse (M-B08).
