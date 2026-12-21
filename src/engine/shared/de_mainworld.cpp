@@ -1065,9 +1065,8 @@ void w_InitLightGrid(LightGrid *pGrid, WorldBsp *pBsp)
 
 
 // The light table of the main world. Client 0x41a490, server
-// 0x100071f6.
-// NEAR: the order of the three multiplies of the sizes is different
-// (server: 12 instructions use other registers; Client: 4 bytes).
+// 0x100071f6. The origin is set before the sample count (that order
+// gives the retail multiplies in both copies).
 void w_InitLightTable(LightTable *pTable, WorldBsp *pBsp, DVector *pAmbient)
 {
 	LightSample color;
@@ -1108,8 +1107,8 @@ void w_InitLightTable(LightTable *pTable, WorldBsp *pBsp, DVector *pAmbient)
 	pTable->m_MaxY = pTable->m_Unknown_0xc[0] - 1;
 	pTable->m_MaxZ = pTable->m_Unknown_0xc[1] - 1;
 	pTable->m_ZStride = pTable->m_YStride * pTable->m_Unknown_0xc[0];
-	pTable->m_Unknown_0x4 = pTable->m_YStride * pTable->m_Unknown_0xc[0] * pTable->m_Unknown_0xc[1];
 	VEC_COPY(pTable->m_Origin, vMin);
+	pTable->m_Unknown_0x4 = pTable->m_YStride * pTable->m_Unknown_0xc[0] * pTable->m_Unknown_0xc[1];
 
 	pTable->m_pData = (DBYTE*)dalloc(pTable->m_Unknown_0x4 * sizeof(LightSample));
 	for (i=0; i < pTable->m_Unknown_0x4; i++)
