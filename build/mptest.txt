@@ -1,0 +1,14 @@
+# The client of build/mptest.sh (docs/MODERN.md, M-18). +Connect shows the
+# player set-up dialog first: OK (Return) takes its values. The client then
+# joins the dedicated server, and moves and fires in the server's level.
+wait 20
+shot setup
+key Return
+window 120
+wait 20
+shot joined
+hold Up 1.5
+key Control_L Control_L
+wait 3
+shot played
+wait 15

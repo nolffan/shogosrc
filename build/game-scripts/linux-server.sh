@@ -24,10 +24,14 @@
 # file is "Key" "Value". The default configuration (when the script writes
 # it): TCP/IP, deathmatch (GameType 1), a frag limit of 25 (EndType 1,
 # EndFrags 25), 8 players, the level Worlds\Multi\MCA_Spires, UDP port
-# 27888 (Port 0: the server's default), and no GameSpy registration
-# (UseGameSpy 0: the retail master server is gone; the modern build is to
-# use OpenSpy, docs/MODERN.md). Add levels as "Level1", "Level2" ... and set
-# "NumLevels". The game options of the 2.2 patch's ShogoSrv.txt (RunSpeed,
+# 27888 (Port 0: the server's default), and no registration with the Shogo
+# web site (ServerReg 0: the site is gone). The legacy build sends no
+# heartbeat (UseGameSpy 0: the retail master server is gone). The modern
+# build sends it (UseGameSpy 1) to the master server of "MasterServer"
+# (default master.333networks.com; "none": no heartbeat; one host or more,
+# host or host:port), so players on the Internet find the server
+# (docs/MODERN.md, M-18). "-MasterServer HOSTS" on the command line sets it
+# too. Add levels as "Level1", "Level2" ... and set "NumLevels". The game options of the 2.2 patch's ShogoSrv.txt (RunSpeed,
 # TractorBeam, WorldTimeSpeed ...) can also go in the file. Edit it with a
 # text editor, or use --wizard.
 #
@@ -46,9 +50,11 @@
 # the game DLLs built from source (ShogoL.rez). In the modern build the
 # server makes its own directory the current directory (docs/MODERN.md,
 # M-3). The server answers on UDP port 27888 (or
-# the Port of the configuration). Open this port in the firewall for players
-# on other machines. For players on the Internet, also forward this UDP
-# port on your router to this machine. The server runs until you close its
+# the Port of the configuration); the server also answers GameSpy queries
+# on that port + 149 (28037). Open these UDP ports in the firewall for
+# players on other machines. For players on the Internet, also forward them
+# on your router to this machine (the master server and the players use the
+# game port; the query port is optional). The server runs until you close its
 # window or stop the process.
 set -e
 cd "$(dirname "$0")"
@@ -90,7 +96,7 @@ if [ -n "$CONFIG" ] && [ ! -f "$CONFIG.cfg" ]; then
     {
         printf '"%s" "%s"\r\n' ServerName "Shogo" ServiceName "Internet TCP/IP" \
             NetService 0 GameType 1 EndType 1 EndFrags 25 MaxPlayers 8 Port 0 \
-            UseGameSpy 0 ServerReg 0 UpdateInfo 1 DashGoInfo 1 \
+            UseGameSpy "$([ "$MODERN" = 1 ] && echo 1 || echo 0)" ServerReg 0 UpdateInfo 1 DashGoInfo 1 \
             Level0 'Worlds\Multi\MCA_Spires' NumLevels 1
     } > "$CONFIG.cfg"
     echo "linux-server.sh: wrote $CONFIG.cfg (default settings)"

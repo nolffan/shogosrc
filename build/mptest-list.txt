@@ -1,0 +1,17 @@
+# The second client of build/mptest.sh (docs/MODERN.md, M-18). +Multiplayer 1
+# starts the game's multiplayer wizard: the service (TCP/IP), the player,
+# then the TCP/IP join dialog. The dialog gets the server from the master
+# (MasterServer 127.0.0.1). Next joins the selected server.
+wait 20
+shot services
+key Return
+wait 4
+shot player
+key Return
+wait 20
+shot sessions
+key Return
+window 120
+wait 20
+shot joined
+wait 10

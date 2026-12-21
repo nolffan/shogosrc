@@ -46,7 +46,7 @@ DOCKER_RUN = docker run --rm --init --name $(CONTAINER) \
 	$(if $(filter 1,$(NODISCS)),-e SHOGOSRC_NODISCS=1) \
 	-v $(CURDIR):/repo -w /repo $(ISO_MOUNT) $(IMAGE)
 
-.PHONY: all game debug modern modern-debug test compile image retail retail-list retail-ranges reference \
+.PHONY: all game debug modern modern-debug test mptest compile image retail retail-list retail-ranges reference \
 	progress progress-update progress-ci ci art art-check package \
 	check-tools check-toolchain check-ext shell clean distclean help
 
@@ -65,6 +65,9 @@ help:
 	@echo "                the menus, then the first level -- move, fire, quick save,"
 	@echo "                quick load; results and screenshots in out/play/"
 	@echo "                (TEST_GAME=out/shogo-modern-release for a variant's)"
+	@echo "make mptest     the multiplayer test of a modern game directory (build/mptest.sh):"
+	@echo "                a local master server, the dedicated server and a client"
+	@echo "                that joins it, with no network (MPTEST_GAME=<dir>)"
 	@echo "make debug      the game with symbols and SHOGOSRC_DEBUG / LITHTECH_DEBUG,"
 	@echo "                in out/shogo-legacy-debug/"
 	@echo "make modern     the game with SHOGOSRC_MODERN / LITHTECH_MODERN, in"
@@ -173,6 +176,15 @@ test: image
 	@[ -f $(TEST_GAME)/Client.exe ] || { echo "error: no $(TEST_GAME)/ -- build it first (make, or make debug/modern/modern-debug)" >&2; exit 1; }
 	$(DOCKER_RUN) bash -c 'PLAYTEST_SCRIPT=build/playtest-menu.txt PLAYTEST_NAME=menu$(TEST_TAG) bash build/playtest.sh $(TEST_GAME) - && \
 	  PLAYTEST_SCRIPT=build/playtest-level.txt PLAYTEST_NAME=level$(TEST_TAG) bash build/playtest.sh $(TEST_GAME)'
+
+# The multiplayer test of the modern build (build/mptest.sh, docs/MODERN.md
+# M-18): a local master server, the dedicated server and a client that joins
+# it. The container has no network (--network none): nothing goes to the
+# Internet. MPTEST_GAME=<dir> (default out/shogo-modern-release).
+MPTEST_GAME ?= out/shogo-modern-release
+mptest: image
+	@[ -f $(MPTEST_GAME)/ShogoSrv.exe ] || { echo "error: no $(MPTEST_GAME)/ -- build it first (make modern)" >&2; exit 1; }
+	$(subst docker run ,docker run --network none ,$(DOCKER_RUN)) bash build/mptest.sh $(MPTEST_GAME)
 
 compile: check-tools check-toolchain image
 	$(DOCKER_RUN) bash build/compile.sh $(TARGETS)
