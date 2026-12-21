@@ -1373,24 +1373,24 @@ void sm_WriteEndUpdateInfo(CServerMgr *pServerMgr, Client *pClient, CPacket *pPa
 // Puts the messages of the client's packet slots into the update
 // packets, or sends them as a packet group if they are too large (name
 // ours). Server 0x1001c925, Client 0x4451b0.
-// NEAR: server: edi and ebx are swapped (same size). Client: WriteType/GetSpaceLeft expansion.
+// Client: the function list has a wrong row at 0x445345 (inside this
+// function; the function runs to 0x4453b6).
 void sm_FlushClientPacketSlots(CServerMgr *pServerMgr, UpdateInfo *pInfo, Client *pClient)
 {
 	DDWORD i, j;
 	ClientPacketSlot *pSlot;
-	CPacket *pPacket, *pSlotPacket;
+	CPacket *pPacket;
 
-	pSlot = &pClient->m_PacketSlots[0][0];
 	for (j=0; j < 2; j++)
 	{
 		pPacket = pInfo->m_pPackets[j];
 
 		for (i=0; i < 2; i++)
 		{
-			pSlotPacket = pSlot->m_pPacket;
-			if ((int)(pSlotPacket->m_DataLen - 1) > 0)
+			pSlot = &pClient->m_PacketSlots[j][i];
+			if ((int)(pSlot->m_pPacket->m_DataLen - 1) > 0)
 			{
-				if ((int)(pSlotPacket->m_DataLen - 1) < pPacket->GetSpaceLeft())
+				if ((int)(pSlot->m_pPacket->m_DataLen - 1) < pPacket->GetSpaceLeft())
 				{
 					pPacket->WriteRaw(&pSlot->m_pPacket->m_Data[1], (D_WORD)(pSlot->m_pPacket->m_DataLen - 1));
 				}
@@ -1401,8 +1401,6 @@ void sm_FlushClientPacketSlots(CServerMgr *pServerMgr, UpdateInfo *pInfo, Client
 
 				pSlot->m_pPacket->Reset();
 			}
-
-			pSlot++;
 		}
 
 		pPacket->WriteType((DBYTE)0);
