@@ -4264,7 +4264,10 @@ void cis_FreeBackup(CisSurface *pSurface)
 
 
 // Client 0x40b130.
-// NEAR: the register of the pixel (2 bytes).
+// NEAR: the register of the pixel (2 bytes): retail copies the pixel to
+// ecx and puts g in eax; ours swaps them. Tried: r before g, the
+// declaration order, int and D_WORD types, a b local, a DDWORD pixel,
+// casts, the OR operands swapped, the full expression in each branch.
 // The green part uses only its 5 high bits (the gamma table has 32
 // entries).
 DRESULT ci_GetPixel(HSURFACE hSurface, DDWORD x, DDWORD y, HDECOLOR *color)
@@ -5322,29 +5325,35 @@ void cis_FreeAll()
 }
 
 
-// The renderer starts. Client 0x40d530.
-// NEAR: retail keeps the constant 3 in eax for three stores.
+// The renderer starts. Client 0x40d530. Each branch sets all six shifts;
+// the compiler merges the common stores (retail keeps 3 in eax).
 BOOL cis_Init(RenderStruct *pStruct)
 {
 	g_pCisRender = pStruct;
 	g_ScreenSurface.m_Width = pStruct->m_Data34;
 	g_ScreenSurface.m_Height = pStruct->m_Data38;
 
-	g_RedRShift = 3;
 	if (pStruct->GetScreenFormat() == 0)
 	{
+		// 5-6-5.
+		g_RedRShift = 3;
 		g_RedLShift = 11;
 		g_GreenRShift = 2;
+		g_GreenLShift = 5;
+		g_BlueRShift = 3;
+		g_BlueLShift = 0;
 	}
 	else
 	{
+		// 5-5-5.
+		g_RedRShift = 3;
 		g_RedLShift = 10;
 		g_GreenRShift = 3;
+		g_GreenLShift = 5;
+		g_BlueRShift = 3;
+		g_BlueLShift = 0;
 	}
 
-	g_GreenLShift = 5;
-	g_BlueRShift = 3;
-	g_BlueLShift = 0;
 	return cis_RestoreAll();
 }
 
