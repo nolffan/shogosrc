@@ -449,26 +449,22 @@ DRESULT CLTPhysicsClient::MoveObject(HOBJECT hObj, DVector *pPos, DDWORD flags)
 
 
 // Client 0x404d00.
-// NEAR: ours is 10 bytes larger; the blocks are in a different order.
 DRESULT CLTPhysicsClient::UpdateMovement(MoveInfo *pInfo)
 {
 	MotionInfo *pMotion;
-	LTObject *pObj;
-	CClientMgr *pMgr;
 
-	CHECK_PARAMS(pInfo && pInfo->m_hObject, CPhysicsLT::UpdateMovement);
+	if (!pInfo || !pInfo->m_hObject)
+		RETURN_ERROR(2, CPhysicsLT::UpdateMovement, DE_INVALIDPARAMS);
 
-	pMgr = m_pClientMgr;
-	pMgr->m_MotionInfo.m_pObject = pInfo->m_hObject;
-	pMotion = &pMgr->m_MotionInfo;
+	pMotion = &m_pClientMgr->m_MotionInfo;
+
+	pMotion->m_pObject = pInfo->m_hObject;
 	MOTION_DT(pMotion) = pInfo->m_dt;
+	MOTION_VELOCITY(pMotion) = &pMotion->m_pObject->m_Velocity;
+	MOTION_ACCELERATION(pMotion) = &pMotion->m_pObject->m_Acceleration;
+	MOTION_FLAGS(pMotion) = pMotion->m_pObject->m_Flags;
 
-	pObj = pMotion->m_pObject;
-	MOTION_VELOCITY(pMotion) = &pObj->m_Velocity;
-	MOTION_ACCELERATION(pMotion) = &pObj->m_Acceleration;
-	MOTION_FLAGS(pMotion) = pObj->m_Flags;
-
-	if (!(pObj->m_InternalFlags & IFLAG_APPLYPHYSICS))
+	if (!(pMotion->m_pObject->m_InternalFlags & IFLAG_APPLYPHYSICS))
 	{
 		// RETAIL BUG: pInfo->m_Offset is not set here. The caller
 		// keeps its own old value.
@@ -823,52 +819,59 @@ DRESULT CLTClient::OpenFile(char *pFilename, DStream **pStream)
 }
 
 
+// Adds a particle to the system (the 3.x inline of particlesystem.h).
+inline PSParticle* ps_AddParticle(LTParticleSystem *pSystem, DVector *pPos, DVector *pVelocity, DVector *pColor, float lifeTime)
+{
+	PSParticle *pParticle;
+
+	pParticle = (PSParticle*)sb_Allocate(pSystem->m_pParticleBank);
+	if (!pParticle)
+		return DNULL;
+
+	if (pPos->x < pSystem->m_MinPos.x)
+		pSystem->m_MinPos.x = pPos->x;
+	if (pPos->y < pSystem->m_MinPos.y)
+		pSystem->m_MinPos.y = pPos->y;
+	if (pPos->z < pSystem->m_MinPos.z)
+		pSystem->m_MinPos.z = pPos->z;
+
+	if (pPos->x > pSystem->m_MaxPos.x)
+		pSystem->m_MaxPos.x = pPos->x;
+	if (pPos->y > pSystem->m_MaxPos.y)
+		pSystem->m_MaxPos.y = pPos->y;
+	if (pPos->z > pSystem->m_MaxPos.z)
+		pSystem->m_MaxPos.z = pPos->z;
+
+	VEC_COPY(pParticle->m_Pos, *pPos);
+	VEC_COPY(pParticle->m_Color, *pColor);
+	VEC_COPY(pParticle->m_Velocity, *pVelocity);
+	pParticle->m_Unknown_0x28 = lifeTime;
+
+	pParticle->m_pPrev = pSystem->m_ParticleHead.m_pPrev;
+	pParticle->m_pNext = &pSystem->m_ParticleHead;
+	pParticle->m_pNext->m_pPrev = pParticle;
+	pParticle->m_pPrev->m_pNext = pParticle;
+
+	++pSystem->m_nParticles;
+	++pSystem->m_nChangedParticles;
+	return pParticle;
+}
+
+
 // Client 0x405a90.
-// NEAR: retail saves edi after the type test, and the return for a
-// failed allocation does not share the exit of the type test.
 DEParticle* CLTClient::AddParticle(HLOCALOBJ hObj, DVector *pPos, DVector *pVelocity, DVector *pColor, float lifeTime)
 {
 	LTParticleSystem *pSystem;
-	PSParticle *pParticle;
 
-	if (hObj && hObj->m_ObjectType == OT_PARTICLESYSTEM)
+	pSystem = (LTParticleSystem*)hObj;
+	if (pSystem && pSystem->m_ObjectType == OT_PARTICLESYSTEM)
 	{
-		pSystem = (LTParticleSystem*)hObj;
-
-		pParticle = (PSParticle*)sb_Allocate(pSystem->m_pParticleBank);
-		if (!pParticle)
-			return DNULL;
-
-		if (pPos->x < pSystem->m_MinPos.x)
-			pSystem->m_MinPos.x = pPos->x;
-		if (pPos->y < pSystem->m_MinPos.y)
-			pSystem->m_MinPos.y = pPos->y;
-		if (pPos->z < pSystem->m_MinPos.z)
-			pSystem->m_MinPos.z = pPos->z;
-
-		if (pPos->x > pSystem->m_MaxPos.x)
-			pSystem->m_MaxPos.x = pPos->x;
-		if (pPos->y > pSystem->m_MaxPos.y)
-			pSystem->m_MaxPos.y = pPos->y;
-		if (pPos->z > pSystem->m_MaxPos.z)
-			pSystem->m_MaxPos.z = pPos->z;
-
-		VEC_COPY(pParticle->m_Pos, *pPos);
-		VEC_COPY(pParticle->m_Color, *pColor);
-		VEC_COPY(pParticle->m_Velocity, *pVelocity);
-		pParticle->m_Unknown_0x28 = lifeTime;
-
-		pParticle->m_pPrev = pSystem->m_ParticleHead.m_pPrev;
-		pParticle->m_pNext = &pSystem->m_ParticleHead;
-		pParticle->m_pNext->m_pPrev = pParticle;
-		pParticle->m_pPrev->m_pNext = pParticle;
-
-		++pSystem->m_nParticles;
-		++pSystem->m_nChangedParticles;
-		return (DEParticle*)pParticle;
+		return (DEParticle*)ps_AddParticle(pSystem, pPos, pVelocity, pColor, lifeTime);
 	}
-
-	return DNULL;
+	else
+	{
+		return DNULL;
+	}
 }
 
 
