@@ -809,7 +809,8 @@ DRESULT CDPlayDriver2::HostSession(NetHost *pHostInfo)
 
 
 // Client 0x41eeb0, server 0x10009b66. The session is one of
-// GetSessionList.
+// GetSessionList. One if/else chain in which each arm returns: server.dll
+// then puts each shared error return at its first test, as retail.
 DRESULT CDPlayDriver2::JoinSession(NetSession *pNetSession)
 {
 	CDPlaySession *pSession;
@@ -817,28 +818,39 @@ DRESULT CDPlayDriver2::JoinSession(NetSession *pNetSession)
 
 	pSession = (CDPlaySession*)pNetSession;
 	if(!pSession)
+	{
 		return LT_ERROR;
-
-	if(!m_pDP)
+	}
+	else if(!m_pDP)
+	{
 		return LT_ERROR;
-
-	if(!m_pNetMgr)
+	}
+	else if(!m_pNetMgr)
+	{
 		return LT_ERROR;
-
-	if(m_pDP->Open(&pSession->m_Desc, DPOPEN_JOIN) != DP_OK)
+	}
+	else if(m_pDP->Open(&pSession->m_Desc, DPOPEN_JOIN) != DP_OK)
+	{
 		return LT_ERROR;
+	}
+	else
+	{
+		m_Session.CopyStrings(pSession);
+		m_bSessionSet = TRUE;
+		m_bHost = FALSE;
 
-	m_Session.CopyStrings(pSession);
-	m_bSessionSet = TRUE;
-	m_bHost = FALSE;
-
-	if(!ConnectToServer())
-		return LT_ERROR;
-
-	memset(&name, 0, sizeof(name));
-	name.dwSize = sizeof(name);
-	name.lpszShortNameA = m_pNetMgr->m_Name;
-	return m_pDP->CreatePlayer(&m_PlayerID, &name, DNULL, DNULL, 0, 0) != DP_OK;
+		if(!ConnectToServer())
+		{
+			return LT_ERROR;
+		}
+		else
+		{
+			memset(&name, 0, sizeof(name));
+			name.dwSize = sizeof(name);
+			name.lpszShortNameA = m_pNetMgr->m_Name;
+			return m_pDP->CreatePlayer(&m_PlayerID, &name, DNULL, DNULL, 0, 0) != DP_OK;
+		}
+	}
 }
 
 
@@ -1148,7 +1160,11 @@ BOOL CDPlayDriver2::IsLobbyLaunched()
 // and the success return at the end; the Client copy has two Release
 // blocks. Ours merges them and puts the success return first. Tried: an
 // early return for a bad hResult, a failure-first test of the second
-// call, a local for the new buffer.
+// call, a local for the new buffer. Also tried (srv-near-2): one Release
+// after the hResult block with a local for the new buffer (server: the
+// layout is right, but ebx and edi change places); an if/else chain in
+// which each arm returns; nested tests of the buffer and the second
+// call. The Client copy always merges the two Release blocks.
 BOOL CDPlayDriver2::GetLobbyLaunchInfo(void **ppLobbyLaunchData)
 {
 	HRESULT hResult;
