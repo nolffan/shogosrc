@@ -10,6 +10,15 @@
 # container with the checkout mounted at /repo, as the invoking user.
 # Nothing from the repository, the toolchain or the game is in the image.
 #
+# The modern build's open-source middleware in ext/ is built with
+# (build/ext.sh): Zig (ZIG_VERSION below), pinned to the version
+# ext/openmiles declares -- the compiler for OpenMiles, and (`zig cc`, clang
+# with its own mingw-w64 headers and libraries) the 32-bit Windows C
+# cross-compiler for FFmpeg and our smackw32.dll; curl and xz-utils fetch
+# and unpack it, and patch applies ext/patches/. Their layers come after the
+# first one, so that it stays as it was. As in the references (avp2src,
+# tron20src).
+#
 # Why a container: Wine is the only way to run the 2000-era compilers, and
 # Ubuntu 24.04's Wine 9.0 is the one our other projects' builds are known to
 # work with.
@@ -25,6 +34,18 @@ RUN dpkg --add-architecture i386 \
         libgl1:i386 libglu1-mesa:i386 libgl1-mesa-dri:i386 \
         procps make p7zip-full \
  && rm -rf /var/lib/apt/lists/*
+
+RUN apt-get update -qq \
+ && apt-get install -y -qq curl ca-certificates xz-utils patch \
+ && rm -rf /var/lib/apt/lists/*
+
+ARG ZIG_VERSION=0.16.0
+ARG ZIG_SHA256=70e49664a74374b48b51e6f3fdfbf437f6395d42509050588bd49abe52ba3d00
+RUN curl -fsSL -o /tmp/zig.tar.xz \
+        "https://ziglang.org/download/${ZIG_VERSION}/zig-x86_64-linux-${ZIG_VERSION}.tar.xz" \
+ && echo "${ZIG_SHA256}  /tmp/zig.tar.xz" | sha256sum -c - \
+ && mkdir /opt/zig && tar -C /opt/zig --strip-components=1 -xJf /tmp/zig.tar.xz \
+ && ln -s /opt/zig/zig /usr/local/bin/zig && rm /tmp/zig.tar.xz
 
 COPY entry.sh /usr/local/bin/shogosrc-entry
 RUN chmod 755 /usr/local/bin/shogosrc-entry
