@@ -86,15 +86,17 @@ TARGETS = [
          # runs (0x476210..0x478d90) has C++ unwind funclets and is not in
          # `app` until our .map says whose it is. (One 31-byte hit of
          # strftime.obj at 0x40a6a0 is a coincidence: it is inside the
-         # engine's own code.)
-         app=[(0x00401000, 0x00465730)]),
+         # engine's own code.) Lith's dprintf.obj (pulled in by a TRACE in
+         # rezmgr.cpp) is at 0x479fc0..0x47a360, after libcmt; its $E
+         # stubs pair with ours only when it is in `app`.
+         app=[(0x00401000, 0x00465730), (0x00479fc0, 0x0047a360)]),
     dict(label="server.dll", what="the engine's server", kind="image",
          shipped=REFERENCE + "/server.dll", stem="server",
          built="src/engine/server/Release/server.dll", optional=True,
          # provisional: libcmt.lib from sqrt.obj (__CIsqrt, 0x1002bf80) to
          # 0x1003d0c0, and again from strupr.obj (0x1003fc40); the stretch
-         # between them as in Client.exe
-         app=[(0x10001000, 0x1002bf80)]),
+         # between them as in Client.exe. Lith's dprintf.obj: as Client.exe.
+         app=[(0x10001000, 0x1002bf80), (0x10040e60, 0x100411f2)]),
     dict(label="d3d.ren", what="the Direct3D renderer", kind="image",
          shipped=REFERENCE + "/d3d.ren", stem="d3d",
          built="src/engine/d3d/Release/d3d.ren", optional=True,

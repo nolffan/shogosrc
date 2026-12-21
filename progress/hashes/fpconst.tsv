@@ -8,6 +8,10 @@ Client.exe	c_util.obj	?cm_MoveObject@@YAXPAVCClientMgr@@PAVLTObject@@PAV?$_CVect
 Client.exe	clientde_impl.obj	?SetGlobalForce@CLTPhysicsClient@@UAEKAAV?$_CVector@M@@@Z	70	4	e6540c5b3269d9a6e3646dd482c2a7fe6b58e101e80007556892bb770099a68c
 Client.exe	clientde_impl.obj	?GetServerConVarValueFloat@CLTClient@@UAEMPAD@Z	41	4	df3f619804a92fdb4057192dc43dd748ea778adc52bc498ce80524c014b81119
 Client.exe	clientde_impl.obj	?ci_GetSoundDuration@@YAKPAUHSOUNDDE_t@@PAM@Z	111	4	0835a5c87ba00a93f8d84fb3bdf20866024a13fc710fc1225e3d67073543bba0
+Client.exe	clientde_impl.obj	?ci_SetListener@@YAXDPAV?$_CVector@M@@PAUDRotation_t@@@Z	165	4	1d4dd892225f44ac43fc1aba2ed3ce5b2efa8fda8f43f90ff0029aecceedf802
+Client.exe	clientde_impl.obj	?ci_SetListener@@YAXDPAV?$_CVector@M@@PAUDRotation_t@@@Z	243	4	d88c86f15bbea365d658ad95a81d45367c465f7af6f7264fb077f01747ddc77d
+Client.exe	clientde_impl.obj	?ci_SetListener@@YAXDPAV?$_CVector@M@@PAUDRotation_t@@@Z	346	4	e00e5eb9444182f352323374ef4e08ebcb784725fdd4fd612d7730540b3e0c8c
+Client.exe	clientde_impl.obj	?ci_SetListener@@YAXDPAV?$_CVector@M@@PAUDRotation_t@@@Z	407	4	e00e5eb9444182f352323374ef4e08ebcb784725fdd4fd612d7730540b3e0c8c
 Client.exe	clientde_impl.obj	?ci_GetGameTime@@YAMXZ	21	4	df3f619804a92fdb4057192dc43dd748ea778adc52bc498ce80524c014b81119
 Client.exe	clientde_impl.obj	?ci_GetGameFrameTime@@YAMXZ	21	4	df3f619804a92fdb4057192dc43dd748ea778adc52bc498ce80524c014b81119
 Client.exe	clientde_impl.obj	?ci_SetGlobalLightScale@@YAXPAV?$_CVector@M@@@Z	62	4	df3f619804a92fdb4057192dc43dd748ea778adc52bc498ce80524c014b81119
@@ -344,6 +348,7 @@ Client.exe	render.obj	?quat_ConvertToMatrix@@YAXPAMQAY03M@Z	290	4	e00e5eb9444182
 Client.exe	render.obj	?ci_GetVarValueFloat@@YAMPAUHCONSOLEVAR_t@@@Z	14	4	df3f619804a92fdb4057192dc43dd748ea778adc52bc498ce80524c014b81119
 Client.exe	s_client.obj	?sm_SendSoundTracks@@YAXPAUUpdateInfo@@PAVCPacket@@@Z	63	4	df3f619804a92fdb4057192dc43dd748ea778adc52bc498ce80524c014b81119
 Client.exe	s_client.obj	?sm_SendSoundTracks@@YAXPAUUpdateInfo@@PAVCPacket@@@Z	106	4	4f4b9b7d8b86633e2824e2f439819357b0cd010ab410ea1a691b12c5f94e91e0
+Client.exe	s_net.obj	?sm_WriteObjectChangeInfo@@YAHPAVCServerMgr@@PAUClient@@PAVLTObject@@PAUObjInfo@@PAVCPacket@@@Z	749	4	df3f619804a92fdb4057192dc43dd748ea778adc52bc498ce80524c014b81119
 Client.exe	s_net.obj	?sm_WriteSoundTrackChangeInfo@@YAXPAVCServerMgr@@PAVCSoundTrack@@PAUObjInfo@@PAUClient@@PAVCPacket@@@Z	223	4	5bd7a8186a831b11273227a383429269feeb7f624315c92f1bcc4c011879334a
 Client.exe	s_net.obj	?sm_WriteSoundTrackChangeInfo@@YAXPAVCServerMgr@@PAVCSoundTrack@@PAUObjInfo@@PAUClient@@PAVCPacket@@@Z	241	4	5bd7a8186a831b11273227a383429269feeb7f624315c92f1bcc4c011879334a
 Client.exe	s_net.obj	?sm_WriteSoundTrackChangeInfo@@YAXPAVCServerMgr@@PAVCSoundTrack@@PAUObjInfo@@PAUClient@@PAVCPacket@@@Z	255	4	270696d298cc689d8e5bd75897918aa617a25a5030ccae98017053dddd974995
