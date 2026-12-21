@@ -52,6 +52,12 @@ CPerspEdge::~CPerspEdge()
 //	ROUTINE:	CPerspEdge::Setup   [0x10009da0]
 //	NEAR: 736 against 784 bytes. Retail keeps dN*16 in a stack slot and
 //				copies the arguments of FloorDivMod.
+//				Tried: FloorDivMod that changes its argument (it made
+//				CAffineEdge::Setup identical; here no change), FloorDivMod
+//				as a static function (not inline), Denominator set before
+//				the calls, a local for dN*16, shifts for "*16", static
+//				locals as in CAffineEdge::Setup, a static initialNumerator,
+//				four orders of the declarations.
 //
 //	PURPOSE:	Sets up the edge from pVerts[top] to pVerts[bottom] and
 //				the values of 1/z, u/z, v/z and the light at its first
@@ -61,8 +67,8 @@ CPerspEdge::~CPerspEdge()
 void CPerspEdge::Setup(CPerspGradients &gradients, SpanVert *pVerts,
 	int top, int bottom)
 {
-	long yEnd, dN, dM, initialNumerator;
-	float yPrestep, xPrestep;
+	long yEnd, dM, dN, initialNumerator;
+	float xPrestep, yPrestep;
 
 	Y = Ceil28_4(pVerts[top].Y);
 	yEnd = Ceil28_4(pVerts[bottom].Y);

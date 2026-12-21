@@ -428,7 +428,9 @@ CRunTables::~CRunTables()
 // writes it again). The buffer has 72 bytes, thus the terminator of the
 // last row stays in the buffer.
 // NEAR: 24 byte loads use the registers in the other order (base and
-// index are swapped). The size is the same.
+// index are swapped). The size is the same. Tried: *(pRow + i), i[pRow],
+// pattern[y+i] (176 bytes less), two orders of the declarations, for
+// loops in place of the while loops.
 void CRunTables::InitRuns()
 {
 	unsigned char pattern[72];

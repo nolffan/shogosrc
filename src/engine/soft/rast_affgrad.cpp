@@ -61,6 +61,9 @@ CAffineGradients::~CAffineGradients()
 //	ROUTINE:	CAffineGradients::Setup   [0x100078c0]
 //	NEAR: 672 against 688 bytes. Retail stores the four globals after
 //				the loop and loads them again; ours keeps them on the x87 stack.
+//				Tried: the globals static, as static locals, as one array
+//				float[4] (the .bss order agrees with it), the array through
+//				a pointer local.
 // ----------------------------------------------------------------------- //
 
 void CAffineGradients::Setup(SpanVert *pVerts)

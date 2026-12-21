@@ -78,10 +78,6 @@ void CAffineEdge::SetupXY(CAffineGradients &gradients, SpanVert *pVerts,
 
 // ----------------------------------------------------------------------- //
 //	ROUTINE:	CAffineEdge::Setup   [0x10009960]
-//	NEAR: same size. The frame is 0x34 against 0x3c, and the .bss order of
-//				the static locals differs (retail: yPrestep, xPrestep, dN,
-//				initialNumerator, dM).
-//
 //	PURPOSE:	Sets up the edge from pVerts[top] to pVerts[bottom] and
 //				the values of u, v and the light at its first line.
 // ----------------------------------------------------------------------- //
