@@ -1210,7 +1210,11 @@ void w_LoadStaticLights(DStream *pStream, WorldBsp *pBsp, LightTable *pTable)
 // x87 order.
 // NEAR: the server loads pTable before pPos (one instruction); the
 // Client masks the red byte one instruction late (scheduling). Tried
-// (srv-near-4): the locals in the reverse order (no change).
+// (srv-near-4): the locals in the reverse order (no change). Tried
+// (srv-near-5): VEC_SET as three statements in four orders (x y z: no
+// change; the others worse); the bytes into a DDWORD array first
+// (Client 3 blocks but 10 bytes larger, server worse); DDWORD casts
+// on the bytes (no change).
 void w_AddStaticLight(DVector *pPos, DVector *pColor, float radius, LightTable *pTable)
 {
 	int ranges[3][2];
