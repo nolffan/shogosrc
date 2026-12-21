@@ -10,6 +10,9 @@
 // The body of both programs is ModernLauncherMain (src/Shogo/Launcher/
 // launcher.cpp, the retail WinMain in a SHOGOSRC_MODERN block).
 
+// MFC (the launcher) compiles with STRICT: HINSTANCE must be the same
+// type here, or the name of ModernLauncherMain is not the same
+#define STRICT
 #include <windows.h>
 
 #ifndef M1_DIRECT
