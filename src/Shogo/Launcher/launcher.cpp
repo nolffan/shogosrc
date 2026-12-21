@@ -774,12 +774,17 @@ BOOL RunUninstall()
 		return(FALSE);
 	}
 
-	if (sCmd[0] != '\0')
+	// The last return cannot be reached. Retail has it: its EH unwind
+	// map has a seventh state (no action) for the inline destructor of
+	// reg there. The code is the same with or without it.
+
+	if ((sCmd[0] != '\0') && RunProgram("", sCmd))
 	{
-		if (RunProgram("", sCmd))
-		{
-			return(TRUE);
-		}
+		return(TRUE);
+	}
+	else
+	{
+		return(FALSE);
 	}
 
 	return(FALSE);
@@ -1174,12 +1179,15 @@ BOOL DoPreviewDialog(HINSTANCE hInst, HWND hWnd)
 		}
 	}
 
+	// CString::operator=(char), not +=: retail calls the strex.obj
+	// function (AssignCopy). The two calls have the same bytes here.
+
 	CString csMovies;
-	csMovies += chCdRom;
+	csMovies = chCdRom;
 	csMovies += ":\\Previews\\Movies";
 
 	CString csDemos;
-	csDemos += chCdRom;
+	csDemos = chCdRom;
 	csDemos += ":\\Previews\\Demos";
 
 	{
