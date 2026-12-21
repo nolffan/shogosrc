@@ -4164,7 +4164,9 @@ CisSurface* cis_CreateSurfaceFromBitmap(LoadedBitmap *pBitmap)
 // NEAR: the register allocation of the setup of the loops (retail
 // loads srcRect.top two times; ours is 2 bytes shorter), the operand
 // order of the lea of pSrcEnd, and the order of two reloads after the
-// inner loop. The loops and the stores are as retail.
+// inner loop. The loops and the stores are as retail. Tried: srcWidth
+// before pSrcLine (8 bytes longer), left first in the source index (no
+// change), y set in the for statement (worse).
 // RETAIL BUG: the result of cr_ClipRect is not tested. When the
 // rectangle is fully clipped, the loops use the output of the clip.
 void cis_DrawBitmapToSurface(CisSurface *pDest, LoadedBitmap *pBitmap, DRect *pSrcRect, int destX, int destY)
@@ -4868,7 +4870,8 @@ DRESULT ci_DrawSurfaceMasked(HSURFACE hDest, HSURFACE hSrc, HSURFACE hMask, DRec
 // Client 0x40c1e0.
 // NEAR: only the stack slots of y, pDestLine, pMaskLine and the
 // destination offset (the compiler puts them in the argument slots in a
-// different order). The instructions are as retail.
+// different order). The instructions are as retail. The declaration
+// order of the locals does not change the slots (the two groups swapped).
 DRESULT cis_BlitMasked(D_WORD *pSrc, D_WORD *pDest, DDWORD srcPitch, DDWORD destPitch, DRect *pSrcRect, CisPoint *pDestPt)
 {
 	D_WORD *pSrcLine, *pDestLine, *pCur, *pEnd, *pMaskData, *pMaskLine, *pDestCur;
@@ -5230,7 +5233,12 @@ DRESULT ci_TransformSurfaceToSurfaceTransparent(HSURFACE hDest, HSURFACE hSrc, D
 
 // Client 0x40d1b0.
 // NEAR: retail has no ebp frame and keeps ebp around the loop; ours has
-// an ebp frame (the __asm block) and keeps ebp in the block.
+// an ebp frame (the __asm block) and keeps ebp in the block. Retail reads
+// hColor esp-relative in the block (`mov eax,[esp+0x44]`) and has no
+// loads of pLine and pEnd (they are in edx and ecx from the test).
+// Tried: the block without push/pop ebp (the frame stays), the block in
+// an inline __fastcall helper (it is put in line, the frame stays; this
+// compiler has no __forceinline).
 DRESULT ci_FillRect(HSURFACE hDest, DRect *pRect, HDECOLOR hColor)
 {
 	CisSurface *pDest;

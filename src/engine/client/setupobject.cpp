@@ -196,7 +196,7 @@ DRESULT spr_Load(CClientMgr *pClientMgr, FileRef *pFilename, Sprite **ppSprite)
 // the head's m_pNext through pClientMgr (`mov edi,[edi+0xa38]`); ours
 // reads it through the head address (`mov eax,[eax+4]`), and the
 // registers of the bank code after it differ. Tried: a list pointer
-// local for the first insert.
+// local for the first insert, (DLink*)pModel for the link.
 DRESULT LoadModel(CClientMgr *pClientMgr, FileRef *pFilename, Model **ppModel)
 {
 	Model *pModel;

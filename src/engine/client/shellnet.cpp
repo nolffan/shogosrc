@@ -1457,7 +1457,8 @@ static DRESULT OnLightGridPacket(CClientShell *pShell, CPacket *pPacket)
 //       other order (no change), a vertex pointer that moves with j
 //       (worse), fz for the z fraction as in w_DoLightLookup (worse).
 //       As in w_DoLightLookup, our compiler puts ix in the slot of the
-//       int-to-float temporary; retail gives them separate slots.
+//       int-to-float temporary; retail gives them separate slots
+//       (DDWORD ix, iy, iz: no change).
 static void RelightWorld(WorldBsp *pBsp, LightGrid *pGrid)
 {
 	DDWORD i, j;
