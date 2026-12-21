@@ -162,9 +162,6 @@ DRESULT CLTCommonShared::GetModelAnimUserDims(HOBJECT hObject, DVector *pDims, H
 
 
 // Client 0x426b60, server 0x1000ea41.
-// NEAR (Client): the expanded quat_ConvertToMatrix has the operands of
-// some FPU instructions in a different order. Same size. The server copy
-// is the same as retail.
 DRESULT CLTCommonShared::GetRotationVectors(DRotation &rot, DVector &up, DVector &right, DVector &forward)
 {
 	gr_GetRotationVectors(&rot, &right, &up, &forward);
@@ -724,9 +721,6 @@ void ci_GetRotationVectorsFromMatrix(DMatrix *pMat, DVector *pUp, DVector *pRigh
 
 
 // Client 0x427fe0, server 0x1000f940.
-// NEAR (Client): the expanded quat_ConvertToMatrix has the operands of
-// some FPU instructions in a different order. Same size. The server copy
-// is the same as retail.
 void ci_RotateAroundAxis(DRotation *pRotation, DVector *pAxis, float amount)
 {
 	DMatrix mat;
@@ -742,9 +736,6 @@ void ci_RotateAroundAxis(DRotation *pRotation, DVector *pAxis, float amount)
 
 
 // Client 0x4283e0, server 0x1000f9a6.
-// NEAR (Client): the expanded quat_ConvertToMatrix has the operands of
-// some FPU instructions in a different order. Same size. The server copy
-// is the same as retail.
 void ci_EulerRotateX(DRotation *pRotation, float amount)
 {
 	DVector up, right, forward;
@@ -765,9 +756,6 @@ void ci_EulerRotateY(DRotation *pRotation, float amount)
 
 
 // Client 0x428530, server 0x1000fa0e.
-// NEAR (Client): the expanded quat_ConvertToMatrix has the operands of
-// some FPU instructions in a different order. Same size. The server copy
-// is the same as retail.
 void ci_EulerRotateZ(DRotation *pRotation, float amount)
 {
 	DVector up, right, forward;
@@ -1108,8 +1096,6 @@ inline void ic_UncompressSuperRotation(char *bytes, DVector *pUp, DVector *pForw
 
 
 // Client 0x429140, server 0x1000fe3e.
-// NEAR (Client): same size, some FPU operands in a different order.
-// The server copy is the same as retail.
 void ic_CompressRotation(DRotation *pRot, CompRot *pCompRot)
 {
 	DMatrix mat;
@@ -1257,10 +1243,12 @@ void ic_ReadCompRotation(CPacket *pPacket, DRotation *pRot)
 }
 
 
-// NEAR (Client): same size, some FPU operands in a different order.
-// The server copy is the same as retail.
 // Client 0x429e80, server 0x1001039f. Only the rotation around the Y
 // axis, in one byte.
+// NEAR (Client): same size. In the expanded WriteType, retail loads
+// m_Pos into ecx and m_MaxDataLen into eax; ours uses the registers the
+// other way around. The server copy is the same as retail. Tried: no
+// angle local, a DBYTE or int angle.
 void ic_WriteYRotation(CPacket *pPacket, DRotation *pRot)
 {
 	DMatrix mat;
