@@ -407,6 +407,47 @@ The `msvcrt.dll` of the linker does not change the groups: 4.20.6164,
 the difference is in link 5.10.7287 itself, or in objects of the 2.4
 build that we do not hold. No held linker gives the retail groups.
 
+### The import tables of the engine binaries
+
+LINK puts the DLLs of the import directory in the order of their import
+libraries on the link line. The order of the libraries also changes the
+order of the imports in each DLL (the `qsort` of the linker). A search
+of library orders (scratch links of the same objects; the score is the
+number of IAT slots that are not retail's) gave these link lines. The
+position of the objects on the line has no effect.
+
+| Binary | Libraries, in order | Slots not retail's |
+|---|---|--:|
+| `Client.exe` | `mss32old`, `mss32dec`, `mss32` (descriptor), `winmm`, `dplayx`, `dinput`, `kernel32`, `user32`, `gdi32`, `ole32`, `wsock32`, `dxguid`, `StdLith`, `libcmt`, `Lith`, `RezMgr` | 214 -> 125 (of 221) |
+| `server.dll` | `winmm`, `dplayx`, `kernel32`, `user32`, `ole32`, `wsock32`, `dxguid`, `StdLith`, `libcmt`, `Lith`, `RezMgr`, `mss32dec` | 49 -> 2 (of 113) |
+
+* The import directory of `Client.exe` is now in the retail order
+  (`MSS32` first). WINMM, DPLAYX, DINPUT and OLE32 have the retail
+  order. MSS32 (34 slots), KERNEL32 (56), USER32 (15), GDI32 (12) and
+  WSOCK32 (8) do not. (The order without `libcmt.lib`, with the engine
+  libraries first, gives WSOCK32 in the retail order, but 138 slots in
+  all.)
+* The two slots of `server.dll` that are not retail's are in KERNEL32.
+* `libcmt.lib` named after `StdLith.lib` is necessary: in other
+  positions, or as a default library only, KERNEL32 of `server.dll` has
+  49 to 85 slots that are not retail's.
+* `Lith.lib` before `RezMgr.lib` gives the same imports as the other
+  order. With it, the linker keeps the copy of `vis_DefaultFilter` in
+  `visit_pvs.obj` in both images (retail has it: server 0x1002b936,
+  Client 0x464b10), not the copy in `smoveabstract.obj`.
+* `d3d.ren` (4 slots), `soft.ren` (3) and `ima.dll` (0): no library
+  order is better than the current one. The remaining slots are probably
+  from the order of the symbols in our objects.
+* `SoftSnd.dll`: 67 slots of KERNEL32; the best order found gives 65.
+  Not used: the gain is small, and that order is not a probable
+  project file.
+* `cdaudio.dll`: `user32.lib` first gives the retail directory order
+  (`USER32` first), but the code layout becomes worse (bindiff 98.13% ->
+  97.46%: other folded copies). Not used.
+
+The order of the imports in each DLL also comes from the order of the
+symbols in each object. Thus a source change can change it too.
+
 ## Gaps
 
 * **Intel C/C++ 2.4 P97176 or P97241** (`d3d.ren`): not held (above,
