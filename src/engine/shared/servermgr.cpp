@@ -2002,8 +2002,8 @@ DRESULT CServerMgr::DoRunWorld()
 
 
 // Client 0x454160, server 0x100278ae.
-// NEAR: (Client) the same size; the register allocation of the
-// first loop is different. The server copy is identical.
+// The first loop uses the list head of the clients directly (no
+// local): Client.exe then computes it again at each test, as retail.
 void CServerMgr::DoEndWorld(BOOL bKeepGeometryAround)
 {
 	DLink *pListHead, *pCur;
@@ -2015,8 +2015,7 @@ void CServerMgr::DoEndWorld(BOOL bKeepGeometryAround)
 	m_Unknown_0x1a0 = FALSE;
 
 	// Empty the packets of each client.
-	pListHead = &m_Clients.m_Head;
-	for (pCur=pListHead->m_pNext; pCur != pListHead; pCur=pCur->m_pNext)
+	for (pCur=m_Clients.m_Head.m_pNext; pCur != &m_Clients.m_Head; pCur=pCur->m_pNext)
 	{
 		pClient = (Client*)pCur->m_pData;
 		for (i=0; i < 2; i++)
@@ -2039,6 +2038,7 @@ void CServerMgr::DoEndWorld(BOOL bKeepGeometryAround)
 
 	// All clients wait to enter the world. This comes before the world
 	// goes, so the local client can get its objects out of the world.
+	pListHead = &m_Clients.m_Head;
 	for (pCur=pListHead->m_pNext; pCur != pListHead; pCur=pCur->m_pNext)
 		sm_SetClientState(this, (Client*)pCur->m_pData, CLIENT_WAITINGTOENTERWORLD);
 
