@@ -1137,7 +1137,8 @@ static RTexture* d3d_CreateRTexture(void *pSharedTexture, TextureData *pData,
 	DWORD i, j, best;
 	long r, g, b, dist, bestDist;
 	long mipOffset, startMip, nMips, nMipsLeft;
-	DWORD group, shift;
+	long group;
+	DWORD shift;
 	DWORD *pWidth, *pHeight;
 
 	g_bRemapPalette = FALSE;
