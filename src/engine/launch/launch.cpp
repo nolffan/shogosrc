@@ -80,7 +80,13 @@ extern "C" __declspec(dllexport) BOOL GetLithTechCommandLine(int argc, char** ar
 
 		// Make sure the game CD is in a drive...
 
+#ifdef LITHTECH_MODERN
+		// M-2 (docs/MODERN.md): no disc check. The archives are in the
+		// game directory.
+		if (TRUE)
+#else
 		if (CheckCd(NULL))
+#endif
 		{
 			// Add the rez files...
 

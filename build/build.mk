@@ -53,6 +53,9 @@ q = $(foreach w,$(1),'$(subst ','\'',$(w))')
 SHOGOSRC_CFLAGS  ?=
 SHOGOSRC_LDFLAGS ?=
 SHOGOSRC_RCFLAGS ?=
+# The modern build (build/variant.sh modern, modern-debug): its own
+# objects and programs (below; docs/MODERN.md)
+MODERN := $(if $(findstring SHOGOSRC_MODERN,$(SHOGOSRC_CFLAGS)),1)
 
 # ---------------------------------------------------------------------------
 # Wine and the toolchains
@@ -217,6 +220,14 @@ ENV_soft := WINEPREFIX=$(PFX) ICLCFG='$(call ws,$(ROOT)/build/icl30.cfg)' WINEPA
 ENV_Client := $(call vc_env,$(HYBRID),,;$(call ws,$(ROOT)/out/build/launcher);$(call ws,$(ROOT)/out/build/engine))
 XLIBS_server := out/build/launcher/mss32dec.lib
 
+# M-1 (docs/MODERN.md): in the modern build the launcher's objects make two
+# programs. Shogo.exe (the project's output) starts the game directly, as
+# if Launch had been clicked; ShogoLauncher.exe (below) is the launcher.
+# src/modern/launcher/m1_entry.cpp, compiled two times (M1_DIRECT 1 and
+# 0), has the WinMain of each. The legacy build links neither object.
+M1_CL := /nologo /MT /W3 /GX /O2 /D WIN32 /D NDEBUG /D _WINDOWS
+XLIBS_Launcher := $(if $(MODERN),src/Shogo/Launcher/Release/m1_game.obj)
+
 # The prefix: made the first time, then only checked; every tool run waits
 # for it (an order-only prerequisite, so it causes no rebuild).
 $(PFX)/.ready:
@@ -302,6 +313,21 @@ ifneq ($(DSP_OK),ok)
 $(error ext/tools/dsp2mk.py failed: $(file <$(DEPDIR)/dsp2mk.log))
 endif
 include $(DEPDIR)/Shogo.mk
+
+ifneq ($(MODERN),)
+M1_DIR := src/Shogo/Launcher
+m1_obj = $(M1_DIR)/Release/m1_$(1).obj
+$(eval $(call compile,$(call m1_obj,game),$(M1_DIR),..\..\modern\launcher\m1_entry.cpp,$(ENV_Launcher),$(CL_Launcher),$(M1_CL) /D M1_DIRECT=1 /FoRelease\m1_game.obj /c,wine-drives))
+$(eval $(call compile,$(call m1_obj,launcher),$(M1_DIR),..\..\modern\launcher\m1_entry.cpp,$(ENV_Launcher),$(CL_Launcher),$(M1_CL) /D M1_DIRECT=0 /FoRelease\m1_launcher.obj /c,wine-drives))
+# ShogoLauncher.exe: Shogo.exe's link line and inputs, with the launcher's
+# entry object in place of the direct start's
+M1_LINK := kernel32.lib user32.lib gdi32.lib winspool.lib comdlg32.lib advapi32.lib shell32.lib mss32imp.lib nafxcw.lib libcmt.lib comctl32.lib winmm.lib mss32.lib /nologo /subsystem:windows /machine:I386 /out:Release/ShogoLauncher.exe
+M1_INPUTS := $(P_Launcher_OBJS) $(M1_DIR)/Release/Shogo.res $(call m1_obj,launcher)
+M1_WINPUTS := $(patsubst $(M1_DIR)/%,%,$(M1_INPUTS))
+$(eval $(call binary,$(M1_DIR)/Release/ShogoLauncher.exe,$(M1_DIR),$(M1_LINK),$(M1_INPUTS),$(M1_WINPUTS),,$(ENV_Launcher),$(LINK)))
+$(M1_DIR)/Release/ShogoLauncher.exe: out/build/launcher/miles/mss32imp.lib $(LITHSHARED_LIBS)
+Launcher: $(M1_DIR)/Release/ShogoLauncher.exe
+endif
 
 .PHONY: all game
 all: game

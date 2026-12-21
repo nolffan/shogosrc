@@ -1,0 +1,31 @@
+# src/modern/ -- the modern build's own code
+
+Only the modern build (`make modern`, `make modern-debug`; `SHOGOSRC_MODERN`
+and `LITHTECH_MODERN`; `docs/BUILDING.md`, "Variant builds") uses the
+files here. The legacy build never uses them. The legacy build stays the
+retail game. `docs/MODERN.md` is the plan and the record of the work.
+
+| Directory | What | Used by |
+|---|---|---|
+| `launcher/` | the entry points of `ShogoLauncher.exe` (the launcher) and `Shogo.exe` (the game directly, as if Launch had been clicked): `m1_entry.cpp`, compiled two times; `m1_launch.h`, the start of the game and the wait for it (M-1) | `build/build.mk` |
+
+## Rules
+
+* One file for each item and topic, with the item's id in its name
+  (`launcher/m1_entry.cpp`).
+* Code for the engine and for Monolith's libraries (`src/engine/`,
+  `src/lithshared/`) is shared with blood2src. It does not go here: it
+  stays in the shared tree, behind `#ifdef LITHTECH_MODERN` (for example
+  `src/lithshared/RegMgr/regmgrfile.cpp`, M-3).
+* In a retail file, each change is an `#ifdef SHOGOSRC_MODERN` block (or
+  `#ifdef LITHTECH_MODERN` in the shared tree), with a comment that gives
+  the item id (`// M-1: ...`). Keep the retail code without change in the
+  `#else`.
+* Add nothing outside a block, not even an empty line. The legacy build
+  compiles each retail file with its variant blocks removed
+  (`ext/tools/releasesrc.py`; `build/env.sh`, `shogosrc_release_tree`).
+  Thus a line outside a block is a change to the legacy build.
+  `python3 ext/tools/releasesrc.py diff master` (with `RELEASESRC_VARIANTS`
+  from `build/env.sh`) shows each such change.
+* Test the variant defines only with `#ifdef` or `#ifndef`. Other forms
+  (`#if defined(...)`, `#elif`) stop the legacy build with an error.

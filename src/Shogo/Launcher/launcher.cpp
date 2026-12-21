@@ -71,6 +71,9 @@
 #include "preview.h"
 #include "dlgdisplay.h"
 #include "dlgsound.h"
+#ifdef SHOGOSRC_MODERN
+#include "..\..\modern\launcher\m1_launch.h"
+#endif
 
 // The library headers name their libraries (#pragma comment). The linker
 // searches the libraries in that order: DibMgr before MusicMgr, as in
@@ -137,6 +140,15 @@ int				g_bEnableMultiTex = 0;				// 0x436dfc
 int				g_bRestoreDefaults = 0;				// 0x436e00
 
 int				g_bActive = 0;						// 0x436e04
+#ifdef SHOGOSRC_MODERN
+
+// M-1: which program this is (TRUE in Shogo.exe, the direct start), and
+// the game's exit code, which the direct start returns. dib.h defines
+// DWORD as "unsigned int"; GetExitCodeProcess takes the DWORD of windef.h
+// ("unsigned long").
+static BOOL				s_bDirectLaunch = FALSE;
+static unsigned long	s_nGameExitCode = ERROR_GEN_FAILURE;
+#endif
 
 
 // Prototypes...
@@ -175,8 +187,23 @@ CString	GetAdvancedCommands();
 //
 // ----------------------------------------------------------------------- //
 
+#ifdef SHOGOSRC_MODERN
+// M-1: the body of both modern programs. src/modern/launcher/m1_entry.cpp
+// has their WinMain: ShogoLauncher.exe (bDirectLaunch FALSE) and Shogo.exe
+// (bDirectLaunch TRUE, as if Launch had been clicked).
+int ModernLauncherMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine, int nCmdShow, BOOL bDirectLaunch)
+#else
 int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine, int nCmdShow)
+#endif
 {
+#ifdef SHOGOSRC_MODERN
+	s_bDirectLaunch = bDirectLaunch;
+
+	// M-1: the game directory is the directory of the program, also when
+	// a shortcut or Steam starts it from another directory. The
+	// settings, the archives and autoexec.cfg are found there.
+	if (!M1SetProgramDir()) return(ERROR_PATH_NOT_FOUND);
+#endif
 	theApp.m_hInstance = hInstance;
 
 	AfxWinInit(hInstance, NULL, lpCmdLine, 0);
@@ -184,10 +211,20 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine
 
 	// Make sure we aren't already running...
 
+#ifdef SHOGOSRC_MODERN
+	// M-1: the name of this program (ShogoLauncher.exe or Shogo.exe),
+	// not SHOGO.EXE in both
+	char sModule[MAX_PATH];
+	if (!M1ProgramName(sModule, sizeof(sModule)) || ExistProcess(sModule, 2, NULL))
+	{
+		return(FALSE);
+	}
+#else
 	if (ExistProcess("SHOGO.EXE", 2, NULL))
 	{
 		return(FALSE);
 	}
+#endif
 
 	g_hInst = hInstance;
 
@@ -271,6 +308,9 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine
 	BOOL bGoMulti = FALSE;
 	BOOL bGoGame  = FALSE;
 
+#ifdef SHOGOSRC_MODERN
+	bGoGame = s_bDirectLaunch;	// M-1
+#endif
 	if (strstr(sCmdLine, "-GOGAME")) bGoGame = TRUE;
 	if (strstr(sCmdLine, "-GOMULTI")) bGoMulti = TRUE;
 	if (strstr(sCmdLine, "NETHOST")) bGoMulti = TRUE;
@@ -303,10 +343,15 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine
 		{
 			case 1:
 			{
+#ifdef SHOGOSRC_MODERN
+				// M-2: no disc check
+				if (LaunchGame(lpCmdLine, FALSE)) goto Done;
+#else
 				if (CheckCd(NULL))
 				{
 					if (LaunchGame(lpCmdLine, FALSE)) goto Done;
 				}
+#endif
 				break;
 			}
 
@@ -339,6 +384,11 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine
 				goto Done;
 			}
 		}
+#ifdef SHOGOSRC_MODERN
+		// M-1: a direct start that fails shows its error and stops. It
+		// does not open the launcher.
+		if (s_bDirectLaunch) goto Done;
+#endif
 	}
 
 Done:
@@ -408,6 +458,9 @@ Done:
 	g_pDib = NULL;
 	g_pPal = NULL;
 
+#ifdef SHOGOSRC_MODERN
+	if (s_bDirectLaunch) return((int)s_nGameExitCode);	// M-1
+#endif
 	return(TRUE);
 }
 
@@ -579,6 +632,12 @@ BOOL CALLBACK GameDlgProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam)
 				g_rcWebShogo.left = -999;
 			}
 
+#ifdef SHOGOSRC_MODERN
+			// M-3: the modern build is not installed by the retail setup
+			// and has no uninstall record in the registry
+			hCtrl = GetDlgItem(hWnd, 1001);
+			if (hCtrl) ShowWindow(hCtrl, SW_HIDE);
+#endif
 			return(TRUE);
 		}
 
@@ -749,6 +808,10 @@ BOOL CALLBACK GameDlgProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam)
 
 BOOL RunUninstall()
 {
+#ifdef SHOGOSRC_MODERN
+	// M-3: no registry, thus no uninstall record (the button is hidden)
+	return(FALSE);
+#else
 	char sCmd[255];
 	memset(sCmd, 0, 255);
 
@@ -788,6 +851,7 @@ BOOL RunUninstall()
 	}
 
 	return(FALSE);
+#endif
 }
 
 
@@ -1012,7 +1076,13 @@ BOOL LaunchGame(char* sCmdLine, BOOL bMultiplayer)
 
 	if (g_nNumRunsCfg <= 0 || g_nNumRuns <= 0 || g_bRestoreDefaults)
 	{
+#ifdef SHOGOSRC_MODERN
+		// M-1: the direct start keeps the detail settings of
+		// autoexec.cfg. The launcher still shows the DETAIL dialog.
+		if (!s_bDirectLaunch) DoDetailDialog(NULL);
+#else
 		DoDetailDialog(NULL);
+#endif
 	}
 
 
@@ -1142,11 +1212,35 @@ BOOL LaunchGame(char* sCmdLine, BOOL bMultiplayer)
 
 	PROCESS_INFORMATION pi;
 
+#ifdef SHOGOSRC_MODERN
+	// M-1: Client.exe by its full path beside the launcher, from a clean
+	// STARTUPINFO (the launcher's own one has what Explorer, a shortcut
+	// or Steam started it with). Then stay until the game stops: Steam's
+	// overlay and Remote Play think that the game stopped when the
+	// program that Steam started stops.
+	if (!M1StartGame(sCmds, &si, &pi))
+	{
+		ErrorMsg(NULL, 6, "Shogo", MB_ICONEXCLAMATION);
+		return(FALSE);
+	}
+
+	// the launcher's sound stops when the game starts, as in retail,
+	// where the launcher stopped
+	PlaySound(NULL, NULL, 0);
+	if (g_pMusicMgr)
+	{
+		delete g_pMusicMgr;
+		g_pMusicMgr = NULL;
+	}
+
+	M1WaitForGame(&pi, s_bDirectLaunch ? &s_nGameExitCode : NULL);
+#else
 	if (!CreateProcess(NULL, sCmds, NULL, NULL, FALSE, CREATE_DEFAULT_ERROR_MODE | CREATE_NEW_PROCESS_GROUP, NULL, NULL, &si, &pi))
 	{
 		ErrorMsg(NULL, 6, "Shogo", MB_ICONEXCLAMATION);
 		return(FALSE);
 	}
+#endif
 
 	return(TRUE);
 }
