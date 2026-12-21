@@ -1154,7 +1154,11 @@ inline void sm_MeasurePacket(CPacketMeasure *pMeasure, CPacket *pPacket);
 // Sends the packet if it has less than roomNeeded bytes free (-1: send
 // it now). Returns TRUE if it sent the packet. Server 0x1001c557,
 // Client 0x444840.
-// NEAR: Client: inline expansion (GetSpaceLeft, WriteType). Server is identical.
+// NEAR: Client: retail expands CMoArray::Insert in the WriteType at the
+// end (WriteType, Append, Insert: operator new and the copy loops,
+// Client 0x44498d). Here Insert is a call: the inline budget is spent.
+// Tried with no change: DoWriteType and CalcSpaceLeft called directly.
+// Server is identical.
 BOOL sm_FlushUpdate(UpdateInfo *pInfo, CPacket *pPacket, DBYTE packetID, int roomNeeded)
 {
 	BOOL bCompressed;
