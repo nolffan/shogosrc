@@ -880,7 +880,12 @@ static void FillInPlaysoundMessage(SMessage *pEvent, Client *pClient, CPacket *p
 //       ours into ecx. server.dll is identical. Tried (srv-near-4): an
 //       FTServ local; an inline helper for the test and the call (no
 //       change); an inline helper with sm_FindClient in it (server
-//       worse).
+//       worse). Tried (srv-near-5), no change: cPacket.m_pPacket or
+//       (CPacket*)cPacket as the fts_ProcessPacket argument; the
+//       assignment in the if test; m_pSender through m_pPacket; ?: for
+//       the handler's client; an inline accessor for m_hFTServ; a
+//       separate Client local in the file-transfer arm; the result of
+//       fts_ProcessPacket kept in dResult.
 DRESULT ProcessIncomingPackets(CServerMgr *pServerMgr)
 {
 	CPacketRef cPacket;
