@@ -588,9 +588,11 @@ inline void shell_ReadCompRotation(CPacket *pPacket, DRotation *pRot)
 
 // Client 0x456580. The rotation of the object is read through
 // shell_ReadCompRotation, the rotation of an attachment is not.
-// NEAR: the calls and the expanded ReadType copies are as retail (13 and
-//       12). The loop of the hidden nodes differs: retail keeps nNodes
-//       in ebp, ours in bl and a stack slot.
+// The calls and the expanded ReadType copies are as retail (13 and 12).
+// nNodes and i are DDWORDs (DBYTEs keep nNodes in bl and a stack slot),
+// and animTime is a DDWORD (a DBYTE goes to a stack slot). Identical
+// from 0x456580 to 0x456e3e (the function list also has a row at
+// 0x45658a, `push ebp` in the prologue; nothing refers to it).
 static DRESULT UnpackObjectChange(CClientShell *pShell, D_WORD changeFlags, LTObject *pObject, CPacket *pPacket)
 {
 	DVector newPos, newScale;
@@ -601,8 +603,9 @@ static DRESULT UnpackObjectChange(CClientShell *pShell, D_WORD changeFlags, LTOb
 	DRESULT dResult;
 	D_WORD childID;
 	DBYTE colorInfo[2];
-	DBYTE animIndex, animTime;
-	DBYTE nNodes, i;
+	DBYTE animIndex;
+	DDWORD animTime;
+	DDWORD nNodes, i;
 	ModelInstance *pInst;
 	Attachment *pAttachment, *pNext;
 	ObjectMgr *pObjMgr;
