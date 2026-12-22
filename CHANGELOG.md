@@ -163,3 +163,5 @@ pre-release "nightly" at each change of `master`
   its bottom is not below the screen (M-B07).
 - The screen tint rises in its ramp-up time and then holds, not the
   reverse (M-B08).
+- The game does not stop at 3840x2160 (4K) when it warps a picture, for
+  example on the loading screen (M-B09).

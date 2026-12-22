@@ -36,7 +36,8 @@ LeakFile with no file name (M-B02); the Z speed of the sky shadows
 (M-B03); the fade of the screen tint (M-B04); the night colour and the
 "Double jump" option of a hosted game (M-B05, M-B06); the window
 position of the renderers (M-6, M-B07); the times of the screen tint
-(M-B08); the two GameSpy bugs of the dedicated server (M-18).
+(M-B08); the two GameSpy bugs of the dedicated server (M-18); a warp
+on a screen higher than 1000 lines (M-B09).
 
 The engine and Monolith's libraries (`src/engine/`, `src/lithshared/`)
 are shared with blood2src. Their fixes go behind `#ifdef
@@ -1108,6 +1109,27 @@ as the time limit, and no frag limit. The second key must be
 
 Fixed in the modern build: `src/Shogo/ShogoServ/MyGameSpyMgr.cpp`
 (`SHOGOSRC_MODERN`), MODERN.md M-18.
+
+### A warp on a high screen writes past its edge tables
+
+`Client.exe` 0x40ca60 (`cis_WarpSurfaceToSurface`,
+`src/engine/client/clientde_impl.cpp`). The function has two edge tables
+on the stack, `DDWORD leftEdges[1500][2]` and `rightEdges[1500][2]`:
+12000 bytes each (retail: a frame of 0x5dd8 bytes, `mov eax, 0x5dd8;
+call __chkstk`). `cr_SetupWarp` (`interface_helpers.cpp`) writes one
+`WarpCoords` of 12 bytes (a `short` and two `long`s) for each line of
+the warp, so a table holds 1000 lines. The warp is clipped to the height
+of the destination surface. On a screen higher than 1000 lines, a warp
+writes into the other table; on a screen higher than 2000 lines (2160,
+3840x2160) it writes past the stack frame, and the game stops with an
+access violation in `cr_SetupWarp` (for example when the client shell
+warps the loading screen). Retail did not list such modes; the modern
+build does (M-5). blood2src found the bug in Blood II's `CLIENT.EXE`
+(0x40cf80, the same code).
+
+Fixed in the modern build: `clientde_impl.cpp`, MODERN.md M-B09
+(`LITHTECH_MODERN`). The tables are static, with room for 8192 lines of
+12 bytes, and the warp is clipped to 8192 lines.
 
 ## Known from the 2.2 release notes
 

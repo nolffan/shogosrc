@@ -5099,13 +5099,28 @@ DRESULT ci_WarpSurfaceToSurface(HSURFACE hDest, HSURFACE hSrc, DWarpPt *pCoords,
 
 
 // The number of lines in the edge tables of a warp.
+#ifdef LITHTECH_MODERN
+// M-B09. RETAIL BUG: the tables are DDWORD[1500][2] (12000 bytes), but
+// cr_SetupWarp writes one WarpCoords (12 bytes) for each line: 1000 lines
+// fit. A screen higher than 1000 lines writes into the other table, and
+// one higher than 2000 lines (2160, 4K) writes past the stack frame. The
+// modern tables have room for 8192 lines of 12 bytes, and the warp is
+// clipped to them.
+#define MAX_WARP_LINES		8192
+#else
 #define MAX_WARP_LINES		1500
+#endif
 
 // Client 0x40ca60.
 DRESULT cis_WarpSurfaceToSurface(CisSurface *pDest, CisSurface *pSrc, DWarpPt *pCoords, int nCoords, WarpFn fn)
 {
+#ifdef LITHTECH_MODERN
+	static DDWORD leftEdges[MAX_WARP_LINES][3];
+	static DDWORD rightEdges[MAX_WARP_LINES][3];
+#else
 	DDWORD leftEdges[MAX_WARP_LINES][2];
 	DDWORD rightEdges[MAX_WARP_LINES][2];
+#endif
 	int minY, maxY;
 	int i;
 
@@ -5127,8 +5142,16 @@ DRESULT cis_WarpSurfaceToSurface(CisSurface *pDest, CisSurface *pSrc, DWarpPt *p
 		pCoords[i].source_y = DCLAMP(pCoords[i].source_y, 0.0f, (float)(pSrc->m_Height - 1));
 	}
 
+#ifdef LITHTECH_MODERN
+	{
+		DDWORD clipHeight = pDest->m_Height < MAX_WARP_LINES ? pDest->m_Height : MAX_WARP_LINES;
+		if (!cr_ClipWarpPoly(&pCoords, &nCoords, 0.0f, 0.0f, (float)(pDest->m_Width - 1), (float)(clipHeight - 1)))
+			return DE_OK;
+	}
+#else
 	if (!cr_ClipWarpPoly(&pCoords, &nCoords, 0.0f, 0.0f, (float)(pDest->m_Width - 1), (float)(pDest->m_Height - 1)))
 		return DE_OK;
+#endif
 
 	cr_SetupWarp(rightEdges, leftEdges, pCoords, nCoords, &minY, &maxY);
 	return fn(pDest, pSrc, rightEdges, leftEdges, minY, maxY);
