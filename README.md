@@ -14,7 +14,7 @@ SDK headers and the 1998 LithTech SDK's binaries as witnesses, and
 source there is, [nolfsrc](https://github.com/nolffan/nolfsrc)'s
 reconstruction of *No One Lives Forever*'s engine, is two years later.
 
-The retail game is *Shogo* (Europe) with Monolith's 2.2 patch
+The retail game is *Shogo* (Europe, or else USA) with Monolith's 2.2 patch
 (`shogo_2214_full.zip`, March 1999) over it. This repository holds no part
 of it: `make retail` installs it from your own image of the disc and the
 patch (`docs/BUILDING.md`).
@@ -37,8 +37,8 @@ Over all scored binaries, 78.8% of the code is byte-identical.
 ## Build
 
 You need Linux with Docker, the submodules (`git submodule update
---init`), your own image of the *Shogo: Mobile Armor Division (Europe)*
-disc and Monolith's 2.2 patch (`shogo_2214_full.zip`), in `isos/`. See
+--init`), your own image of the *Shogo: Mobile Armor Division* disc (Europe
+or USA) and Monolith's 2.2 patch (`shogo_2214_full.zip`), in `isos/`. See
 [`docs/BUILDING.md`](docs/BUILDING.md).
 
 ```sh

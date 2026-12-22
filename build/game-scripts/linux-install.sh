@@ -8,7 +8,8 @@
 #                                       copied here yourself)
 #   ./linux-install.sh --verify        (checks the retail files here)
 #
-# The image is the disc of Shogo: Mobile Armor Division (Europe), as any of
+# The image is the disc of Shogo: Mobile Armor Division, the Europe disc or
+# the USA disc, as any of
 #
 #   .iso   a plain image (2048-byte sectors), e.g. your own rip
 #   .bin   a raw image (2352-byte sectors), e.g. the redump dump, or its .cue
@@ -34,8 +35,10 @@
 # an installed game (docs/INSTALL.md, "Manual install").
 #
 # --verify: check each retail file here against RETAIL.sha256, and show
-# each file as OK, MISSING or DIFFERENT. The exit status is 0 only if each
-# file is OK. It needs no disc image.
+# each file as OK, MISSING or DIFFERENT. The files that are different on
+# the two discs (SHOGO.REZ, logo.smk) are in RETAIL-Europe.sha256 and
+# RETAIL-USA.sha256: all the files of one of them must be OK. The exit
+# status is 0 only if each file is OK. It needs no disc image.
 #
 # The setup of the disc copies whole folders: each file is on the disc in
 # one piece. The script needs bash, python3, sha256sum, stat and sed (GNU
@@ -144,10 +147,11 @@ def zeros(f, pos, n):
         n -= len(b)
     return True
 
-bad = 0
+bad, done = 0, set()
 for l in lines:
     p = l.split(" ")
-    if p[0] == "P":
+    if p[0] == "P" and p[1] not in done:  # (one P line for each variant)
+        done.add(p[1])
         name, names = p[1], p[4:]
         path = os.path.join(here, name)
         if not os.path.isfile(path):
@@ -195,32 +199,60 @@ sys.exit(1 if bad else 0)
 PY
 }
 
-# verify: --verify. RETAIL.sha256 lists the retail files.
-verify() {
-    local sum path got ok=0 miss=0 diff=0
-    if [ ! -f "$HERE/RETAIL.sha256" ]; then
-        echo "$ME: RETAIL.sha256 is not here" >&2
-        return 1
-    fi
-    echo "RETAIL.sha256:"
+# verify: --verify. RETAIL.sha256 lists the retail files, but the files
+# that are different on the Europe disc and on the USA disc:
+# RETAIL-<disc>.sha256 lists those, as each disc gives them. The first of
+# these lists whose files are all OK is the one shown; if none is, the
+# first is shown.
+declare -A GOT
+# check <list> <show>: the counts of a list's files in OK, MISS and DIFF
+check() {
+    local sum path
+    OK=0 MISS=0 DIFF=0
     while read -r sum path; do
         path=${path%$'\r'}
         path=${path#\*}
         [ -n "$path" ] || continue
         if [ ! -f "$HERE/$path" ]; then
-            echo "  MISSING    $path"
-            miss=$((miss + 1))
+            [ "$2" = 0 ] || echo "  MISSING    $path"
+            MISS=$((MISS + 1))
             continue
         fi
-        got=$(sha256sum < "$HERE/$path")
-        if [ "${got%% *}" = "$sum" ]; then
-            echo "  OK         $path"
-            ok=$((ok + 1))
-        else
-            echo "  DIFFERENT  $path"
-            diff=$((diff + 1))
+        if [ -z "${GOT[$path]:-}" ]; then
+            GOT[$path]=$(sha256sum < "$HERE/$path")
+            GOT[$path]=${GOT[$path]%% *}
         fi
-    done < "$HERE/RETAIL.sha256"
+        if [ "${GOT[$path]}" = "$sum" ]; then
+            [ "$2" = 0 ] || echo "  OK         $path"
+            OK=$((OK + 1))
+        else
+            [ "$2" = 0 ] || echo "  DIFFERENT  $path"
+            DIFF=$((DIFF + 1))
+        fi
+    done < "$1"
+}
+
+verify() {
+    local ok miss diff list show= name
+    if [ ! -f "$HERE/RETAIL.sha256" ]; then
+        echo "$ME: RETAIL.sha256 is not here" >&2
+        return 1
+    fi
+    echo "RETAIL.sha256:"
+    check "$HERE/RETAIL.sha256" 1
+    ok=$OK miss=$MISS diff=$DIFF
+    for list in "$HERE"/RETAIL-*.sha256; do
+        [ -f "$list" ] || continue
+        [ -n "$show" ] || show=$list
+        check "$list" 0
+        if [ $((MISS + DIFF)) -eq 0 ]; then show=$list; break; fi
+    done
+    if [ -n "$show" ]; then
+        name=$(basename "$show" .sha256)
+        echo "$(basename "$show") (the files of the ${name#RETAIL-} disc):"
+        check "$show" 1
+        ok=$((ok + OK)) miss=$((miss + MISS)) diff=$((diff + DIFF))
+    fi
     echo "verify: $ok OK, $miss MISSING, $diff DIFFERENT"
     if [ $((miss + diff)) -ne 0 ]; then
         echo "Some retail files are not correct. docs/INSTALL.md (\"Manual install\") tells what to do." >&2
@@ -379,7 +411,10 @@ fi
 
 # The files: python3 reads the list and the images, writes each file beside
 # its place, checks it and moves it there. An archive that --prepare
-# prepared already (P: its SHA-256 then) is in place too.
+# prepared already (P: its SHA-256 then) is in place too. A file with
+# variants (F records with the flag alt: SHOGO.REZ and logo.smk, which are
+# different on the USA disc) is the first variant whose retail file the
+# image found has; any of them in place stays.
 ARGS=()
 for id in "${!HAVE[@]}"; do ARGS+=("$id=${HAVE[$id]}"); done
 python3 - "$SELF" "$HERE" "${ARGS[@]}" <<'PY'
@@ -463,23 +498,43 @@ for l in lines:
             ways[vid] = (p[1], ranges)
 
 def ok(path, size, sha):
-    return os.path.isfile(path) and os.path.getsize(path) == size and sha256(path) == sha
+    return ok_any(path, [(size, sha)])
 
-prepared = {}
+def ok_any(path, good):
+    """Is the file there, with one of the (size, SHA-256) pairs?"""
+    if not os.path.isfile(path):
+        return False
+    size = os.path.getsize(path)
+    if not any(s == size for s, _h in good):
+        return False
+    h = sha256(path)
+    return any((s, x) == (size, h) for s, x in good)
+
+# in place too: a prepared archive (P: one for each variant of it), and any
+# variant of a file with variants (alt), so that a second run with the
+# other disc keeps the files of one disc together
+also = {}
 for l in lines:
     p = l.split(" ")
-    if p[0] == "P":
-        prepared[p[1]] = (int(p[2]), p[3])
+    if p[0] == "P" or p[0] == "F" and p[4] == "alt":
+        also.setdefault(p[1], []).append((int(p[2]), p[3]))
 
 written = kept = 0
 skip, out = True, None
+alts, done = set(), set()
 for l in lines:
     p = l.split(" ")
     tag = p[0]
     if tag == "F":
         name, size, sha, flag, vid = p[1], int(p[2]), p[3], p[4], p[5]
         dest = os.path.join(here, name)
-        skip = ok(dest, size, sha) or (name in prepared and ok(dest, *prepared[name]))
+        if flag == "alt":
+            alts.add(name)
+            skip = name in done or (vid not in ways and not ok(dest, size, sha))
+            if skip:
+                continue
+            done.add(name)
+        skip = ok_any(dest, [(size, sha)] + also.get(name, []))
         if skip:
             kept += 1
             continue
@@ -501,6 +556,8 @@ for l in lines:
             fail(f"{name} came out wrong (a disk error?); the files before it are in place")
         os.replace(part, dest)
         written += 1
+for name in sorted(alts - done):
+    fail(f"{name}: none of the images found has it")
 print(f"copied: {written} files written, {kept} already in place.")
 PY
 

@@ -7,6 +7,7 @@
 #ifdef SHOGOSRC_MODERN
 #include "..\..\modern\cshell\m17_pad.h"
 #include "..\..\modern\cshell\m19_keys.h"
+#include "..\..\engine\client\m22_uiscale.h"
 #endif
 
 CRiotMenu::CRiotMenu()
@@ -79,6 +80,11 @@ DBOOL CRiotMenu::Init (CClientDE* pClientDE, CRiotClientShell* pClientShell)
 	
 	// init surface sizes and rects
 	HSURFACE hScreen = m_pClientDE->GetScreenSurface();
+#ifdef SHOGOSRC_MODERN
+	// M-22: the menus are laid out in the menu space (a page that the
+	// engine scales to the screen).
+	CM22Space space(M22_SPACE_MENU);
+#endif
 	m_pClientDE->GetSurfaceDims (hScreen, &m_szScreen.cx, &m_szScreen.cy);
 
 #define __PULTZ
@@ -218,6 +224,9 @@ void CRiotMenu::ScreenDimsChanged()
 	if (!m_pClientDE) return;
 
 	HSURFACE hScreen = m_pClientDE->GetScreenSurface();
+#ifdef SHOGOSRC_MODERN
+	CM22Space space(M22_SPACE_MENU);	// M-22
+#endif
 	m_pClientDE->GetSurfaceDims (hScreen, &m_szScreen.cx, &m_szScreen.cy);
 
 #ifdef __PULTZ
@@ -243,6 +252,19 @@ void CRiotMenu::Draw()
 	if (m_pCurrentMenu)
 	{
 		HSURFACE hScreen = m_pClientDE->GetScreenSurface();
+#ifdef SHOGOSRC_MODERN
+
+		// M-22: the menus are drawn in the menu space. When its size
+		// changes (the screen, or "MenuScale"), lay them out again.
+		CM22Space space(M22_SPACE_MENU);
+
+		DDWORD nSpaceWidth = 0, nSpaceHeight = 0;
+		m_pClientDE->GetSurfaceDims (hScreen, &nSpaceWidth, &nSpaceHeight);
+		if (nSpaceWidth != m_szScreen.cx || nSpaceHeight != m_szScreen.cy)
+		{
+			ScreenDimsChanged();
+		}
+#endif
 
 #ifdef KEVIN_____
 		if (!InWorld())

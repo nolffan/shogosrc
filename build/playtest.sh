@@ -46,6 +46,8 @@
 #   key <keysym>...    tap keys (X keysyms: Up Down Left Right Return Escape
 #                      Control_L space F6 F7 ...)
 #   hold <keysym> <secs>  hold a key down
+#   down <keysym>      push a key and keep it down (a shot while it is
+#                      down); up <keysym> releases it
 #   shot <name>        a screenshot, shots/<name>.png
 #   expect <file>      fail (EXITED) unless the game wrote <file> (a path
 #                      in the run directory, e.g. Save/Quick.sav)
@@ -223,6 +225,8 @@ if [ -f script.txt ]; then
             wait) sleep "$1" ;;
             key)  for k in "$@"; do xdotool key --delay 100 "$k"; sleep 0.2; done ;;
             hold) xdotool keydown "$1"; sleep "$2"; xdotool keyup "$1" ;;
+            down) xdotool keydown "$1" ;;
+            up)   xdotool keyup "$1" ;;
             shot) import -window root "shots/$1.png" ;;
             expect) [ -s "$1" ] || { STOPPED="script: $1 was not written"; break; } ;;
             turn) st=${3:-10}; dx=$(( $1 / st )); dy=$(( $2 / st ))

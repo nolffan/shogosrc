@@ -136,8 +136,8 @@ Architecture (`IMUSIC25.DLL`, `IMRT*.DLL`, `MSynth25.dll`, `AM18.dll`).
 
 Done.
 
-- `make retail` installs `shogo-eu-2.2` from the European disc image and
-  the 2.2 patch (`build/discs.py`; `docs/BUILDING.md`): 366 files, each
+- `make retail` installs `shogo-eu-2.2` from the European disc image (or,
+  without it, the USA disc image) and the 2.2 patch (`build/discs.py`; `docs/BUILDING.md`): 366 files, each
   checked against `build/retail-files.txt`.
 - `make reference` extracts the 15 retail binaries (the four game DLLs out
   of `SHOGOP3.REZ`, `build/retail.py`) and enumerates them; `make

@@ -47,6 +47,11 @@
 #ifdef SHOGOSRC_MODERN
 #include "../../modern/cshell/m17_pad.h"
 #endif
+#ifdef SHOGOSRC_MODERN
+// M-22: the HUD and the menus scaled to the screen (this file holds the code).
+#define M22_UISCALE_IMPLEMENTATION
+#include "../../engine/client/m22_uiscale.h"
+#endif
 
 #define min(a,b)	(a < b ? a : b)
 #define max(a,b)	(a > b ? a : b)
@@ -1083,6 +1088,10 @@ DDWORD CRiotClientShell::OnEngineInitialized(struct RMode_t *pMode, DGUID *pAppG
 	M9_Init(pClientDE);
 	m_fCurrentFovX = M11_PlayerFovX(pClientDE, DEG2RAD(FOV_NORMAL));
 
+	// M-22: the scaled HUD and menus.
+
+	M22_Install(pClientDE);
+
 #endif
 	// show the splash screen
 
@@ -1337,6 +1346,11 @@ void CRiotClientShell::OnEngineTerm()
 	{
 		pClientDE->RunConsoleString ("LightMap 1");
 	}
+#ifdef SHOGOSRC_MODERN
+
+	// M-22: the engine's own 2D functions again.
+	M22_Uninstall();
+#endif
 
 }
 
@@ -1371,6 +1385,10 @@ void CRiotClientShell::OnEvent(DDWORD dwEventID, DDWORD dwParam)
 			if(m_bSwitchingModes)
 			{
 				ClearAllScreenBuffers();
+#ifdef SHOGOSRC_MODERN
+				{
+				CM22Space space(M22_SPACE_MENU);	// M-22
+#endif
 				
 				hScreen = pClientDE->GetScreenSurface();
 				pClientDE->GetSurfaceDims (hScreen, &cxScreen, &cyScreen);
@@ -1400,6 +1418,9 @@ void CRiotClientShell::OnEvent(DDWORD dwEventID, DDWORD dwParam)
 						}
 					}
 				}
+#ifdef SHOGOSRC_MODERN
+				}
+#endif
 
 				pClientDE->EndOptimized2D();
 				pClientDE->End3D();
@@ -1784,6 +1805,9 @@ void CRiotClientShell::Update()
 
 	if (m_pMessageBox)
 	{
+#ifdef SHOGOSRC_MODERN
+		CM22Space space(M22_SPACE_MENU);	// M-22
+#endif
 		m_pMessageBox->Draw();
 		return;
 	}
@@ -2480,6 +2504,10 @@ void CRiotClientShell::UpdateBumperState()
 	UpdateMenuPolygrid();
 
 	pClientDE->StartOptimized2D();
+#ifdef SHOGOSRC_MODERN
+	{
+	CM22Space space(M22_SPACE_MENU);	// M-22
+#endif
 
 	UpdateLoadingLevel();
 
@@ -2487,6 +2515,9 @@ void CRiotClientShell::UpdateBumperState()
 	DDWORD nWidth, nHeight;
 	pClientDE->GetSurfaceDims (hScreen, &nWidth, &nHeight);
 	pClientDE->DrawSurfaceToSurfaceTransparent (hScreen, m_hPressAnyKey, DNULL, ((int)nWidth - (int)m_cxPressAnyKey) / 2, (int)nHeight - (int)m_cyPressAnyKey, DNULL);
+#ifdef SHOGOSRC_MODERN
+	}
+#endif
 
 	pClientDE->EndOptimized2D();
 	pClientDE->End3D();
@@ -2545,6 +2576,9 @@ void CRiotClientShell::UpdatePausedState()
 	pClientDE->StartOptimized2D();
 	if (m_hGamePausedSurface)
 	{
+#ifdef SHOGOSRC_MODERN
+		CM22Space space(M22_SPACE_MENU);	// M-22
+#endif
 		DDWORD nSurfaceWidth = 0, nSurfaceHeight = 0;
 		DDWORD nScreenWidth, nScreenHeight;
 
@@ -6153,6 +6187,11 @@ CPopupMenu* CRiotClientShell::CreateIngameDialog (HMESSAGEREAD hMessage)
 	}
 	
 	// make sure we're not wider than the screen width or 600, whichever is smaller
+#ifdef SHOGOSRC_MODERN
+
+	// M-22: the dialog is drawn in the HUD's space.
+	CM22Space space(M22_SPACE_HUD);
+#endif
 
 	DDWORD nScreenWidth, nScreenHeight;
 	pClientDE->GetSurfaceDims (pClientDE->GetScreenSurface(), &nScreenWidth, &nScreenHeight);
@@ -7195,6 +7234,9 @@ void CRiotClientShell::UpdateLoadingLevel()
 
 	SetMenuMusic(DTRUE);
 
+#ifdef SHOGOSRC_MODERN
+	CM22Space space(M22_SPACE_MENU);	// M-22: the loading screen, scaled
+#endif
 
 	HSURFACE hScreen = pClientDE->GetScreenSurface();
 	DDWORD nScreenWidth = 0;
@@ -8285,6 +8327,11 @@ void CRiotClientShell::DrawInterface()
 {
 	CClientDE* pClientDE = GetClientDE();
 	if (!pClientDE) return;
+#ifdef SHOGOSRC_MODERN
+
+	// M-22: all of the HUD is drawn in the HUD's space, scaled.
+	CM22Space space(M22_SPACE_HUD);
+#endif
 
 	// find out if we're in multiplayer
 	DBOOL bMultiplayer = IsMultiplayerGame();
@@ -8366,6 +8413,13 @@ void CRiotClientShell::DrawInterface()
 		nCameraRight = (int)nScreenWidth;
 		nCameraBottom = (int)nScreenHeight;
 	}
+#ifdef SHOGOSRC_MODERN
+	else
+	{
+		// M-22: the camera's rectangle is in screen pixels.
+		M22_ScreenToSpaceRect (M22_SPACE_HUD, &nCameraLeft, &nCameraTop, &nCameraRight, &nCameraBottom);
+	}
+#endif
 
 	// if there is a game message (sent by a trigger) to display, display it
 	if (m_hGameMessage)
@@ -9384,6 +9438,9 @@ void CRiotClientShell::HandleMPChangeLevel()
 
 	pClientDE->StartOptimized2D();
 
+#ifdef SHOGOSRC_MODERN
+	CM22Space space(M22_SPACE_MENU);	// M-22
+#endif
 	HSURFACE hLoadingWorld = CTextHelper::CreateSurfaceFromString(pClientDE, m_menu.GetFont12s(), IDS_BUMPER_LOADING);
 	if (hLoadingWorld)
 	{

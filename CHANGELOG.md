@@ -26,6 +26,12 @@ pre-release "nightly" at each change of `master`
   scripts also copy the two movies from the disc.
 - Run scripts: `linux-run.sh`, `linux-server.sh` (the dedicated server)
   and `windows-run.bat`.
+- The install scripts accept the USA disc too (redump ID 9471), as well as
+  the European disc (redump ID 32031). The two discs install the same
+  game; `SHOGO.REZ` (its splash screen) and `logo.smk` are different on
+  the USA disc. `--verify` checks these two files against
+  `RETAIL-Europe.sha256` or `RETAIL-USA.sha256`. The build (`make
+  retail`) also takes the USA disc when there is no European disc.
 
 ## The modern build, compared with retail
 
@@ -58,6 +64,10 @@ pre-release "nightly" at each change of `master`
 - Widescreen: the view gets wider on a wide screen (Hor+); the menus,
   the HUD, the splash screen and the movies are not stretched (M-9).
 - A field-of-view setting, 75 to 120 degrees (M-11).
+- The HUD and the menus are scaled to the screen: at any resolution the
+  HUD is the same part of the height as at 480 lines, the menus fill the
+  height and stay centred. `HUDScale` and `MenuScale` (0 automatic, 1 the
+  retail size, or a factor) are on the modern options page (M-22).
 - An option to show the cinematics at 4:3 (M-12).
 - OPTIONS has a new "modern" page for these settings (M-9).
 

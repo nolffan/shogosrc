@@ -18,7 +18,12 @@
 # directory, thus it works on the archives of any edition) and makes the
 # live settings from the shipped ones (O <live> <shipped>); a prepared file
 # stays as it is. --verify checks each retail file against RETAIL.sha256,
-# and shows it as OK, MISSING or DIFFERENT. Neither needs a disc image.
+# and shows it as OK, MISSING or DIFFERENT; the files that are different on
+# the Europe disc and on the USA disc (SHOGO.REZ, logo.smk) are in
+# RETAIL-Europe.sha256 and RETAIL-USA.sha256, and all the files of one of
+# them must be OK. Neither needs a disc image. A file with the flag `alt`
+# has more than one variant (one F record each): the first whose retail
+# file the image found has is written; any of them in place stays.
 param(
     [Parameter(Mandatory = $true)][string]$Self,
     [Parameter(ValueFromRemainingArguments = $true)][string[]]$Images
@@ -171,9 +176,11 @@ function Get-GamePath($name) {
 # shipped ones.
 function Invoke-Prepare {
     $bad = 0
+    $seen = @{}
     foreach ($l in $lines) {
         $p = $l.Split(' ')
-        if ($p[0] -eq 'P') {
+        if ($p[0] -eq 'P' -and -not $seen.ContainsKey($p[1])) {   # (one P line for each variant)
+            $seen[$p[1]] = $true
             $name = $p[1]
             $names = $p[4..($p.Count - 1)]
             $path = Get-GamePath $name
@@ -227,32 +234,67 @@ function Invoke-Prepare {
     return ($bad -eq 0)
 }
 
-# --verify: RETAIL.sha256 lists the retail files.
-function Invoke-Verify {
+# --verify: RETAIL.sha256 lists the retail files, but the files that are
+# different on the Europe disc and on the USA disc: RETAIL-<disc>.sha256
+# lists those, as each disc gives them. The first of these lists whose
+# files are all OK is the one shown; if none is, the first is shown.
+$got = @{}
+function Read-List($list) {
+    $rows = @()
+    foreach ($l in [IO.File]::ReadAllLines($list)) {
+        $m = [regex]::Match($l, '^([0-9a-f]{64}) [ *](.+?)\r?$')
+        if ($m.Success) { $rows += , @($m.Groups[1].Value, $m.Groups[2].Value) }
+    }
+    return , $rows
+}
+# @(ok, missing, different) of a list's rows; -Show writes each file's state
+function Test-List($rows, [switch]$Show) {
     $ok = 0
     $miss = 0
     $diff = 0
+    foreach ($r in $rows) {
+        $rel = $r[1]
+        $path = Get-GamePath $rel
+        if (-not (Test-Path -LiteralPath $path -PathType Leaf)) {
+            if ($Show) { Write-Host "  MISSING    $rel" -ForegroundColor Red }
+            $miss++
+            continue
+        }
+        if (-not $got.ContainsKey($rel)) { $got[$rel] = Get-Sha256 $path }
+        if ($got[$rel] -ne $r[0]) {
+            if ($Show) { Write-Host "  DIFFERENT  $rel" -ForegroundColor Red }
+            $diff++
+        } else {
+            if ($Show) { Write-Host "  OK         $rel" }
+            $ok++
+        }
+    }
+    return @($ok, $miss, $diff)
+}
+function Invoke-Verify {
     $list = Join-Path $here 'RETAIL.sha256'
     if (-not (Test-Path -LiteralPath $list -PathType Leaf)) {
         Write-Host 'RETAIL.sha256 is not here' -ForegroundColor Red
         return $false
     }
     Write-Host 'RETAIL.sha256:'
-    foreach ($l in [IO.File]::ReadAllLines($list)) {
-        $m = [regex]::Match($l, '^([0-9a-f]{64}) [ *](.+?)\r?$')
-        if (-not $m.Success) { continue }
-        $rel = $m.Groups[2].Value
-        $path = Get-GamePath $rel
-        if (-not (Test-Path -LiteralPath $path -PathType Leaf)) {
-            Write-Host "  MISSING    $rel" -ForegroundColor Red
-            $miss++
-        } elseif ((Get-Sha256 $path) -ne $m.Groups[1].Value) {
-            Write-Host "  DIFFERENT  $rel" -ForegroundColor Red
-            $diff++
-        } else {
-            Write-Host "  OK         $rel"
-            $ok++
-        }
+    $c = Test-List (Read-List $list) -Show
+    $ok = $c[0]
+    $miss = $c[1]
+    $diff = $c[2]
+    $show = $null
+    foreach ($f in @(Get-ChildItem -LiteralPath $here -Filter 'RETAIL-*.sha256' | Sort-Object Name)) {
+        if (-not $show) { $show = $f }
+        $r = Test-List (Read-List $f.FullName)
+        if ($r[1] + $r[2] -eq 0) { $show = $f; break }
+    }
+    if ($show) {
+        $disc = $show.Name -replace '^RETAIL-(.*)\.sha256$', '$1'
+        Write-Host "$($show.Name) (the files of the $disc disc):"
+        $c = Test-List (Read-List $show.FullName) -Show
+        $ok += $c[0]
+        $miss += $c[1]
+        $diff += $c[2]
     }
     Write-Host "verify: $ok OK, $miss MISSING, $diff DIFFERENT"
     if ($miss + $diff) {
@@ -512,14 +554,32 @@ function Test-Done($path, $size, $sha) {
     return (Get-Sha256 $path) -eq $sha
 }
 
-$prepared = @{}
+# in place too: an archive that --prepare prepared already (P: one for
+# each variant of it), and any variant of a file with variants (alt), so
+# that a second run with the other disc keeps the files of one disc together
+$also = @{}
 foreach ($l in $lines) {
     $p = $l.Split(' ')
-    if ($p[0] -eq 'P') { $prepared[$p[1]] = @([int64]$p[2], $p[3]) }
+    if ($p[0] -eq 'P' -or ($p[0] -eq 'F' -and $p[4] -eq 'alt')) {
+        if (-not $also.ContainsKey($p[1])) { $also[$p[1]] = @() }
+        $also[$p[1]] += , @([int64]$p[2], $p[3])
+    }
+}
+
+# Is the file there, with one of the (size, SHA-256) pairs?
+function Test-DoneAny($path, $good) {
+    if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { return $false }
+    $len = ([IO.FileInfo]$path).Length
+    if (-not ($good | Where-Object { $_[0] -eq $len })) { return $false }
+    $h = Get-Sha256 $path
+    foreach ($g in $good) { if ($g[0] -eq $len -and $g[1] -eq $h) { return $true } }
+    return $false
 }
 $out = $null
 $written = 0
 $kept = 0
+$alts = @{}
+$done = @{}
 try {
     foreach ($l in $lines) {
         $p = $l.Split(' ')
@@ -530,9 +590,15 @@ try {
                 $size = [int64]$p[2]
                 $sha = $p[3]
                 $part = "$dest.part"
-                # an archive that --prepare prepared already (P) is in place too
-                $skip = (Test-Done $dest $size $sha) -or ($prepared.ContainsKey($name) -and
-                         (Test-Done $dest $prepared[$name][0] $prepared[$name][1]))
+                if ($p[4] -eq 'alt') {
+                    $alts[$name] = $true
+                    $skip = $done.ContainsKey($name) -or ((-not $ways.ContainsKey($p[5])) -and -not (Test-Done $dest $size $sha))
+                    if ($skip) { continue }
+                    $done[$name] = $true
+                }
+                $good = @(, @($size, $sha))
+                if ($also.ContainsKey($name)) { $good += $also[$name] }
+                $skip = Test-DoneAny $dest $good
                 if ($skip) { $kept++ } else {
                     Write-Host $name
                     if (-not $ways.ContainsKey($p[5])) { Fail "$name`: none of the images found has it" }
@@ -558,6 +624,9 @@ try {
                 $written++
             }
         }
+    }
+    foreach ($name in $alts.Keys) {
+        if (-not $done.ContainsKey($name)) { Fail "$name`: none of the images found has it" }
     }
 } finally {
     if ($out) { $out.Close() }

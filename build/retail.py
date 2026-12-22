@@ -1,7 +1,8 @@
 # The retail game's layout, for ext/tools/retailextract.py (it reads this file
-# from build/; see its header): Shogo: Mobile Armor Division (Europe) with
-# Monolith's 2.2 patch, as build/discs.py installs it from your disc image
-# and the patch (out/retail/shogo-eu-2.2, build/retail.sh).
+# from build/; see its header): Shogo: Mobile Armor Division (Europe; or
+# USA, if there is no Europe disc) with Monolith's 2.2 patch, as
+# build/discs.py installs it from your disc image and the patch
+# (out/retail/shogo-eu-2.2, build/retail.sh).
 
 # The archives of the retail install, under their installed names, in the
 # order the launcher (Shogo.exe) adds them to the engine's command line:
@@ -85,7 +86,8 @@ UPDATE_SOURCE = ("shogo_2214_full.zip", 9588227,
 
 # --- the public archive's install scripts (build/mkinstall.py) ------------
 # The game's data is copied out of the player's own image of the disc,
-# Shogo: Mobile Armor Division (Europe) (redump ID 32031), by
+# Shogo: Mobile Armor Division (Europe) (redump ID 32031) or (USA) (redump
+# ID 9471, "USA, Brazil"), by
 # build/game-scripts/linux-install.sh, windows-install.ps1 and
 # mac-install.command, with the list that build/mkinstall.py writes from
 # build/retail-files.txt (each file is on the disc in one piece: "W
@@ -94,15 +96,17 @@ UPDATE_SOURCE = ("shogo_2214_full.zip", 9588227,
 # --prepare and --verify (docs/INSTALL.md, "Manual install").
 #
 # INSTALL_SETS: the sets of discs that the scripts install from, with the
-# ids of build/retail-files.txt's D lines. INSTALL_SECTORS: the number of
+# ids of build/retail-files.txt's D lines, in its order (the Europe disc
+# first: the scripts write the Europe variant of a file if they find both
+# discs). INSTALL_SECTORS: the number of
 # sectors of each disc's redump dump (redump's "Sectors": the .bin's size
 # divided by 2352). The scripts find an image by the size and the SHA-256
 # of its .iso (2048 bytes a sector): the size is this number of sectors,
 # the SHA-256 is the .iso's line in isos/SHA256SUMS. (A D line of
 # build/retail-files.txt gives the ISO 9660 volume only, which is shorter
 # than the dump.)
-INSTALL_SETS = [("Europe", ["eu"])]
-INSTALL_SECTORS = {"eu": 348591}
+INSTALL_SETS = [("Europe", ["eu"]), ("USA", ["us"])]
+INSTALL_SECTORS = {"eu": 348591, "us": 323734}
 # INSTALL_TAG is the word in the scripts' data markers
 # (__SHOGO_INSTALL_DATA__, #__SHOGO_PS__, SHOGOINSTALL);
 # INSTALL_BAT_HEADER is the .bat's header. The .bat gives the mode to the
@@ -112,18 +116,19 @@ INSTALL_TAG = "SHOGO"
 INSTALL_BAT_HEADER = r"""@echo off
 rem windows-install.bat -- install the game data from your Shogo disc.
 rem
-rem   Drop the image of the disc -- Shogo: Mobile Armor Division (Europe)
-rem   -- onto this file, or put it in this folder or the one above it and
-rem   double-click it. The files of the 2.2 patch are in this archive: you
-rem   need no patch. An image is a plain .iso, a raw .bin (or its .cue), or
-rem   a .zip that holds the .bin; a .bin or .zip is first converted to a
-rem   temporary .iso in this folder (0.7 GB, removed at the end).
+rem   Drop the image of the disc -- Shogo: Mobile Armor Division, the
+rem   Europe disc or the USA disc -- onto this file, or put it in this
+rem   folder or the one above it and double-click it. The files of the 2.2
+rem   patch are in this archive: you need no patch. An image is a plain
+rem   .iso, a raw .bin (or its .cue), or a .zip that holds the .bin; a .bin
+rem   or .zip is first converted to a temporary .iso in this folder (0.7 GB,
+rem   removed at the end).
 rem
 rem   windows-install.bat --prepare   prepares the retail files that you
 rem                                   copied here yourself: zeros over the
 rem                                   retail game DLLs in the .rez archives
 rem   windows-install.bat --verify    checks the retail files here against
-rem                                   RETAIL.sha256
+rem                                   RETAIL.sha256 and RETAIL-<disc>.sha256
 rem
 rem It checks the image's SHA-256, copies the game's data out of it into
 rem this folder and checks every file it writes. Then it does what

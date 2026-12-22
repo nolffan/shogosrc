@@ -9,7 +9,8 @@
 #                                      copied here yourself)
 #   ./mac-install.command --verify    (checks the retail files here)
 #
-# The image is the disc of Shogo: Mobile Armor Division (Europe), as any of
+# The image is the disc of Shogo: Mobile Armor Division, the Europe disc or
+# the USA disc, as any of
 #
 #   .iso   a plain image (2048-byte sectors), e.g. your own rip
 #   .bin   a raw image (2352-byte sectors), e.g. the redump dump, or its .cue
@@ -35,8 +36,10 @@
 # it is.
 #
 # --verify: check each retail file here against RETAIL.sha256, and show
-# each file as OK, MISSING or DIFFERENT. The exit status is 0 only if each
-# file is OK. It needs no disc image.
+# each file as OK, MISSING or DIFFERENT. The files that are different on
+# the two discs (SHOGO.REZ, logo.smk) are in RETAIL-Europe.sha256 and
+# RETAIL-USA.sha256: all the files of one of them must be OK. The exit
+# status is 0 only if each file is OK. It needs no disc image.
 #
 # The setup of the disc copies whole folders: each file is on the disc in
 # one piece. This needs only the Perl every Mac has (/usr/bin/perl, with
@@ -180,10 +183,10 @@ sub copy_file {
 # each archive, in a copy that then replaces it; the live settings from the
 # shipped ones.
 sub prepare {
-    my $bad = 0;
+    my ($bad, %done) = (0);
     for (@data) {
         my @p = split / /;
-        if ($p[0] eq 'P') {
+        if ($p[0] eq 'P' && !$done{$p[1]}++) {   # (one P line for each variant)
             my ($name, @names) = ($p[1], @p[4 .. $#p]);
             my $path = "$HERE/$name";
             if (!-f $path) { print "$name: not here (skipped)\n"; next; }
@@ -226,23 +229,54 @@ sub prepare {
     return $bad == 0;
 }
 
-# --verify: RETAIL.sha256 lists the retail files.
-sub verify {
-    my ($ok, $miss, $diff) = (0, 0, 0);
-    open my $fh, '<', "$HERE/RETAIL.sha256"
-        or do { print STDERR "$ME: RETAIL.sha256 is not here\n"; return 0; };
+# --verify: RETAIL.sha256 lists the retail files, but the files that are
+# different on the Europe disc and on the USA disc: RETAIL-<disc>.sha256
+# lists those, as each disc gives them. The first of these lists whose
+# files are all OK is the one shown; if none is, the first is shown.
+my %got;
+sub read_list {   # read_list(file): ([sum, path]...), or undef
+    open my $fh, '<', $_[0] or return undef;
     my @rows;
     while (my $l = <$fh>) {
         $l =~ s/\r?\n\z//;
         push @rows, [$1, $2] if $l =~ /^([0-9a-f]{64}) [ *](.+)\z/;
     }
     close $fh;
-    print "RETAIL.sha256:\n";
-    for my $r (@rows) {
+    return \@rows;
+}
+sub check_list {   # check_list(rows, show): (ok, missing, different)
+    my ($rows, $show) = @_;
+    my ($ok, $miss, $diff) = (0, 0, 0);
+    for my $r (@$rows) {
         my ($sum, $path) = @$r;
-        if (!-f "$HERE/$path") { print "  MISSING    $path\n"; $miss++; }
-        elsif (sha256_file("$HERE/$path") ne $sum) { print "  DIFFERENT  $path\n"; $diff++; }
-        else { print "  OK         $path\n"; $ok++; }
+        if (!-f "$HERE/$path") { print "  MISSING    $path\n" if $show; $miss++; next; }
+        $got{$path} //= sha256_file("$HERE/$path");
+        if ($got{$path} ne $sum) { print "  DIFFERENT  $path\n" if $show; $diff++; }
+        else { print "  OK         $path\n" if $show; $ok++; }
+    }
+    return ($ok, $miss, $diff);
+}
+sub verify {
+    my $rows = read_list("$HERE/RETAIL.sha256")
+        or do { print STDERR "$ME: RETAIL.sha256 is not here\n"; return 0; };
+    print "RETAIL.sha256:\n";
+    my ($ok, $miss, $diff) = check_list($rows, 1);
+    my ($show, $show_rows);
+    opendir(my $dh, $HERE) or fail("$HERE: cannot read it");
+    my @lists = map { "$HERE/$_" } sort grep { /^RETAIL-.+\.sha256\z/ } readdir $dh;
+    closedir $dh;
+    for my $list (@lists) {
+        my $r = read_list($list) or next;
+        ($show, $show_rows) = ($list, $r) unless $show;
+        my (undef, $m, $d) = check_list($r, 0);
+        if ($m + $d == 0) { ($show, $show_rows) = ($list, $r); last; }
+    }
+    if ($show) {
+        my $name = basename($show);
+        (my $disc = $name) =~ s/^RETAIL-(.*)\.sha256\z/$1/;
+        print "$name (the files of the $disc disc):\n";
+        my ($o, $m, $d) = check_list($show_rows, 1);
+        ($ok, $miss, $diff) = ($ok + $o, $miss + $m, $diff + $d);
     }
     print "verify: $ok OK, $miss MISSING, $diff DIFFERENT\n";
     if ($miss + $diff) {
@@ -538,14 +572,28 @@ sub inflate_reader {
 # The files.
 sub ok {   # ok(path, size, sha): is the file there, and right?
     my ($p, $size, $sha) = @_;
-    return -f $p && -s $p == $size && sha256_file($p) eq $sha;
+    return ok_any($p, [$size, $sha]);
+}
+sub ok_any {   # ok_any(path, [size, sha]...): is it there, and one of them?
+    my ($p, @good) = @_;
+    return 0 unless -f $p;
+    my $size = -s $p;
+    return 0 unless grep { $_->[0] == $size } @good;
+    my $h = sha256_file($p);
+    return scalar grep { $_->[0] == $size && $_->[1] eq $h } @good;
 }
 my ($written, $kept, $skip) = (0, 0, 1);
+# alt: one of the variants of a file (the F records of one name: SHOGO.REZ
+# and logo.smk, which are different on the USA disc): the first whose
+# retail file the image has is written; any of them in place stays.
+my (%alts, %done);
 my ($out, $name, $dest, $part, $size, $sha, $src, $sbuf);
-# an archive that --prepare prepared already (P: its SHA-256 then) is in
-# place too
-my %prepared;
-for (@data) { $prepared{$1} = [$2, $3] if /^P (\S+) (\d+) (\S+)/; }
+# an archive that --prepare prepared already (P: its SHA-256 then, one P
+# line for each variant) is in place too, and so is any variant of a file
+# with variants (alt), so that a second run with the other disc keeps the
+# files of one disc together
+my %also;
+for (@data) { push @{$also{$1}}, [$2, $3] if /^P (\S+) (\d+) (\S+)/ || /^F (\S+) (\d+) (\S+) alt /; }
 # take n bytes of the retail file, and write them out
 sub consume {
     my ($n, $write) = @_;
@@ -565,10 +613,16 @@ for (@data) {
     my $tag = $p[0];
     if ($tag eq 'F') {
         ($name, $size, $sha) = @p[1 .. 3];
-        my $v = $p[5];
+        my ($flag, $v) = @p[4, 5];
         $dest = "$HERE/$name";
         $part = "$dest.part";
-        $skip = ok($dest, $size, $sha) || ($prepared{$name} && ok($dest, @{$prepared{$name}}));
+        if ($flag eq 'alt') {
+            $alts{$name} = 1;
+            $skip = $done{$name} || (!$ways{$v} && !ok($dest, $size, $sha));
+            next if $skip;
+            $done{$name} = 1;
+        }
+        $skip = ok_any($dest, [$size, $sha], @{$also{$name} || []});
         if ($skip) { $kept++; next; }
         print "$name\n";
         $ways{$v} or fail("$name: none of the images found has it");
@@ -593,6 +647,9 @@ for (@data) {
 }
 close $_ for values %streams;
 cleanup();                    # the converted images: not needed now
+for (sort keys %alts) {
+    $done{$_} or fail("$_: none of the images found has it");
+}
 print "\ncopied: $written files written, $kept already in place.\n";
 # Then the same steps as the manual install: --prepare, then --verify.
 print "preparing ...\n";

@@ -33,6 +33,7 @@ static void M9_AddSetting (M9_SETTING* pSetting, char* pLabel, char* pVar, int n
 	pSetting->nValues = 0;
 	pSetting->nDefault = nDefault;
 	pSetting->bResetRenderer = bResetRenderer;
+	pSetting->nUnit = 1;
 }
 
 static void M9_AddValue (M9_SETTING* pSetting, int nValue, char* pName)
@@ -114,7 +115,32 @@ DBOOL CM9DisplayMenu::Init (CClientDE* pClientDE, CRiotMenu* pRiotMenu, CBaseMen
 	M9_AddValue (pSetting, 0, "off");
 	M9_AddValue (pSetting, 1, "on");
 
-	m_nSettings = 7;
+	// M-22: the size of the HUD and of the menus. 0 is automatic (the
+	// height of the screen / 480), 1 the retail size; the values are
+	// tenths of the variable.
+	pSetting = &m_Settings[7];
+	M9_AddSetting (pSetting, "HUD scale", "HUDScale", 0, DFALSE);
+	pSetting->nUnit = 10;
+	M9_AddValue (pSetting, 0, "auto");
+	M9_AddValue (pSetting, 10, "1 (retail)");
+	M9_AddValue (pSetting, 15, "1.5");
+	M9_AddValue (pSetting, 20, "2");
+	M9_AddValue (pSetting, 25, "2.5");
+	M9_AddValue (pSetting, 30, "3");
+	M9_AddValue (pSetting, 40, "4");
+
+	pSetting = &m_Settings[8];
+	M9_AddSetting (pSetting, "menu scale", "MenuScale", 0, DFALSE);
+	pSetting->nUnit = 10;
+	M9_AddValue (pSetting, 0, "auto");
+	M9_AddValue (pSetting, 10, "1 (retail)");
+	M9_AddValue (pSetting, 15, "1.5");
+	M9_AddValue (pSetting, 20, "2");
+	M9_AddValue (pSetting, 25, "2.5");
+	M9_AddValue (pSetting, 30, "3");
+	M9_AddValue (pSetting, 40, "4");
+
+	m_nSettings = 9;
 
 	return CBaseMenu::Init (pClientDE, pRiotMenu, pParent, nScreenWidth, nScreenHeight);
 }
@@ -131,6 +157,11 @@ int CM9DisplayMenu::GetValueIndex (int nSetting)
 		{
 			nValue = ((int)M9_GetConsoleFloat (m_pClientDE, "WindowMode", 1.0f) == 2) ? 2 : 1;
 		}
+	}
+	else if (pSetting->nUnit > 1)
+	{
+		float fValue = M9_GetConsoleFloat (m_pClientDE, pSetting->pVar, (float)pSetting->nDefault / (float)pSetting->nUnit);
+		nValue = (int)(fValue * (float)pSetting->nUnit + 0.5f);
 	}
 	else
 	{
@@ -158,6 +189,11 @@ void CM9DisplayMenu::SetValueIndex (int nSetting, int nIndex)
 		sprintf (str, "+windowed %d", nValue ? 1 : 0);
 		m_pClientDE->RunConsoleString (str);
 		sprintf (str, "+WindowMode %d", nValue == 2 ? 2 : 1);
+		m_pClientDE->RunConsoleString (str);
+	}
+	else if (pSetting->nUnit > 1)
+	{
+		sprintf (str, "+%s %g", pSetting->pVar, (double)nValue / (double)pSetting->nUnit);
 		m_pClientDE->RunConsoleString (str);
 	}
 	else
