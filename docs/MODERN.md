@@ -118,6 +118,7 @@ Found in the first step (M-1..M-4), for the items above:
 | M-16 | Raw mouse input: the engine reads the mouse's motion from `WM_INPUT` (raw input), not from DirectInput, and gives all of the frame's motion to the mouse's axes in that frame. `OldMouseLook 1` gives the retail mouse | `src/engine/client/input.cpp`, `m16_rawmouse.h` | `make test` (the level script turns with the mouse); `build/playtest-mouse.txt` with raw input and with `OldMouseLook 1` (below) |
 | M-17 | Controllers through XInput: the engine gives an XInput pad as the device `##gamepad`, in place of the DirectInput joysticks. Default bindings for movement, look, fire, jump, weapon change and the menu; the Joystick menu changes them (16 buttons). The pad also operates the menus | `src/engine/client/input.cpp`, `m17_gamepad.h`, `m17_padread.h`; `src/modern/cshell/m17_pad.h`; `RiotClientShell.cpp`, `RiotMenu.cpp`, `RiotSettings.cpp`, `JoystickMenu.cpp`/`.h`, `BaseMenu.h`; `build/playtest.sh` | the test pad (`LITHTECH_PADTEST`): `build/playtest-pad.txt`, `build/playtest-pad-menus.txt` (below); no real pad |
 | M-18 | Internet play through a master server again: the dedicated server sends its GameSpy heartbeat to `MasterServer` (default `master.333networks.com`; OpenSpy is gone) and answers its challenge; the game's TCP/IP join dialog gets the list of Internet servers from the same master. Our own `CGameSpyMgr` in place of the prebuilt `GameSpyMgr.lib`, with its two retail bugs fixed. No registration with the Shogo web site (it is gone) | `src/modern/gamespy/`; `src/Shogo/Misc/GameSpyMgr.h`; `src/Shogo/ShogoServ/MyGameSpyMgr.cpp`, `GameServDlg.cpp`, `NetStart.cpp`; `src/Shogo/ClientShellDLL/NetStart.cpp`; `build/gamespy.py`, `build/mptest.sh`, `build/game-scripts/linux-server.sh` | `make mptest`: a local master, `ShogoSrv.exe` and a client that joins (below) |
+| M-19 | Modern default controls: W, S, A and D move, the mouse wheel and Q change the weapon, E is the tractor beam; the mouse's right button is the double jump. The game sets them one time (`KeyLayout`), and the Keyboard menu's "restore defaults" gives them. The retail `.cfg` files do not change. The wheel comes from raw input (M-16) | `src/modern/cshell/m19_keys.h`; `RiotMenu.cpp`, `RiotSettings.cpp`, `KeyboardMenu.cpp`; `src/engine/client/input.cpp`, `m16_rawmouse.h`; `build/playtest.sh` | `build/playtest-keys.txt`, `build/playtest-keys2.txt` (below) |
 | M-B01 | `RangeScale` needs the six arguments that it reads (`RETAIL_BUGS.md`) | `src/engine/client/consolecommands.cpp` | compiled; the legacy function stays identical |
 | M-B02 | `LeakFile` needs a file name: retail tests `argc < 0` (`RETAIL_BUGS.md`) | `src/Shogo/ClientShellDLL/RiotClientShell.cpp` | compiled; the legacy function stays identical |
 | M-B03 | The client reads `PanSkyOffsetZ` for the Z speed of the sky shadows, not `PanSkyOffsetX` (`RETAIL_BUGS.md`). It changes 04_SHUTTLEBAY (Z 10, retail 100) and 29_AIRSHIP (Z 128, retail 0) | `src/Shogo/ClientShellDLL/RiotClientShell.cpp` | compiled; the legacy function stays identical |
@@ -659,7 +660,7 @@ procedure of the engine. Thus `client.cpp` and its window procedure do not
 change. `input_ReadInput` then:
 
 * ignores the DirectInput X and Y events of the system mouse (the buttons
-  and the wheel stay on DirectInput);
+  stay on DirectInput; the wheel too, until raw input gives it: M-19);
 * puts all of the raw counts of the frame into the triggers of the mouse's
   X and Y axes, with no interpolation;
 * keeps the counts for the next frame if DirectInput did not read the
@@ -932,6 +933,140 @@ name `shogo` with the key `MQMhRK` is thus not known yet
 (`build/gamespy.py list` checks it in one command). Also not tested:
 two computers (all the tests ran on one), and a game behind a router
 (NAT): the master lists the address that the heartbeat comes from.
+
+### M-19: the default keys (W, A, S, D)
+
+**Why.** The retail game moves with the arrow keys and turns with Left
+and Right; it steps to the side with "," and "." (or Alt and an arrow).
+The players of today expect W, S, A and D, with the mouse to look and
+aim. The mouse look is on in retail too (`MouseLook 1`).
+
+**Where retail gets its keys.** Three files of the game directory, from
+the disc: `autoexec.cfg` (the settings at the first start), `defaults.cfg`
+(the same bindings; the launcher's "restore defaults" starts the game
+with `-config defaults.cfg`) and `defkeybd.cfg`
+(the Keyboard menu's "restore defaults", `CKeyboardMenu::Return`). Also,
+`CRiotMenu::InitControls` binds the keys 1 to 0 to the weapons and the
+mouse axes to the look at each start. The modern build does not change
+these files: the install copies them from the disc and checks them
+(`RETAIL.sha256`). The client shell sets the modern keys itself.
+
+**The design.** It is the design of M-17 (`PadLayout`) and of nolfsrc
+M-P1-12 (a one-time change of the bindings of an old configuration):
+
+* At a start, when the console variable `KeyLayout` is not 1
+  (`M19Keys_DefaultBindings`, called at the end of
+  `CRiotMenu::InitControls`), the game removes all of the bindings of the
+  keyboard, binds the keys below, and binds the mouse buttons and the
+  wheel. Then it sets `KeyLayout 1`, which `autoexec.cfg` keeps. Thus the
+  changes of the player stay at the next start.
+* `KeyLayout 0` in the console gives the modern keys again at the next
+  start. The launcher's "restore defaults" does the same, because
+  `defaults.cfg` has no `KeyLayout`.
+* The Keyboard menu's "restore defaults" binds the modern keys
+  (`M19Keys_BindKeyboard`), not the keys of `defkeybd.cfg`. As in retail,
+  it changes only the keyboard.
+* The keys are DirectInput scan codes (`"##17"`), as in the retail files.
+  Thus they are positions on the keyboard, not letters: on an AZERTY
+  keyboard, Z, Q, S and D move.
+* Each action of the Keyboard menu has one key. The menu shows only one
+  key for an action, and the engine saves the keys in the opposite order
+  to the order in which it reads them. With two keys, the menu would show
+  a different key after each start. Thus the arrow keys Up and Down move
+  no more; Left and Right still turn.
+* The bindings are the same in a mech, in vehicle mode and on foot: the
+  game reads the same commands in all of its modes.
+
+**The keyboard.** Retail is `defkeybd.cfg`.
+
+| Action (Keyboard menu) | Modern | Retail |
+|---|---|---|
+| forward | W | Up arrow |
+| backward | S | Down arrow |
+| step left, step right | A, D | `,` and `.` |
+| turn left, turn right | Left arrow, Right arrow | the same |
+| sidestep (`Strafe`) | Left Alt | the same |
+| run (`Speed`) | Left Shift | the same |
+| always run (`RunLock`) | Caps Lock | the same |
+| jump | Space | the same |
+| double jump | Z | the same |
+| duck | C | the same |
+| fire | Left Ctrl (and the left mouse button) | the same |
+| tractor beam (`TractorBeam`, the special move) | E | S |
+| next weapon | Q (and the mouse wheel down) | `]` |
+| prev weapon | `[` (and the mouse wheel up) | the same |
+| turn around | Backspace | the same |
+| look up, look down, center view | Page Up, Page Down, End | the same |
+| chase view, vehicle mode | B, V | the same |
+| inventory (`ShowOrdinance`), frag count, say | I, Tab, T | the same |
+| mouse look (`MouseAim`), crosshair (`CursorTog`) | `/`, X | the same |
+
+Not in the menu, as in retail: the weapons on 1 to 0, quick save F6,
+quick load F7, the interface (`InterfaceToggle`) O, the screen size `-`
+and `=`, and the screen shot on F8 (`defkeybd.cfg`) and on Print Screen
+(`defaults.cfg`; the modern keys have both).
+
+The keys that the new keys take from retail: **S** (it was the tractor
+beam; now E). **W, A, D, E, Q** had no action in retail. **Space, C,
+Left Shift, Left Ctrl** keep their retail actions (jump, duck, run,
+fire). No action is lost. Keys that have no action now: Up and Down
+(forward, backward: now W and S), `,` and `.` (step left and right: now
+A and D) and `]` (next weapon: now Q). R and F have no action: Shogo has
+no reload and no "use" command (`COMMAND_ID_ACTIVATE` is not in the
+retail command list).
+
+**The mouse.**
+
+| Control | Modern | Retail |
+|---|---|---|
+| left button | fire | the same |
+| right button | double jump | forward |
+| middle button | tractor beam | sidestep (`Strafe`) |
+| wheel down, wheel up | next weapon, previous weapon | (none) |
+| the axes | look (`Axis1`, `Axis2`) | the same |
+
+The right button moved forward in retail, for a player who moves with
+the mouse; W does that now. The tractor beam works only in multiplayer
+(`CPlayerObj::UpdateSpecialMove`); the double jump works in all modes.
+
+**The wheel and raw input (engine).** The binding of the wheel is
+`rangebind "##mouse" "##z-axis" -1000000 -1 "NextWeapon" 1 1000000
+"PrevWeapon"`: each step of the wheel (120 counts) turns on a command for
+one frame. Under Wine 9.0, DirectInput gives the position of the wheel
+(the total of all the steps), not the change: after one step up and one
+step down, the value is 0 and the command does not come, and after some
+steps down a step up gives a negative value. Thus in the modern build,
+the engine reads the wheel from raw input (M-16), as the X and Y axes:
+`M16OnRawInput` adds the step of each `WM_INPUT` that has
+`RI_MOUSE_WHEEL`, and `input_ReadInput` gives all of the steps of the
+frame to the wheel's trigger in one step, with no spread over
+`InputRate`. The engine uses the DirectInput wheel, as in retail, until
+raw input gives the first step of the wheel, and with `OldMouseLook 1`.
+This is a `LITHTECH_MODERN` change of `src/engine/client/input.cpp` and
+`m16_rawmouse.h`: blood2src gets it with the engine.
+
+**Checked** (Wine 9.0, Xvfb; the scripts use the new `click` and `quit`
+commands and `PLAYTEST_CONFIG` of `build/playtest.sh`):
+
+* `build/playtest-keys.txt`, from the retail `autoexec.cfg`, in
+  01_AMBUSH: W moves forward, S back, A steps left and D steps right (the
+  road moves across the view); the wheel down, the wheel up and Q change
+  the weapon (the pulse rifle and the energy blade, each time); on foot
+  (the cheat `mponfoot`), W and D move. The Keyboard menu shows the
+  modern keys. Forward gets U in the menu. QUIT in the main menu stops
+  the game: `autoexec.cfg` has `"KeyLayout" "1"`, the modern bindings,
+  the wheel and the mouse buttons, and `"U"` for Forward.
+* `build/playtest-keys2.txt`, from that `autoexec.cfg`: W does not move,
+  U moves forward, the Keyboard menu shows U. Its "restore defaults"
+  shows W again, and the saved `autoexec.cfg` has `##17` for Forward.
+* Five steps of the wheel, down and up, with `[` between them: each step
+  changes the weapon. Before the raw wheel, a step that put the
+  DirectInput value back to 0 did nothing.
+* `make test` (the level script holds `Up+w`, thus it moves in the legacy
+  and in the modern build) is ALIVE.
+
+Not done: a check on Windows (all of the checks ran under Wine); a check
+with a keyboard that is not a US keyboard.
 
 ### soft.ren
 

@@ -83,6 +83,14 @@ pre-release "nightly" at each change of `master`
   opens the menu. The Joystick menu changes them and shows all 16
   buttons. The d-pad or the left stick, A and B operate the menus. No
   real pad was used to check it (M-17).
+- Modern default controls: W, S, A and D move (the arrow keys Left and
+  Right still turn), the mouse looks and aims, Space jumps, C ducks, Left
+  Shift runs, E is the tractor beam (it was S), and the mouse wheel and Q
+  change the weapon. The right mouse button is the double jump (it moved
+  forward). The game sets these keys one time, at the first start, and
+  keeps the changes of the player after that; the Keyboard menu's
+  "restore defaults" gives them. The mouse wheel comes from raw input
+  (M-19).
 
 ### Multiplayer
 

@@ -9,6 +9,9 @@
 #include "WinUtil.h"
 #include <stdio.h>
 #include "KeyFixes.h"
+#ifdef SHOGOSRC_MODERN
+#include "..\..\modern\cshell\m19_keys.h"
+#endif
 
 extern CommandID g_CommandArray[];
 
@@ -174,6 +177,15 @@ void CKeyboardMenu::Return()
 		// LoadSurfaces() they could be reported in any order and we might end up displaying
 		// a mixture of the current bindings and the default bindings.
 		
+#ifdef SHOGOSRC_MODERN
+		// M-19: the modern default keys (W, A, S, D), not the retail
+		// defkeybd.cfg (the arrow keys).
+
+		UnloadSurfaces();
+		ClearKBBindings();
+		M19Keys_BindKeyboard (m_pClientDE);
+		LoadSurfaces();
+#else
 		DRESULT result = m_pClientDE->ReadConfigFile ("defkeybd.cfg");
 		if (result != LT_ERROR)
 		{
@@ -182,6 +194,7 @@ void CKeyboardMenu::Return()
 			m_pClientDE->ReadConfigFile ("defkeybd.cfg");
 			LoadSurfaces();
 		}
+#endif
 		return;
 	}
 

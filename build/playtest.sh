@@ -61,10 +61,21 @@
 #                      LITHTECH_PADTEST names (the run directory's pad.txt);
 #                      before the first `pad` there is no pad
 #   tap <control>...   push and release each control in turn
+#   click <button>...  click mouse buttons (xdotool: 1 left, 2 middle,
+#                      3 right, 4 wheel up, 5 wheel down)
+#   quit [timeout]     the end of the script: wait (default 30 s) for the
+#                      game to stop (after the script quit it in the
+#                      menu); then the result is QUIT, not EXITED, and the
+#                      run directory keeps the autoexec.cfg that the game
+#                      saved
 # The default keys (defkeybd.cfg): arrows move and turn, Left Ctrl fires,
-# Space jumps, F6 quick save, F7 quick load, Escape the menu.
+# Space jumps, F6 quick save, F7 quick load, Escape the menu. The modern
+# build (docs/MODERN.md, M-19) moves with W, S, A, D: the arrow Left and
+# Right still turn, Up and Down do nothing ("hold Up+w" moves in both).
 #
 # Settings: PLAYTEST_ARGS="..." more engine arguments;
+# PLAYTEST_CONFIG=<file>: with a script, start from this autoexec.cfg (e.g.
+# the one that an earlier run saved), not from autoexec.cfg.retail;
 # PLAYTEST_RENDERER=soft.ren the software renderer;
 # PLAYTEST_RES=1280x720 the screen mode's size (and the Xvfb screen's;
 # default 640x480); PLAYTEST_SCREEN=WxH the Xvfb screen's size, if it is
@@ -125,7 +136,7 @@ for f in "$GAME"/*; do
 done
 if [ -n "$SCRIPT" ]; then
     cp "$(abs "$SCRIPT")" "$RUN/script.txt" || exit 2
-    cp "$GAME/autoexec.cfg.retail" "$RUN/autoexec.cfg"
+    cp "$(abs "${PLAYTEST_CONFIG:-$GAME/autoexec.cfg.retail}")" "$RUN/autoexec.cfg" || exit 2
     mkdir "$RUN/Save"
 else
     cp "$GAME/autoexec.cfg" "$RUN/autoexec.cfg" 2>/dev/null || cp "$GAME/autoexec.cfg.retail" "$RUN/autoexec.cfg"
@@ -191,11 +202,12 @@ padset() {
     echo "$b $lx $ly $rx $ry $lt $rt" > "$LITHTECH_PADTEST.part" && mv -f "$LITHTECH_PADTEST.part" "$LITHTECH_PADTEST"
 }
 WIN=""
-STOPPED=""
+STOPPED=""; QUIT=""
 if [ -f script.txt ]; then
     while IFS= read -r line || [ -n "$line" ]; do
         line="${line%%#*}"; set -- $line
         [ $# -eq 0 ] && continue
+        if [ "$1" = quit ] && ! alive; then QUIT=1; break; fi
         alive || { STOPPED="the game stopped during the script, before: $line"; break; }
         cmd=$1; shift
         case "$cmd" in
@@ -217,6 +229,10 @@ if [ -f script.txt ]; then
                   for _ in $(seq "$st"); do xdotool mousemove_relative -- $dx $dy; sleep 0.03; done ;;
             pad)  padset "$@" ;;
             tap)  for k in "$@"; do padset "$k"; sleep 0.1; padset; sleep 0.25; done ;;
+            click) for b in "$@"; do xdotool click "$b"; sleep 0.3; done ;;
+            quit) for _ in $(seq "${1:-30}"); do alive || break; sleep 1; done
+                  if alive; then STOPPED="script: the game did not stop after ${1:-30}s"; else QUIT=1; fi
+                  break ;;
             *) STOPPED="script: unknown command $cmd"; break ;;
         esac
     done < script.txt
@@ -225,6 +241,8 @@ fi
 import -window root shot.png 2>/dev/null
 if grep -q -E 'Unhandled (page fault|exception)|wine: .*(crash|exception)|stack overflow' wine.log; then
     echo "CRASHED: $(grep -m1 -E 'Unhandled' wine.log)" > result.txt
+elif [ -n "$QUIT" ]; then
+    echo "QUIT: the game stopped when the script quit it" > result.txt
 elif ! alive; then
     echo "EXITED${STOPPED:+: $STOPPED}" > result.txt
 elif [ -n "$STOPPED" ]; then
@@ -275,4 +293,4 @@ peak = max((abs(x) for x in a), default=0.0)
 print(f"audio: {len(a)} samples, {nz} not zero, peak {peak:.3f}")
 PY
 fi
-grep -q '^ALIVE' result.txt
+grep -q -E '^(ALIVE|QUIT)' result.txt

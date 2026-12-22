@@ -6,6 +6,7 @@
 #include <stdio.h>
 #ifdef SHOGOSRC_MODERN
 #include "..\..\modern\cshell\m17_pad.h"
+#include "..\..\modern\cshell\m19_keys.h"
 #endif
 
 CRiotMenu::CRiotMenu()
@@ -418,6 +419,11 @@ DBOOL CRiotMenu::InitControls()
 		M17Pad_DefaultBindings (m_pClientDE, strJoystick);
 #endif
 	}
+#ifdef SHOGOSRC_MODERN
+
+	// M-19: the default keys (W, A, S, D) and mouse buttons, one time.
+	if (bFoundKeyboard) M19Keys_DefaultBindings (m_pClientDE);
+#endif
 
 	return DTRUE;
 }

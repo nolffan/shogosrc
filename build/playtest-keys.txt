@@ -1,0 +1,68 @@
+# The modern default keys (docs/MODERN.md, M-19), in the first level: W,
+# S, A and D move, the wheel and Q change the weapon; on foot (the cheat
+# mponfoot) W and D move too. Then the Keyboard menu shows the keys, Forward
+# gets the key U, and the menu's QUIT stops the game, which saves
+# autoexec.cfg. Modern build only:
+#   PLAYTEST_SCRIPT=build/playtest-keys.txt PLAYTEST_NAME=keys build/playtest.sh out/shogo-modern-release
+# build/playtest-keys2.txt starts again from the autoexec.cfg that this run saved.
+window
+wait 20
+shot 01-start
+hold w 2
+shot 02-w-forward
+hold s 1
+shot 03-s-backward
+hold a 1.5
+shot 04-a-left
+hold d 3
+shot 05-d-right
+click 5
+wait 3
+shot 06-wheel-down
+click 4
+wait 3
+shot 07-wheel-up
+key q
+wait 3
+shot 08-q-next-weapon
+# on foot: the cheat code, said with T (SendMessage)
+key t
+wait 1
+key m p o n f o o t Return
+wait 4
+shot 09-on-foot
+hold w 2
+shot 10-on-foot-w
+hold d 2
+shot 11-on-foot-d
+# the Keyboard menu: main menu, OPTIONS, KEYBOARD
+key Escape
+wait 2
+shot 12-main-menu
+key Down Down Return
+wait 2
+key Down Down Return
+wait 2
+shot 13-keyboard
+key Next
+wait 1
+shot 14-keyboard-page2
+key Next
+wait 1
+shot 15-keyboard-page3
+# Forward (the first entry) gets U
+key Home Return
+wait 1
+key u
+wait 1
+shot 16-forward-u
+# back to the main menu, QUIT (the last entry), yes
+key Escape
+wait 1
+key Escape
+wait 1
+key End Return
+wait 2
+shot 17-exit
+key y
+quit 30

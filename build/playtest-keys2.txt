@@ -1,0 +1,30 @@
+# The second start (docs/MODERN.md, M-19): from the autoexec.cfg that
+# build/playtest-keys.txt saved, with Forward on U. The change stays: U
+# moves forward and W does nothing; the Keyboard menu shows U.
+#   PLAYTEST_SCRIPT=build/playtest-keys2.txt PLAYTEST_CONFIG=out/play/keys/autoexec.cfg PLAYTEST_NAME=keys2 build/playtest.sh out/shogo-modern-release
+window
+wait 20
+shot 01-start
+hold w 2
+shot 02-w-nothing
+hold u 2
+shot 03-u-forward
+key Escape
+wait 2
+key Down Down Return
+wait 2
+key Down Down Return
+wait 2
+shot 04-keyboard
+# restore defaults: the entry before BACK (End selects BACK)
+key End Up Return
+wait 1
+shot 05-restored
+key Escape
+wait 1
+key Escape
+wait 1
+key End Return
+wait 2
+key y
+quit 30

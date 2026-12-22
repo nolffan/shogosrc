@@ -4,7 +4,7 @@
 window
 wait 20
 shot 1-start
-hold Up 2
+hold Up+w 2
 hold Left 1
 shot 2-moved
 turn 300 0
@@ -17,7 +17,7 @@ key F6
 wait 5
 expect Save/Quick.sav
 shot 4-saved
-hold Up 3
+hold Up+w 3
 shot 5-moved-on
 key F7
 wait 15
