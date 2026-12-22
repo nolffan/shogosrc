@@ -156,6 +156,14 @@ void	d9_SetSamplerState(DWORD stage, DWORD state, DWORD value);
 void	d9_SetTexture(DWORD stage, D9Tex *pTex);
 BOOL	d9_Validate(DWORD *pPasses);
 
+// Linear fog of each pixel (d9_device.cpp, "The fog stage"). index: the
+// texture coordinate set of the next draws that has the fog amount of
+// each vertex in u, (w - start) / (end - start) without a clamp (w: 1 /
+// rhw). D9_FOGCOORD_NONE: no such set (no fog, or the fog of the
+// specular alpha of the vertices). The fog color is D9RS_FOGCOLOR.
+#define D9_FOGCOORD_NONE		0xFFFFFFFF
+void	d9_SetFogCoord(DWORD index);
+
 // Drawing to the screen. The vertices are pre-transformed (XYZRHW); fvf
 // has the Direct3D 6 bits, which are those of Direct3D 9.
 void	d9_Draw(DWORD primType, DWORD fvf, const void *pVerts, DWORD nVerts);

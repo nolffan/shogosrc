@@ -16,8 +16,8 @@
 //     back buffer of the swap chain has the size of the window's client
 //     area. d9_Present scales the screen to it with its shape kept.
 //   - Direct3D 6 drew pre-transformed vertices (D3DTLVERTEX); Direct3D 9
-//     draws them the same way (D3DFVF_XYZRHW), with the same pixel centres
-//     and the same fog from the specular alpha.
+//     draws them the same way (D3DFVF_XYZRHW), with the same pixel centres.
+//     The linear table fog is a texture stage (the fog stage, below).
 //
 // Engine-generic: shared with blood2src.
 
@@ -79,6 +79,10 @@ static D9Tex	*g_pAppTex[D9_STAGES];
 static IDirect3DBaseTexture9	*g_pDevTex[D9_STAGES];
 static DWORD	g_DevFVF = 0;
 static D9Tex	*g_pTextures = NULL;
+static IDirect3DTexture9	*g_pFogTex = NULL;		// the fog stage's texture (2x1)
+static DWORD	g_FogTexColor = 0;			// its color (RGB)
+static DWORD	g_FogCoord = D9_FOGCOORD_NONE;	// d9_SetFogCoord
+static int		g_FogStage = -1;			// the stage with the fog on the device (-1: none)
 static DWORD	g_Generation = 1;
 static BOOL		g_bResetPending = FALSE;	// d9_SetVSync		// changes when the screen loses its picture
 static BOOL		g_bDirty = FALSE;
@@ -112,6 +116,7 @@ static void d9_ForgetDeviceState()
 	memset(g_bDevSamp, 0, sizeof(g_bDevSamp));
 	memset(g_pDevTex, 0, sizeof(g_pDevTex));
 	g_DevFVF = 0;
+	g_FogStage = -1;
 	g_bDirty = TRUE;
 }
 
@@ -207,6 +212,165 @@ static void d9_ApplyAppState()
 	}
 
 	g_bDirty = FALSE;
+}
+
+
+// ----------------------------------------------------------------------- //
+// The fog stage: linear fog of each pixel, in w (the distance from the
+// eye along the view, 1 / rhw).
+//
+// Direct3D 6 table fog on pre-transformed vertices (d3d.ren: start and end
+// are distances from the eye, the device has its projection matrix) is
+// fog in w for each pixel. Direct3D 9 does not do that the same on each
+// implementation: Wine's wined3d uses the z of the vertices (0 .. 1) for
+// table fog on pre-transformed vertices. With start and end in world
+// units, the fog is then almost the same on all pixels (none for a start
+// above 1). Vertex fog (the specular alpha of each vertex) is a byte
+// from 0 to 1: the fog factor of a vertex out of the fog range is
+// clamped before the interpolation. On a polygon with such a vertex, the
+// pixels between get the wrong fog: too much fog with a vertex in front
+// of the fog start, too little fog with a vertex behind the fog end.
+//
+// Thus the fog is a texture stage after the stages of the drawing code:
+// ddemu.cpp gives each vertex a texture coordinate set with the fog
+// amount a = (w - start) / (end - start), without a clamp. This is
+// linear in w, and the interpolation with perspective correction gives
+// the correct a on each pixel. The fog texture has two texels: the fog
+// color with alpha 0 and with alpha 255. With u = 0.25 + 0.5 * a, linear
+// filtering and the clamp address mode, its alpha is a, clamped to 0 .. 1,
+// on each pixel. The stage blends the fog color over the current color
+// with that alpha (D3DTOP_BLENDTEXTUREALPHA), and keeps the current
+// alpha: the same as the fog of Direct3D (before the alpha blend; d3d.ren
+// does not use the specular color, SPECULARENABLE is FALSE).
+//
+// The stage is the first stage that the drawing code does not use
+// (COLOROP D3DTOP_DISABLE; d3d.ren uses stages 0 and 1). The stage after
+// it gets D3DTOP_DISABLE. When the device has no free stage, the draw
+// uses the vertex fog (ddemu.cpp also puts it in the specular alpha).
+// ----------------------------------------------------------------------- //
+
+static BOOL d9_FogTexColor(DWORD color)
+{
+	D3DLOCKED_RECT lr;
+	DWORD *pTexels;
+
+	color &= 0xFFFFFF;
+	if(!g_pFogTex)
+	{
+		if(FAILED(g_pDev->CreateTexture(2, 1, 1, 0, D3DFMT_A8R8G8B8, D3DPOOL_MANAGED, &g_pFogTex, NULL)))
+		{
+			g_pFogTex = NULL;
+			return(FALSE);
+		}
+	}
+	else if(g_FogTexColor == color)
+	{
+		return(TRUE);
+	}
+
+	if(FAILED(g_pFogTex->LockRect(0, &lr, NULL, 0)))
+		return(FALSE);
+
+	pTexels = (DWORD*)lr.pBits;
+	pTexels[0] = color;
+	pTexels[1] = 0xFF000000 | color;
+	g_pFogTex->UnlockRect(0);
+	g_FogTexColor = color;
+	return(TRUE);
+}
+
+// The device's stage gets the asked-for state again.
+static void d9_RestoreStage(DWORD stage)
+{
+	DWORD j;
+
+	if(stage >= D9_STAGES)
+		return;
+
+	for(j=0; j < D9TSS_COUNT; j++)
+	{
+		if(g_bAppTSS[stage][j])
+			dev_TSS(stage, j, g_AppTSS[stage][j]);
+	}
+
+	for(j=0; j < D9SAMP_COUNT; j++)
+	{
+		if(g_bAppSamp[stage][j])
+			dev_Samp(stage, j, g_AppSamp[stage][j]);
+	}
+
+	dev_Tex(stage, g_pAppTex[stage] ? g_pAppTex[stage]->m_pTex : NULL);
+}
+
+// The device without the fog stage.
+static void d9_FogStageOff()
+{
+	if(g_FogStage < 0)
+		return;
+
+	d9_RestoreStage((DWORD)g_FogStage);
+	d9_RestoreStage((DWORD)g_FogStage + 1);
+	if(g_bAppRS[D9RS_FOGENABLE])
+		dev_RS(D9RS_FOGENABLE, g_AppRS[D9RS_FOGENABLE]);
+	g_FogStage = -1;
+}
+
+// Before a draw: the fog stage, if the draw has a fog coordinate.
+static void d9_FogStage()
+{
+	DWORD stage, maxStages;
+
+	if(g_FogCoord == D9_FOGCOORD_NONE)
+	{
+		d9_FogStageOff();
+		return;
+	}
+
+	maxStages = g_Caps.m_MaxStages;
+	if(maxStages > D9_STAGES)
+		maxStages = D9_STAGES;
+
+	for(stage=0; stage < maxStages; stage++)
+	{
+		if(g_AppTSS[stage][D9TSS_COLOROP] == D3DTOP_DISABLE)
+			break;
+	}
+
+	// No free stage: the vertex fog.
+	if(stage >= maxStages || !d9_FogTexColor(g_AppRS[D9RS_FOGCOLOR]))
+	{
+		d9_FogStageOff();
+		return;
+	}
+
+	if(g_FogStage >= 0 && (DWORD)g_FogStage != stage)
+		d9_FogStageOff();
+
+	dev_RS(D9RS_FOGENABLE, FALSE);
+	dev_TSS(stage, D9TSS_COLOROP, D3DTOP_BLENDTEXTUREALPHA);
+	dev_TSS(stage, D9TSS_COLORARG1, D3DTA_TEXTURE);
+	dev_TSS(stage, D9TSS_COLORARG2, D3DTA_CURRENT);
+	dev_TSS(stage, D9TSS_ALPHAOP, D3DTOP_SELECTARG1);
+	dev_TSS(stage, D9TSS_ALPHAARG1, D3DTA_CURRENT);
+	dev_TSS(stage, D9TSS_TEXCOORDINDEX, g_FogCoord);
+	dev_Samp(stage, D9SAMP_ADDRESSU, D3DTADDRESS_CLAMP);
+	dev_Samp(stage, D9SAMP_ADDRESSV, D3DTADDRESS_CLAMP);
+	dev_Samp(stage, D9SAMP_MAGFILTER, D3DTEXF_LINEAR);
+	dev_Samp(stage, D9SAMP_MINFILTER, D3DTEXF_LINEAR);
+	dev_Samp(stage, D9SAMP_MIPFILTER, D3DTEXF_NONE);
+	dev_Tex(stage, g_pFogTex);
+	if(stage + 1 < D9_STAGES)
+	{
+		dev_TSS(stage + 1, D9TSS_COLOROP, D3DTOP_DISABLE);
+		dev_TSS(stage + 1, D9TSS_ALPHAOP, D3DTOP_DISABLE);
+	}
+
+	g_FogStage = (int)stage;
+}
+
+void d9_SetFogCoord(DWORD index)
+{
+	g_FogCoord = index;
 }
 
 static void d9_BeginScene()
@@ -560,6 +724,13 @@ void d9_Destroy()
 	d9_EndScene();
 	d9_ReleaseTargets();
 
+	if(g_pFogTex)
+	{
+		g_pFogTex->Release();
+		g_pFogTex = NULL;
+	}
+	g_FogStage = -1;
+
 	// A texture that the drawing code still has stays as an empty
 	// texture until it frees it.
 	for(pTex=g_pTextures; pTex; pTex=pTex->m_pNext)
@@ -814,6 +985,7 @@ void d9_Draw(DWORD primType, DWORD fvf, const void *pVerts, DWORD nVerts)
 		return;
 
 	d9_ApplyAppState();
+	d9_FogStage();
 	d9_BeginScene();
 	dev_FVF(fvf);
 	g_pDev->DrawPrimitiveUP((D3DPRIMITIVETYPE)primType, nPrims, pVerts, d9_Stride(fvf));
@@ -832,6 +1004,7 @@ void d9_DrawIndexed(DWORD primType, DWORD fvf, const void *pVerts, DWORD nVerts,
 		return;
 
 	d9_ApplyAppState();
+	d9_FogStage();
 	d9_BeginScene();
 	dev_FVF(fvf);
 	g_pDev->DrawIndexedPrimitiveUP((D3DPRIMITIVETYPE)primType, 0, nVerts, nPrims,
