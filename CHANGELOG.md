@@ -58,6 +58,10 @@ pre-release "nightly" at each change of `master`
 - Widescreen: the view gets wider on a wide screen (Hor+); the menus,
   the HUD, the splash screen and the movies are not stretched (M-9).
 - A field-of-view setting, 75 to 120 degrees (M-11).
+- The HUD and the menus are scaled to the screen: at any resolution the
+  HUD is the same part of the height as at 480 lines, the menus fill the
+  height and stay centred. `HUDScale` and `MenuScale` (0 automatic, 1 the
+  retail size, or a factor) are on the modern options page (M-22).
 - An option to show the cinematics at 4:3 (M-12).
 - OPTIONS has a new "modern" page for these settings (M-9).
 

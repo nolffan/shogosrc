@@ -3,7 +3,7 @@
 // MODULE  : m9_displaymenu.h
 //
 // PURPOSE : The "modern" page of the options menu (docs/MODERN.md, M-6,
-//           M-8, M-11, M-12 and M-10). Each line is a setting with a
+//           M-8, M-11, M-12, M-10, M-20 and M-22). Each line is a setting with a
 //           list of values; Left and Right (or Return) change it. The
 //           settings are console variables that the engine saves in
 //           autoexec.cfg ("+name value").
@@ -20,7 +20,7 @@
 
 #include "BaseMenu.h"
 
-#define M9_MAX_SETTINGS		8
+#define M9_MAX_SETTINGS		10
 #define M9_MAX_VALUES		12
 
 struct M9_SETTING
@@ -32,6 +32,7 @@ struct M9_SETTING
 	char*		aNames[M9_MAX_VALUES];			// the text of each value
 	int			nDefault;						// the value if the variable is not set
 	DBOOL		bResetRenderer;					// the renderer starts again after a change
+	int			nUnit;							// a value is the variable times this (10: tenths)
 };
 
 class CM9DisplayMenu : public CBaseMenu

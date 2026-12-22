@@ -120,6 +120,7 @@ Found in the first step (M-1..M-4), for the items above:
 | M-18 | Internet play through a master server again: the dedicated server sends its GameSpy heartbeat to `MasterServer` (default `master.333networks.com`; OpenSpy is gone) and answers its challenge; the game's TCP/IP join dialog gets the list of Internet servers from the same master. Our own `CGameSpyMgr` in place of the prebuilt `GameSpyMgr.lib`, with its two retail bugs fixed. No registration with the Shogo web site (it is gone) | `src/modern/gamespy/`; `src/Shogo/Misc/GameSpyMgr.h`; `src/Shogo/ShogoServ/MyGameSpyMgr.cpp`, `GameServDlg.cpp`, `NetStart.cpp`; `src/Shogo/ClientShellDLL/NetStart.cpp`; `build/gamespy.py`, `build/mptest.sh`, `build/game-scripts/linux-server.sh` | `make mptest`: a local master, `ShogoSrv.exe` and a client that joins (below) |
 | M-19 | Modern default controls: W, S, A and D move, the mouse wheel and Q change the weapon, E is the tractor beam; the mouse's right button is the double jump. The game sets them one time (`KeyLayout`), and the Keyboard menu's "restore defaults" gives them. The retail `.cfg` files do not change. The wheel comes from raw input (M-16) | `src/modern/cshell/m19_keys.h`; `RiotMenu.cpp`, `RiotSettings.cpp`, `KeyboardMenu.cpp`; `src/engine/client/input.cpp`, `m16_rawmouse.h`; `build/playtest.sh` | `build/playtest-keys.txt`, `build/playtest-keys2.txt` (below) |
 | M-20 | Frame rate: the 32-bit 2D of `d3d.ren` (M-7) uses video memory, a 2D function locks only the part of the screen that it draws to, and `VSync` (0 by default) lets the full screen flip at once. The frame-time log (`LITHTECH_PERFLOG`) | `src/engine/d3d/d3d_modern.cpp`, `d3d_modern.h`, `d3d_surface.cpp`, `common_init.cpp`; `src/engine/client/m20_screenlock.h`, `clientde_impl.cpp`, `text_mgr.cpp`, `interface_helpers.cpp`, `clientmgr.cpp`; `src/engine/inc/m20_perf.h`; `src/modern/cshell/m9_displaymenu_impl.h` | frame times before and after (below) |
+| M-22 | The HUD and the menus are scaled to the screen. The game draws them on a smaller "space" that the engine scales up onto the screen. `HUDScale` and `MenuScale`: 0 (default) is automatic, the height of the screen / 480 (2.25 at 1080 lines, 4.5 at 2160); 1 is the retail size; another value is the factor. Never less than 1, never a space smaller than 640x480. The HUD keeps its corners and edges; the menus stay centred, not stretched. The modern options page has "HUD scale" and "menu scale" | `src/engine/client/m22_uiscale.h` (`LITHTECH_MODERN`, game-side; no engine binary change); `src/Shogo/ClientShellDLL/RiotClientShell.cpp`, `RiotMenu.cpp`; `src/modern/cshell/m9_displaymenu.h`, `m9_displaymenu_impl.h`; `build/playtest.sh` (`down`, `up`), `build/playtest-hud.txt` | screenshots at 640x480, 1280x720, 1920x1080 and 3840x2160 (below) |
 | M-B01 | `RangeScale` needs the six arguments that it reads (`RETAIL_BUGS.md`) | `src/engine/client/consolecommands.cpp` | compiled; the legacy function stays identical |
 | M-B02 | `LeakFile` needs a file name: retail tests `argc < 0` (`RETAIL_BUGS.md`) | `src/Shogo/ClientShellDLL/RiotClientShell.cpp` | compiled; the legacy function stays identical |
 | M-B03 | The client reads `PanSkyOffsetZ` for the Z speed of the sky shadows, not `PanSkyOffsetX` (`RETAIL_BUGS.md`). It changes 04_SHUTTLEBAY (Z 10, retail 100) and 29_AIRSHIP (Z 128, retail 0) | `src/Shogo/ClientShellDLL/RiotClientShell.cpp` | compiled; the legacy function stays identical |
@@ -511,7 +512,8 @@ The client now makes y from the camera's rectangle
 **Menus and HUD.** The menus are in the middle of the screen, at their
 640x480 size; the menu background (a poly grid) now shows all of its
 height, with black at the sides on a wide screen. The HUD is at the
-corners of the screen. Neither is stretched. The splash screen, which
+corners of the screen. Neither is stretched. M-22 scales both to the
+size of the screen, with the same layout. The splash screen, which
 retail stretches to the screen, keeps its shape (`M9_FitRect`). A movie
 that `de_smacker.cpp` scales to all of the screen keeps its shape in
 `d3d.ren` (`d3dm_FitMovie`, black bars).
@@ -1155,6 +1157,103 @@ card it is much shorter. The other 2D lock (`LockScreen` from the
 console's text, `console.cpp`) already locks only its line. The engine
 sleeps 0 ms each frame (`ClientSleepMS` 0), and the server tick (M-10)
 does not wait.
+
+### M-22: the HUD and the menus scaled to the screen
+
+Retail draws its 2D interface in screen pixels at the size of its art,
+which is for 640x480. At 1440 lines the HUD is a third of its size at 480
+lines, and at 2160 lines less than a quarter.
+
+We read avp2src M-15 and M-16 (and nolfsrc M-P3-12) and used the same
+method: the "space". `src/engine/client/m22_uiscale.h` puts wrappers into
+the `ClientDE` table of the engine one time (`M22_Install`, in
+`OnEngineInitialized`; `M22_Uninstall` in `OnEngineTerm`). While the game
+is in a space (`CM22Space`, a scope):
+
+* `GetSurfaceDims` of the screen surface gives the size of the space;
+* `DrawSurfaceToSurface`, `DrawSurfaceToSurfaceTransparent` and
+  `DrawSurfaceSolidColor` onto the screen become the `Scale` form of the
+  same draw; the `Scale`, `Warp` and `Transform` forms and `FillRect` get
+  a scaled destination.
+
+Thus the layout code of the game does not change: an item that the game
+puts against the bottom-right corner goes into that corner, larger. The
+text of the game is surfaces made from bitmap fonts, so it scales too.
+Outside a space, for a destination that is not the screen, and when the
+factor is 1, each call goes to the engine with no change. At 640x480 the
+factor is always 1, and the draws are those of retail.
+
+The spaces:
+
+* The HUD space, `HUDScale`: all of `CRiotClientShell::DrawInterface`:
+  the energy, armour and ammunition boxes, the crosshair (also the zoom
+  crosshair), the air meter, the message box with its portrait (the
+  transmission), the weapon list ("Ordnance") and the pickup messages,
+  the objectives (Mission Log) and the new-objective notice, the frag
+  counts, the chat line, the game messages, the in-game dialog (its
+  layout too, `CreateIngameDialog`) and the information display. A camera
+  rectangle that is not the full screen is changed into the space
+  (`M22_ScreenToSpaceRect`).
+* The menu space, `MenuScale`: the menus (`CRiotMenu::Init`,
+  `ScreenDimsChanged` and `Draw`; when the size of the space changes, the
+  menus are laid out again), the message box of the menus, the loading
+  and bumper screens, the pause notice, and the "reinitializing renderer"
+  screen. The menus keep their own centred layout in a space of 640x480
+  or wider; at 1920x1080 the space is 853x480. They are not stretched.
+* Not scaled: the 3D menu background (the poly grid), the splash screen
+  (M-9 fits it to the screen), the M-12 bars, the movies, the credits
+  (they draw with `DrawStringToSurface` onto the screen, which has no
+  scaled form) and the engine's console (nolfsrc and avp2src do not
+  scale their console text either). The keys of the menus do not go
+  through a space: a menu command that sets a camera rectangle from the
+  screen gets the real screen.
+
+The value of `HUDScale` and of `MenuScale`:
+
+| Value | Factor |
+|---|---|
+| 0 (default), or no value | automatic: the height of the screen / 480; the HUD is then the same part of the height as at 480 lines |
+| 1 | the retail size |
+| more than 1 | that factor, for example 1.5, 2, 3 |
+
+The factor is never less than 1 and never more than width / 640 or
+height / 480 (the space is never smaller than 640x480, the size that the
+game's layout needs). At 1280x720 it is 1.5, at 1920x1080 2.25, at
+2560x1440 3, at 3840x2160 4.5. The modern options page has "HUD scale"
+and "menu scale": auto, 1 (retail), 1.5, 2, 2.5, 3, 4. Each entry into a
+space reads the variables and the screen again, so a change applies at
+once.
+
+**The scale is smooth**, as avp2src's: the size of the space is a whole
+number of pixels and the two factors are calculated from it, so the
+edges of the space are the edges of the screen. A whole factor gives
+sharper pixels: choose 2, 3 or 4 in the menu.
+
+**The filter.** The scaled draws use only existing engine paths, above
+the renderer. A normal or transparent draw goes to
+`RenderStruct::BlitToScreen` with a source and a destination rectangle
+of different sizes (retail already does this for `ScaleSurfaceToSurface`).
+`d3d.ren` and `soft.ren` stretch it with a DirectDraw `Blt`, which does
+not let the program select a filter; under Wine it is nearest-pixel. A
+solid-colour draw (the text of the weapon list, the shadow of the game
+messages) goes through the engine's warp, also nearest-pixel. No renderer
+was changed. A renderer that draws the `BlitToScreen` request as a
+textured quad (for example a Direct3D 9 renderer) can filter it
+linearly with no change here. Blood II can use the same header: it has
+the same `ClientDE` table.
+
+**Checked** (`build/playtest-hud.txt`, `PLAYTEST_RES`, under Xvfb and
+Wine with `d3d.ren`): the HUD, the transmission with its portrait, the
+weapon list, the Mission Log, the chat line, the main menu, OPTIONS and
+the modern page at 640x480 (no change), 1280x720, 1920x1080 and
+3840x2160; all ALIVE. Also with `soft.ren` at 1280x720 (ALIVE; the
+HUD and the Mission Log scaled the same). `make test` with the modern build is ALIVE.
+The frame-time log (`LITHTECH_PERFLOG`, M-20) at 1920x1080 in
+01_Ambush, before and after, frames a second: the level with the HUD 40
+to 67 before, 62 to 68 after; with the weapon list shown 25 to 27
+before, 41 to 44 after; the main menu 115 to 166 before, 182 to 217
+after. The scaled draws are not slower. The host had other work at the
+same time, so take the numbers as "not worse", not as a gain.
 
 ### soft.ren
 
