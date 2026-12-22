@@ -789,11 +789,15 @@ static void d3d_SetDrawFunctions(int mode)
 	g_pfnDrawDeferredPoly = d3d_DeferPoly;
 	g_pfnDrawTexturedPoly = d3d_QueueTexturedPoly;
 
+	// The order of the stores in each block is the retail order of the
+	// statements: icl stores to these non-static globals in the reverse
+	// order (the data-table check, 2026-12-22: with the other order each
+	// store went to the other global of the pair; the values were the same).
 	if(g_bForce1Pass)
 	{
 		pFn = (DrawPolyFn)d3d_QueueLMPoly;
-		g_pfnDrawLightmapPoly = pFn;
 		g_pfnDrawTexturedPoly = pFn;
+		g_pfnDrawLightmapPoly = pFn;
 	}
 	else
 	{
@@ -803,31 +807,31 @@ static void d3d_SetDrawFunctions(int mode)
 	if(g_CV_ShowFillInfo)
 	{
 		pFn = d3d_DrawPolyFillInfo;
-		g_pfnDrawDeferredPoly = pFn;
-		g_pfnDrawGouraudPoly = pFn;
-		g_pfnDrawLightmapPoly = pFn;
 		g_pfnDrawTexturedPoly = pFn;
+		g_pfnDrawLightmapPoly = pFn;
+		g_pfnDrawGouraudPoly = pFn;
+		g_pfnDrawDeferredPoly = pFn;
 	}
 	else if(g_CV_DrawFlat)
 	{
 		pFn = d3d_DeferPoly;
-		g_pfnDrawDeferredPoly = pFn;
-		g_pfnDrawGouraudPoly = pFn;
-		g_pfnDrawLightmapPoly = pFn;
 		g_pfnDrawTexturedPoly = pFn;
+		g_pfnDrawLightmapPoly = pFn;
+		g_pfnDrawGouraudPoly = pFn;
+		g_pfnDrawDeferredPoly = pFn;
 	}
 	else if(!g_CV_LightMap || !g_bLightmapCapable || !((DWORD*)g_pWorldBsp)[0x118/4])
 	{
 		pFn = d3d_QueueGouraudPoly;
-		g_pfnDrawTexturedPoly = pFn;
 		g_pfnDrawLightmapPoly = pFn;
+		g_pfnDrawTexturedPoly = pFn;
 	}
 
 	if(mode == 1)
 	{
 		pFn = d3d_QueueGouraudPoly;
-		g_pfnDrawTexturedPoly = pFn;
 		g_pfnDrawLightmapPoly = pFn;
+		g_pfnDrawTexturedPoly = pFn;
 	}
 
 	if(!*(void**)g_pGlobalPan)

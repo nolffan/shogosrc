@@ -373,7 +373,10 @@ void soft_FreeWorldModelList()
 		pCur = pNext;
 	}
 
-	dl_TieOff(&g_WorldModels);
+	// Not dl_TieOff (m_pNext = m_pPrev = ...): retail writes m_pPrev
+	// first here (the data-table check, 2026-12-22). The result is the
+	// same.
+	g_WorldModels.m_pPrev = g_WorldModels.m_pNext = &g_WorldModels;
 }
 
 

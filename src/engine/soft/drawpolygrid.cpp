@@ -1010,15 +1010,21 @@ void soft_DrawTranslucentPolyGrids()
 // ----------------------------------------------------------------------- //
 //	ROUTINE:	soft_PolyGridModuleTerm   [0x1001d710] (module table)
 // ----------------------------------------------------------------------- //
+//
+// The order of the four stores is the retail order of the statements
+// (the order of PolyGridModuleInit): icl writes them in the reverse
+// order. With the other order each zero went to another of the four
+// globals first (the data-table check, 2026-12-22); the result is the
+// same.
 
 void soft_PolyGridModuleTerm()
 {
 	dfree(g_pPolyGridVerts);
 	dfree(g_pPolyGridIndices);
-	g_nPolyGridIndices = 0;
-	g_pPolyGridIndices = NULL;
-	g_nPolyGridVerts = 0;
 	g_pPolyGridVerts = NULL;
+	g_nPolyGridVerts = 0;
+	g_pPolyGridIndices = NULL;
+	g_nPolyGridIndices = 0;
 }
 
 

@@ -395,7 +395,10 @@ int soft_ReleaseTexture(void *pTexture)
 }
 
 
-// 0x10025720: makes a texture the current texture.
+// 0x10025720: makes a texture the current texture. Retail writes m_ScaleV
+// (+0x08) first, then m_ScaleU (+0x0c); our icl gives that order from
+// `m_ScaleU = m_ScaleV = ...` (here and in soft_SetSurfTexture; the
+// data-table check, 2026-12-22).
 BOOL soft_SetTexture(void *pTexture, int iStage, int iMip)
 {
 	g_pCurTexture = NULL;
@@ -412,7 +415,7 @@ BOOL soft_SetTexture(void *pTexture, int iStage, int iMip)
 
 	g_CurTexture.m_iMip = iMip;
 	g_pCurTexture = &g_CurTexture;
-	g_CurTexture.m_ScaleV = g_CurTexture.m_ScaleU = g_MipScales[iMip];
+	g_CurTexture.m_ScaleU = g_CurTexture.m_ScaleV = g_MipScales[iMip];
 	return(TRUE);
 }
 
@@ -432,7 +435,7 @@ BOOL soft_SetSurfTexture(SSurf *pSurf, void *pTexture, DWORD flags, int iMip)
 		mip = DMIN(iMip, pSurf->m_pRTexture->m_nMips - 1);
 		if(pSurf->m_pRTexture)
 		{
-			g_CurTexture.m_ScaleV = g_CurTexture.m_ScaleU = g_MipScales[mip];
+			g_CurTexture.m_ScaleU = g_CurTexture.m_ScaleV = g_MipScales[mip];
 			pSurf->m_iMip = mip;
 			return(TRUE);
 		}

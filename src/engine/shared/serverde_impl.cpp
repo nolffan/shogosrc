@@ -493,15 +493,21 @@ static float		g_ConeRadius2;			// server 0x1004e534
 // ------------------------------------------------------------------ //
 
 // Server 0x10020f83. Client.exe has one copy for ClientDE and ServerDE
-// (Client 0x405470, w_DoLightLookup of clientde_impl.cpp): the two files
-// must have the same code (maybe an inline in a header in retail). The
-// light of the world at a point: the eight cells of the light grid
-// around it, blended along y, then x, then z. The shape is the NOLF
-// shape (server/shade.cpp).
+// (Client 0x405470, w_DoLightLookup of clientde_impl.cpp): retail
+// si_GetPointShade (Client 0x44b510) calls that copy, and Client.exe has
+// no copy of this one. Thus only server.dll compiles it (the data-table
+// check, 2026-12-22: with a static copy in Client.exe too, our
+// si_GetPointShade called it, and the copy was 0x3b0 bytes that retail
+// does not have). The light of the world at a point: the eight cells of
+// the light grid around it, blended along y, then x, then z. The shape is
+// the NOLF shape (server/shade.cpp).
 // NEAR: the same size and the same instructions in the two binaries.
 // Only the stack slots are different: retail keeps iy and iz in locals,
 // ours puts them in the dead parameter slots (NOLF has the same
 // difference). Tried: ix, iy, iz declared first.
+#ifdef LT_CLIENT_BUILD
+void w_DoLightLookup(LightTable *pTable, DVector *pPos, DBYTE *pRGB);
+#else
 static void w_DoLightLookup(LightTable *pTable, DVector *pPos, DBYTE *pRGB)
 {
 	DVector vSample[8];
@@ -630,6 +636,7 @@ static void w_DoLightLookup(LightTable *pTable, DVector *pPos, DBYTE *pRGB)
 	pRGB[1] = (DBYTE)(int)vRight.y;
 	pRGB[0] = (DBYTE)(int)vRight.z;
 }
+#endif
 
 
 // Server 0x10020f2c, Client 0x44b510.
