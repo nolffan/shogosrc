@@ -21,8 +21,11 @@
 //              no spread. The bindings, the scale (MouseSensitivity) and
 //              the axis offsets of the game do not change: a count gives
 //              the same turn as the total of a retail count, at all
-//              frame rates. DirectInput still gives the buttons and the
-//              wheel of the mouse.
+//              frame rates. DirectInput still gives the buttons of the
+//              mouse. M-19: the wheel comes from raw input too, after
+//              the first step that raw input gives (before it, from
+//              DirectInput). Wine's DirectInput gives the position of the
+//              wheel, not its change.
 //
 //              The engine gets WM_INPUT through a subclass of its main
 //              window (SetWindowLong, GWL_WNDPROC), which input_Init
@@ -65,6 +68,7 @@ namespace
 	#define M16_RIDEV_REMOVE				0x00000001
 	#define M16_MOUSE_MOVE_ABSOLUTE		0x01
 	#define M16_MOUSE_VIRTUAL_DESKTOP	0x02
+	#define M16_RI_MOUSE_WHEEL			0x0400	// usButtonFlags; usButtonData is the step
 	#define M16_HID_USAGE_PAGE_GENERIC	0x01
 	#define M16_HID_USAGE_GENERIC_MOUSE	0x02
 	#define M16_SM_CXVIRTUALSCREEN		78
@@ -113,6 +117,8 @@ namespace
 	WNDPROC		g_pfnM16OldProc = NULL;		// its window procedure before the subclass
 	LONG		g_nM16DX = 0;				// the counts since the last read
 	LONG		g_nM16DY = 0;
+	LONG		g_nM16DZ = 0;				// M-19: the wheel since the last read
+	bool		g_bM16Wheel = false;		// M-19: raw input has given the wheel
 	bool		g_bM16HaveAbs = false;		// an absolute device (a tablet, a remote
 	LONG		g_nM16AbsX = 0;				// desktop): its last position, to make
 	LONG		g_nM16AbsY = 0;				// motion from
@@ -132,6 +138,15 @@ namespace
 
 		if (nSize < sizeof(M16RawInputMouse) || buf.raw.header.dwType != M16_RIM_TYPEMOUSE)
 			return;
+
+		// M-19: the wheel. ulButtons holds usButtonFlags (low word) and
+		// usButtonData (high word, signed: 120 for each step, up is
+		// positive).
+		if (LOWORD(buf.raw.mouse.ulButtons) & M16_RI_MOUSE_WHEEL)
+		{
+			g_nM16DZ += (SHORT)HIWORD(buf.raw.mouse.ulButtons);
+			g_bM16Wheel = true;
+		}
 
 		if (buf.raw.mouse.usFlags & M16_MOUSE_MOVE_ABSOLUTE)
 		{
@@ -214,7 +229,7 @@ inline BOOL M16Raw_Start(HWND hWnd)
 	}
 
 	g_hM16Wnd = hWnd;
-	g_nM16DX = g_nM16DY = 0;
+	g_nM16DX = g_nM16DY = g_nM16DZ = 0;
 	g_bM16HaveAbs = false;
 	OutputDebugString("M-16: raw mouse input is on\n");
 	return TRUE;
@@ -245,7 +260,7 @@ inline void M16Raw_Stop()
 // Remove the motion that is not read yet (focus changes, ClearInput).
 inline void M16Raw_Reset()
 {
-	g_nM16DX = g_nM16DY = 0;
+	g_nM16DX = g_nM16DY = g_nM16DZ = 0;
 	g_bM16HaveAbs = false;
 }
 
@@ -257,12 +272,28 @@ inline void M16Raw_Take(LONG* pDX, LONG* pDY)
 	g_nM16DX = g_nM16DY = 0;
 }
 
+// M-19: get the steps of the wheel since the last read (120 a step, up
+// is positive), and start again from zero. FALSE while raw input has not
+// given the wheel yet: then DirectInput gives it, as in retail.
+inline BOOL M16Raw_TakeWheel(LONG* pDZ)
+{
+	*pDZ = g_nM16DZ;
+	g_nM16DZ = 0;
+	return g_bM16Wheel;
+}
+
 // Give back motion that was taken but not used (the mouse could not be
 // read in this frame): the next frame uses it.
 inline void M16Raw_PutBack(LONG nDX, LONG nDY)
 {
 	g_nM16DX += nDX;
 	g_nM16DY += nDY;
+}
+
+// M-19: give back steps of the wheel that were taken but not used.
+inline void M16Raw_PutBackWheel(LONG nDZ)
+{
+	g_nM16DZ += nDZ;
 }
 
 // Is raw input in use: registered, and OldMouseLook is not set.

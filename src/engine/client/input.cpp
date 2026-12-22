@@ -1334,16 +1334,21 @@ static void input_ReadInput( InputMgr *pMgr, DBYTE *pActionsOn, float axisOffset
 	GPOS pos;
 	CTriggerActionConsoleVar* pTrigConVar;
 #ifdef LITHTECH_MODERN
-	BOOL bRawMouse, bRawGiven;
-	LONG rawDX, rawDY;
+	BOOL bRawMouse, bRawGiven, bRawWheel;
+	LONG rawDX, rawDY, rawDZ;
 	DWORD iRaw;
 
 	// M-16: the raw motion of the mouse since the last frame.
-	rawDX = rawDY = 0;
-	bRawGiven = FALSE;
+	rawDX = rawDY = rawDZ = 0;
+	bRawGiven = bRawWheel = FALSE;
 	bRawMouse = M16Raw_IsActive( g_pInputConsoleState );
 	if( bRawMouse )
+	{
 		M16Raw_Take( &rawDX, &rawDY );
+
+		// M-19: and the wheel, when raw input gives it.
+		bRawWheel = M16Raw_TakeWheel( &rawDZ );
+	}
 	else
 		M16Raw_Reset();
 #endif
@@ -1435,6 +1440,10 @@ static void input_ReadInput( InputMgr *pMgr, DBYTE *pActionsOn, float axisOffset
 					(pTrigger->m_diGuid == GUID_XAxis || pTrigger->m_diGuid == GUID_YAxis))
 					continue;
 
+				// M-19: and the wheel, when it gives the wheel.
+				if(bRawWheel && pDevice->m_bSysMouse && pTrigger && pTrigger->m_diGuid == GUID_ZAxis)
+					continue;
+
 #endif
 				if(g_CV_InputDebug)
 				{
@@ -1524,6 +1533,8 @@ static void input_ReadInput( InputMgr *pMgr, DBYTE *pActionsOn, float axisOffset
 						pTrigger->m_State = (DWORD)(rawDX * STATE_SCALE);
 					else if(pTrigger->m_diGuid == GUID_YAxis)
 						pTrigger->m_State = (DWORD)(rawDY * STATE_SCALE);
+					else if(bRawWheel && pTrigger->m_diGuid == GUID_ZAxis)
+						pTrigger->m_State = (DWORD)(rawDZ * STATE_SCALE);	// M-19
 					else
 						continue;
 
@@ -1532,7 +1543,7 @@ static void input_ReadInput( InputMgr *pMgr, DBYTE *pActionsOn, float axisOffset
 					pTrigger->m_fRate = 0.0f;
 				}
 
-				rawDX = rawDY = 0;
+				rawDX = rawDY = rawDZ = 0;
 				bRawGiven = TRUE;
 			}
 
@@ -1736,6 +1747,8 @@ static void input_ReadInput( InputMgr *pMgr, DBYTE *pActionsOn, float axisOffset
 	// DirectInput): its raw motion goes to the next frame.
 	if( bRawMouse && !bRawGiven && (rawDX || rawDY) )
 		M16Raw_PutBack( rawDX, rawDY );
+	if( bRawWheel && !bRawGiven && rawDZ )
+		M16Raw_PutBackWheel( rawDZ );		// M-19
 #endif
 }
 
