@@ -450,6 +450,9 @@ extern "C" void RenderDLLSetup(RenderStruct *pStruct)
 	pStruct->Unknown58 = Unknown58;
 	pStruct->ReadConsoleVariables = ReadConsoleVariables;
 	pStruct->BlitToScreen = d3d_BlitToScreen;
+#ifdef LITHTECH_MODERN
+	d3dm_SetupPerf(pStruct);
+#endif
 }
 
 

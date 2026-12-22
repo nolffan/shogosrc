@@ -18,6 +18,9 @@
 #include "client_de.h"
 #include "render.h"
 #include "clientsurface.h"
+#ifdef LITHTECH_MODERN
+#include "m20_screenlock.h"
+#endif
 #include "stringmgr.h"
 
 
@@ -233,6 +236,14 @@ void cf_CopyText(CisSurface *pDest, DRect *pSrcRect, DRect *pDestRect, HDECOLOR 
 		pDest->m_Width, pDest->m_Height, pDestRect->left, pDestRect->top, &srcRect, (CisPoint*)&destRect))
 		return;
 
+#ifdef LITHTECH_MODERN
+	// M-20: lock only the destination rectangle of the screen.
+	if (pDest == &g_ScreenSurface)
+		pData = m20_LockScreenArea(destRect.left, destRect.top,
+			destRect.left + (srcRect.right - srcRect.left),
+			destRect.top + (srcRect.bottom - srcRect.top), &pitch);
+	else
+#endif
 	pData = cf_Lock(pDest, &pitch);
 	if (!pData)
 		return;

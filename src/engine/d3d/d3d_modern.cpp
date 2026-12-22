@@ -34,6 +34,9 @@
 #include <stdlib.h>
 #include <string.h>
 #include "d3d_state.h"
+#include "../inc/m20_perf.h"
+
+M20_DEFINE();
 
 
 // Defined in other files...
@@ -67,6 +70,7 @@ static DWORD	g_Movie32Width = 0, g_Movie32Height = 0;
 // The texture filter console variables (d3dm_SetFilters).
 static HRENDERVAR	g_hAnisotropic = NULL;
 static HRENDERVAR	g_hTrilinear = NULL;
+static HRENDERVAR	g_hVSync = NULL;
 static long		g_LastAniso = -1, g_LastTrilinear = -1, g_LastFilterBilinear = -1;
 
 
@@ -453,7 +457,23 @@ void d3dm_FreeSurface(D3DSurface *pSurface)
 	}
 }
 
-// Makes a system memory surface in the format of the screen.
+// DirectDraw 7 flags; the DirectX 6 headers do not have them. Earlier
+// DirectDraw versions ignore them.
+#ifndef DDLOCK_DISCARDCONTENTS
+#define DDLOCK_DISCARDCONTENTS	0x00002000L
+#endif
+#ifndef DDFLIP_NOVSYNC
+#define DDFLIP_NOVSYNC			0x00000008L
+#endif
+
+// Makes a surface in the format of the screen: in video memory if the
+// card has the memory, else in system memory.
+//
+// M-20: a blit from a system memory surface to the back buffer (video
+// memory) is not done by the card. Wine (wined3d) then copies all of the
+// back buffer to system memory, blits there and copies it back: the
+// program waits for the card each time, and the time grows with the
+// size of the screen. With a video memory copy the card does the blit.
 static LPDIRECTDRAWSURFACE4 d3dm_Create32(DWORD width, DWORD height)
 {
 	DDSURFACEDESC2 desc;
@@ -464,15 +484,26 @@ static LPDIRECTDRAWSURFACE4 d3dm_Create32(DWORD width, DWORD height)
 	desc.dwFlags = DDSD_CAPS | DDSD_HEIGHT | DDSD_WIDTH | DDSD_PIXELFORMAT;
 	desc.dwWidth = width;
 	desc.dwHeight = height;
-	desc.ddsCaps.dwCaps = DDSCAPS_OFFSCREENPLAIN | DDSCAPS_SYSTEMMEMORY;
+	desc.ddsCaps.dwCaps = DDSCAPS_OFFSCREENPLAIN | DDSCAPS_VIDEOMEMORY;
 	desc.ddpfPixelFormat.dwSize = sizeof(DDPIXELFORMAT);
 	if(g_pBackBuffer->GetPixelFormat(&desc.ddpfPixelFormat) != DD_OK)
 		return(NULL);
 
+	if(g_pDirectDraw->CreateSurface(&desc, &pSurface, NULL) == DD_OK)
+		return(pSurface);
+
+	desc.ddsCaps.dwCaps = DDSCAPS_OFFSCREENPLAIN | DDSCAPS_SYSTEMMEMORY;
 	if(g_pDirectDraw->CreateSurface(&desc, &pSurface, NULL) != DD_OK)
 		return(NULL);
 
 	return(pSurface);
+}
+
+// TRUE if the rectangle covers all of the surface.
+static BOOL d3dm_IsWhole(RECT *pRect, DDSURFACEDESC2 *pDesc)
+{
+	return(pRect->left <= 0 && pRect->top <= 0 &&
+		pRect->right >= (long)pDesc->dwWidth && pRect->bottom >= (long)pDesc->dwHeight);
 }
 
 // Copies a rectangle of a 16-bit surface (5-6-5, or 5-5-5 if b555) to the
@@ -489,9 +520,17 @@ static BOOL d3dm_Copy16To32(LPDIRECTDRAWSURFACE4 pSrc, LPDIRECTDRAWSURFACE4 pDes
 	if(pSrc->Lock(NULL, &srcDesc, DDLOCK_WAIT | DDLOCK_READONLY, NULL) != DD_OK)
 		return(FALSE);
 
+	// A video memory surface that was lost (a mode change) is made again;
+	// all of it is written here.
+	if(pDest->IsLost() == DDERR_SURFACELOST)
+		pDest->Restore();
+
+	// When all of the surface changes, its old pixels are not needed: the
+	// lock does not copy them from the card first (M-20).
 	memset(&destDesc, 0, sizeof(destDesc));
 	destDesc.dwSize = sizeof(destDesc);
-	if(pDest->Lock(NULL, &destDesc, DDLOCK_WAIT | DDLOCK_WRITEONLY, NULL) != DD_OK)
+	if(pDest->Lock(NULL, &destDesc, DDLOCK_WAIT | DDLOCK_WRITEONLY |
+		(d3dm_IsWhole(pRect, &srcDesc) ? DDLOCK_DISCARDCONTENTS : 0), NULL) != DD_OK)
 	{
 		pSrc->Unlock(NULL);
 		return(FALSE);
@@ -542,8 +581,10 @@ static BOOL d3dm_UpdateMirror(D3DSurface *pSurface)
 		rect.left = rect.top = 0;
 		rect.right = (long)pSurface->m_Desc.dwWidth;
 		rect.bottom = (long)pSurface->m_Desc.dwHeight;
+		M20_BEGIN(t);
 		if(!d3dm_Copy16To32(pSurface->m_pSurface, pSurface->m_pMirror, &rect, FALSE))
 			return(FALSE);
+		M20_END(t, 13, "Mirror");
 
 		pSurface->m_bMirrorDirty = FALSE;
 	}
@@ -590,7 +631,14 @@ void d3dm_BlitNormal(BlitRequest *pRequest)
 		flags = DDBLT_KEYSRC;
 	}
 
-	g_pBackBuffer->Blt(&destRect, pSurface->m_pMirror, &srcRect, flags, &fx);
+	if(g_pBackBuffer->Blt(&destRect, pSurface->m_pMirror, &srcRect, flags, &fx) == DDERR_SURFACELOST)
+	{
+		// The video memory copy was lost (M-20): make it again.
+		pSurface->m_pMirror->Restore();
+		pSurface->m_bMirrorDirty = TRUE;
+		if(d3dm_UpdateMirror(pSurface))
+			g_pBackBuffer->Blt(&destRect, pSurface->m_pMirror, &srcRect, flags, &fx);
+	}
 
 	if(g_bIn3D)
 	{
@@ -1207,6 +1255,21 @@ static long d3dm_GetVar(HRENDERVAR *phVar, char *pName)
 	return((long)g_pStruct->GetParameterValueFloat(*phVar));
 }
 
+// M-20: the flags of the flip in full screen. "VSync" 0 (the default)
+// flips at once (DDFLIP_NOVSYNC): the frame rate is not held to the
+// refresh rate of the display, and the frame limiter (FramerateLimit)
+// sets it. Retail flips with DDFLIP_WAIT only: the flip waits for the
+// vertical blank, and a frame that is a little too long for one refresh
+// waits for the next one (thus 60, then 30 frames a second on a 60 Hz
+// display).
+DWORD d3dm_FlipFlags()
+{
+	if(d3dm_GetVar(&g_hVSync, "VSync"))
+		return(DDFLIP_WAIT);
+
+	return(DDFLIP_WAIT | DDFLIP_NOVSYNC);
+}
+
 void d3dm_SetFilters(BOOL bForce)
 {
 	long aniso, trilinear, maxAniso;
@@ -1264,6 +1327,117 @@ void d3dm_SetFilters(BOOL bForce)
 	g_LastAniso = aniso;
 	g_LastTrilinear = trilinear;
 	g_LastFilterBilinear = g_CV_Bilinear;
+}
+
+// ----------------------------------------------------------------------- //
+// The frame-time log (M-20, ../inc/m20_perf.h): with LITHTECH_PERFLOG set,
+// d3d_SetupPerf puts a timed function in place of each RenderStruct
+// function that draws, and SwapBuffers writes perf-d3d.log.
+// ----------------------------------------------------------------------- //
+
+static RenderStruct	g_PerfReal;
+
+#define M20_WRAP_VOID0(fn, id) \
+	static void m20_##fn() { M20_BEGIN(t); g_PerfReal.fn(); M20_END(t, id, #fn); }
+#define M20_WRAP_INT0(fn, id) \
+	static int m20_##fn() { int r; M20_BEGIN(t); r = g_PerfReal.fn(); M20_END(t, id, #fn); return(r); }
+
+M20_WRAP_INT0(Start3D, 0)
+M20_WRAP_INT0(End3D, 1)
+M20_WRAP_INT0(StartOptimized2D, 2)
+M20_WRAP_VOID0(EndOptimized2D, 3)
+M20_WRAP_VOID0(UnlockScreen, 6)
+
+static int m20_RenderScene(void *pContext)
+{
+	int r;
+	M20_BEGIN(t);
+	r = g_PerfReal.RenderScene(pContext);
+	M20_END(t, 4, "RenderScene");
+	return(r);
+}
+
+static int m20_LockScreen(int left, int top, int right, int bottom, void **pData, long *pPitch)
+{
+	int r;
+	M20_BEGIN(t);
+	r = g_PerfReal.LockScreen(left, top, right, bottom, pData, pPitch);
+	M20_END(t, 5, "LockScreen");
+	return(r);
+}
+
+static long g_M20BlitsThisFrame = 0;
+
+static void m20_BlitToScreen(void *pParams)
+{
+	M20_BEGIN(t);
+	g_PerfReal.BlitToScreen(pParams);
+	if(g_M20BlitsThisFrame++ == 0)
+		M20_END(t, 14, "Blit1st");
+	else
+		M20_END(t, 7, "BlitRest");
+}
+
+static void m20_Clear(RECT *pRect, DWORD flags)
+{
+	M20_BEGIN(t);
+	g_PerfReal.Clear(pRect, flags);
+	M20_END(t, 8, "Clear");
+}
+
+static void* m20_LockSurface(void *pSurface)
+{
+	void *r;
+	M20_BEGIN(t);
+	r = g_PerfReal.LockSurface(pSurface);
+	M20_END(t, 9, "LockSurface");
+	return(r);
+}
+
+static void m20_UnlockSurface(void *pSurface)
+{
+	M20_BEGIN(t);
+	g_PerfReal.UnlockSurface(pSurface);
+	M20_END(t, 10, "UnlockSurface");
+}
+
+static int m20_OptimizeSurface(void *pSurface, DWORD transparentColor)
+{
+	int r;
+	M20_BEGIN(t);
+	r = g_PerfReal.OptimizeSurface(pSurface, transparentColor);
+	M20_END(t, 11, "OptimizeSurface");
+	return(r);
+}
+
+static void m20_SwapBuffers()
+{
+	M20_BEGIN(t);
+	g_PerfReal.SwapBuffers();
+	M20_END(t, 12, "SwapBuffers");
+	g_M20BlitsThisFrame = 0;
+	M20_Frame("perf-d3d.log");
+}
+
+void d3dm_SetupPerf(RenderStruct *pStruct)
+{
+	if(!M20_IsOn("perf-d3d.log"))
+		return;
+
+	g_PerfReal = *pStruct;
+	pStruct->Start3D = m20_Start3D;
+	pStruct->End3D = m20_End3D;
+	pStruct->StartOptimized2D = m20_StartOptimized2D;
+	pStruct->EndOptimized2D = m20_EndOptimized2D;
+	pStruct->RenderScene = m20_RenderScene;
+	pStruct->LockScreen = m20_LockScreen;
+	pStruct->UnlockScreen = m20_UnlockScreen;
+	pStruct->BlitToScreen = m20_BlitToScreen;
+	pStruct->Clear = m20_Clear;
+	pStruct->LockSurface = m20_LockSurface;
+	pStruct->UnlockSurface = m20_UnlockSurface;
+	pStruct->OptimizeSurface = m20_OptimizeSurface;
+	pStruct->SwapBuffers = m20_SwapBuffers;
 }
 
 #endif  // LITHTECH_MODERN

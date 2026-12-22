@@ -50,6 +50,10 @@
 #include "sprite.h"
 #ifdef LITHTECH_MODERN
 #include "m9_horplus.h"
+#ifdef LITHTECH_MODERN
+#include "m20_perf.h"
+M20_DEFINE();
+#endif
 #endif
 
 
@@ -1069,12 +1073,21 @@ DRESULT CClientMgr::Update()
 	}
 
 	// Gather and send current input.
+#ifdef LITHTECH_MODERN
+	M20_BEGIN(m20Input);
+#endif
 	if (dsi_IsClientActive())
 	{
 		ProcessAllInput(FALSE);
 	}
+#ifdef LITHTECH_MODERN
+	M20_END(m20Input, 0, "input");
+#endif
 
 	// Update client shells.
+#ifdef LITHTECH_MODERN
+	M20_BEGIN(m20Shell);
+#endif
 	if (m_pCurShell)
 	{
 		dResult = m_pCurShell->Update();
@@ -1090,10 +1103,17 @@ DRESULT CClientMgr::Update()
 		m_pClientShell->PostUpdate(m_pClientShell);
 	}
 
+#ifdef LITHTECH_MODERN
+	M20_END(m20Shell, 1, "shell");
+	M20_BEGIN(m20Sound);
+#endif
 	// Update all sounds.
 	cnt_StartCounter(cnt);
 	UpdateAllSounds(m_FrameTime);
 	g_Ticks_Sound += cnt_EndCounter(cnt);
+#ifdef LITHTECH_MODERN
+	M20_END(m20Sound, 2, "sound");
+#endif
 
 	// Update the console if it's up.
 	if (CM_DEMOMGR(this)->IsConsoleUp())
@@ -1126,7 +1146,14 @@ DRESULT CClientMgr::Update()
 	mw_ShowMemoryWatches();
 
 	cm_DrawForcedConsole(this);
+#ifdef LITHTECH_MODERN
+	M20_BEGIN(m20Wait);
+#endif
 	cm_HandleMaxFPS(frameTicks);	// Lock framerate if they want.
+#ifdef LITHTECH_MODERN
+	M20_END(m20Wait, 3, "limiter");
+	M20_Frame("perf-client.log");
+#endif
 
 	return DE_OK;
 }

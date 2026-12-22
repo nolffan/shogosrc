@@ -40,12 +40,17 @@
 	void			d3dm_BlitNormal(struct BlitRequest *pRequest);
 	void			d3dm_MakeScreenShot(char *pFilename);
 	void			d3dm_Present();
+	DWORD			d3dm_FlipFlags();
 
 	// The "LPDIRECTDRAW" and "BACKBUFFER" hooks (the movies).
 	void*			d3dm_GetHook(char *pName);
 
 	// The texture filters: bilinear, trilinear and anisotropic.
 	void			d3dm_SetFilters(BOOL bForce);
+
+	// The frame-time log (M-20): with LITHTECH_PERFLOG set, timed
+	// functions in the RenderStruct (RenderDLLSetup).
+	void			d3dm_SetupPerf(RenderStruct *pStruct);
 
 #endif  // LITHTECH_MODERN
 

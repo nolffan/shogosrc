@@ -71,6 +71,17 @@ pre-release "nightly" at each change of `master`
   second, and the look keys, the head tilt, the duck, the pushes of
   explosions, the spectator speed and the bullet trails under water do
   not depend on the frame rate. Multiplayer too (M-10).
+- Faster 2D at 32 bits: the HUD, the menus and the movies are blitted by
+  the card from video memory, and the weapon list, the game messages
+  and the other 2D drawn into the screen lock only their own rectangle.
+  At 1280x720 a level went from 45-65 to 100-112 frames a second, the
+  main menu from 104 to the limit (M-20).
+- `VSync` (0 by default; the modern options page): in full screen the
+  frame rate is no longer held to the refresh rate of the display, and
+  does not drop to half of it when a frame is a little too long. `VSync 1`
+  waits for the vertical blank as retail (M-20).
+- `LITHTECH_PERFLOG=1` (an environment variable) writes a frame-time
+  log, `perf-client.log` and `perf-d3d.log` (M-20).
 
 ### Input
 
