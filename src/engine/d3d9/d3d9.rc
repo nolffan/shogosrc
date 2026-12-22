@@ -1,0 +1,11 @@
+// d3d9.rc -- the resources of d3d9.ren (docs/MODERN.md, M-21).
+//
+// String 5 (RDLL_DESCRIPTION_STRINGID) is the name of the renderer that
+// the launcher shows in its list of renderers.
+
+#include <windows.h>
+
+STRINGTABLE
+BEGIN
+	5	"Direct3D 9"
+END

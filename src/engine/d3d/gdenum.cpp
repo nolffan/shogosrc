@@ -118,6 +118,14 @@ BOOL d3d_EnumDevices()
 
 	d3d_FreeDeviceList();
 
+#ifdef LITHTECH_D3D9
+	// M-21: d3d9.ren has one device (ddemu_DirectDrawEnumerateA), and
+	// ddraw.dll's devices are not its devices.
+	hDDraw = NULL;
+	fn = NULL;
+	return(DirectDrawEnumerate(d3d_EnumDDrawCallback, NULL) == DD_OK);
+#endif
+
 	hDDraw = GetModuleHandle("DDRAW.DLL");
 	if (hDDraw)
 	{

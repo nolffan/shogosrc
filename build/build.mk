@@ -350,6 +350,32 @@ $(eval $(call binary,$(M1_DIR)/Release/ShogoLauncher.exe,$(M1_DIR),$(M1_LINK),$(
 $(M1_DIR)/Release/ShogoLauncher.exe: out/build/launcher/miles/mss32imp.lib $(LITHSHARED_LIBS)
 Launcher: $(M1_DIR)/Release/ShogoLauncher.exe
 $(eval $(call compile,src/engine/d3d/Release/d3d_modern.obj,src/engine/d3d,d3d_modern.cpp,$(ENV_d3d),$(CL_d3d),/nologo /MT /W3 /O1 /D WIN32 /D NDEBUG /D _WINDOWS /FoRelease\d3d_modern.obj /c,wine-drives))
+# M-21 (docs/MODERN.md): d3d9.ren, the modern build's Direct3D 9 renderer.
+# It is d3d.ren's source compiled again with /D LITHTECH_D3D9 (the same
+# compiler, environment and flags: build/mkd3d9.py writes these rules from
+# d3d.ren's), with the DirectDraw 6 and Direct3D 6 objects that do the
+# work with Direct3D 9 (src/engine/d3d9/). ddemu.cpp includes the DirectX
+# 6 headers, as d3d.ren's files; d9_device.cpp only the DirectX 9 headers
+# (the two sets have the same names). d3d9.ren loads d3d9.dll when it
+# runs: it imports neither ddraw.dll nor d3d9.dll.
+D3D9_DIR := src/engine/d3d9
+D3D9_CL := /nologo /MT /W3 /O1 /D WIN32 /D NDEBUG /D _WINDOWS /D LITHTECH_D3D9
+ENV_d3d9dx := WINEPREFIX=$(PFX) ICLCFG='$(call ws,$(ROOT)/build/icl24.cfg)' WINEPATH='$(call ws,$(ICL24))\BIN;$(call ws,$(VC5))\BIN' \
+    INCLUDE='$(call ws,$(TC)/dxsdk-9.0)\Include;$(call ws,$(ICL24))\INCLUDE;$(call ws,$(VC5))\INCLUDE'
+D3D9_MK_OK := $(shell python3 build/mkd3d9.py $(DEPDIR)/Shogo.mk $(DEPDIR)/d3d9.mk && echo ok)
+ifneq ($(D3D9_MK_OK),ok)
+$(error build/mkd3d9.py failed)
+endif
+include $(DEPDIR)/d3d9.mk
+$(eval $(call compile,$(D3D9_DIR)/Release/d3d_modern.obj,src/engine/d3d,d3d_modern.cpp,$(ENV_d3d),$(CL_d3d),$(D3D9_CL) /Fo..\d3d9\Release\d3d_modern.obj /c,wine-drives))
+$(eval $(call compile,$(D3D9_DIR)/Release/ddemu.obj,$(D3D9_DIR),ddemu.cpp,$(ENV_d3d),$(CL_d3d),$(D3D9_CL) /FoRelease\ddemu.obj /c,wine-drives))
+$(eval $(call compile,$(D3D9_DIR)/Release/d9_device.obj,$(D3D9_DIR),d9_device.cpp,$(ENV_d3d9dx),$(CL_d3d),$(D3D9_CL) /FoRelease\d9_device.obj /c,wine-drives))
+$(eval $(call rcfile,$(D3D9_DIR)/Release/d3d9.res,$(D3D9_DIR),d3d9.rc,$(D3D9_DIR)/d3d9.rc,/l 0x409 /d NDEBUG /foRelease\d3d9.res))
+D3D9_INPUTS := $(P_d3d9_TWINS) $(addprefix $(D3D9_DIR)/Release/,d3d_modern.obj ddemu.obj d9_device.obj d3d9.res)
+D3D9_LINK := dxguid.lib winmm.lib kernel32.lib user32.lib gdi32.lib ..\lib\StdLith\Release\StdLith.lib /nologo /subsystem:windows /dll /machine:I386 /out:Release/d3d9.ren /def:.\d3d9.def
+$(eval $(call binary,$(D3D9_DIR)/Release/d3d9.ren,$(D3D9_DIR),$(D3D9_LINK),$(D3D9_INPUTS) $(D3D9_DIR)/d3d9.def,$(patsubst $(D3D9_DIR)/%,%,$(D3D9_INPUTS)),,$(ENV_d3d),$(LINK)))
+$(D3D9_DIR)/Release/d3d9.ren: src/engine/lib/StdLith/Release/StdLith.lib
+d3d: $(D3D9_DIR)/Release/d3d9.ren
 endif
 
 .PHONY: all game

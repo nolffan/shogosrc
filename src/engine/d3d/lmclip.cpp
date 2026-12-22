@@ -132,7 +132,7 @@ struct LMVert
 
 int ClipLMNear(void *pUnused, LMVert **ppVerts, int *pnVerts, LMVert **ppOut)
 {
-	unsigned long inside[50];
+	unsigned long inside[CLIP_INSIDE];
 	LMVert *pV, *pEnd, *pPrev, *pCur, *pOutStart;
 	unsigned long *pFlag;
 	long nInside, i, iPrev;
@@ -213,7 +213,7 @@ int ClipLMNear(void *pUnused, LMVert **ppVerts, int *pnVerts, LMVert **ppOut)
 
 int ClipLMLeft(void *pUnused, LMVert **ppVerts, int *pnVerts, LMVert **ppOut)
 {
-	unsigned long inside[50];
+	unsigned long inside[CLIP_INSIDE];
 	LMVert *pV, *pEnd, *pPrev, *pCur, *pOutStart;
 	unsigned long *pFlag;
 	long nInside, i, iPrev;
@@ -294,7 +294,7 @@ int ClipLMLeft(void *pUnused, LMVert **ppVerts, int *pnVerts, LMVert **ppOut)
 
 int ClipLMTop(void *pUnused, LMVert **ppVerts, int *pnVerts, LMVert **ppOut)
 {
-	unsigned long inside[50];
+	unsigned long inside[CLIP_INSIDE];
 	LMVert *pV, *pEnd, *pPrev, *pCur, *pOutStart;
 	unsigned long *pFlag;
 	long nInside, i, iPrev;
@@ -375,7 +375,7 @@ int ClipLMTop(void *pUnused, LMVert **ppVerts, int *pnVerts, LMVert **ppOut)
 
 int ClipLMRight(void *pUnused, LMVert **ppVerts, int *pnVerts, LMVert **ppOut)
 {
-	unsigned long inside[50];
+	unsigned long inside[CLIP_INSIDE];
 	LMVert *pV, *pEnd, *pPrev, *pCur, *pOutStart;
 	unsigned long *pFlag;
 	long nInside, i, iPrev;
@@ -456,7 +456,7 @@ int ClipLMRight(void *pUnused, LMVert **ppVerts, int *pnVerts, LMVert **ppOut)
 
 int ClipLMBottom(void *pUnused, LMVert **ppVerts, int *pnVerts, LMVert **ppOut)
 {
-	unsigned long inside[50];
+	unsigned long inside[CLIP_INSIDE];
 	LMVert *pV, *pEnd, *pPrev, *pCur, *pOutStart;
 	unsigned long *pFlag;
 	long nInside, i, iPrev;
@@ -537,7 +537,7 @@ int ClipLMBottom(void *pUnused, LMVert **ppVerts, int *pnVerts, LMVert **ppOut)
 
 int ClipLMFar(void *pUnused, LMVert **ppVerts, int *pnVerts, LMVert **ppOut)
 {
-	unsigned long inside[50];
+	unsigned long inside[CLIP_INSIDE];
 	LMVert *pV, *pEnd, *pPrev, *pCur, *pOutStart;
 	unsigned long *pFlag;
 	long nInside, i, iPrev;
@@ -733,6 +733,12 @@ BOOL d3d_DrawLMOnlyPoly(LMWorldPoly *pPoly)
 	LMPolyVert *pVert;
 	DWORD i, nVerts;
 	float tu, tv;
+
+#ifdef LITHTECH_MODERN
+	// RETAIL BUG (common_draw.h): no test of the vertex count.
+	if (pPoly->m_nVertices > CLIP_MAXVERTS)
+		return(FALSE);
+#endif
 
 	pVert = pPoly->m_Vertices;
 	pOut = verts;

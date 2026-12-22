@@ -259,7 +259,16 @@ else
            src/engine/launch/Release/Launch.dll=Launch.dll
            src/Shogo/Launcher/Release/Shogo.exe=Shogo.exe)
     case "$VARIANT" in modern*)
-        BUILT+=(src/Shogo/Launcher/Release/ShogoLauncher.exe=ShogoLauncher.exe) ;;
+        BUILT+=(src/Shogo/Launcher/Release/ShogoLauncher.exe=ShogoLauncher.exe)
+        # M-21 (docs/MODERN.md): the Direct3D 9 renderer d3d9.ren is the
+        # default; d3d.ren (DirectX 6) is d3d6.ren beside it. The engine
+        # and the launcher read the name "d3d.ren" as d3d9.ren.
+        for i in "${!BUILT[@]}"; do
+            [ "${BUILT[$i]}" = src/engine/d3d/Release/d3d.ren=d3d.ren ] &&
+                BUILT[$i]=src/engine/d3d/Release/d3d.ren=d3d6.ren
+        done
+        BUILT+=(src/engine/d3d9/Release/d3d9.ren=d3d9.ren)
+        rm -f "${OUT:?}/d3d.ren" ;;
     esac
 fi
 for b in "${BUILT[@]}"; do
@@ -307,6 +316,8 @@ for b in built:
 for f in interim:
     man.add(f, f"INTERIM {release}:{f} (no source yet)")
 man.add("autoexec.cfg", f"data {release}:autoexec.cfg (the game rewrites it)")
+if variant.startswith("modern"):
+    man.rows.pop("d3d.ren", None)   # (M-21: d3d6.ren and d3d9.ren)
 man.save()
 PY
 

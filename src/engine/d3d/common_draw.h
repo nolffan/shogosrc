@@ -112,4 +112,28 @@
 				float xFov, float yFov, float nearZ, float farZ,
 				_CVector<float> *pPos, DRotation_t *pRot, _CVector<float> *pScale);	// 0x1000daf0
 
+	// The sizes of the clippers' arrays (lmclip.cpp, drawmodel_tri.cpp,
+	// drawlightmaps.cpp).
+	//
+	// RETAIL BUG: no function tests the vertex count of a polygon against
+	// these arrays. A clipper keeps a flag for each vertex in inside[50];
+	// d3d_DrawLMPoly, d3d_DrawPanLMPoly and d3d_DrawLMOnlyPoly copy the
+	// vertices to verts[64]; d3d_DrawMultiPassPolies gives the clippers
+	// clipBuffer[512] for their output (each clipper keeps its output and
+	// moves the pointer two times its vertex count). A polygon of more
+	// vertices writes past the array, on the stack.
+	//
+	// The modern build skips a polygon of more than CLIP_MAXVERTS vertices,
+	// and its arrays have room for such a polygon: a clipper adds one
+	// vertex at most (6 planes), and the clip buffer holds two times the
+	// output of the 6 clippers.
+#ifdef LITHTECH_MODERN
+	#define CLIP_MAXVERTS	64
+	#define CLIP_INSIDE		(CLIP_MAXVERTS + 6)
+	#define LMCLIP_BUFFER	(2 * 6 * CLIP_INSIDE)
+#else
+	#define CLIP_INSIDE		50
+	#define LMCLIP_BUFFER	512
+#endif
+
 #endif  // __COMMON_DRAW_H__

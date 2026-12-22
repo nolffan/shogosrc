@@ -1153,7 +1153,7 @@ inline float ClipEdgeFar(DVector *a, DVector *b, DVector *dst)
 #define CLIP_PLANE(NAME, ADDR, INSIDE, EDGE) \
 int NAME(void *pUnused, ClipVert **ppVerts, int *pnVerts, ClipVert **ppOut) \
 { \
-	unsigned long inside[50]; \
+	unsigned long inside[CLIP_INSIDE]; \
 	ClipVert *pV, *pEnd, *pPrev, *pCur, *pOutStart; \
 	unsigned long *pFlag; \
 	long nInside, i, iPrev; \

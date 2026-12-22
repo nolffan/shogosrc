@@ -809,6 +809,12 @@ BOOL d3d_DrawLMPoly(LMWorldPoly *pPoly)
 	DWORD i;
 	int j;
 
+#ifdef LITHTECH_MODERN
+	// RETAIL BUG (common_draw.h): no test of the vertex count.
+	if (pPoly->m_nVertices > CLIP_MAXVERTS)
+		return(FALSE);
+#endif
+
 	pBase = verts;
 	pOut = pBase;
 	pVert = pPoly->m_Vertices;

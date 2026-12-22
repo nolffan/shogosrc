@@ -475,7 +475,16 @@ DRESULT r_InitRender(CClientMgr *pClientMgr, RMode *pMode)
 	init.m_hWnd = hWnd;
 	memcpy(&init.m_Mode, pMode, sizeof(RMode));
 
+#ifdef LITHTECH_MODERN
+	// M-21 (docs/MODERN.md): the name "d3d.ren" (the default, and the
+	// retail configuration files) is the Direct3D 9 renderer, d3d9.ren.
+	// The DirectX 6 renderer is d3d6.ren.
+	if (stricmp(init.m_Mode.m_RenderDLL, "d3d.ren") == 0)
+		strcpy(init.m_Mode.m_RenderDLL, "d3d9.ren");
+	g_hRenderDLL = LoadLibrary(init.m_Mode.m_RenderDLL);
+#else
 	g_hRenderDLL = LoadLibrary(pMode->m_RenderDLL);
+#endif
 	if (!g_hRenderDLL)
 	{
 		cm_SetupError(pClientMgr, DE_ERRORLOADINGRENDERDLL, pMode->m_RenderDLL);

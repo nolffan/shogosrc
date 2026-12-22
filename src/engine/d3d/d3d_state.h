@@ -19,6 +19,10 @@
 	#include <windows.h>
 	#include <ddraw.h>
 	#include <d3d.h>
+#ifdef LITHTECH_D3D9
+	// M-21: d3d9.ren makes its DirectDraw objects itself (Direct3D 9).
+	#include "../d3d9/ddemu.h"
+#endif
 	#include "renderstruct.h"
 	#include "../../Shogo/AppHeaders/dlink.h"
 	#include "common_stuff.h"

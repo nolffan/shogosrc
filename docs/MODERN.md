@@ -50,8 +50,8 @@ avp2src); the items are Shogo's own.
 To bring in next (each checked against Shogo's code first;
 `docs/PLAN.md`, package 9):
 
-* up to 8x antialiasing (a modern renderer: nolfsrc's Direct3D 9
-  renderer shows the way; M-8 tells why `d3d.ren` cannot do it);
+* gamma in `d3d9.ren` (M-21: not done yet; `d3d6.ren` under Wine has
+  none either);
 * the fixes of the other entries of `RETAIL_BUGS.md`.
 
 ## What the later steps start from
@@ -120,6 +120,7 @@ Found in the first step (M-1..M-4), for the items above:
 | M-18 | Internet play through a master server again: the dedicated server sends its GameSpy heartbeat to `MasterServer` (default `master.333networks.com`; OpenSpy is gone) and answers its challenge; the game's TCP/IP join dialog gets the list of Internet servers from the same master. Our own `CGameSpyMgr` in place of the prebuilt `GameSpyMgr.lib`, with its two retail bugs fixed. No registration with the Shogo web site (it is gone) | `src/modern/gamespy/`; `src/Shogo/Misc/GameSpyMgr.h`; `src/Shogo/ShogoServ/MyGameSpyMgr.cpp`, `GameServDlg.cpp`, `NetStart.cpp`; `src/Shogo/ClientShellDLL/NetStart.cpp`; `build/gamespy.py`, `build/mptest.sh`, `build/game-scripts/linux-server.sh` | `make mptest`: a local master, `ShogoSrv.exe` and a client that joins (below) |
 | M-19 | Modern default controls: W, S, A and D move, the mouse wheel and Q change the weapon, E is the tractor beam; the mouse's right button is the double jump. The game sets them one time (`KeyLayout`), and the Keyboard menu's "restore defaults" gives them. The retail `.cfg` files do not change. The wheel comes from raw input (M-16) | `src/modern/cshell/m19_keys.h`; `RiotMenu.cpp`, `RiotSettings.cpp`, `KeyboardMenu.cpp`; `src/engine/client/input.cpp`, `m16_rawmouse.h`; `build/playtest.sh` | `build/playtest-keys.txt`, `build/playtest-keys2.txt` (below) |
 | M-20 | Frame rate: the 32-bit 2D of `d3d.ren` (M-7) uses video memory, a 2D function locks only the part of the screen that it draws to, and `VSync` (0 by default) lets the full screen flip at once. The frame-time log (`LITHTECH_PERFLOG`) | `src/engine/d3d/d3d_modern.cpp`, `d3d_modern.h`, `d3d_surface.cpp`, `common_init.cpp`; `src/engine/client/m20_screenlock.h`, `clientde_impl.cpp`, `text_mgr.cpp`, `interface_helpers.cpp`, `clientmgr.cpp`; `src/engine/inc/m20_perf.h`; `src/modern/cshell/m9_displaymenu_impl.h` | frame times before and after (below) |
+| M-21 | `d3d9.ren`: a Direct3D 9 renderer, the default. It is `d3d.ren`'s drawing code on Direct3D 9: the same source, compiled again with `LITHTECH_D3D9`, over our own DirectDraw 6 and Direct3D 6 objects. Multisample antialiasing (`Antialiasing` 0, 2, 4, 8, on the options page), the present through the Direct3D 9 swap chain (the Steam overlay under Proton), `VSync`, all the M-5..M-9, M-20 and M-22 features. `d3d.ren` ships as `d3d6.ren`; the name `d3d.ren` is read as `d3d9.ren` | `src/engine/d3d9/` (`ddemu.cpp`, `ddemu.h`, `d9_device.cpp`, `d9.h`, `d3d9.rc`, `d3d9.def`); `src/engine/d3d/d3d_state.h`, `gdenum.cpp`, `d3d_modern.cpp` (`LITHTECH_D3D9`); `src/engine/client/render.cpp`; `src/Shogo/Launcher/dlgdisplay.cpp`; `src/modern/cshell/m9_displaymenu_impl.h`; `build/build.mk`, `build/mkd3d9.py`, `build/all.sh`, `build/test-renderers.sh`, `Makefile` | `make test-renderers` (menu, movie, four levels, 640x480 to 3840x2160, against `d3d6.ren`), `make test`, a 4x antialiasing run, frame times (below) |
 | M-22 | The HUD and the menus are scaled to the screen. The game draws them on a smaller "space" that the engine scales up onto the screen. `HUDScale` and `MenuScale`: 0 (default) is automatic, the height of the screen / 480 (2.25 at 1080 lines, 4.5 at 2160); 1 is the retail size; another value is the factor. Never less than 1, never a space smaller than 640x480. The HUD keeps its corners and edges; the menus stay centred, not stretched. The modern options page has "HUD scale" and "menu scale" | `src/engine/client/m22_uiscale.h` (`LITHTECH_MODERN`, game-side; no engine binary change); `src/Shogo/ClientShellDLL/RiotClientShell.cpp`, `RiotMenu.cpp`; `src/modern/cshell/m9_displaymenu.h`, `m9_displaymenu_impl.h`; `build/playtest.sh` (`down`, `up`), `build/playtest-hud.txt` | screenshots at 640x480, 1280x720, 1920x1080 and 3840x2160 (below) |
 | M-B01 | `RangeScale` needs the six arguments that it reads (`RETAIL_BUGS.md`) | `src/engine/client/consolecommands.cpp` | compiled; the legacy function stays identical |
 | M-B02 | `LeakFile` needs a file name: retail tests `argc < 0` (`RETAIL_BUGS.md`) | `src/Shogo/ClientShellDLL/RiotClientShell.cpp` | compiled; the legacy function stays identical |
@@ -483,8 +484,7 @@ Antialiasing is not done. Direct3D 6 has only `D3DRENDERSTATE_ANTIALIAS`
 (it writes a FIXME), and cards since about 2002 do not do it. There is no
 multisample back buffer in DirectDraw 6. nolfsrc and avp2src get
 antialiasing from a new Direct3D 9 renderer (nolfsrc `src/modern/render`).
-For Shogo that is a port of that renderer to LithTech 1.0's
-`RenderStruct`: a separate step.
+M-21 gives Shogo antialiasing: `d3d9.ren`, `Antialiasing` 2, 4 or 8.
 
 ### M-9: widescreen
 
@@ -1157,6 +1157,169 @@ card it is much shorter. The other 2D lock (`LockScreen` from the
 console's text, `console.cpp`) already locks only its line. The engine
 sleeps 0 ms each frame (`ClientSleepMS` 0), and the server tick (M-10)
 does not wait.
+
+### M-21: d3d9.ren, the Direct3D 9 renderer
+
+`d3d.ren` uses DirectDraw 6 and Direct3D 6. Under Proton the Steam
+overlay does not show with it, and Direct3D 6 has no multisample
+antialiasing (M-8). avp2src (M-29) fixed the same with a Direct3D 9
+renderer. `d3d9.ren` is the modern build's default renderer.
+
+**The decision.** Three ways were examined:
+
+* (a) Port nolfsrc's renderer core (`src/modern/render`, about 10000
+  lines over a small device layer with a Direct3D 9 back end), as avp2src
+  did in many steps. That core draws LithTech 2.x worlds and models.
+  LithTech 1.0 has other world, light-map, model, sky, poly-grid and
+  particle data, and its own `RenderStruct`. The port would be a new
+  renderer, with a new chance of error in each feature.
+* (b) Keep `d3d.ren`'s drawing code and give it Direct3D 9 under it.
+  All of `d3d.ren` draws pre-transformed vertices (`D3DTLVERTEX`, FVF
+  0x1c4; light maps 0x244) with `DrawPrimitive`, with its own clipping
+  on the CPU. Direct3D 9 draws such vertices the same way.
+* (c) A Direct3D 9 back end for each drawing file (`#ifdef` in each
+  call). Many edits in files that the legacy build must keep identical.
+
+We chose (b): the least risk. The same source files draw the same
+things in the same order with the same states; only the objects under
+them change. The legacy build does not change: the new code is in new
+files and in `LITHTECH_D3D9` blocks, which only `d3d9.ren` compiles.
+
+**How it works.** `d3d9.ren` is `d3d.ren`'s source compiled again with
+`/D LITHTECH_D3D9` (`build/mkd3d9.py` copies the compile rules of
+`d3d.ren`: the same compiler, Intel C/C++ 2.4, and the same flags), and
+linked with `src/engine/d3d9/`:
+
+* `ddemu.cpp`, `ddemu.h`: our objects for `IDirectDraw`,
+  `IDirectDraw4`, `IDirectDrawSurface4`, `IDirect3D3`,
+  `IDirect3DDevice3`, `IDirect3DTexture2`, `IDirect3DViewport3` and
+  `IDirect3DMaterial3`. `d3d_state.h` includes `ddemu.h`, which makes
+  `DirectDrawCreate` and `DirectDrawEnumerate` ours. `d3d9.ren` does
+  not import `ddraw.dll`. This file has the DirectX 6 headers.
+* `d9_device.cpp`, `d9.h`: the Direct3D 9 device. It is the only file
+  with the DirectX 9 headers (`ext/toolchains/dxsdk-9.0`; the two sets
+  of headers use the same names). It loads `d3d9.dll` with
+  `LoadLibrary` when the renderer starts. Intel C/C++ 2.4 compiles the
+  DirectX 9 headers when `DECLSPEC_UUID` and `DECLSPEC_NOVTABLE` are
+  empty.
+
+The objects:
+
+* The device: windowed on the engine's window, always (the options
+  page sets `Antialiasing` and starts the renderer again). In full screen,
+  `SetDisplayMode` changes the display mode (`ChangeDisplaySettings`)
+  and the window covers the display (M-6). The screen is a render
+  target of the mode's size, with its own depth buffer (24 bits), and
+  multisampled with `Antialiasing` 2, 4 or 8 (what the card has, else
+  less). The swap chain's back buffer has the size of the window's
+  client area: the present copies the screen into it with its shape
+  kept (black bars), then `Present`. The present interval is from
+  `VSync` (0: at once, the default; 1: the vertical blank); a change in
+  the options page has effect at the next frame.
+* The states: the Direct3D 6 render states and texture stage states
+  go to Direct3D 9 (the numbers are mostly the same; the texture
+  address and filter states go to the sampler states). `GetRenderState`
+  and `GetTextureStageState` give the values that were set (Blood II's
+  light-map code reads them). `D3DRENDERSTATE_TEXTUREMAPBLEND` sets
+  texture stage 0 as Wine's DirectDraw does.
+* Linear table fog: d3d.ren's fog start and end are distances from the
+  eye. Direct3D 9 table fog on pre-transformed vertices is not the same
+  on each implementation (with Wine's wined3d, the fogged polygons fail
+  the depth test: the world is black). `d3d9.ren` puts the fog factor
+  of each vertex, (end - w) / (end - start) with w = 1/rhw, in the
+  specular alpha of a copy of the vertices, and Direct3D 9 does vertex
+  fog. This factor is linear in w: interpolated with perspective
+  correction, it is the same as fog in w for each pixel.
+* Textures: managed Direct3D 9 textures in the same 16-bit formats
+  (5-6-5, 5-5-5, 1-5-5-5, 4-4-4-4; also 32-bit), a surface object for
+  each mipmap. `Lock`, `BltFast` and `IDirect3DTexture2::Load` (the
+  dynamic light maps) copy on the CPU. No palettized format.
+* The 2D: a surface in system memory. A blit to the screen draws it as
+  a texture (A8R8G8B8, the colour key as alpha 0, alpha test). A blit
+  of the same size takes the nearest texel (exact). A blit to a
+  rectangle of another size (the HUD and the menus of M-22) is filtered
+  linearly. A colour fill of the screen is a `Clear`.
+* A lock of the screen reads the locked rectangle from the device (once,
+  until the next draw). At the unlock, the pixels that changed are drawn
+  on the screen before the next draw. The 32-bit 2D of M-7 and M-20
+  works on it without a change.
+
+The device list has one device, "display", as Wine's DirectDraw gives;
+a `CardDesc` of `display` is good for both renderers. The launcher shows
+the name in `d3d9.rc` (string 5, "Direct3D 9").
+
+**Names.** The modern game directory has `d3d9.ren`, `d3d6.ren` (our
+`d3d.ren`, DirectX 6, unchanged) and `soft.ren`. The engine
+(`r_InitRender`, `LITHTECH_MODERN`) and the launcher
+(`ReadDisplayConfig`, `SHOGOSRC_MODERN`) read the name `d3d.ren` (the
+default, and the retail `autoexec.cfg`) as `d3d9.ren`. The frame-time log
+of `d3d9.ren` is `perf-d3d9.log` (M-20).
+
+**The trace.** With `LITHTECH_D3D9TRACE=<file>` set, `d3d9.ren` writes
+its device calls to the file (the first 200000 lines): the states, the
+textures, each draw with its first vertex, the screen locks and blits.
+It found the fog problem above.
+
+**Unchecked arrays.** The clippers keep a flag for each vertex in
+`inside[50]`; `d3d_DrawLMPoly`, `d3d_DrawPanLMPoly` and
+`d3d_DrawLMOnlyPoly` copy the polygon to `verts[64]`;
+`d3d_DrawMultiPassPolies` gives the clippers `clipBuffer[512]`. No
+function tests the vertex count (`RETAIL_BUGS.md`). The modern build
+skips a polygon of more than 64 vertices, and its arrays have room for
+such a polygon (`common_draw.h`). This is in `d3d6.ren` and `d3d9.ren`.
+
+**For blood2src.** Blood II's renderer is the same LithTech 1.0
+`d3d.ren`, with its own light-map files. Copy `src/engine/d3d9/` (it is
+engine-generic), the `LITHTECH_D3D9` blocks of `d3d_state.h`,
+`gdenum.cpp` and `d3d_modern.cpp`, and the build rules
+(`build/mkd3d9.py`, `build/build.mk`). Then compile your light-map files
+with `/D LITHTECH_D3D9` too, as all the other files: they need no
+change. `g_pD3DDevice` is our `IDirect3DDevice3`, which is the seam: it
+does FVF 0x1c4 and 0x244, `D3DPT_TRIANGLEFAN`, the two-pass light maps
+(`D3DBLEND_ZERO` / `D3DBLEND_SRCCOLOR`, z-equal redraw at
+`D3DCMP_LESSEQUAL`), the one-pass `D3DTOP_MODULATE` stages, the 16-bit
+5-6-5 pages and the 4, 8 and 16 dynamic light maps (`BltFast`, `Lock`,
+`IDirect3DTexture2::Load`), `D3DRENDERSTATE_FLUSHBATCH` (no
+operation), table fog, and real values from `GetRenderState` and
+`GetTextureStageState`.
+
+**Not done.** Gamma: there is no `IDirectDrawColorControl` and no gamma
+ramp (as Wine's DirectDraw, under which `d3d6.ren` has no gamma either).
+Device loss in full screen is handled with a `Reset` (managed textures
+stay); it was not tested on Windows.
+
+**Checked** under Xvfb and Wine 9.0 (the container's Wine: Direct3D
+9 through wined3d on OpenGL, llvmpipe; no DXVK):
+
+* `make test-renderers` (`build/test-renderers.sh`): the main menu, the
+  logo movie, 01_Ambush (sky, fog, snow), 03_MCA_DOCK (water),
+  04_SHUTTLEBAY and 16_SLUMS, at 640x480, 1280x720 and 3840x2160, with
+  `d3d9.ren` and `d3d6.ren`: all 36 runs ALIVE. The shots of the two
+  renderers look the same: the light maps, the fog, the sky, the models,
+  the HUD and the transmissions. The menu and 03_MCA_DOCK differ by
+  less than 1.5% RMSE. The other differences are the time of the shot
+  (the movie frame, the enemies and the effects move), not the drawing.
+  At 3840x2160 the menu text (M-22, 4.5 times) is filtered smoothly in
+  `d3d9.ren`; `d3d6.ren` repeats pixels.
+* `make test TEST_GAME=out/shogo-modern-release` (`d3d9.ren` by the
+  name `d3d.ren`): ALIVE.
+* `Antialiasing 4` and `8` at 1280x720 in 01_Ambush: ALIVE; the edges
+  of the weapon are smooth, without antialiasing they have steps.
+* The frame-time log (M-20), 01_Ambush, full screen, frames a second
+  (the host had other work at the same time: take these as "about the
+  same"):
+
+| Case | `d3d6.ren` | `d3d9.ren` |
+|---|---|---|
+| 640x480 | 99 to 112 | 81 to 92 |
+| 1280x720 | 80 to 96 | 85 to 96 |
+| 1920x1080 | 58 to 62 | 54 to 58 |
+| 1280x720, `Antialiasing 4` | | 68 to 76 |
+| 1280x720, `Antialiasing 8` | | 60 to 66 |
+
+  `RenderScene` takes about 0.5 ms more in `d3d9.ren` (the fog copy of
+  the vertices and the state changes). With llvmpipe the time is mostly
+  in the software OpenGL; on a real card both are much faster.
 
 ### M-22: the HUD and the menus scaled to the screen
 
