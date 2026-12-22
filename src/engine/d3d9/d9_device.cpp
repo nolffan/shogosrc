@@ -402,6 +402,8 @@ static void d9_StartingState()
 	g_AppRS[D9RS_ZENABLE] = TRUE;			g_bAppRS[D9RS_ZENABLE] = 1;
 	g_AppRS[D9RS_ZWRITEENABLE] = TRUE;		g_bAppRS[D9RS_ZWRITEENABLE] = 1;
 	g_AppRS[D9RS_ALPHABLENDENABLE] = FALSE;	g_bAppRS[D9RS_ALPHABLENDENABLE] = 1;
+	g_AppRS[D9RS_SRCBLEND] = D3DBLEND_ONE;	g_bAppRS[D9RS_SRCBLEND] = 1;
+	g_AppRS[D9RS_DESTBLEND] = D3DBLEND_ZERO;	g_bAppRS[D9RS_DESTBLEND] = 1;
 	g_AppRS[D9RS_ALPHATESTENABLE] = FALSE;	g_bAppRS[D9RS_ALPHATESTENABLE] = 1;
 	g_AppRS[D9RS_ALPHAFUNC] = D3DCMP_ALWAYS;	g_bAppRS[D9RS_ALPHAFUNC] = 1;
 	g_AppRS[D9RS_ALPHAREF] = 0;				g_bAppRS[D9RS_ALPHAREF] = 1;
@@ -899,6 +901,7 @@ void d9_Blit(D9Tex *pTex, DWORD texWidth, DWORD texHeight, const RECT *pSrc, con
 	D9BlitVert v[4];
 	float x0, y0, x1, y1, u0, v0, u1, v1;
 	DWORD i;
+	BOOL bBlend;
 
 	if(!g_pDev || !pTex || !pTex->m_pTex || !texWidth || !texHeight)
 		return;
@@ -909,12 +912,23 @@ void d9_Blit(D9Tex *pTex, DWORD texWidth, DWORD texHeight, const RECT *pSrc, con
 	g_bDirty = TRUE;
 	d9_BeginScene();
 
+	// A texel of the color key is 0 in the blit texture (color and alpha,
+	// UpdateBlitTex in ddemu.cpp), thus the texture is premultiplied. A
+	// scaled blit (M-22) filters: an edge pixel mixes the art with key
+	// texels. With an alpha test only, that pixel is darker (the key's
+	// color 0 is in it); a key color that is not black does not come
+	// through. Thus a scaled blit with a key blends (ONE, INVSRCALPHA): the
+	// edge has the art's color over the screen, with no key color in it.
+	// A blit of the same size keeps the alpha test: it stays exact.
+	bBlend = bKey && bLinear;
 	dev_RS(D9RS_ZENABLE, FALSE);
 	dev_RS(D9RS_ZWRITEENABLE, FALSE);
-	dev_RS(D9RS_ALPHABLENDENABLE, FALSE);
+	dev_RS(D9RS_ALPHABLENDENABLE, bBlend);
+	dev_RS(D9RS_SRCBLEND, D3DBLEND_ONE);
+	dev_RS(D9RS_DESTBLEND, D3DBLEND_INVSRCALPHA);
 	dev_RS(D9RS_ALPHATESTENABLE, bKey);
 	dev_RS(D9RS_ALPHAFUNC, D3DCMP_GREATER);
-	dev_RS(D9RS_ALPHAREF, 0x7F);
+	dev_RS(D9RS_ALPHAREF, bBlend ? 0 : 0x7F);
 	dev_RS(D9RS_FOGENABLE, FALSE);
 	dev_RS(D9RS_SPECULARENABLE, FALSE);
 	dev_RS(D9RS_CULLMODE, D3DCULL_NONE);
