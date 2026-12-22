@@ -118,6 +118,7 @@ Found in the first step (M-1..M-4), for the items above:
 | M-16 | Raw mouse input: the engine reads the mouse's motion from `WM_INPUT` (raw input), not from DirectInput, and gives all of the frame's motion to the mouse's axes in that frame. `OldMouseLook 1` gives the retail mouse | `src/engine/client/input.cpp`, `m16_rawmouse.h` | `make test` (the level script turns with the mouse); `build/playtest-mouse.txt` with raw input and with `OldMouseLook 1` (below) |
 | M-17 | Controllers through XInput: the engine gives an XInput pad as the device `##gamepad`, in place of the DirectInput joysticks. Default bindings for movement, look, fire, jump, weapon change and the menu; the Joystick menu changes them (16 buttons). The pad also operates the menus | `src/engine/client/input.cpp`, `m17_gamepad.h`, `m17_padread.h`; `src/modern/cshell/m17_pad.h`; `RiotClientShell.cpp`, `RiotMenu.cpp`, `RiotSettings.cpp`, `JoystickMenu.cpp`/`.h`, `BaseMenu.h`; `build/playtest.sh` | the test pad (`LITHTECH_PADTEST`): `build/playtest-pad.txt`, `build/playtest-pad-menus.txt` (below); no real pad |
 | M-18 | Internet play through a master server again: the dedicated server sends its GameSpy heartbeat to `MasterServer` (default `master.333networks.com`; OpenSpy is gone) and answers its challenge; the game's TCP/IP join dialog gets the list of Internet servers from the same master. Our own `CGameSpyMgr` in place of the prebuilt `GameSpyMgr.lib`, with its two retail bugs fixed. No registration with the Shogo web site (it is gone) | `src/modern/gamespy/`; `src/Shogo/Misc/GameSpyMgr.h`; `src/Shogo/ShogoServ/MyGameSpyMgr.cpp`, `GameServDlg.cpp`, `NetStart.cpp`; `src/Shogo/ClientShellDLL/NetStart.cpp`; `build/gamespy.py`, `build/mptest.sh`, `build/game-scripts/linux-server.sh` | `make mptest`: a local master, `ShogoSrv.exe` and a client that joins (below) |
+| M-20 | Frame rate: the 32-bit 2D of `d3d.ren` (M-7) uses video memory, a 2D function locks only the part of the screen that it draws to, and `VSync` (0 by default) lets the full screen flip at once. The frame-time log (`LITHTECH_PERFLOG`) | `src/engine/d3d/d3d_modern.cpp`, `d3d_modern.h`, `d3d_surface.cpp`, `common_init.cpp`; `src/engine/client/m20_screenlock.h`, `clientde_impl.cpp`, `text_mgr.cpp`, `interface_helpers.cpp`, `clientmgr.cpp`; `src/engine/inc/m20_perf.h`; `src/modern/cshell/m9_displaymenu_impl.h` | frame times before and after (below) |
 | M-B01 | `RangeScale` needs the six arguments that it reads (`RETAIL_BUGS.md`) | `src/engine/client/consolecommands.cpp` | compiled; the legacy function stays identical |
 | M-B02 | `LeakFile` needs a file name: retail tests `argc < 0` (`RETAIL_BUGS.md`) | `src/Shogo/ClientShellDLL/RiotClientShell.cpp` | compiled; the legacy function stays identical |
 | M-B03 | The client reads `PanSkyOffsetZ` for the Z speed of the sky shadows, not `PanSkyOffsetX` (`RETAIL_BUGS.md`). It changes 04_SHUTTLEBAY (Z 10, retail 100) and 29_AIRSHIP (Z 128, retail 0) | `src/Shogo/ClientShellDLL/RiotClientShell.cpp` | compiled; the legacy function stays identical |
@@ -613,16 +614,12 @@ modern build under Xvfb and Wine (`build/playtest.sh`, 01_Ambush, the
 console written to `error.log` with `ShowFrameRate`, `ShowGameTime` and
 `ShowRunningTime`): with `FramerateLimit 20` the game draws 20.0 frames
 a second; the game time against the real time is 1.000 to 1.004 at all
-limits. The container draws only 25 to 35 frames a second in the level
-(47 in the main menu), and the 16-bit back buffer of `d3d.ren` does not start
-in a window there. Thus the high frame rates (above 100) were not
-measured: the fixes above for them come from the code.
+limits. At that time the container drew only 25 to 35 frames a second in
+the level; M-20 found the cause in the 32-bit 2D code, not in the
+container. Now the main menu reaches the limit (240) and goes above 300
+with `FramerateLimit 0` (M-20).
 
-Vertical sync: in full screen `d3d.ren` flips with `DDFLIP_WAIT`, and
-the card can hold the frame rate to the refresh rate of the display. The
-window and the borderless window (M-6) copy the picture with `Blt` and
-do not wait. A `VSync` setting (`DDFLIP_NOVSYNC`, DirectDraw 7) is not
-done yet.
+Vertical sync: M-20 (`VSync`).
 
 ### M-11: field of view
 
@@ -932,6 +929,96 @@ name `shogo` with the key `MQMhRK` is thus not known yet
 (`build/gamespy.py list` checks it in one command). Also not tested:
 two computers (all the tests ran on one), and a game behind a router
 (NAT): the master lists the address that the heartbeat comes from.
+
+### M-20: the frame rate, measured
+
+A player reported about 37 frames a second on a real computer. The
+causes were found with a frame-time log, and were in our 32-bit code
+(M-7) and in the retail 2D code, not in the frame limiter.
+
+**The frame-time log.** With the environment variable
+`LITHTECH_PERFLOG` set (any value), `Client.exe` writes
+`perf-client.log` and `d3d.ren` writes `perf-d3d.log` in the game
+directory: one line each second, with the frames a second, the time of a
+frame, and for each part the milliseconds in each frame and the calls in
+each frame (`src/engine/inc/m20_perf.h`). The client gives `input`,
+`shell` (the client shell's update: the game and the drawing), `sound`
+and `limiter` (the wait of the frame limiter). The renderer gives its
+RenderStruct functions (`d3dm_SetupPerf`): `RenderScene`, `LockScreen`,
+`UnlockScreen`, `Blit1st` and `BlitRest` (the first blit of a 2D
+surface in a frame, and the others), `Mirror` (a 2D surface changed to
+32 bits again), `SwapBuffers`. Without the variable, nothing changes.
+The legacy build has no log; there `+ShowFrameRate 1 +ErrorLog 1`
+writes the frame rate to `error.log`.
+
+**What was measured.** Under Wine 9.0 with llvmpipe (software OpenGL),
+Xvfb, 01_Ambush, full screen unless told:
+
+| Case | Legacy (retail engine, 16-bit) | Modern before | Modern after |
+|---|---|---|---|
+| level, 640x480 | 158 | 130 | 166 |
+| level, 1280x720 | 85 | 45 to 65 | 100 to 112 |
+| level, 1280x720, weapon list shown (2 weapons) | | 39 to 40 | 69 |
+| main menu, 1280x720 | | 104 | 240 (the limit); 344 with `FramerateLimit 0` |
+| level, 1280x720, window / borderless window on 1920x1080 | | | 79 / 88 |
+
+The limiter took 0.00 ms a frame in all of them: the frame rate was
+below the limit. Thus the limiter, `MaxFPS` (0 by default) and the 30
+frames a second of M-10 are not the cause.
+
+**Cause 1: the 2D blits.** The 32-bit copy of each 2D surface (M-7,
+`m_pMirror`) was in system memory. A blit from system memory to the back
+buffer (video memory) is not done by the card: Wine copies all of the
+back buffer to system memory, blits there, and copies it back (each
+frame, `wined3d_texture_load_location` "Operation requires 0x2 access").
+The program waits for the card each time, and the time grows with the
+size of the screen: 17 to 19 ms for each frame at 1280x720, with the HUD
+(1 to 9 blits). On a real card each wait also stops the card. Now the
+copy is made in video memory (`d3dm_Create32`; system memory only if
+that fails); the card does the blit (0.5 to 3 ms, mostly the wait for
+the 3D picture). A copy is made again only after the engine changes the
+surface, with `DDLOCK_DISCARDCONTENTS` when all of it changes. A lost
+copy (a mode change) is made again. The movie copy (M-7) is the same.
+The 16-bit screen (`ScreenDepth 16`) keeps the retail code.
+
+**Cause 2: the locks of all of the screen.** A 2D function that draws to
+the screen and that the renderer does not blit (`FillRect`,
+`DrawSurfaceSolidColor` and the other `DrawSurfaceToSurface` forms, the
+text of `DrawStringToSurface`, the warps) locks all of the screen, each
+time (retail). The lock copies the back buffer from the card, and on the
+32-bit screen `d3d.ren` also changes each pixel of it to 5-6-5 and back.
+The weapon list (`CPlayerInventory::Draw`, two `DrawSurfaceSolidColor`
+calls for each weapon) and the game messages (`m_hGameMessage`) draw
+like this each frame. Now these functions lock only the rectangle that
+they draw to (`m20_LockScreenArea`, `src/engine/client/m20_screenlock.h`):
+the pointer that the function gets is where the pixel (0, 0) of the
+screen would be, so the function's own code does not change. This also
+helps `soft.ren` and the 16-bit screen: their lock of a rectangle is a
+DirectDraw lock of the rectangle. With 2 weapons at 1280x720: 4 locks
+took 10.7 ms + 2.6 ms for each frame, now 6.0 ms + 0.01 ms.
+
+**Cause 3, on a real display: the vertical sync.** In full screen
+`d3d.ren` flips with `DDFLIP_WAIT` only. Wine (and Windows) then waits
+for the vertical blank (Wine: swap interval 1). With two buffers, a
+frame that is a little longer than one refresh waits for the next one:
+on a 60 Hz display the rate goes between 60 and 30, for example 37 on
+average. Also, the frame rate can never go above the refresh rate, so
+`FramerateLimit` above it had no effect. Now `VSync` (console variable,
+saved in `autoexec.cfg`; the modern options page: "vertical sync") is 0
+by default: the flip has `DDFLIP_NOVSYNC` (DirectDraw 7; Wine reads it
+through the DirectDraw 4 interface too: swap interval 0), and the frame
+limiter sets the rate. `VSync 1` gives the retail flip. The window and
+the borderless window present with `Blt` and do not wait for the
+vertical blank (as before). Xvfb has no vertical blank, so this part was
+not measured here.
+
+**Not changed.** `RenderScene` took about 1 ms; the rest of the frame
+in the container is llvmpipe drawing the 3D picture (in other threads)
+and the wait for it, which grows with the size of the screen: on a real
+card it is much shorter. The other 2D lock (`LockScreen` from the
+console's text, `console.cpp`) already locks only its line. The engine
+sleeps 0 ms each frame (`ClientSleepMS` 0), and the server tick (M-10)
+does not wait.
 
 ### soft.ren
 
