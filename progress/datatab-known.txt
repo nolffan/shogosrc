@@ -1,0 +1,16 @@
+## Known differences of our data tables from the retail ones: ext/tools/datatabcheck.py.
+## <target><TAB><table, imm:<function>+0x<offset> or pair:<function>><TAB><reason>
+
+# UNREVIEWED, recorded when the check was taken up (2026-12-22)
+Client.exe	pair:?si_GetPointShade@@YADPAV?$_CVector@M@@0@Z	UNREVIEWED, recorded when the check was taken up (2026-12-22)
+server.dll	pair:_$E1	UNREVIEWED, recorded when the check was taken up (2026-12-22)
+server.dll	pair:_$E4	UNREVIEWED, recorded when the check was taken up (2026-12-22)
+d3d.ren	pair:?d3d_SetDrawFunctions@@YAXH@Z	UNREVIEWED, recorded when the check was taken up (2026-12-22)
+d3d.ren	pair:?d3d_PolyGridModuleTerm@@YAXXZ	UNREVIEWED, recorded when the check was taken up (2026-12-22)
+soft.ren	pair:?soft_TransformNode@@YAPAUDMatrix@@PAUAnimNode@@0PAU1@1@Z	UNREVIEWED, recorded when the check was taken up (2026-12-22)
+soft.ren	pair:?soft_PolyGridModuleTerm@@YAXXZ	UNREVIEWED, recorded when the check was taken up (2026-12-22)
+soft.ren	pair:?soft_FreeWorldModelList@@YAXXZ	UNREVIEWED, recorded when the check was taken up (2026-12-22)
+soft.ren	pair:?soft_SetTexture@@YAHPAXHH@Z	UNREVIEWED, recorded when the check was taken up (2026-12-22)
+soft.ren	pair:?soft_SetSurfTexture@@YAHPAUSSurf@@PAXKH@Z	UNREVIEWED, recorded when the check was taken up (2026-12-22)
+soft.ren	pair:??0CRunTables@@QAE@XZ	UNREVIEWED, recorded when the check was taken up (2026-12-22)
+Object.lto	pair:?DefaultAIKeyConstructor@@YAXPAX@Z	UNREVIEWED, recorded when the check was taken up (2026-12-22)

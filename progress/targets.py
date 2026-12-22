@@ -76,6 +76,19 @@ SHIPPED_ENV = None
 
 DRIVER_OBJS = set()
 
+# The data-table check (ext/tools/datatabcheck.py; guides/14_progress.md
+# "The data-table check"): every image target's initialised tables, entry by
+# entry, against retail, held to progress/datatab-known.txt. The masked
+# comparison cannot see a wrong entry in a table of function pointers (the
+# data audit of 2026-12-22 found g_ObjectTypeFns and g_ModelRefType so).
+DATATAB = True
+# progress.py: look-alike functions (the same masked bytes) are paired by
+# what they call, read and store (ext/tools/pairverify.py), not by name
+# order. This moves names in pairs.csv and progress/hashes/identical.tsv,
+# not counts (ci_CompareStrings/...Upper, DosFileStream/RezFileStream::
+# Release and others were the wrong way round).
+PAIR_SWAPS = True
+
 TARGETS = [
     # ---- the engine ----------------------------------------------------
     dict(label="Client.exe", what="the engine", kind="image",

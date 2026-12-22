@@ -26,13 +26,17 @@
 #           progress/hashes/ when every check passes: what `ci` checks against
 #   ci      the same checks without the retail game or its images, against
 #           progress/hashes/ (ext/tools/hashcheck.py, `datacheck.py ci`,
-#           `fpconst.py --targets --ci`, `vtabcheck.py --targets --ci`)
+#           `fpconst.py --targets --ci`, `vtabcheck.py --targets --ci`,
+#           `datatabcheck.py ci`)
 #   both    then ext/tools/datacheck.py: the text in our images' data against
 #           the retail images'; fails on a difference progress/data-known.txt
 #           does not list; ext/tools/fpconst.py --targets: the float
 #           constants our placed functions load; ext/tools/vtabcheck.py
 #           --targets: our vtables and the callees and globals our placed
-#           functions reach (progress/vtab-known.txt); ext/tools/evidence.py:
+#           functions reach (progress/vtab-known.txt);
+#           ext/tools/datatabcheck.py: our initialised data tables entry by
+#           entry, and the pairing of look-alike functions, against retail
+#           (progress/datatab-known.txt); ext/tools/evidence.py:
 #           what the run rested on
 #
 # Before anything is scored, the cached retail images in out/reference/ are
@@ -61,6 +65,8 @@ case "$mode" in
         echo
         echo "vtables and wiring (ext/tools/vtabcheck.py --ci):"
         python3 ext/tools/vtabcheck.py --targets --ci || rc=1
+        echo
+        python3 ext/tools/datatabcheck.py ci || rc=1
         echo
         if [ $rc = 0 ]; then
             echo "PASS: everything recorded in progress/hashes/ is unchanged (new matches are found only by make progress-update)"
@@ -110,6 +116,11 @@ python3 ext/tools/fpconst.py --targets $H || rc=1
 echo
 echo "vtables and wiring (ext/tools/vtabcheck.py):"
 python3 ext/tools/vtabcheck.py --targets $H || rc=1
+# ... and every initialised data table (function-pointer tables, structs with
+# pointers), entry by entry, and the pairing of look-alike functions by what
+# they name (progress/datatab-known.txt)
+echo
+python3 ext/tools/datatabcheck.py "$mode" $H || rc=1
 # ... and what all of it rested on, kept with the baseline when one is
 # recorded
 echo
