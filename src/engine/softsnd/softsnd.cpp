@@ -26,7 +26,14 @@
 #include <string.h>
 #include <stdio.h>
 #include <stdarg.h>
-#include "..\..\Shogo\AppHeaders\basedefs_de.h"
+#ifdef BLOOD2
+	// Blood II's SOFTSND.DLL has the DLink of an older SDK (May 1998:
+	// m_pNext first). Blood II's project gives the headers
+	// (blood2src src/engine-blood2/softsnd/appheaders/dlink.h).
+	#include "..\..\engine-blood2\softsnd\appheaders\basedefs_de.h"
+#else
+	#include "..\..\Shogo\AppHeaders\basedefs_de.h"
+#endif
 #include "struct_bank.h"
 #include "dsndmgr.h"
 
@@ -233,15 +240,7 @@ public:
 						m_nExtraChannels = 0;
 						m_nTypedChannels = 0;
 						m_pPriorities = NULL;
-#ifdef BLOOD2
-						// Not dl_InitList: Blood II's retail SOFTSND.DLL (_$E14,
-						// 0x10001050) stores m_pNext before m_pPrev. Shogo's retail
-						// SoftSnd.dll (_$E14, 0x10001050) has dl_InitList's order.
-						m_Instances.m_Head.m_pPrev = m_Instances.m_Head.m_pNext = &m_Instances.m_Head;
-						m_Instances.m_nElements = 0;
-#else
 						dl_InitList(&m_Instances);
-#endif
 					}
 					~CSoundMgr() {Term();}
 
