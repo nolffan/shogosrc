@@ -15,15 +15,16 @@ The job fills in {{TAG}}, {{ARCHIVE}} and {{REPO}}, and removes this comment.
 
 **No game data from the disc is included.** The archive includes an installer for each platform. The installer copies the data of the game from your own image of the Shogo disc. It reads the image, but it does not run it. The files of Monolith's 2.2 patch, which was released free to the public, are in the archive: you need no patch.
 
-Supported image (the redump dump; a plain `.iso`, a raw `.bin`/`.cue`, or a `.zip` that holds one):
+Supported images (the redump dumps; a plain `.iso`, a raw `.bin`/`.cue`, or a `.zip` that holds one). One of them is sufficient:
 
 | Disc | Region | redump |
 |---|---|---|
 | `Shogo - Mobile Armor Division (Europe)` | Europe | redump ID 32031 |
+| `Shogo - Mobile Armor Division (USA)` | USA, Brazil | redump ID 9471 |
 
-**No disc image?** You can copy the files from an installed game (Shogo 1.0 from the European disc, or the same with the 2.2 patch). Then run the installer with `--prepare` and then with `--verify`. [Manual install](https://github.com/{{REPO}}/blob/{{TAG}}/docs/INSTALL.md#manual-install) gives the list of files.
+**No disc image?** You can copy the files from an installed game (Shogo 1.0 from the European or the USA disc, or the same with the 2.2 patch). Then run the installer with `--prepare` and then with `--verify`. [Manual install](https://github.com/{{REPO}}/blob/{{TAG}}/docs/INSTALL.md#manual-install) gives the list of files.
 
-**Checksums.** `SHA256SUMS` lists the files of the archive: `sha256sum -c SHA256SUMS` passes immediately after unpacking. `RETAIL.sha256` lists the files from your disc, after the installation. The installer's `--verify` checks them, or `sha256sum -c RETAIL.sha256` (`shasum -a 256 -c` on a Mac).
+**Checksums.** `SHA256SUMS` lists the files of the archive: `sha256sum -c SHA256SUMS` passes immediately after unpacking. `RETAIL.sha256` lists the files from your disc, after the installation, but `SHOGO.REZ` and `logo.smk`, which are different on the two discs: `RETAIL-Europe.sha256` and `RETAIL-USA.sha256` list these. The installer's `--verify` checks them, or `sha256sum -c RETAIL.sha256 RETAIL-USA.sha256` (with the list of your disc; `shasum -a 256 -c` on a Mac).
 
 ## Install
 

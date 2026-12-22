@@ -8,11 +8,16 @@ check it.
   build/discs.py scan    [file ...]
   build/discs.py ranges  write|check <retaildir>
 
-The retail game is Shogo: Mobile Armor Division (Europe), from the redump
-dump of its disc, with Monolith's last patch, 2.2 (9 March 1999), over it.
-No part of it is in this repository. build/retail-files.txt is the list of
-its files: for each file, its size, its SHA-256, and where its bytes are
-(on the disc, or in the patch). This script uses that list and nothing else
+The retail game is Shogo: Mobile Armor Division, from the redump dump of
+its disc, with Monolith's last patch, 2.2 (9 March 1999), over it. Two
+discs are good: the Europe disc and the USA disc. Each is a set of its own
+(S lines). The Europe set comes first: if both discs are there, the script
+uses the Europe disc. The two discs install the same files, but for
+SHOGO.REZ: the USA disc has another splash screen in it
+(INTERFACE/SPLASH.pcx), and so another layout (A lines). No part of the
+game is in this repository. build/retail-files.txt is the list of its
+files: for each file, its size, its SHA-256, and where its bytes are (on
+which disc, or in the patch). This script uses that list and nothing else
 to install the game. It runs nothing from the disc or the patch.
 
 The files are the ones you give on the command line. If you give no files,
@@ -37,7 +42,7 @@ repository. They are:
 
 Each file must also be one of the known-good files in isos/SHA256SUMS:
 `install` hashes it and stops if it is not. SHOGOSRC_IMAGE_CHECK=0 skips
-that check (a .zip or .7z that is not the disc and not a known patch
+that check (a .zip or .7z that is not a disc and not a known patch
 archive is then used as the patch); then the install is correct only if
 every file matches the list, which is always checked.
 
@@ -56,14 +61,18 @@ from its SETUP.INS: it copies whole folders):
              disc's name (ShogoP.rez, not SHOGOP.REZ), as on Windows.
 
 `install` writes the game into <outdir> (the build uses
-out/retail/shogo-eu-2.2/). A file that is already correct stays. Each file
-is written to <name>.part, checked, and then renamed. At the end the script
-writes <outdir>/MANIFEST.txt (each file and where it came from) and
-<outdir>/.retail-files, a copy of the list that it installed. `verify`
-checks every file of <outdir> against the list: all the files must be
-there, with the correct size and SHA-256, and no others. Exit status 0 if
-they are, 1 if not. `find` shows which file is the disc and which the
-patch. `scan` writes the list again from the disc and the patch.
+out/retail/shogo-eu-2.2/; the name is the Europe set's, also for an
+install from the USA disc, as avp2src names its releases). A file that is
+already correct stays. Each file is written to <name>.part, checked, and
+then renamed. At the end the script writes <outdir>/MANIFEST.txt (each
+file and where it came from) and <outdir>/.retail-files, a copy of the list
+that it installed (also each as a new file, renamed into place: a file of
+<outdir> can be a hard link of another tree). `verify` checks every file
+of <outdir> against the list: all the files must be there, with the
+correct size and SHA-256 (of one variant: the files of one set), and no
+others. Exit status 0 if they are, 1 if not. `find` shows which file is
+which disc and which the patch, and the set it chooses. `scan` writes the
+list again from the two discs and the patch.
 
 Exit status 3 if the disc image or the patch is missing or is not a
 known-good file: the message tells you what to supply.
@@ -71,10 +80,13 @@ known-good file: the message tells you what to supply.
 `ranges` writes or checks build/retail-ranges.txt from the installed game
 <retaildir>: the retail game DLLs inside the disc's .rez archives, which
 the build writes zeros over, and each archive's SHA-256 after that (see
-that file). The patch's archives are not in it: assets/update/ has them
-with their game DLLs zeroed already (build/assets.py). build/mkinstall.py
-reads the two lists: the install scripts of a public archive read the same
-byte ranges out of the player's disc image.
+that file). Each row names the sets of its variant of the archive. `write`
+writes the rows of the variant that is installed, and keeps the rows of
+the other sets; `check` checks the rows of the installed variant. The
+patch's archives are not in it: assets/update/ has them with their game
+DLLs zeroed already (build/assets.py). build/mkinstall.py reads the two
+lists: the install scripts of a public archive read the same byte ranges
+out of the player's disc image.
 """
 import hashlib
 import os
@@ -101,7 +113,7 @@ RELEASE = "shogo-eu-2.2"
 
 
 class Disc:
-    """The disc image of the list ("D")."""
+    """One disc of the list ("D")."""
     def __init__(self, ident, label, blocks, size, sha, name):
         self.id, self.label, self.blocks = ident, label, int(blocks)
         self.size, self.sha, self.name = int(size), sha, name
@@ -113,17 +125,68 @@ class Patch:
         self.id, self.fmt, self.size, self.sha, self.name = ident, fmt, int(size), sha, name
 
 
+class Variant:
+    """One variant of a file: its size, SHA-256 and ways to read it. The
+    sets of an A line, or None (the F line: the sets no A line names)."""
+    def __init__(self, sets, size, sha):
+        self.sets, self.size, self.sha = sets, int(size), sha
+        self.ways = []                      # [([sets], kind, ranges or member)]
+
+
 class File:
-    """One file of the install ("F"), and its way ("W")."""
+    """One file of the install ("F"), its variants ("A") and its ways ("W").
+    size, sha, kind, ranges and member are those of the F line's variant
+    and its first way (the Europe set's)."""
     def __init__(self, path, size, sha):
-        self.path, self.size, self.sha = path, int(size), sha
-        self.kind, self.ranges, self.member = None, [], None
+        self.path = path
+        self.variants = [Variant(None, size, sha)]
+
+    @property
+    def size(self):
+        return self.variants[0].size
+
+    @property
+    def sha(self):
+        return self.variants[0].sha
+
+    @property
+    def kind(self):
+        return self.variants[0].ways[0][1]
+
+    @property
+    def ranges(self):
+        w = self.variants[0].ways[0]
+        return w[2] if w[1] == "copy" else []
+
+    @property
+    def member(self):
+        w = self.variants[0].ways[0]
+        return w[2] if w[1] == "patch" else None
+
+    def variant(self, set_name):
+        """The variant the set installs."""
+        return next((v for v in self.variants[1:] if set_name in v.sets), self.variants[0])
+
+    def way(self, set_name):
+        """(kind, ranges or member) of the variant the set installs, in that set."""
+        for sets, kind, where in self.variant(set_name).ways:
+            if set_name in sets:
+                return kind, where
+        return None
+
+    def variant_sets(self, v, all_sets):
+        """The sets of a variant (those of the F line: the sets no A line names)."""
+        if v.sets is not None:
+            return list(v.sets)
+        named = {s for o in self.variants[1:] for s in o.sets}
+        return [s for s in all_sets if s not in named]
 
 
 class List:
     def __init__(self, path=LIST):
-        self.disc = None
+        self.discs = {}                     # id -> Disc, in the order of the list
         self.patches = []                   # the forms of the one patch
+        self.sets = []                      # [(name, [disc id])], the first is preferred
         self.files = []
         for line in open(path, encoding="utf-8"):
             line = line.rstrip("\n")
@@ -131,21 +194,41 @@ class List:
                 continue
             f = line.split("\t")
             if f[0] == "D":
-                self.disc = Disc(*f[1:7])
+                self.discs[f[1]] = Disc(*f[1:7])
             elif f[0] == "P":
                 self.patches.append(Patch(*f[1:6]))
+            elif f[0] == "S":
+                self.sets.append((f[1], f[2].split(" ")))
             elif f[0] == "F":
                 self.files.append(File(*f[1:4]))
-            elif f[0] == "W" and f[1] == "copy":
-                self.files[-1].kind = "copy"
-                for r in f[2].split(" "):
-                    ident, off, n = r.split(":")
-                    self.files[-1].ranges.append((ident, int(off), int(n)))
-            elif f[0] == "W" and f[1] == "patch":
-                self.files[-1].kind = "patch"
-                self.files[-1].member = f[2].split(":", 1)[1]
+            elif f[0] == "A" and self.files:
+                self.files[-1].variants.append(Variant(f[1].split(","), f[2], f[3]))
+            elif f[0] == "W" and self.files and f[2] in ("copy", "patch"):
+                sets, v = f[1].split(","), self.files[-1].variants[-1]
+                if v.sets is not None and not set(sets) <= set(v.sets):
+                    sys.exit(f"discs.py: {path}: a W line names a set its A line does not: {line[:60]}")
+                if f[2] == "copy":
+                    where = []
+                    for r in f[3].split(" "):
+                        ident, off, n = r.split(":")
+                        where.append((ident, int(off), int(n)))
+                else:
+                    where = f[3].split(":", 1)[1]
+                v.ways.append((sets, f[2], where))
             else:
                 sys.exit(f"discs.py: {path}: an unknown line: {line[:60]}")
+        names = [n for n, _ids in self.sets]
+        for f in self.files:
+            for s in names:
+                if f.way(s) is None:
+                    sys.exit(f"discs.py: {path}: {f.path} has no way to read it in the set {s}")
+
+    @property
+    def set_names(self):
+        return [n for n, _ids in self.sets]
+
+    def set_of(self, name):
+        return next(ids for n, ids in self.sets if n == name)
 
 
 # --- the disc image -----------------------------------------------------------
@@ -254,19 +337,23 @@ class Image:
 
 
 class Iso:
-    """The Joliet file system of an image (the names as Windows shows them):
-    {path: (extent, size)}."""
+    """The file system of an image, with the names as Windows shows them:
+    {path: (extent, size)}. The Joliet tree if the disc has one (the Europe
+    disc), else the ISO 9660 tree (the USA disc has no Joliet volume
+    descriptor; its ISO 9660 names are in mixed case, with no ";1")."""
     def __init__(self, img):
         self.img, self.files = img, {}
-        root = None
+        root, self.joliet = None, False
         for lba in range(16, 32):
             vd = img.read(lba * SECTOR, SECTOR)
             if vd[1:6] != b"CD001" or vd[0] == 255:
                 break
-            if vd[0] == 2 and vd[88:91] in (b"%/@", b"%/C", b"%/E"):
+            if vd[0] == 1 and root is None:
                 root = vd[156:190]
+            elif vd[0] == 2 and vd[88:91] in (b"%/@", b"%/C", b"%/E"):
+                root, self.joliet = vd[156:190], True
         if root is None:
-            raise ValueError("no Joliet volume descriptor")
+            raise ValueError("no ISO 9660 volume descriptor")
         self._walk(*struct.unpack_from("<I4xI", root, 2), "")
 
     def _walk(self, extent, size, prefix):
@@ -284,7 +371,9 @@ class Iso:
             p += n
             if raw in (b"\0", b"\1"):
                 continue
-            name = raw.decode("utf-16-be").split(";")[0]
+            name = raw.decode("utf-16-be" if self.joliet else "latin-1").split(";")[0]
+            if not self.joliet and not flags & 2:
+                name = name.rstrip(".")     # ISO 9660: "NAME." for no extension
             if flags & 2:
                 subdirs.append((ext, sz, prefix + name + "/"))
             else:
@@ -375,11 +464,15 @@ def known_sums():
     return sums
 
 
-def find_disc(lst, args, check, say):
-    """(the Image of the disc, None), or (None, why not)."""
+def find_discs(lst, args, check, say):
+    """({disc id: its Image}, the first set all of whose discs are found or
+    None, why a disc image was refused or None). Every disc of the list is
+    looked for: the set is chosen after that."""
     sums = known_sums() if check else {}
-    seen, why = set(), None
+    found, seen, why = {}, set(), None
     for p in candidates(args, IMAGE_EXTS):
+        if len(found) == len(lst.discs):
+            break
         try:
             real = os.path.realpath(cue_bin(p) if p.lower().endswith(".cue") else p)
         except (OSError, ValueError):
@@ -393,10 +486,12 @@ def find_disc(lst, args, check, say):
         except (OSError, ValueError, EOFError, zipfile.BadZipFile) as e:
             say(f"   {os.path.basename(p)}: not read ({e})")
             continue
-        if vol != (lst.disc.label, lst.disc.blocks):
-            say(f"   {os.path.basename(p)}: not the disc of this release")
+        disc = next((d for d in lst.discs.values()
+                     if d.id not in found and vol == (d.label, d.blocks)), None)
+        if disc is None:
+            say(f"   {os.path.basename(p)}: not a disc of this release (or one found already)")
             continue
-        say(f"   {os.path.basename(p)}: {lst.disc.name}")
+        say(f"   {os.path.basename(p)}: {disc.name}")
         bad = None
         for src in img.sources() if check else []:
             h = sha256_file(src)
@@ -408,15 +503,18 @@ def find_disc(lst, args, check, say):
             say(f"      {bad}")
             why = bad
             continue
-        return img, None
-    return None, why
+        found[disc.id] = img
+    chosen = next((name for name, ids in lst.sets if all(i in found for i in ids)), None)
+    if chosen:
+        say(f"   the {chosen} set" + (" (it comes first)" if len(found) > len(lst.set_of(chosen)) else ""))
+    return found, chosen, why
 
 
-def find_patch(lst, args, check, say, disc=None):
+def find_patch(lst, args, check, say, found=None):
     """(the patch archive's path and its Patch, None), or (None, why not).
-    A file of the right size is hashed; the disc image is skipped."""
+    A file of the right size is hashed; the disc images are skipped."""
     others = []
-    skip = {os.path.realpath(p) for p in (disc.sources() if disc else [])}
+    skip = {os.path.realpath(p) for img in (found or {}).values() for p in img.sources()}
     for p in candidates(args, PATCH_EXTS):
         if os.path.realpath(p) in skip:
             continue
@@ -441,11 +539,16 @@ def find_patch(lst, args, check, say, disc=None):
     return None, None
 
 
-def missing_message(lst, disc_why, patch_why, have_disc, have_patch):
+def missing_message(lst, found, disc_why, patch_why, have_disc, have_patch):
     lines = ["error: the retail game's disc image or its 2.2 patch is missing, or is not the known-good file."]
     if not have_disc:
-        lines.append(f"  {lst.disc.name} (volume label \"{lst.disc.label}\", {lst.disc.blocks} blocks): "
+        lines.append("  the disc image, one of these sets (the first is preferred): "
                      + (disc_why or "not found"))
+        for name, ids in lst.sets:
+            for i in ids:
+                d = lst.discs[i]
+                state = "found:  " if i in (found or {}) else "missing:"
+                lines.append(f"    {name}: {state} {d.name} (volume label \"{d.label}\", {d.blocks} blocks)")
     if not have_patch:
         forms = " or ".join(f"{f.name} ({f.size} bytes)" for f in lst.patches)
         lines.append(f"  the 2.2 patch, {forms}: " + (patch_why or "not found"))
@@ -461,18 +564,25 @@ def missing_message(lst, disc_why, patch_why, have_disc, have_patch):
 
 # --- install and verify -----------------------------------------------------------
 
-def correct(path, f):
-    return os.path.isfile(path) and os.path.getsize(path) == f.size and \
-        sha256_file(path) == f.sha
+def correct(path, v):
+    return os.path.isfile(path) and os.path.getsize(path) == v.size and \
+        sha256_file(path) == v.sha
+
+
+def write_new(path, data):
+    """Write a file as a new one (a hard link there is replaced, not changed)."""
+    with open(path + ".part", "wb") as out:
+        out.write(data)
+    os.replace(path + ".part", path)
 
 
 def install(outdir, args):
     lst = List()
     check = os.environ.get(CHECK_ENV, "1") != "0"
-    img, disc_why = find_disc(lst, args, check, print)
-    patch, patch_why = find_patch(lst, args, check, print, img)
-    if not img or not patch:
-        print(missing_message(lst, disc_why, patch_why, img, patch), file=sys.stderr)
+    found, chosen, disc_why = find_discs(lst, args, check, print)
+    patch, patch_why = find_patch(lst, args, check, print, found)
+    if not chosen or not patch:
+        print(missing_message(lst, found, disc_why, patch_why, chosen, patch), file=sys.stderr)
         return 3
     patch_path, form = patch
     outdir = os.path.abspath(outdir)
@@ -480,10 +590,10 @@ def install(outdir, args):
     stamp = os.path.join(outdir, ".retail-files")
     if os.path.exists(stamp):
         os.unlink(stamp)                   # not whole until the end
-    todo = [f for f in lst.files if not correct(os.path.join(outdir, f.path), f)]
+    todo = [f for f in lst.files if not correct(os.path.join(outdir, f.path), f.variant(chosen))]
     kept = len(lst.files) - len(todo)
     arc = None
-    if any(f.kind == "patch" for f in todo):
+    if any(f.way(chosen)[0] == "patch" for f in todo):
         work = os.path.join(os.path.dirname(outdir), f".{os.path.basename(outdir)}.patch")
         if form.fmt == "7z":
             print(f"   unpacking {os.path.basename(patch_path)} (7z)")
@@ -493,19 +603,21 @@ def install(outdir, args):
             print(f"error: {os.path.basename(patch_path)}: {e}", file=sys.stderr)
             return 1
     # the disc's files in the order of their data: one pass forward
-    todo.sort(key=lambda f: (f.kind != "copy", f.ranges[0][1] if f.ranges else 0))
+    todo.sort(key=lambda f: (f.way(chosen)[0] != "copy",
+                             f.way(chosen)[1][0][1] if f.way(chosen)[0] == "copy" else 0))
     written = 0
     for f in todo:
+        v, (kind, where) = f.variant(chosen), f.way(chosen)
         dest = os.path.join(outdir, f.path)
         os.makedirs(os.path.dirname(dest), exist_ok=True)
         part = dest + ".part"
         h, size = hashlib.sha256(), 0
         try:
             with open(part, "wb") as out:
-                if f.kind == "copy":
-                    gen = (b for _i, off, n in f.ranges for b in img.chunks(off, n))
+                if kind == "copy":
+                    gen = (b for i, off, n in where for b in found[i].chunks(off, n))
                 else:
-                    gen = arc.chunks(f.member)
+                    gen = arc.chunks(where)
                 for b in gen:
                     h.update(b)
                     size += len(b)
@@ -514,56 +626,80 @@ def install(outdir, args):
             os.unlink(part)
             print(f"error: {f.path}: cannot read it ({e or 'the image ends too soon'})", file=sys.stderr)
             return 1
-        if size != f.size or h.hexdigest() != f.sha:
+        if size != v.size or h.hexdigest() != v.sha:
             os.unlink(part)
             print(f"error: {f.path} is not the retail file (SHA-256 {h.hexdigest()}, "
-                  f"the list has {f.sha}): the disc image or the patch is not a correct copy",
+                  f"the list has {v.sha}): the disc image or the patch is not a correct copy",
                   file=sys.stderr)
             return 1
         os.replace(part, dest)
         written += 1
     if arc:
         arc.close()
-    with open(os.path.join(outdir, "MANIFEST.txt"), "w") as m:
-        m.write(f"# {RELEASE}: where each file came from (build/discs.py)\n")
-        for f in sorted(lst.files, key=lambda f: f.path.lower()):
-            origin = (f"{lst.disc.name}" if f.kind == "copy"
-                      else f"{form.name}:{f.member}")
-            m.write(f"{f.path}\t{origin}\n")
-    with open(LIST, "rb") as src, open(stamp, "wb") as out:
-        out.write(src.read())
-    print(f"   {written} files written, {kept} already correct -> {outdir}")
+    rows = [f"# {RELEASE}: where each file came from (build/discs.py; the {chosen} set)\n"]
+    for f in sorted(lst.files, key=lambda f: f.path.lower()):
+        kind, where = f.way(chosen)
+        origin = lst.discs[where[0][0]].name if kind == "copy" else f"{form.name}:{where}"
+        rows.append(f"{f.path}\t{origin}\n")
+    write_new(os.path.join(outdir, "MANIFEST.txt"), "".join(rows).encode())
+    with open(LIST, "rb") as src:
+        write_new(stamp, src.read())
+    print(f"   {written} files written, {kept} already correct -> {outdir} (the {chosen} set)")
     return 0
+
+
+def installed_sets(lst, outdir, bad=None):
+    """The sets whose variant of every file is the file in outdir (each
+    file hashed once). bad, a list, gets the files that are no variant."""
+    sets = set(lst.set_names)
+    for f in lst.files:
+        p = os.path.join(outdir, f.path)
+        if not os.path.isfile(p):
+            if bad is not None:
+                bad.append(f"missing  {f.path}")
+            continue
+        size = os.path.getsize(p)
+        sha = sha256_file(p) if any(v.size == size for v in f.variants) else None
+        match = [v for v in f.variants if (v.size, v.sha) == (size, sha)]
+        if not match:
+            if bad is not None:
+                bad.append(f"changed  {f.path}")
+            continue
+        sets &= {s for v in match for s in f.variant_sets(v, lst.set_names)}
+    return [s for s in lst.set_names if s in sets]
 
 
 def verify(outdir):
     lst = List()
     bad = []
     want = {f.path for f in lst.files} | {"MANIFEST.txt", ".retail-files"}
-    for f in lst.files:
-        p = os.path.join(outdir, f.path)
-        if not os.path.isfile(p):
-            bad.append(f"missing  {f.path}")
-        elif os.path.getsize(p) != f.size or sha256_file(p) != f.sha:
-            bad.append(f"changed  {f.path}")
+    sets = installed_sets(lst, outdir, bad)
     for top, _dirs, names in os.walk(outdir):
         for n in names:
             rel = os.path.relpath(os.path.join(top, n), outdir).replace(os.sep, "/")
             if rel not in want:
                 bad.append(f"extra    {rel}")
+    if not bad and not sets:
+        bad.append("mixed    the files do not all come from one set: "
+                   + ", ".join(lst.set_names))
     for line in bad:
         print(f"   {line}")
     if bad:
         return 1
-    print(f"   all {len(lst.files)} files match build/retail-files.txt")
+    print(f"   all {len(lst.files)} files match build/retail-files.txt (the {sets[0]} set)")
     return 0
 
 
-# --- scan: the list, written again from the disc and the patch ---------------------
+# --- scan: the list, written again from the discs and the patch --------------------
 
-# The disc (its volume label and size), its folders the install takes (and
-# where each goes), and the patch's two forms (format, size, SHA-256, name).
-SCAN_DISC = ("eu", "SHOGO", 348439, "Shogo - Mobile Armor Division (Europe)")
+# The discs (their ids, sets, volume labels and sizes, redump names), in
+# the order of preference: the Europe disc first (GOTY/EU first, USA
+# next); their folders the install takes (and where each goes); and the
+# patch's two forms (format, size, SHA-256, name).
+SCAN_DISCS = [
+    ("eu", "Europe", "SHOGO", 348439, "Shogo - Mobile Armor Division (Europe)"),
+    ("us", "USA", "SHOGO", 323584, "Shogo - Mobile Armor Division (USA)"),
+]
 SCAN_FOLDERS = [("Game/", ""), ("Data/", ""), ("Movies/", "")]
 SCAN_PATCH = "p22"
 SCAN_FORMS = [
@@ -574,98 +710,144 @@ SCAN_FORMS = [
 ]
 HEAD = """\
 ## The retail game the build takes its data from: Shogo: Mobile Armor
-## Division (Europe), as its setup installs it from the disc (the Game,
-## Data and Movies folders), with Monolith's 2.2 patch over it. This list
-## holds no game data. It tells build/discs.py (`make retail`) which bytes
-## of the disc image, or which file of the patch, make each file, and what
-## each file must be (its size and SHA-256). `build/discs.py scan` writes it
-## again from the disc and the patch.
+## Division, as its setup installs it from the disc (the Game, Data and
+## Movies folders), with Monolith's 2.2 patch over it. Two discs are good,
+## each a set of its own: the Europe disc (preferred) and the USA disc. They
+## install the same files, but for SHOGO.REZ (the USA disc has another
+## splash screen in it). This list holds no game data. It tells
+## build/discs.py (`make retail`) which bytes of which disc image, or which
+## file of the patch, make each file, and what each file must be (its size
+## and SHA-256). `build/discs.py scan` writes it again from the two discs
+## and the patch. build/mkinstall.py reads it too, for the install scripts
+## of a public archive.
 ##
 ## D <id> <volume label> <volume blocks> <image size> <image SHA-256> <redump name>
-##   The disc image, recognised by its volume label and its volume size
-##   (blocks of 2048 bytes). The image size and SHA-256 are those of the
-##   .iso made from the redump .bin (2048-byte sectors, every sector of the
-##   .bin).
+##   One disc, recognised by its volume label and its volume size (blocks
+##   of 2048 bytes). The image size and SHA-256 are those of the .iso made
+##   from the redump .bin (2048-byte sectors, every sector of the .bin).
 ## P <id> zip|7z <size> <SHA-256> <name>
 ##   A form of the patch archive, recognised by its size and SHA-256. Every
 ##   form of one patch holds the same files under the same names.
+## S <name> <id> ...
+##   A set of discs that the game installs from. The first set whose discs
+##   are all found is used: the order is the order of preference.
 ## F <path> <size> <SHA-256>
 ##   One installed file: its path in the game directory, its size and
-##   SHA-256.
-## W copy <id>:<offset>:<length> ...
-##   The file is those byte ranges of the disc image (of its 2048-byte-
-##   sector form), joined.
-## W patch <id>:<path>
-##   The file is that file of the patch archive.
+##   SHA-256. One or more W lines follow.
+## W <sets> copy <id>:<offset>:<length> ...
+##   In the sets named (comma-separated), the file is those byte ranges of
+##   the disc image (of its 2048-byte-sector form), joined.
+## W <sets> patch <id>:<path>
+##   In the sets named, the file is that file of the patch archive.
+## A <sets> <size> <SHA-256>
+##   A variant of the file above: in those sets the file has this size and
+##   SHA-256, not those of the F line. The W lines after the A line read
+##   this variant, and they name only its sets. The F line and the W lines
+##   between it and the first A line are the variant of the other sets.
 ## The fields are separated by one TAB.
 """
 
 
 def scan(args):
-    """Write build/retail-files.txt again from the disc image and the patch
-    (each form of it that is there: their files must be the same)."""
-    ident, label, blocks, name = SCAN_DISC
+    """Write build/retail-files.txt again from the disc images (all the
+    discs of SCAN_DISCS) and the patch (each form of it that is there:
+    their files must be the same)."""
     lst = List.__new__(List)
-    lst.disc = Disc(ident, label, blocks, 0, "", name)
+    lst.discs = {i: Disc(i, label, blocks, 0, "", name) for i, _s, label, blocks, name in SCAN_DISCS}
+    lst.sets = [(s, [i]) for i, s, _l, _b, _n in SCAN_DISCS]
     lst.patches = [Patch(SCAN_PATCH, *f) for f in SCAN_FORMS]
-    img, why = find_disc(lst, args, False, print)
-    if not img:
-        sys.exit(missing_message(lst, why, None, img, True))
+    found, _chosen, why = find_discs(lst, args, False, print)
+    if len(found) != len(lst.discs):
+        sys.exit(missing_message(lst, found, why or "scan needs every disc", None, False, True))
     work = os.path.join(REPO, "out", ".scan-patch")
-    found = []
+    forms = []
     for form in lst.patches:
         one = List.__new__(List)
         one.patches = [form]
-        (got, _why) = find_patch(one, args, True, lambda s: None, img)
+        (got, _why) = find_patch(one, args, True, lambda s: None, found)
         if got:
             print(f"   {os.path.basename(got[0])}: the 2.2 patch ({form.name})")
-            found.append((got[0], form))
-    if not found:
-        sys.exit(missing_message(lst, None, None, img, None))
-    h, size = hashlib.sha256(), 0
-    whole = img.length // RAW_SECTOR * SECTOR if img.raw else img.length
-    for b in img.chunks(0, whole):
-        h.update(b)
-        size += len(b)
-    lines = [HEAD, f"D\t{ident}\t{label}\t{blocks}\t{size}\t{h.hexdigest()}\t{name}\n"]
+            forms.append((got[0], form))
+    if not forms:
+        sys.exit(missing_message(lst, found, None, None, True, None))
+    lines = [HEAD]
+    for i, _s, label, blocks, name in SCAN_DISCS:
+        img = found[i]
+        h, size = hashlib.sha256(), 0
+        whole = img.length // RAW_SECTOR * SECTOR if img.raw else img.length
+        for b in img.chunks(0, whole):
+            h.update(b)
+            size += len(b)
+        lines.append(f"D\t{i}\t{label}\t{blocks}\t{size}\t{h.hexdigest()}\t{name}\n")
     lines += [f"P\t{f.id}\t{f.fmt}\t{f.size}\t{f.sha}\t{f.name}\n" for f in lst.patches]
-    iso = Iso(img)
-    files = {}                              # lower-case path -> [path, kind, where]
-    for path, (ext, sz) in iso.files.items():
-        for folder, dest in SCAN_FOLDERS:
-            if path.lower().startswith(folder.lower()):
-                p = dest + path[len(folder):]
-                if p.lower() in files:
-                    raise ValueError(f"{p}: on the disc twice")
-                files[p.lower()] = [p, "copy", (ext * SECTOR, sz)]
+    lines += [f"S\t{s}\t{' '.join(ids)}\n" for s, ids in lst.sets]
     contents = []
-    for path, form in found:
+    for path, form in forms:
         arc = Archive(path, form.fmt, work)
         contents.append({m: hashlib.sha256(b"".join(arc.chunks(m))).hexdigest() for m in arc.names})
         arc.close()
     if any(c != contents[0] for c in contents[1:]):
         sys.exit("discs.py scan: the forms of the patch do not hold the same files")
-    arc = Archive(found[0][0], found[0][1].fmt, work)
-    for member in sorted(arc.names):
-        old = files.get(member.lower())
-        p = old[0] if old else member       # the disc's name, as on Windows
-        files[member.lower()] = [p, "patch", member]
-    for _k, (path, kind, where) in sorted(files.items()):
-        h, size = hashlib.sha256(), 0
-        if kind == "copy":
-            gen, way = img.chunks(*where), f"copy\t{ident}:{where[0]}:{where[1]}"
-        else:
-            gen, way = arc.chunks(where), f"patch\t{SCAN_PATCH}:{where}"
-        for b in gen:
-            h.update(b)
-            size += len(b)
-        lines.append(f"F\t{path}\t{size}\t{h.hexdigest()}\n")
-        lines.append(f"W\t{way}\n")
-        print(f"   {size:11} {path} ({kind})")
+    arc = Archive(forms[0][0], forms[0][1].fmt, work)
+    # each set: lower-case path -> [path, kind, where]
+    per_set = {}
+    for i, s, _l, _b, _n in SCAN_DISCS:
+        files = {}
+        for path, (ext, sz) in Iso(found[i]).files.items():
+            for folder, dest in SCAN_FOLDERS:
+                if path.lower().startswith(folder.lower()):
+                    p = dest + path[len(folder):]
+                    if p.lower() in files:
+                        raise ValueError(f"{p}: on the {s} disc twice")
+                    files[p.lower()] = [p, "copy", (i, ext * SECTOR, sz)]
+        for member in sorted(arc.names):
+            old = files.get(member.lower())
+            p = old[0] if old else member   # the disc's name, as on Windows
+            files[member.lower()] = [p, "patch", member]
+        per_set[s] = files
+    first = SCAN_DISCS[0][1]
+    for s, files in per_set.items():
+        if set(files) != set(per_set[first]):
+            sys.exit(f"discs.py scan: the {s} disc does not install the files the {first} disc does: "
+                     f"{sorted(set(files) ^ set(per_set[first]))[:5]}")
+    nvar = 0
+    for key in sorted(per_set[first]):
+        path = per_set[first][key][0]
+        variants = []                       # [[(size, sha), [(set, way line)]]]
+        for s, files in per_set.items():
+            p, kind, where = files[key]
+            if p != path:
+                sys.exit(f"discs.py scan: {path} is {p} on the {s} disc")
+            h, size = hashlib.sha256(), 0
+            if kind == "copy":
+                gen, way = found[where[0]].chunks(*where[1:]), f"copy\t{where[0]}:{where[1]}:{where[2]}"
+            else:
+                gen, way = arc.chunks(where), f"patch\t{SCAN_PATCH}:{where}"
+            for b in gen:
+                h.update(b)
+                size += len(b)
+            v = next((v for v in variants if v[0] == (size, h.hexdigest())), None)
+            if v is None:
+                v = [(size, h.hexdigest()), []]
+                variants.append(v)
+            v[1].append((s, way))
+        for n, ((size, sha), ways) in enumerate(variants):
+            if n == 0:
+                lines.append(f"F\t{path}\t{size}\t{sha}\n")
+            else:
+                lines.append(f"A\t{','.join(s for s, _w in ways)}\t{size}\t{sha}\n")
+                nvar += 1
+            # one W line for each way: the sets that read it the same way
+            byway = {}
+            for s, way in ways:
+                byway.setdefault(way, []).append(s)
+            for way, sets in byway.items():
+                lines.append(f"W\t{','.join(sets)}\t{way}\n")
+        print(f"   {variants[0][0][0]:11} {path} ({per_set[first][key][1]}"
+              + (f"; {len(variants)} variants" if len(variants) > 1 else "") + ")")
     arc.close()
-    with open(LIST, "w", encoding="utf-8") as out:
-        out.writelines(lines)
-    print(f"   {len(files)} files -> {os.path.relpath(LIST, REPO)}")
+    write_new(LIST, "".join(lines).encode("utf-8"))
+    print(f"   {len(per_set[first])} files ({nvar} with a variant) -> {os.path.relpath(LIST, REPO)}")
     return 0
 
 
@@ -682,49 +864,87 @@ RANGES_HEAD = """\
 ## (NODISCS=1) and the install scripts of a public archive
 ## (build/mkinstall.py) use it in place of the retail game. The patch's
 ## archives are not here: assets/update/ holds them zeroed (build/assets.py).
+## An archive with variants (build/retail-files.txt's A lines: SHOGO.REZ,
+## which is different on the USA disc) has rows for each variant. `make
+## retail-ranges` writes the rows of the variant that is installed and keeps
+## the others.
 ##
-## ZERO <release> <archive> <offset> <size> <entry>
+## ZERO <release> <archive> <offset> <size> <entry> <sets>
 ##   A retail game DLL in an archive: the build writes zeros over its data
-##   in the game directory's copy. The offset is in the archive.
-## ZSUM <release> <archive> <size> <SHA-256>
+##   in the game directory's copy. The offset is in the archive. <sets>
+##   are the sets (comma-separated) of build/retail-files.txt that install
+##   this variant of the archive.
+## ZSUM <release> <archive> <size> <SHA-256> <sets>
 ##   The game directory's copy of that archive, with those zeros.
 ## The fields are separated by one TAB.
 """
 
 
-def ranges_text(retaildir):
+def ranges_rows(retaildir):
+    """{(archive, sets): [rows]} of the archives installed in retaildir."""
     sys.path.insert(0, os.path.join(REPO, "ext", "tools"))
     import retailextract as rx  # noqa: E402  (ext/tools: the layout, rez_pe_entries)
-    disc = {f.path.lower() for f in List().files if f.kind == "copy"}
-    lines = [RANGES_HEAD.rstrip("\n")]
+    lst = List()
+    disc = {f.path.lower(): f for f in lst.files if f.kind == "copy"}
+    out = {}
     for name in rx.REZ:
-        if name.lower() not in disc:
+        f = disc.get(name.lower())
+        if f is None:
             continue
         path = os.path.join(retaildir, name)
         hits = rx.rez_pe_entries(path)
         if not hits:
             continue
         data = bytearray(open(path, "rb").read())
+        sha = hashlib.sha256(data).hexdigest()
+        v = next((v for v in f.variants if (v.size, v.sha) == (len(data), sha)), None)
+        if v is None:
+            sys.exit(f"discs.py ranges: {path} is no variant of build/retail-files.txt")
+        sets = ",".join(f.variant_sets(v, lst.set_names))
+        rows = []
         for ename, pos, sz in sorted(hits, key=lambda h: h[1]):
-            lines.append(f"ZERO\t{RELEASE}\t{name}\t{pos}\t{sz}\t{ename}")
+            rows.append(f"ZERO\t{RELEASE}\t{name}\t{pos}\t{sz}\t{ename}\t{sets}")
             data[pos:pos + sz] = bytes(sz)
-        lines.append(f"ZSUM\t{RELEASE}\t{name}\t{len(data)}\t{hashlib.sha256(data).hexdigest()}")
-    return "\n".join(lines) + "\n"
+        rows.append(f"ZSUM\t{RELEASE}\t{name}\t{len(data)}\t{hashlib.sha256(data).hexdigest()}\t{sets}")
+        out[(name, sets)] = rows
+    return out
+
+
+def ranges_file():
+    """{(archive, sets): [rows]} of build/retail-ranges.txt, in its order."""
+    out = {}
+    if os.path.exists(RANGES):
+        for line in open(RANGES, encoding="utf-8"):
+            line = line.rstrip("\n")
+            if not line or line.startswith("#"):
+                continue
+            f = line.split("\t")
+            if f[0] not in ("ZERO", "ZSUM") or len(f) != (7 if f[0] == "ZERO" else 6):
+                sys.exit(f"discs.py: build/retail-ranges.txt: an unknown line: {line[:60]}")
+            out.setdefault((f[2], f[-1]), []).append(line)
+    return out
 
 
 def ranges(mode, retaildir):
-    text = ranges_text(retaildir)
+    new, old = ranges_rows(retaildir), ranges_file()
     if mode == "write":
-        with open(RANGES, "w", encoding="utf-8") as f:
-            f.write(text)
-        print(f"   wrote {RANGES}")
+        rows = dict(old)
+        rows.update(new)
+        order = {s: n for n, s in enumerate(List().set_names)}
+        keys = sorted(rows, key=lambda k: (k[0].lower(), order.get(k[1].split(",")[0], 99)))
+        text = RANGES_HEAD + "".join(r + "\n" for k in keys for r in rows[k])
+        write_new(RANGES, text.encode("utf-8"))
+        kept = [k for k in old if k not in new]
+        print(f"   wrote {RANGES}" + (f" (kept the rows of {', '.join(f'{a} ({s})' for a, s in kept)})"
+                                      if kept else ""))
         return 0
-    old = open(RANGES, encoding="utf-8").read() if os.path.exists(RANGES) else ""
-    if old != text:
+    stale = [k for k in new if old.get(k) != new[k]]
+    if stale or open(RANGES, encoding="utf-8").read().find(RANGES_HEAD) != 0:
         print("error: build/retail-ranges.txt is not what the retail game gives: "
               "run make retail-ranges", file=sys.stderr)
         return 1
-    print("   build/retail-ranges.txt matches the retail game")
+    print("   build/retail-ranges.txt matches the retail game ("
+          + ", ".join(f"{a}: {s}" for a, s in new) + ")")
     return 0
 
 
@@ -741,10 +961,10 @@ def main():
     if a[:1] == ["find"]:
         lst = List()
         check = os.environ.get(CHECK_ENV, "1") != "0"
-        img, why = find_disc(lst, a[1:], check, print)
-        patch, pwhy = find_patch(lst, a[1:], check, print, img)
-        if not img or not patch:
-            print(missing_message(lst, why, pwhy, img, patch), file=sys.stderr)
+        found, chosen, why = find_discs(lst, a[1:], check, print)
+        patch, pwhy = find_patch(lst, a[1:], check, print, found)
+        if not chosen or not patch:
+            print(missing_message(lst, found, why, pwhy, chosen, patch), file=sys.stderr)
             return 3
         return 0
     sys.exit(__doc__)

@@ -20,7 +20,13 @@ retail` does, and how CI builds without the retail game.
   good and uses no more disk: `ln <file> isos/`.
 
   The disc image must be the redump dump of
-  `Shogo - Mobile Armor Division (Europe)`. It can be:
+  `Shogo - Mobile Armor Division (Europe)` (redump ID 32031) or of
+  `Shogo - Mobile Armor Division (USA)` (redump ID 9471). The European disc
+  is preferred: if `isos/` has both, `make retail` uses the European disc.
+  The USA disc gives the same binaries, thus the same reference images and
+  the same byte checks (`make progress`). Only `SHOGO.REZ` (another splash
+  screen in it) and `logo.smk` are different (`docs/INSTALL.md`, "What you
+  need"). It can be:
 
   * the redump `.zip` (it is read in place; nothing is unpacked to the
     disk);
@@ -158,8 +164,13 @@ else from the disc or the patch. It reads the bytes of each file from the
 disc image or the patch, as `build/retail-files.txt` gives them, and checks
 the size and SHA-256 of each file. `build/retail-files.txt` holds no game
 data. `make retail-list` (`build/discs.py scan`) writes it again from the
-disc and the patch: it reads the disc's Joliet file system and the patch's
-files.
+two discs and the patch (it needs both disc images): it reads the Joliet
+file system of the European disc, the ISO 9660 file system of the USA disc
+(which has no Joliet volume descriptor), and the patch's files. Each disc
+is a set (`S` lines). A file that is different on the USA disc has a
+variant (`A` lines) with its own size, SHA-256 and byte ranges. The
+installed directory has the name `shogo-eu-2.2` also when it comes from
+the USA disc. Its `MANIFEST.txt` names the set.
 
 #### What the install is
 
@@ -311,7 +322,7 @@ the same as the public archive of a build with the retail game.
 |---|---|---|---|
 | `assets/art/` | the retail art of the launcher | `make art` (`build/art.py write`) | `make art-check`; each build with the retail game |
 | `assets/update/` | the 2.2 patch's files that the game needs | `build/assets.py write <retaildir>` | `make art-check`; each build with the retail game |
-| `build/retail-ranges.txt` | the game DLLs inside the disc's `SHOGO.REZ` that the build zeroes, and the archive's SHA-256 after that | `make retail-ranges` (`build/discs.py ranges write`) | each build with the retail game |
+| `build/retail-ranges.txt` | the game DLLs inside the disc's `SHOGO.REZ` that the build zeroes, and the archive's SHA-256 after that, for each variant of the archive (the European and the USA disc) | `make retail-ranges` (`build/discs.py ranges write`: the rows of the installed variant; it keeps the others) | each build with the retail game (the rows of the installed variant) |
 
 `make progress-ci` checks the build against `progress/hashes/`. It does
 not need the retail game: it finds no new matches, but it fails when a

@@ -3,7 +3,9 @@
 # Monolith's last patch, 2.2 (9 March 1999), over it, from your own image of
 # the disc and the patch, by build/discs.py -- and whether it is the right
 # one. Shogo had no GOTY edition, and the European disc is the one we
-# prefer. Its layout, for ext/tools/retailextract.py, is build/retail.py.
+# prefer. Without it, the USA disc is good too: it gives the same binaries
+# (build/discs.py; the directory keeps the name shogo-eu-2.2). Its layout,
+# for ext/tools/retailextract.py, is build/retail.py.
 #
 # RETAIL_RELEASE     the name of the install directory
 # SHOGOSRC_RETAIL    where it is installed: out/retail/shogo-eu-2.2 by default.

@@ -26,6 +26,12 @@ pre-release "nightly" at each change of `master`
   scripts also copy the two movies from the disc.
 - Run scripts: `linux-run.sh`, `linux-server.sh` (the dedicated server)
   and `windows-run.bat`.
+- The install scripts accept the USA disc too (redump ID 9471), as well as
+  the European disc (redump ID 32031). The two discs install the same
+  game; `SHOGO.REZ` (its splash screen) and `logo.smk` are different on
+  the USA disc. `--verify` checks these two files against
+  `RETAIL-Europe.sha256` or `RETAIL-USA.sha256`. The build (`make
+  retail`) also takes the USA disc when there is no European disc.
 
 ## The modern build, compared with retail
 

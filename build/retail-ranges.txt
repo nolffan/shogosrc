@@ -7,15 +7,26 @@
 ## (NODISCS=1) and the install scripts of a public archive
 ## (build/mkinstall.py) use it in place of the retail game. The patch's
 ## archives are not here: assets/update/ holds them zeroed (build/assets.py).
+## An archive with variants (build/retail-files.txt's A lines: SHOGO.REZ,
+## which is different on the USA disc) has rows for each variant. `make
+## retail-ranges` writes the rows of the variant that is installed and keeps
+## the others.
 ##
-## ZERO <release> <archive> <offset> <size> <entry>
+## ZERO <release> <archive> <offset> <size> <entry> <sets>
 ##   A retail game DLL in an archive: the build writes zeros over its data
-##   in the game directory's copy. The offset is in the archive.
-## ZSUM <release> <archive> <size> <SHA-256>
+##   in the game directory's copy. The offset is in the archive. <sets>
+##   are the sets (comma-separated) of build/retail-files.txt that install
+##   this variant of the archive.
+## ZSUM <release> <archive> <size> <SHA-256> <sets>
 ##   The game directory's copy of that archive, with those zeros.
 ## The fields are separated by one TAB.
-ZERO	shogo-eu-2.2	SHOGO.REZ	168	148480	CRES.dll
-ZERO	shogo-eu-2.2	SHOGO.REZ	148648	496128	CSHELL.dll
-ZERO	shogo-eu-2.2	SHOGO.REZ	26071862	930816	OBJECT.lto
-ZERO	shogo-eu-2.2	SHOGO.REZ	61575955	38912	SRES.dll
-ZSUM	shogo-eu-2.2	SHOGO.REZ	249426384	113533f5c79008a38e172e679146e7b97559133a451878bb911cec43ee710a6a
+ZERO	shogo-eu-2.2	SHOGO.REZ	168	148480	CRES.dll	Europe
+ZERO	shogo-eu-2.2	SHOGO.REZ	148648	496128	CSHELL.dll	Europe
+ZERO	shogo-eu-2.2	SHOGO.REZ	26071862	930816	OBJECT.lto	Europe
+ZERO	shogo-eu-2.2	SHOGO.REZ	61575955	38912	SRES.dll	Europe
+ZSUM	shogo-eu-2.2	SHOGO.REZ	249426384	113533f5c79008a38e172e679146e7b97559133a451878bb911cec43ee710a6a	Europe
+ZERO	shogo-eu-2.2	SHOGO.REZ	168	148480	CRES.dll	USA
+ZERO	shogo-eu-2.2	SHOGO.REZ	148648	496128	CSHELL.dll	USA
+ZERO	shogo-eu-2.2	SHOGO.REZ	644776	930816	OBJECT.lto	USA
+ZERO	shogo-eu-2.2	SHOGO.REZ	1575608	38912	SRES.dll	USA
+ZSUM	shogo-eu-2.2	SHOGO.REZ	249426713	eac1d7e5fb3f2248406df75fa0d27b78c06f868babea5a6f405f1a953a830987	USA

@@ -73,22 +73,29 @@ windows-install.bat --verify         # Windows, in a command prompt
 ## What you need
 
 - **Your image of the disc**: *Shogo: Mobile Armor Division*, from the
-  European release. This is the image that the installer expects (the
-  redump dump of the disc):
+  European release or from the USA release. These are the images that the
+  installer expects (the redump dumps of the discs):
 
   | Disc | Region | redump ID | Sectors | Mode |
   |---|---|---|---|---|
   | `Shogo - Mobile Armor Division (Europe)` | Europe | [32031](http://redump.org/disc/32031/) | 348,591 | MODE1/2352 |
+  | `Shogo - Mobile Armor Division (USA)` | USA, Brazil | [9471](http://redump.org/disc/9471/) | 323,734 | MODE1/2352 |
 
-  The hashes of the redump `.bin` and `.cue`:
+  The hashes of the redump `.bin` and `.cue` of each disc:
 
-  | File | Size (bytes) | CRC-32 | MD5 | SHA-1 |
-  |---|---|---|---|---|
-  | `.bin` | 819,886,032 | `782f5e73` | `dc3181f3adabedc83a1a7dcfa8a086f3` | `74907feada538a72bbf1b0e62caad4507c775409` |
-  | `.cue` | 127 | `b7c12986` | `513d6c785373a87ef38240871dd2a60e` | `fc51827c85e8060c27398f0239c3ce33de4de27b` |
+  | Disc | File | Size (bytes) | CRC-32 | MD5 | SHA-1 |
+  |---|---|---|---|---|---|
+  | Europe | `.bin` | 819,886,032 | `782f5e73` | `dc3181f3adabedc83a1a7dcfa8a086f3` | `74907feada538a72bbf1b0e62caad4507c775409` |
+  | Europe | `.cue` | 127 | `b7c12986` | `513d6c785373a87ef38240871dd2a60e` | `fc51827c85e8060c27398f0239c3ce33de4de27b` |
+  | USA | `.bin` | 761,422,368 | `f5b0bef0` | `2f25ddf27f2ddcdffc62ca7e3e20b525` | `94a53343c8e90c1a50c2dd55f8be4212655dfb8c` |
+  | USA | `.cue` | 101 | `05ae388a` | `861ac4964a0ed9387dddc9a41a1a62d0` | `1818ed88b0537ee23150843a51cf4106e980232d` |
+
+  redump lists the USA disc for the USA and for Brazil (the Brazilian
+  disc is the same disc, given with a magazine). The name of the files in
+  the redump `.zip` is `Shogo - Mobile Armor Division (USA)`.
 
   [`isos/SHA256SUMS`](../isos/SHA256SUMS) gives the SHA-256 of each form
-  of the image: the redump `.zip`, `.bin` and `.cue`, and the `.iso` (the
+  of each image: the redump `.zip`, `.bin` and `.cue`, and the `.iso` (the
   2048 bytes of user data of each sector of the `.bin`). The installer
   identifies the image by these values.
 
@@ -102,9 +109,24 @@ windows-install.bat --verify         # Windows, in a command prompt
   in the game directory. This needs 0.7 GB of free space. The installer
   removes the temporary file at the end.
 
-  The installer accepts only this image. Other dumps of the European disc
-  give the same `.iso` if they are good dumps. For other editions (for
-  example the USA disc), see [Manual install](#manual-install).
+  The installer accepts only these two images. Other dumps of the same
+  discs give the same `.iso` if they are good dumps. For other editions
+  (for example the USA OEM disc, or a translated edition), see
+  [Manual install](#manual-install).
+
+  The two discs install the same files, but for two files:
+
+  | File | What is different on the USA disc |
+  |---|---|
+  | `SHOGO.REZ` | One picture in the archive, the splash screen of the game (`INTERFACE/SPLASH.pcx`). Thus, the positions of the files in the archive are also different. The four game DLLs in it (1.0) are the same. |
+  | `logo.smk` | A different logo movie (4,916,360 bytes, not 10,807,732). |
+
+  The installer copies these two files from your disc. `RETAIL.sha256`
+  does not list them. `RETAIL-Europe.sha256` and `RETAIL-USA.sha256` list
+  them, as each disc gives them (see
+  [Checking the installation](#checking-the-installation)). The legacy
+  builds do not copy the movies: their lists hold `SHOGO.REZ` only. If you
+  give the installer both images, it uses the European image.
 
 - **No patch.** The archive holds the files of Monolith's 2.2 patch that
   the game needs (see [The versions](#the-versions)).
@@ -120,9 +142,9 @@ windows-install.bat --verify         # Windows, in a command prompt
 
 ### The versions
 
-The archive is *Shogo: Mobile Armor Division* 2.2. The disc has version
-1.0. Monolith's last patch, 2.2 (build 2.2.14, 9 March 1999), takes any
-earlier version to 2.2:
+The archive is *Shogo: Mobile Armor Division* 2.2. The two discs have
+version 1.0. Monolith's last patch, 2.2 (build 2.2.14, 9 March 1999),
+takes any earlier version to 2.2:
 
 | Patch | File | Size (bytes) | SHA-256 |
 |---|---|---|---|
@@ -241,9 +263,9 @@ We did not test the game in CrossOver yet. Please report how it works.
 Use the manual install if you cannot use the installer with the disc
 image. For example:
 
-- You have a different edition of the game (not the European disc
-  above), for example the USA disc. Its image is different. The installer
-  does not identify it.
+- You have a different edition of the game (not the European or the USA
+  disc above), for example the USA OEM disc. Its image is different. The
+  installer does not identify it.
 - You have the game installed already, from the disc or from a different
   source, but you do not have the disc image.
 - You have a different dump of the disc, which the installer does not
@@ -254,10 +276,13 @@ into the game directory yourself. Then the installer prepares them
 (`--prepare`) and checks them (`--verify`). The result is the same as the
 result of the installer with the disc image.
 
-The installed game can be *Shogo* 1.0 from the European disc, or the same
-game with the 2.2 patch. The files below are the same in the two. (The
-patch does not change them. The archive holds the files that the patch
-changes.)
+The installed game can be *Shogo* 1.0 from the European disc or from the
+USA disc, or the same game with the 2.2 patch. The files below are the
+same with and without the patch. (The patch does not change them. The
+archive holds the files that the patch changes.) The European and the USA
+disc have different versions of `SHOGO.REZ` and `logo.smk` (see
+[What you need](#what-you-need)). `--verify` accepts the files of either
+disc, but all from the same disc.
 
 1. Unpack the archive into a new, empty directory, as for the usual
    installation.
@@ -301,7 +326,8 @@ changes.)
 
 If `--verify` shows `MISSING`, copy that file (step 2), and do steps 3 and
 4 again. If `--verify` shows `DIFFERENT` after `--prepare`, the file is
-not the file that this build expects. Your edition is not supported (for
+not the file that this build expects. (If you copied `SHOGO.REZ` and
+`logo.smk` from different discs, copy both from one disc.) Your edition is not supported (for
 example, a translated edition). Use the installer with the redump image
 ([What you need](#what-you-need)).
 
@@ -601,7 +627,7 @@ The files of the game, from the directory of the installed game:
 | `Music/Shogo/stc.sec` | `Music/Shogo/stc.sec` |  |
 | `Music/Shogo/sth.sec` | `Music/Shogo/sth.sec` |  |
 | `Save/SaveGame.ini` | `Save/SaveGame.ini` |  |
-| `SHOGO.REZ` | `SHOGO.REZ` | `--prepare` zeroes `CRES.dll`, `CSHELL.dll`, `OBJECT.lto`, `SRES.dll` |
+| `SHOGO.REZ` | `SHOGO.REZ` | `--prepare` zeroes `CRES.dll`, `CSHELL.dll`, `OBJECT.lto`, `SRES.dll`; the USA disc has a different version |
 | `SOUND.REZ` | `SOUND.REZ` |  |
 <!-- end retail-files game -->
 
@@ -636,7 +662,7 @@ plays them from its directory. The legacy builds play them from the disc:
 | Retail file (in the installed game) | Copy it to | Note |
 |---|---|---|
 | `intro.smk` | `intro.smk` |  |
-| `logo.smk` | `logo.smk` |  |
+| `logo.smk` | `logo.smk` | the USA disc has a different version |
 <!-- end retail-files movies -->
 
 `build/mkinstall.py` makes these tables from the same data as
@@ -649,14 +675,18 @@ file, and stops if they are different. To write them again, do
 
 In the game directory, run the installer with `--verify` (see
 [Manual install](#manual-install), step 4). It checks each retail file
-against `RETAIL.sha256`.
+against `RETAIL.sha256`. It checks `SHOGO.REZ` and `logo.smk` against
+`RETAIL-Europe.sha256` and `RETAIL-USA.sha256`: the files must agree with
+one of the two lists. It shows the list that agrees.
 
 You can also do the check with the usual tools. These files have the
 standard `sha256sum` format:
 
 ```sh
-sha256sum -c SHA256SUMS        # our files: the files of the archive
-sha256sum -c RETAIL.sha256     # the files from your disc
+sha256sum -c SHA256SUMS            # our files: the files of the archive
+sha256sum -c RETAIL.sha256         # the files from your disc
+sha256sum -c RETAIL-Europe.sha256  # SHOGO.REZ and logo.smk, from the European disc
+sha256sum -c RETAIL-USA.sha256     # or from the USA disc
 ```
 
 On a Mac, use `shasum -a 256 -c` in place of `sha256sum -c`.
@@ -664,7 +694,10 @@ On a Mac, use `shasum -a 256 -c` in place of `sha256sum -c`.
 - `SHA256SUMS` lists each file of the archive (our files, and the files
   of the 2.2 patch). It passes immediately after you unpack the archive.
 - `RETAIL.sha256` lists the files from your disc that the game needs,
-  after `--prepare`.
+  after `--prepare`, but `SHOGO.REZ` and `logo.smk`.
+- `RETAIL-Europe.sha256` and `RETAIL-USA.sha256` list `SHOGO.REZ` (after
+  `--prepare`) and `logo.smk`, as the European disc and the USA disc give
+  them. One of the two lists passes.
 - The lists do not include the settings that the game writes again
   (`autoexec.cfg`).
 
@@ -681,7 +714,7 @@ All files are in the game directory.
 | `Custom/` | the custom rez directory, which the launcher gives to the engine |
 | `ShogoSrv.cfg` | the settings of the dedicated server |
 | `MANIFEST.txt` | the origin of each file in the game directory |
-| `RETAIL.sha256`, `SHA256SUMS` | the checksums ([Checking the installation](#checking-the-installation)) |
+| `RETAIL.sha256`, `RETAIL-Europe.sha256`, `RETAIL-USA.sha256`, `SHA256SUMS` | the checksums ([Checking the installation](#checking-the-installation)) |
 
 The modern build writes nothing to the registry and nothing to the user's
 folders ([`MODERN.md`](MODERN.md), M-3). The legacy launcher, as the
