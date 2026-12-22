@@ -266,7 +266,7 @@ extern float		g_fWarbleScale;				// 0x100453e4 (its fraction)
 void	d3d_RebuildWarbleTable();							// 0x1000c610
 
 // drawobjects.cpp
-extern ObjectHandler	g_ObjectHandlers[NUM_OBJECTTYPES+1];	// 0x100419a0
+extern ObjectHandler	g_ObjectHandlers[NUM_OBJECTTYPES];	// 0x100419a0
 void	d3d_DrawObjects();								// 0x10020c10
 void	d3d_ObjectsPreFrame();							// 0x10020cb0
 void	d3d_FreeSkyPortals();							// 0x10023cc0 (drawsky.cpp)

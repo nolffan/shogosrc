@@ -359,9 +359,14 @@ void cm_FreeSurfaceSprites(CClientMgr *pClientMgr);
 void cm_OnLoadWorldProgress(CClientMgr *pClientMgr);
 void cm_EmptyMemoryHandler(void *pUser);
 
-// Client 0x481000. NOTE: retail has 0x484090 (the type of objectmgr.cpp)
-// in m_pNext.
-ModelRefType g_ModelRefType = {cm_ModelRefFn, DNULL};
+// Client 0x484090 (objectmgr.cpp): {om_ModelRefFn, NULL}. It takes the
+// reference out of its list and gives it back to the bank.
+extern ModelRefType g_ObjectMgrModelRefType;
+
+// Client 0x481000: m_pNext is 0x484090, as retail. (With NULL, each client
+// model that went away kept its ModelRef: om_NotifyObjectRefs did not call
+// om_ModelRefFn. Found by the data audit.)
+ModelRefType g_ModelRefType = {cm_ModelRefFn, &g_ObjectMgrModelRefType};
 
 
 // ------------------------------------------------------------------ //

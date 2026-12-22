@@ -157,8 +157,9 @@ struct ObjectHandler
 
 void d3d_ProcessModel(LTObject *pObject);
 
-// 0x100419a0: one entry for each object type, and one more (not used).
-ObjectHandler g_ObjectHandlers[NUM_OBJECTTYPES+1] =
+// 0x100419a0: one entry for each object type (10; retail has no more:
+// g_SpriteFrontOrder starts at 0x10041a70).
+ObjectHandler g_ObjectHandlers[NUM_OBJECTTYPES] =
 {
 	// OT_NORMAL
 	NULL, NULL, 0, NULL, NULL,
@@ -179,9 +180,7 @@ ObjectHandler g_ObjectHandlers[NUM_OBJECTTYPES+1] =
 	// OT_LINESYSTEM
 	NULL, NULL, 0, d3d_LineSystemPreFrame, d3d_ProcessLineSystem,
 	// OT_CONTAINER
-	NULL, NULL, 0, NULL, d3d_ProcessWorldModel,
-	// Not used.
-	NULL, NULL, 0, NULL, NULL
+	NULL, NULL, 0, NULL, d3d_ProcessWorldModel
 };
 
 
