@@ -6,7 +6,7 @@
 ##   for a pointer into our image (the first symbol by name; the statics
 ##   the map does not list are placed from our objects), else its hex
 T	Client.exe	?g_ReturnErrString@@3PADA	4	ad70368ff374c314613382901002f4f23c409813f2986fd00b368d26866c4b3d	bindmgr.obj
-T	Client.exe	?g_ModelRefType@@3UModelRefType@@A	8	63e38c050a035166b4116df92a32fada714f809116d67e18ad852ab1ac8ffb99	clientmgr.obj
+T	Client.exe	?g_ModelRefType@@3UModelRefType@@A	8	2164ff3f07355f988f8b3a1a1be192870200663bc629af558f09c835faa073f0	clientmgr.obj
 T	Client.exe	?g_ClassifyFns@@3PAP6AHPAUClassifyPoints@@@ZA	28	746a3b8c5bc3d148db252cc723f9dd839ebc21eff88cf68c503c3deb67b09723	collision.obj
 T	Client.exe	_g_SaveFns	8	71b0db502857e1fd8618fd8108ef710e3879366a4298037b460ac2e14d07ecfc	consolecommands.obj
 T	Client.exe	?g_ClientConsoleCommands@@3PAULTCommandStruct@@A	360	c3270906935de7261096f3f6ee52cce6c1b527000a58309b3ccd8b1fa5a60b3d	consolecommands.obj

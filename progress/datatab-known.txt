@@ -1,16 +1,11 @@
 ## Known differences of our data tables from the retail ones: ext/tools/datatabcheck.py.
 ## <target><TAB><table, imm:<function>+0x<offset> or pair:<function>><TAB><reason>
 
-# UNREVIEWED, recorded when the check was taken up (2026-12-22)
-Client.exe	pair:?si_GetPointShade@@YADPAV?$_CVector@M@@0@Z	UNREVIEWED, recorded when the check was taken up (2026-12-22)
-server.dll	pair:_$E1	UNREVIEWED, recorded when the check was taken up (2026-12-22)
-server.dll	pair:_$E4	UNREVIEWED, recorded when the check was taken up (2026-12-22)
-d3d.ren	pair:?d3d_SetDrawFunctions@@YAXH@Z	UNREVIEWED, recorded when the check was taken up (2026-12-22)
-d3d.ren	pair:?d3d_PolyGridModuleTerm@@YAXXZ	UNREVIEWED, recorded when the check was taken up (2026-12-22)
-soft.ren	pair:?soft_TransformNode@@YAPAUDMatrix@@PAUAnimNode@@0PAU1@1@Z	UNREVIEWED, recorded when the check was taken up (2026-12-22)
-soft.ren	pair:?soft_PolyGridModuleTerm@@YAXXZ	UNREVIEWED, recorded when the check was taken up (2026-12-22)
-soft.ren	pair:?soft_FreeWorldModelList@@YAXXZ	UNREVIEWED, recorded when the check was taken up (2026-12-22)
-soft.ren	pair:?soft_SetTexture@@YAHPAXHH@Z	UNREVIEWED, recorded when the check was taken up (2026-12-22)
-soft.ren	pair:?soft_SetSurfTexture@@YAHPAUSSurf@@PAXKH@Z	UNREVIEWED, recorded when the check was taken up (2026-12-22)
-soft.ren	pair:??0CRunTables@@QAE@XZ	UNREVIEWED, recorded when the check was taken up (2026-12-22)
-Object.lto	pair:?DefaultAIKeyConstructor@@YAXPAX@Z	UNREVIEWED, recorded when the check was taken up (2026-12-22)
+# Reviewed 2026-12-22. Each one is a limit of the pairing or of the check,
+# not a fault of our source. In each, our code and the retail code reach
+# the same objects (checked by hand in the two disassemblies).
+server.dll	pair:_$E1	PAIRING: our _$E2 (jmp _$E1) and _$E5 (jmp _$E4) are paired the wrong way round (retail 0x10005b56 is our _$E2, 0x10005b74 our _$E5; the 5-byte jmp stubs are not reassigned). Our order and our stores are the retail ones: _$E1 sets g_ObjTreeIn (retail 0x1004dc68) to NODE_IN, _$E4 sets g_ObjTreeOut (0x1004dc80) to NODE_OUT (reviewed 2026-12-22)
+server.dll	pair:_$E4	PAIRING: see _$E1: the jmp stubs _$E2/_$E5 are paired the wrong way round; _$E4 is correct (reviewed 2026-12-22)
+soft.ren	pair:?soft_TransformNode@@YAPAUDMatrix@@PAUAnimNode@@0PAU1@1@Z	CHECK LIMIT: the quat_Slerp loop writes quat[] through a biased base (index -4..-1, displacement quat+0x10). In our .bss the static vTranslation follows quat (0x10 bytes), so the operand names vTranslation; in retail it does not. Every other operand is the same static as retail; the order of the function's local statics in .bss is different (no effect) (reviewed 2026-12-22)
+soft.ren	pair:??0CRunTables@@QAE@XZ	CHECK LIMIT: the stores to g_DitherRuns go through a biased base (eax = -12, -24, ...). All 111 data operands are ours + 0x1070 = retail (g_DitherRuns and g_DitherRunData alike), and no other code names g_DitherRuns, so the check has no vote of its own for it (reviewed 2026-12-22)
+Object.lto	pair:?DefaultAIKeyConstructor@@YAXPAX@Z	PAIRING: 0x10001580 is our DefaultAdmiralConstructor (Object.map; it jumps to Admiral::Admiral 0x100015c0, as retail), and our DefaultAIKeyConstructor is at 0x10002150 (jumps to AIKey::AIKey 0x10002190, as retail). Object.lto has the retail layout; pairs.csv names the wrong one of the 14-byte look-alikes there (reviewed 2026-12-22)
