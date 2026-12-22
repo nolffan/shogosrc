@@ -79,7 +79,8 @@ static D9Tex	*g_pAppTex[D9_STAGES];
 static IDirect3DBaseTexture9	*g_pDevTex[D9_STAGES];
 static DWORD	g_DevFVF = 0;
 static D9Tex	*g_pTextures = NULL;
-static DWORD	g_Generation = 1;		// changes when the screen loses its picture
+static DWORD	g_Generation = 1;
+static BOOL		g_bResetPending = FALSE;	// d9_SetVSync		// changes when the screen loses its picture
 static BOOL		g_bDirty = FALSE;
 
 struct D9Tex
@@ -1080,6 +1081,20 @@ DWORD d9_Generation()
 	return(g_Generation);
 }
 
+// VSync changed: the next present resets the device with it.
+void d9_SetVSync(DWORD vsync)
+{
+	DWORD interval;
+
+	interval = vsync ? D3DPRESENT_INTERVAL_ONE : D3DPRESENT_INTERVAL_IMMEDIATE;
+	g_Settings.m_VSync = vsync;
+	if(g_pDev && g_PP.PresentationInterval != interval)
+	{
+		g_PP.PresentationInterval = interval;
+		g_bResetPending = TRUE;
+	}
+}
+
 void d9_Present()
 {
 	IDirect3DSurface9 *pBack, *pSrc;
@@ -1095,8 +1110,9 @@ void d9_Present()
 
 	// A client area of a new size: a back buffer of its size.
 	d9_ClientSize(&clientW, &clientH);
-	if(clientW != g_PP.BackBufferWidth || clientH != g_PP.BackBufferHeight)
+	if(clientW != g_PP.BackBufferWidth || clientH != g_PP.BackBufferHeight || g_bResetPending)
 	{
+		g_bResetPending = FALSE;
 		// The screen is made again: the next frame draws it again.
 		if(!d9_Reset())
 			return;

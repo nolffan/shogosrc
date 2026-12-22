@@ -140,7 +140,16 @@ DBOOL CM9DisplayMenu::Init (CClientDE* pClientDE, CRiotMenu* pRiotMenu, CBaseMen
 	M9_AddValue (pSetting, 30, "3");
 	M9_AddValue (pSetting, 40, "4");
 
-	m_nSettings = 9;
+	// M-21: multisample antialiasing (d3d9.ren). The renderer reads it
+	// when it starts: a change starts it again.
+	pSetting = &m_Settings[9];
+	M9_AddSetting (pSetting, "antialiasing", "Antialiasing", 0, DTRUE);
+	M9_AddValue (pSetting, 0, "off");
+	M9_AddValue (pSetting, 2, "2x");
+	M9_AddValue (pSetting, 4, "4x");
+	M9_AddValue (pSetting, 8, "8x");
+
+	m_nSettings = 10;
 
 	return CBaseMenu::Init (pClientDE, pRiotMenu, pParent, nScreenWidth, nScreenHeight);
 }

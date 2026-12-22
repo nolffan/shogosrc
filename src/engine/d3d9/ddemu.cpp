@@ -1229,7 +1229,8 @@ STDMETHODIMP CEmuSurface::Blt(LPRECT pDestRect, LPDIRECTDRAWSURFACE4 pSrc, LPREC
 
 	if(m_Kind == SK_SCREEN)
 	{
-		EMU_TRACE("BLT %ld %ld %ld %ld key %d kind %lu", dest.left, dest.top, dest.right, dest.bottom, bKey, pSource->m_Kind);
+		EMU_TRACE("BLT %ld %ld %ld %ld from %ld %ld %ld %ld key %d kind %lu", dest.left, dest.top, dest.right, dest.bottom,
+			src.left, src.top, src.right, src.bottom, bKey, pSource->m_Kind);
 		return(BltToScreen(&dest, pSource, &src, bKey, key));
 	}
 
@@ -2676,8 +2677,17 @@ void ddemu_Present()
 	if(!g_pEmuScreen)
 		return;
 
+	static HRENDERVAR hVSync = NULL;
+
 	EMU_TRACE("PRESENT");
 	emu_FlushOverlay();
+
+	// "VSync" can change while the game runs (the modern options page).
+	if(!hVSync && g_pStruct)
+		hVSync = g_pStruct->GetParameter("VSync");
+	if(hVSync)
+		d9_SetVSync(g_pStruct->GetParameterValueFloat(hVSync) != 0.0f);
+
 	d9_Present();
 }
 
