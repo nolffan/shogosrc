@@ -36,7 +36,7 @@ size, that these functions make.
 | `Client.exe` | the engine | 2,019 / 2,143 | 324,326 / 395,942 bytes | `████████████████░░░░` 81.9% | 3 | 8 |
 | `server.dll` | the engine's server | 1,349 / 1,417 | 152,877 / 176,636 bytes | `█████████████████░░░` 86.5% | 1 | 8 |
 | `d3d.ren` | the Direct3D renderer | 220 / 311 | 51,382 / 207,025 bytes | `████░░░░░░░░░░░░░░░░` 24.8% | 1 | 2 |
-| `soft.ren` | the software renderer | 210 / 280 | 36,811 / 160,852 bytes | `████░░░░░░░░░░░░░░░░` 22.8% | 6 | 2 |
+| `soft.ren` | the software renderer | 211 / 280 | 36,827 / 160,852 bytes | `████░░░░░░░░░░░░░░░░` 22.8% | 6 | 2 |
 | `SoftSnd.dll` | the sound driver | 145 / 166 | 14,138 / 19,765 bytes | `██████████████░░░░░░` 71.5% | 0 | 0 |
 | `cdaudio.dll` | the CD-audio music driver | 50 / 56 | 3,856 / 4,355 bytes | `█████████████████░░░` 88.5% | 0 | 0 |
 | `ima.dll` | the Interactive Music driver | 69 / 77 | 5,825 / 6,751 bytes | `█████████████████░░░` 86.2% | 0 | 0 |
@@ -48,7 +48,7 @@ size, that these functions make.
 | `DE_Msg.dll` | the engine's messages, not in the total | 0 / 8 resources | 0 / 3,322 bytes | `░░░░░░░░░░░░░░░░░░░░` 0.0% | 8 | -- |
 | `CRes.dll` | the game's client resources, not in the total | 149 / 149 resources | 141,738 / 141,738 bytes | `████████████████████` 100.0% | 0 | -- |
 | `SRes.dll` | the game's server resources, not in the total | 21 / 21 resources | 8,974 / 8,974 bytes | `████████████████████` 100.0% | 0 | -- |
-| **All** | | **8,986 / 9,386** | **1,424,979 / 1,807,235 bytes** | `███████████████░░░░░` **78.8%** | **11** | **20** |
+| **All** | | **8,987 / 9,386** | **1,424,995 / 1,807,235 bytes** | `███████████████░░░░░` **78.8%** | **11** | **20** |
 <!-- progress:end -->
 
 Every function in that table is recorded in `identical.txt`. `make
@@ -190,7 +190,27 @@ refuses their flags in all other trees.
   `vtab-known.txt` does not list: a vtable slot of ours, or a call or
   global that one of our functions reaches, that is not the one of
   retail. It judges only where the evidence is clear, and counts all
-  else as unverified, not as passed.
+  else as unverified, not as passed, or
+* `ext/tools/datatabcheck.py` (the data-table check, `DATATAB` in
+  `targets.py`) finds a problem that `datatab-known.txt` does not list:
+  * an entry of one of our initialised data tables (a table of function
+    pointers, a struct with pointers, a command or variable table) that
+    is not the retail entry, or a table that is longer or shorter than
+    the retail table,
+  * a function address that an identical function stores, that is not
+    the retail one,
+  * an identical function whose operands (callees, data, strings,
+    imports) name something different from what the retail operands name
+    (`CONTRADICTED`), or two functions with the same masked bytes that
+    are paired the wrong way round (`SWAP`).
+
+  The byte match cannot see these faults: the code that reads a table is
+  identical, whatever the table holds. The data audit of 2026-12-22
+  found a wrong entry in `g_ObjectTypeFns` and a NULL link in
+  `g_ModelRefType` so. With `PAIR_SWAPS` in `targets.py`, `progress.py`
+  itself pairs look-alike functions by what their operands name, and not
+  by name order. This changes only the names in `pairs.csv` and
+  `hashes/identical.tsv`, not the counts.
 
 Each run also writes `out/progress/evidence.json` (`ext/tools/evidence.py`):
 the source and submodule revisions, the hash of each retail image, the
@@ -240,6 +260,7 @@ needs no retail data. It compiles nothing: run `make` first.
 | `hashes/data.tsv` | the SHA-256 of each string in the data of the retail images, with its count | the data check, with the retail strings compared by their hashes (`datacheck.py ci`). A new string that is only in the retail image shows as its hash |
 | `hashes/fpconst.tsv` | the SHA-256 of each float or double behind a masked relocation that `fpconst.py` checked | our constant at each recorded location, against the hash (`fpconst.py --targets --ci`) |
 | `hashes/vtab.tsv` | for each vtable that `vtabcheck.py` compared: the length of the retail table and a hash of our symbols in its slots. For each function whose calls and addresses it compared: their offsets and a hash of the symbols that they reach | our tables and calls, read through our `.map`, against the hashes (`vtabcheck.py --targets --ci`). A table that is now shorter, or a slot or a call that reaches another symbol, fails |
+| `hashes/datatab.tsv` | for each data table that `datatabcheck.py` compared: its entries as the symbols of ours that they name | our tables, read through our `.map` and our objects, against the rows (`datatabcheck.py ci`). An entry that names another symbol fails |
 
 The files hold no retail bytes: addresses, lengths, offsets, symbols of
 ours, and hashes. Together they are about 3.5 MB.
@@ -261,7 +282,8 @@ Know these limits:
   progress-update` again.
 * The vtable and wiring check holds our symbols to what the full check
   verified. It also fails on a change that the full check reports only as
-  unverified.
+  unverified. The data-table check holds each table that the full check
+  compared to the symbols that its entries named then.
 
 ## Files
 
@@ -275,6 +297,7 @@ Know these limits:
 | `reference.sha256` | the retail images that `out/reference/` must hold to be scored |
 | `data-known.txt` | the text differences from the retail images that are known, each under its reason (`ext/tools/datacheck.py`). `make progress` fails on a difference that is not in it; `make progress-update` removes the entries that are no longer different |
 | `vtab-known.txt` | (not present: no vtable or wiring difference is known) the differences that `ext/tools/vtabcheck.py` finds and that are known, each with its reason |
+| `datatab-known.txt` | the problems that `ext/tools/datatabcheck.py` finds and that are known (`<target><TAB><table, imm:<function>+0x<offset> or pair:<function>><TAB><reason>`). `make progress` fails on a problem that is not in it; `make progress-update` removes the entries that no longer differ |
 | `evidence.json` | what the recorded run used (`ext/tools/evidence.py`) |
 | `hashes/` | what each check compared against, as hashes, for `make progress-ci` ("The check without the retail game"). Written by `make progress-update` |
 | `<stem>-screen-exclude.csv` | for each image, addresses of the enumeration that were examined by hand (`Client-`: `Client.exe`; `d3d-`: `d3d.ren`; `soft-`: `soft.ren`). A reason that starts `NOT A FUNCTION` or `NOT GAME CODE` removes the row from the count; another reason marks the address `attempted` |
