@@ -7,7 +7,7 @@
 [submodule "ext/openmiles"]
 	path = ext/openmiles
 	url = git@github.com:nolffan/openmiles.git
-	branch = miles6-fixes
+	branch = miles6-fixes-rebased
 [submodule "ext/ffmpeg"]
 	path = ext/ffmpeg
 	url = git@github.com:FFmpeg/FFmpeg.git

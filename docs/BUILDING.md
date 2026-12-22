@@ -344,7 +344,7 @@ release uploads its public archive as a workflow artifact. Each job needs
 the submodules `ext/tools` and `ext/toolchains`; the modern jobs also need
 `ext/openmiles` and `ext/ffmpeg` (one commit of each). The commit of
 `ext/openmiles` that this repository records must be on the fork's branch
-`miles6-fixes`, pushed, or the modern jobs fail.
+`miles6-fixes-rebased`, pushed, or the modern jobs fail.
 
 The job `release` publishes the modern build:
 

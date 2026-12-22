@@ -78,7 +78,7 @@ stamp()  { local s="$OUT/.$1.stamp"; shift; inputs "$@" | sha256sum > "$s"; }
 
 # --- OpenMiles -> out/ext/mss32.dll ------------------------------------------
 # Built from a copy (out/ext/openmiles-src/). ext/openmiles is the fork's
-# miles6-fixes branch (upstream's release with fixes as commits, as the
+# miles6-fixes-rebased branch (upstream's main with fixes as commits, as the
 # references'); ext/patches/openmiles/*.patch would be applied to the copy,
 # in order (none today).
 # -Dmss-version=5.0f: the export table of Miles 5.0f..5.0h. Shogo ships
@@ -96,7 +96,10 @@ else
         echo "   patch: $p"
         patch -s -p1 -d "$OUT/openmiles-src" < "$p"
     done
+    # OpenMiles (upstream, from 2026-12) refuses to build when the Zig cache
+    # variables are set; it takes its cache from --cache-dir only.
     ( cd "$OUT/openmiles-src" &&
+      env -u ZIG_GLOBAL_CACHE_DIR -u ZIG_LOCAL_CACHE_DIR \
       zig build -Dtarget=x86-windows -Doptimize=ReleaseFast -Dmss-version=5.0f \
           --prefix "$OUT/openmiles" --cache-dir "$OUT/zig-cache/openmiles" )
     dll="$(find "$OUT/openmiles" -iname 'mss32.dll' | head -1)"
