@@ -123,14 +123,27 @@
 	// moves the pointer two times its vertex count). A polygon of more
 	// vertices writes past the array, on the stack.
 	//
+	// RETAIL BUG: the clip scratch buffer of a frame (g_pClipScratch,
+	// FrameInfo in d3d_draw.cpp, on the stack of d3d_RenderScene) has room
+	// for 300 vertices (0x2580 bytes). The clippers ClipNear .. ClipFar
+	// (drawmodel_tri.cpp) put their output there, and each one moves the
+	// pointer two times its vertex count. No function tests the vertex
+	// count against the buffer: a polygon of 22 vertices that all 6 planes
+	// cut can use 12 * 22 + 42 = 306 vertices, and a polygon of more
+	// vertices writes past FrameInfo, on the stack.
+	//
 	// The modern build skips a polygon of more than CLIP_MAXVERTS vertices,
 	// and its arrays have room for such a polygon: a clipper adds one
 	// vertex at most (6 planes), and the clip buffer holds two times the
-	// output of the 6 clippers.
+	// output of the 6 clippers. The clippers ClipNear .. ClipFar skip a
+	// polygon of more than CLIP_INSIDE vertices, and the clip scratch
+	// buffer (CLIP_SCRATCH vertices) holds two times the output of the 6
+	// clippers for such a polygon.
 #ifdef LITHTECH_MODERN
 	#define CLIP_MAXVERTS	64
 	#define CLIP_INSIDE		(CLIP_MAXVERTS + 6)
 	#define LMCLIP_BUFFER	(2 * 6 * CLIP_INSIDE)
+	#define CLIP_SCRATCH	(2 * 6 * (CLIP_INSIDE + 1))
 #else
 	#define CLIP_INSIDE		50
 	#define LMCLIP_BUFFER	512

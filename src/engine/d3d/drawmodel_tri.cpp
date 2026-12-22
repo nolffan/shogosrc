@@ -1144,6 +1144,15 @@ inline float ClipEdgeFar(DVector *a, DVector *b, DVector *dst)
 }
 
 
+// The modern build skips a polygon of more than CLIP_INSIDE vertices
+// (common_draw.h): the array inside[] and the clip scratch buffer have
+// room for such a polygon. RETAIL BUG: retail has no such test.
+#ifdef LITHTECH_MODERN
+	#define CLIP_TESTCOUNT(n)	if ((n) > CLIP_INSIDE) return(FALSE);
+#else
+	#define CLIP_TESTCOUNT(n)
+#endif
+
 // A clipper: clips the polygon *ppVerts (*pnVerts vertices) against one
 // plane into *ppOut. Returns FALSE when nothing is left.
 //
@@ -1160,6 +1169,7 @@ int NAME(void *pUnused, ClipVert **ppVerts, int *pnVerts, ClipVert **ppOut) \
 	float t; \
  \
 	if (0) { __asm nop } \
+	CLIP_TESTCOUNT(*pnVerts) \
 	nInside = 0; \
 	++g_nClipTests; \
  \

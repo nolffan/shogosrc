@@ -131,7 +131,7 @@ Found in the first step (M-1..M-4), for the items above:
 | M-B07 | `soft.ren`: the top of the window uses the heights of the desktop and the mode, not the widths (`RETAIL_BUGS.md`; `d3d.ren` has the fix in M-6) | `src/engine/soft/common_init.cpp` (`LITHTECH_MODERN`) | compiled; `soft_Init` is not identical in legacy, and its legacy code does not change |
 | M-B08 | The screen tint rises in its ramp-up time and holds for its hold time: the four callers of `CRiotClientShell::TintScreen` give the times in the order of its parameters (`RETAIL_BUGS.md`) | `src/Shogo/ClientShellDLL/CriticalHitFX.cpp`, `RiotClientShell.cpp`, `WeaponFX.cpp` | compiled; not seen in play |
 | M-B09 | A warp (`WarpSurfaceToSurface`) on a screen higher than 1000 lines does not write past its edge tables: the tables have room for 8192 lines, and the warp is clipped to them (`RETAIL_BUGS.md`; found by blood2src) | `src/engine/client/clientde_impl.cpp` (`LITHTECH_MODERN`) | a level at 3840x2160 is ALIVE (`PLAYTEST_RES=3840x2160`, with the `code=c0000005` crash check); blood2src: the same in Blood II |
-| M-B10 | `d3d6.ren` and `d3d9.ren` skip a polygon of more than 64 vertices, and the clippers' arrays have room for one: retail does not test the vertex count against `inside[50]`, `verts[64]` and `clipBuffer[512]` (`RETAIL_BUGS.md`) | `src/engine/d3d/common_draw.h`, `lmclip.cpp`, `drawmodel_tri.cpp`, `lmworld.cpp`, `drawlightmaps.cpp` (`LITHTECH_MODERN`) | `make test-renderers`: 36 runs ALIVE; the legacy functions stay identical |
+| M-B10 | `d3d6.ren` and `d3d9.ren` skip a polygon of more than 64 vertices, and the clippers' arrays have room for one: retail does not test the vertex count against `inside[50]`, `verts[64]`, `clipBuffer[512]` and the clip scratch buffer of the frame (`g_pClipScratch`, 300 vertices) (`RETAIL_BUGS.md`) | `src/engine/d3d/common_draw.h`, `lmclip.cpp`, `drawmodel_tri.cpp`, `lmworld.cpp`, `drawlightmaps.cpp`, `d3d_draw.cpp` (`LITHTECH_MODERN`) | `make test-renderers`: 36 runs ALIVE; the legacy functions stay identical |
 
 ### M-1: the launchers
 
@@ -1225,13 +1225,40 @@ The objects:
   light-map code reads them). `D3DRENDERSTATE_TEXTUREMAPBLEND` sets
   texture stage 0 as Wine's DirectDraw does.
 * Linear table fog: d3d.ren's fog start and end are distances from the
-  eye. Direct3D 9 table fog on pre-transformed vertices is not the same
-  on each implementation (with Wine's wined3d, the fogged polygons fail
-  the depth test: the world is black). `d3d9.ren` puts the fog factor
-  of each vertex, (end - w) / (end - start) with w = 1/rhw, in the
-  specular alpha of a copy of the vertices, and Direct3D 9 does vertex
-  fog. This factor is linear in w: interpolated with perspective
-  correction, it is the same as fog in w for each pixel.
+  eye (fog in w = 1/rhw: d3d.ren gives the device its projection matrix
+  for this). Direct3D 9 table fog on pre-transformed vertices is not the
+  same on each implementation. Wine's wined3d (Wine 9.0,
+  `wined3d_ffp_get_vs_settings`) uses the z of the vertices (0 to 1) as
+  the fog distance. With a start and an end in world units, the fog is
+  then almost the same on all pixels: no fog when the start is more
+  than 1 (05_LZ_MINOTAUR: 700 to 15000), about 9% on all pixels for
+  01_Ambush (-1000 to 10000). Wine's DirectDraw uses the same wined3d
+  code, thus `d3d6.ren` under Wine has the same wrong fog: it is not a
+  reference for the fog. A test build of `d3d9.ren` with Direct3D 9
+  table fog gave the same picture as `d3d6.ren` (RMSE 0.7% in
+  05_LZ_MINOTAUR, 1.1% in 01_Ambush), not black.
+  `d3d9.ren` does the fog in w for each pixel with a texture stage (the
+  fog stage, `d9_device.cpp`). A copy of the vertices gets one more
+  texture coordinate set, u = 0.25 + 0.5 * (w - start) / (end - start),
+  with no clamp. The interpolation with perspective correction gives the
+  correct value on each pixel. The fog texture has two texels (the fog
+  colour with alpha 0 and 255); with linear filtering and the clamp
+  address mode its alpha is the fog amount, clamped to 0 to 1. The
+  stage after the last stage of the drawing code blends the fog colour
+  over the colour (`D3DTOP_BLENDTEXTUREALPHA`) and keeps the alpha.
+  Before this, `d3d9.ren` put a fog factor for each vertex, clamped to
+  0 to 1, in the specular alpha, and Direct3D 9 did vertex fog. On a
+  polygon with a vertex out of the fog range this is wrong: the clamp
+  comes before the interpolation. With a vertex in front of the fog
+  start, the pixels between get too much fog; with a vertex behind the
+  fog end, they get too little fog. In Shogo, the sky polygons show it
+  (sky fog 1 to 600 in 05_LZ_MINOTAUR: near the horizon the sky had
+  too little fog, mean colour 148, 134, 88 before and 189, 169, 110
+  after, fog colour 225, 191, 121). The world polygons of the shots
+  did not change (05_LZ_MINOTAUR, 01_Ambush, 07_AVERNUS1, 15_DEPOT,
+  19_RENDEZVOUS, 21_MARITROPA2, 29_AIRSHIP). Blood II's 06_Airship1
+  found it (a building with too much fog). When the device has no free
+  stage, `d3d9.ren` uses this vertex fog.
 * Textures: managed Direct3D 9 textures in the same 16-bit formats
   (5-6-5, 5-5-5, 1-5-5-5, 4-4-4-4; also 32-bit), a surface object for
   each mipmap. `Lock`, `BltFast` and `IDirect3DTexture2::Load` (the
@@ -1265,10 +1292,15 @@ It found the fog problem above.
 **Unchecked arrays.** The clippers keep a flag for each vertex in
 `inside[50]`; `d3d_DrawLMPoly`, `d3d_DrawPanLMPoly` and
 `d3d_DrawLMOnlyPoly` copy the polygon to `verts[64]`;
-`d3d_DrawMultiPassPolies` gives the clippers `clipBuffer[512]`. No
-function tests the vertex count (`RETAIL_BUGS.md`). The modern build
-skips a polygon of more than 64 vertices, and its arrays have room for
-such a polygon (`common_draw.h`). This is in `d3d6.ren` and `d3d9.ren`.
+`d3d_DrawMultiPassPolies` gives the clippers `clipBuffer[512]`. The
+clippers `ClipNear` to `ClipFar` put their output in the clip scratch
+buffer of the frame (`g_pClipScratch`, 300 vertices on the stack of
+`d3d_RenderScene`). No function tests the vertex count
+(`RETAIL_BUGS.md`). The modern build skips a polygon of more than 64
+vertices, and its arrays have room for such a polygon (`common_draw.h`).
+The clippers `ClipNear` to `ClipFar` skip a polygon of more than
+`CLIP_INSIDE` (70) vertices, and the clip scratch buffer has room for
+`CLIP_SCRATCH` (852) vertices. This is in `d3d6.ren` and `d3d9.ren`.
 
 **For blood2src.** Blood II's renderer is the same LithTech 1.0
 `d3d.ren`, with its own light-map files. Copy `src/engine/d3d9/` (it is
@@ -1297,8 +1329,11 @@ stay); it was not tested on Windows.
   logo movie, 01_Ambush (sky, fog, snow), 03_MCA_DOCK (water),
   04_SHUTTLEBAY and 16_SLUMS, at 640x480, 1280x720 and 3840x2160, with
   `d3d9.ren` and `d3d6.ren`: all 36 runs ALIVE. The shots of the two
-  renderers look the same: the light maps, the fog, the sky, the models,
-  the HUD and the transmissions. The menu and 03_MCA_DOCK differ by
+  renderers look the same: the light maps, the sky, the models, the HUD
+  and the transmissions. The fog is not the same: `d3d6.ren` under Wine
+  has the wrong fog of wined3d (see "Linear table fog" above), and
+  `d3d9.ren` has the fog in w. Thus 01_Ambush differs by 9% to 10% RMSE
+  and 04_SHUTTLEBAY by 8% to 9% (a run with the fog stage). The menu and 03_MCA_DOCK differ by
   less than 1.5% RMSE. The other differences are the time of the shot
   (the movie frame, the enemies and the effects move), not the drawing.
   At 3840x2160 the menu text (M-22, 4.5 times) is filtered smoothly in
@@ -1443,7 +1478,7 @@ corners).
 | M-B07 | Direct3D: the window rectangle uses the desktop width for its top (the `soft.ren` part; M-6 fixes `d3d.ren`) | `src/engine/soft/common_init.cpp` (`LITHTECH_MODERN`) |
 | M-B08 | The screen tint uses the ramp-up time as its hold time and the hold time as its ramp-up time | `src/Shogo/ClientShellDLL/CriticalHitFX.cpp`, `RiotClientShell.cpp`, `WeaponFX.cpp` |
 | M-B09 | A warp on a screen higher than 1000 lines writes past its edge tables; at 2160 lines (4K) the game stops | `src/engine/client/clientde_impl.cpp` (`LITHTECH_MODERN`) |
-| M-B10 | The light-map clippers do not test the vertex count; a polygon of more than 50 vertices writes past their arrays | `src/engine/d3d/common_draw.h`, `lmclip.cpp`, `drawmodel_tri.cpp`, `lmworld.cpp`, `drawlightmaps.cpp` (`LITHTECH_MODERN`) |
+| M-B10 | The light-map clippers do not test the vertex count; a polygon of more than 50 vertices writes past their arrays. The clip scratch buffer of the frame (300 vertices) has no test either: a polygon of 22 vertices can write past it | `src/engine/d3d/common_draw.h`, `lmclip.cpp`, `drawmodel_tri.cpp`, `lmworld.cpp`, `drawlightmaps.cpp`, `d3d_draw.cpp` (`LITHTECH_MODERN`) |
 
 M-3 also fixes "The settings are lost for a user without administrator
 rights" and "CRegMgr::Init leaks registry keys when it fails partway".

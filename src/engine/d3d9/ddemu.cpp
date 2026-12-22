@@ -1778,7 +1778,7 @@ STDMETHODIMP CEmuDevice::SetRenderState(D3DRENDERSTATETYPE state, DWORD value)
 			d9_SetRenderState(s, value);
 			break;
 
-		// Linear table fog: per vertex (CEmuDevice::FogVerts).
+		// Linear table fog: the fog stage of each pixel (CEmuDevice::FogVerts).
 		case D3DRENDERSTATE_FOGTABLEMODE:
 			d9_SetRenderState(s, value == D3DFOG_LINEAR ? D3DFOG_NONE : value);
 			break;
@@ -1934,24 +1934,36 @@ STDMETHODIMP CEmuDevice::ValidateDevice(LPDWORD pPasses)
 }
 
 // Linear table fog. d3d.ren's fog start and end are distances from the
-// eye (Direct3D 6 fog in w, 1/rhw; d3d.ren under Wine gives that fog).
-// Direct3D 9 table fog on pre-transformed vertices is not the same on
-// each implementation (Wine's wined3d: the polygons fail the depth test).
-// Here the fog factor of each vertex, (end - w) / (end - start), goes
-// into the specular alpha of a copy of the vertices, and Direct3D 9 does
-// vertex fog. The factor is linear in w: interpolated with perspective
-// correction it is the same as the table fog of each pixel. A vertex
-// without a specular color gets one (black, which adds nothing).
+// eye (Direct3D 6 table fog in w, 1/rhw: the device has d3d.ren's
+// projection matrix). Direct3D 9 table fog on pre-transformed vertices is
+// not the same on each implementation (Wine's wined3d uses the z of the
+// vertices, 0 .. 1: with start and end in world units there is almost no
+// fog; Wine's Direct3D 6 does the same, thus d3d6.ren under Wine has
+// almost no fog). Here a copy of the vertices gets one more texture
+// coordinate set: u = (w - start) / (end - start), the fog amount without
+// a clamp, v = 0. It is linear in w: interpolated with perspective
+// correction it is the fog amount of each pixel. d9_device.cpp clamps it
+// and blends the fog color on each pixel (the fog stage). The specular
+// alpha of the copy also gets the fog factor of the vertex, (end - w) /
+// (end - start) clamped to 0 .. 1, for the vertex fog of Direct3D 9 when
+// the device has no free stage. A vertex without a specular color gets
+// one (black, which adds nothing).
+//
+// A clamped factor of each vertex is not correct on a polygon with a
+// vertex out of the fog range: the pixels between get too much fog (a
+// vertex in front of the fog start) or too little fog (a vertex behind
+// the fog end). The u of each vertex has no clamp.
 static BYTE		*g_pFogVerts = NULL;
 static DWORD	g_FogVertsSize = 0;
 
 BOOL CEmuDevice::FogVerts(DWORD *pFVF, LPVOID *ppVerts, DWORD nVerts)
 {
-	DWORD fvf, newFVF, stride, newStride, specOffset, i, size;
-	float start, end, range, w, f;
+	DWORD fvf, newFVF, stride, newStride, specOffset, i, size, nTex;
+	float start, end, range, scale, w, f;
 	BYTE *pSrc, *pDest;
 	BOOL bHasSpec;
 
+	d9_SetFogCoord(D9_FOGCOORD_NONE);
 	fvf = *pFVF;
 	if(!m_RS[D3DRENDERSTATE_FOGENABLE] || m_RS[D3DRENDERSTATE_FOGTABLEMODE] != D3DFOG_LINEAR)
 		return(TRUE);
@@ -1959,11 +1971,16 @@ BOOL CEmuDevice::FogVerts(DWORD *pFVF, LPVOID *ppVerts, DWORD nVerts)
 	if((fvf & D3DFVF_POSITION_MASK) != D3DFVF_XYZRHW || (fvf & (D3DFVF_NORMAL | 0x20)))
 		return(TRUE);
 
+	// Texture coordinate sets of 2 floats only (Direct3D 6 has no other
+	// size), and a free set for the fog.
+	nTex = (fvf & D3DFVF_TEXCOUNT_MASK) >> D3DFVF_TEXCOUNT_SHIFT;
+	if((fvf >> 16) != 0 || nTex >= 8)
+		return(TRUE);
+
 	bHasSpec = (fvf & D3DFVF_SPECULAR) != 0;
-	newFVF = fvf | D3DFVF_SPECULAR;
-	stride = 16 + ((fvf & D3DFVF_DIFFUSE) ? 4 : 0) + (bHasSpec ? 4 : 0) +
-		((fvf & D3DFVF_TEXCOUNT_MASK) >> D3DFVF_TEXCOUNT_SHIFT) * 8;
-	newStride = stride + (bHasSpec ? 0 : 4);
+	newFVF = (fvf & ~D3DFVF_TEXCOUNT_MASK) | D3DFVF_SPECULAR | ((nTex + 1) << D3DFVF_TEXCOUNT_SHIFT);
+	stride = 16 + ((fvf & D3DFVF_DIFFUSE) ? 4 : 0) + (bHasSpec ? 4 : 0) + nTex * 8;
+	newStride = stride + (bHasSpec ? 0 : 4) + 8;
 	specOffset = 16 + ((fvf & D3DFVF_DIFFUSE) ? 4 : 0);
 
 	size = newStride * nVerts;
@@ -1984,6 +2001,11 @@ BOOL CEmuDevice::FogVerts(DWORD *pFVF, LPVOID *ppVerts, DWORD nVerts)
 	end = *(float*)&m_RS[D3DRENDERSTATE_FOGTABLEEND];
 	range = end - start;
 
+	// The u of the fog stage: 0.25 + 0.5 * the fog amount (the centres of
+	// the two texels of the fog texture). With start >= end the fog is a
+	// step at end: a large scale makes it a step of each pixel.
+	scale = (range > 0.0f) ? (0.5f / range) : 65536.0f;
+
 	pSrc = (BYTE*)*ppVerts;
 	pDest = g_pFogVerts;
 	for(i=0; i < nVerts; i++)
@@ -2002,9 +2024,16 @@ BOOL CEmuDevice::FogVerts(DWORD *pFVF, LPVOID *ppVerts, DWORD nVerts)
 		w = ((float*)pSrc)[3];
 		w = (w > 0.0f) ? (1.0f / w) : end;
 		if(range > 0.0f)
+		{
 			f = (end - w) / range;
+			((float*)(pDest + newStride - 8))[0] = 0.25f + (w - start) * scale;
+		}
 		else
+		{
 			f = (w < end) ? 1.0f : 0.0f;
+			((float*)(pDest + newStride - 8))[0] = 0.5f + (w - end) * scale;
+		}
+		((float*)(pDest + newStride - 8))[1] = 0.0f;
 
 		if(f < 0.0f)
 			f = 0.0f;
@@ -2016,6 +2045,7 @@ BOOL CEmuDevice::FogVerts(DWORD *pFVF, LPVOID *ppVerts, DWORD nVerts)
 		pDest += newStride;
 	}
 
+	d9_SetFogCoord(nTex);
 	*pFVF = newFVF;
 	*ppVerts = g_pFogVerts;
 	return(TRUE);
