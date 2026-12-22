@@ -1131,6 +1131,29 @@ Fixed in the modern build: `clientde_impl.cpp`, MODERN.md M-B09
 (`LITHTECH_MODERN`). The tables are static, with room for 8192 lines of
 12 bytes, and the warp is clipped to 8192 lines.
 
+### The light-map clippers do not test the vertex count
+
+`d3d.ren` (`src/engine/d3d/lmclip.cpp`, `drawmodel_tri.cpp`,
+`lmworld.cpp`, `drawlightmaps.cpp`). No function tests the vertex count
+of a polygon against the arrays that it writes:
+
+- The six light-map clippers in `lmclip.cpp`, and the `CLIP_PLANE` macro
+  in `drawmodel_tri.cpp`, keep a flag for each vertex in `inside[50]`.
+- `d3d_DrawLMPoly` (`lmworld.cpp`), `d3d_DrawPanLMPoly`
+  (`drawlightmaps.cpp`) and `d3d_DrawLMOnlyPoly` (`lmclip.cpp`) copy the
+  vertices to `verts[64]`.
+- `d3d_DrawMultiPassPolies` (`drawlightmaps.cpp`) gives the clippers
+  `clipBuffer[512]`. Each clipper keeps its output there and moves the
+  pointer two times its vertex count.
+
+A polygon with more vertices writes past the array, on the stack. The
+retail levels do not have such polygons, but a level from an editor can.
+
+Fixed in the modern build: `common_draw.h`, MODERN.md M-B10
+(`LITHTECH_MODERN`). The renderer skips a polygon of more than 64
+vertices, and the arrays have room for one (a clipper adds one vertex at
+most). This is in `d3d6.ren` and `d3d9.ren`.
+
 ## Known from the 2.2 release notes
 
 Monolith's notes (`READTHIS.txt` in the patch) name known problems of
