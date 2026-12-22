@@ -49,6 +49,9 @@
 #include "model.h"
 #include "load_pcx.h"
 #include "clientsurface.h"
+#ifdef LITHTECH_MODERN
+#include "m20_screenlock.h"
+#endif
 
 
 // ------------------------------------------------------------------ //
@@ -4800,6 +4803,14 @@ DRESULT cis_DrawSurfaceToSurface(CisSurface *pDest, CisSurface *pSrc, DRect *pSr
 	pSrcData = cis_Lock(pSrc, &srcPitch);
 	if (pSrcData)
 	{
+#ifdef LITHTECH_MODERN
+		// M-20: lock only the destination rectangle of the screen.
+		if (pDest == &g_ScreenSurface)
+			pDestData = m20_LockScreenArea(destRect.left, destRect.top,
+				destRect.left + (srcRect.right - srcRect.left),
+				destRect.top + (srcRect.bottom - srcRect.top), &destPitch);
+		else
+#endif
 		pDestData = cis_Lock(pDest, &destPitch);
 		if (pDestData)
 		{
@@ -5284,6 +5295,12 @@ DRESULT ci_FillRect(HSURFACE hDest, DRect *pRect, HDECOLOR hColor)
 		rect.bottom = pDest->m_Height;
 	}
 
+#ifdef LITHTECH_MODERN
+	// M-20: lock only the rectangle of the screen.
+	if (pDest == &g_ScreenSurface)
+		pData = m20_LockScreenArea(rect.left, rect.top, rect.right, rect.bottom, &pitch);
+	else
+#endif
 	pData = cis_Lock(pDest, &pitch);
 	if (!pData)
 		RETURN_ERROR(1, FillRect, LT_ERROR);

@@ -525,6 +525,11 @@ void d3d_SwapBuffers()
 	}
 	else
 	{
+#ifdef LITHTECH_MODERN
+		// M-20: no wait for the vertical blank unless VSync is 1.
+		g_pFrontBuffer->Flip(NULL, d3dm_FlipFlags());
+#else
 		g_pFrontBuffer->Flip(NULL, DDFLIP_WAIT);
+#endif
 	}
 }

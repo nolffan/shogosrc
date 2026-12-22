@@ -107,7 +107,14 @@ DBOOL CM9DisplayMenu::Init (CClientDE* pClientDE, CRiotMenu* pRiotMenu, CBaseMen
 	M9_AddValue (pSetting, 144, "144");
 	M9_AddValue (pSetting, 240, "240");
 
-	m_nSettings = 6;
+	// M-20: vertical sync (full screen). Off: the frame rate is not held
+	// to the refresh rate of the display.
+	pSetting = &m_Settings[6];
+	M9_AddSetting (pSetting, "vertical sync", "VSync", 0, DFALSE);
+	M9_AddValue (pSetting, 0, "off");
+	M9_AddValue (pSetting, 1, "on");
+
+	m_nSettings = 7;
 
 	return CBaseMenu::Init (pClientDE, pRiotMenu, pParent, nScreenWidth, nScreenHeight);
 }

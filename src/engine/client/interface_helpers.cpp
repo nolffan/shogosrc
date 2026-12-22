@@ -26,6 +26,9 @@
 #include "bdefs.h"
 #include "render.h"
 #include "clientsurface.h"
+#ifdef LITHTECH_MODERN
+#include "m20_screenlock.h"
+#endif
 
 
 // CisSurface, CisPoint, g_ScreenSurface, g_pCisRender: clientsurface.h.
@@ -511,6 +514,12 @@ inline BOOL cis_DrawWarp_T(CisSurface *pDest, CisSurface *pSrc,
 	pSrcData = cis_Lock(pSrc, &srcPitch);
 	if(pSrcData)
 	{
+#ifdef LITHTECH_MODERN
+		// M-20: lock only the lines of the screen that the warp draws.
+		if(pDest == &g_ScreenSurface)
+			pDestData = m20_LockScreenArea(0, (int)minY, (int)g_ScreenSurface.m_Width, (int)maxY, &destPitch);
+		else
+#endif
 		pDestData = cis_Lock(pDest, &destPitch);
 		if(pDestData)
 		{
