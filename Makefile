@@ -46,7 +46,7 @@ DOCKER_RUN = docker run --rm --init --name $(CONTAINER) \
 	$(if $(filter 1,$(NODISCS)),-e SHOGOSRC_NODISCS=1) \
 	-v $(CURDIR):/repo -w /repo $(ISO_MOUNT) $(IMAGE)
 
-.PHONY: all game debug modern modern-debug test mptest compile image retail retail-list retail-ranges reference \
+.PHONY: all game debug modern modern-debug test test-renderers mptest compile image retail retail-list retail-ranges reference \
 	progress progress-update progress-ci ci art art-check package \
 	check-tools check-toolchain check-ext shell clean distclean help
 
@@ -176,6 +176,13 @@ test: image
 	@[ -f $(TEST_GAME)/Client.exe ] || { echo "error: no $(TEST_GAME)/ -- build it first (make, or make debug/modern/modern-debug)" >&2; exit 1; }
 	$(DOCKER_RUN) bash -c 'PLAYTEST_SCRIPT=build/playtest-menu.txt PLAYTEST_NAME=menu$(TEST_TAG) bash build/playtest.sh $(TEST_GAME) - && \
 	  PLAYTEST_SCRIPT=build/playtest-level.txt PLAYTEST_NAME=level$(TEST_TAG) bash build/playtest.sh $(TEST_GAME)'
+
+# The renderer regression set of the modern build (build/test-renderers.sh,
+# docs/MODERN.md M-21): menu, movie and four levels with d3d9.ren and
+# d3d6.ren at 640x480, 1280x720 and 3840x2160; out/play/renderers/.
+test-renderers: image
+	@[ -f $(TEST_GAME)/d3d9.ren ] || { echo "error: no $(TEST_GAME)/d3d9.ren -- make modern first, and TEST_GAME=out/shogo-modern-release" >&2; exit 1; }
+	$(DOCKER_RUN) bash build/test-renderers.sh $(TEST_GAME)
 
 # The multiplayer test of the modern build (build/mptest.sh, docs/MODERN.md
 # M-18): a local master server, the dedicated server and a client that joins
