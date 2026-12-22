@@ -7477,7 +7477,7 @@ C	d3d.ren	10021810	80	drawoverlays.obj:?d3d_SetupPanCoords@@YAXXZ	1+4,11+4,21+4,
 C	d3d.ren	10021860	128	drawparticles.obj:?d3d_ParticlePreFrame@@YAXXZ	5+4,10+4,16+4,22+4,32+4,44+4,50+4,66+4	fee7cc6964b851533b8293b1dd052466d2364657c74dc7ea37da59662e0f02a8
 C	d3d.ren	10021a30	79	drawparticles.obj:?d3d_DrawParticleSystems@@YAXXZ	7+4,14+4,23+4,32+4,49+4,54+4,64+4	9eb5c93bc0d374360f254bff041b9d8c9c778893dceb2d975dcb25e8a2e19c70
 C	d3d.ren	10021a80	80	drawparticles.obj:___sti____drawparticles_cpp____7DStream__6B_	9+4,14+4,31+4,37+4,42+4,47+4,54+4,59+4	633e232aa06975be4254734577359817bb1487d2cf33f78df90549a57464db6d
-C	d3d.ren	10021ad0	32	drawparticles.obj:__1c64d18	3+4,15+4	26426d706e27a584ca53daf92f188c32ad6e1acdf07915064b0d04a370b9b2db
+C	d3d.ren	10021ad0	32	drawparticles.obj:__icl#0	3+4,15+4	26426d706e27a584ca53daf92f188c32ad6e1acdf07915064b0d04a370b9b2db
 C	d3d.ren	10021af0	32	drawparticles.obj:?_AllocateTArray@?$CMoArray@GVDefaultCache@@@@AAEPAGK@Z	11+4	96871d04a515945be81c9555ee6e6cea0a20446649c05550953381349b53b5a5
 C	d3d.ren	10021b10	48	tagnodes.obj:?_DeleteAndDestroyArray@?$CMoArray@PAUWorldPoly@@VDefaultCache@@@@AAEXXZ	16+4	3aab7f30ef33c8fab6214f3b9bf0d8e9e0078a471dd99f551c758528b8ea48c5
 C	d3d.ren	10021b40	112	drawparticles.obj:?SetSize@?$CMoArray@GVDefaultCache@@@@QAEHK@Z	15+4,48+4	7afcff933b1402ab71171a10d296b7f538a88cada08e85c24e24578756faf985
@@ -7525,7 +7525,7 @@ C	d3d.ren	10031b00	127	tagnodes.obj:?d3d_AddNodeObjects@@YAXPAUObjectTreeNode@@P
 C	d3d.ren	10031e00	1280	tagnodes.obj:?d3d_TagNodes@@YAXPAUNode@@@Z	27+4,35+4,46+4,54+4,74+4,99+4,123+4,166+4,183+4,226+4,245+4,253+4,269+4,275+4,284+4,315+4,326+4,335+4,350+4,369+4,377+4,386+4,435+4,454+4,464+4,474+4,494+4,509+4,519+4,529+4,549+4,564+4,574+4,584+4,604+4,620+4,629+4,640+4,649+4,664+4,694+4,699+4,808+4,815+4,824+4,844+4,854+4,860+4,870+4,883+4,888+4,896+4,904+4,910+4,920+4,951+4,962+4,971+4,986+4,1005+4,1013+4,1022+4,1071+4,1090+4,1100+4,1110+4,1130+4,1145+4,1155+4,1165+4,1185+4,1200+4,1210+4,1220+4,1240+4,1256+4	60c19590f8038818833e993e9c4de859ad7edda4360c1df7cb459e7c75ab36c9
 C	d3d.ren	10032d00	64	tagnodes.obj:?d3d_DrawWorld@@YAXXZ	2+4,11+4,23+4,37+4,51+4	f9b9a02abe41bfd5d6014fa53544fc9f555c6943381dd7be66f28c391459ed12
 C	d3d.ren	10032d40	80	tagnodes.obj:___sti____tagnodes_cpp__g_VisiblePolies__3V__CMoArray_PAUWorldPoly__VDefaultCache____A	9+4,14+4,31+4,37+4,42+4,47+4,54+4,59+4	1886956771833d4dc3cda55ac7062d9a7b002c5c3cfb8756269c7c266ac96e85
-C	d3d.ren	10032d90	32	tagnodes.obj:__1bceda8	3+4,15+4	26426d706e27a584ca53daf92f188c32ad6e1acdf07915064b0d04a370b9b2db
+C	d3d.ren	10032d90	32	tagnodes.obj:__icl#0	3+4,15+4	26426d706e27a584ca53daf92f188c32ad6e1acdf07915064b0d04a370b9b2db
 C	d3d.ren	10032db0	32	tagnodes.obj:?_AllocateTArray@?$CMoArray@PAUWorldPoly@@VDefaultCache@@@@AAEPAPAUWorldPoly@@K@Z	12+4	cf6c5adf6b395067e1f3b195efa372f88456ec9877e48e4b6129cdb1b535da3b
 C	d3d.ren	10032dd0	32	drawparticles.obj:?_InitArray@?$CMoArray@GVDefaultCache@@@@AAEXG@Z	-	0b7f2c6d15fb477775b564818b1edf2969c3dd2e9ecd8a1b5ae6060eb28a456d
 C	d3d.ren	10032df0	112	tagnodes.obj:?SetSize@?$CMoArray@PAUWorldPoly@@VDefaultCache@@@@QAEHK@Z	15+4,48+4	7afcff933b1402ab71171a10d296b7f538a88cada08e85c24e24578756faf985
@@ -9085,13 +9085,13 @@ C	soft.ren	10014340	16	soft_context.obj:?soft_IsInOptimized2D@@YAHXZ	3+4	b5a8f72
 C	soft.ren	10014350	64	soft_context.obj:?soft_SetSkyTextures@@YAXPAUSkyTextures@@@Z	9+4,18+4,27+4,36+4,45+4,53+4	40f120a85bc571dc98a0bbef273bc1feaf4349d5f77c9fcf3740402fbcf51937
 C	soft.ren	10014700	128	soft_context.obj:?soft_MatVMul_H@@YAMPAV?$_CVector@M@@PAUDMatrix@@0@Z	38+4	69f7e1891209ed616c5bdf7f7117889472107614e21631b0202a58651da10d2e
 C	soft.ren	10014ef0	64	soft_context.obj:___sti__soft_context_cpp_a50f668c	2+4,7+4,14+4,19+4,24+4,29+4,36+4,41+4	ff479b9b4440309e68a14db1bae1b4897c34c4465cbf10603a5c5b5382239ffd
-C	soft.ren	10014f30	15	soft_context.obj:__1c50170	2+4,7+4	3e4874ce8ea5d8f2f3c033c01b8e39dcfdaec6598e6d9b104927433c84343f6b
-C	soft.ren	10014f40	15	soft_context.obj:__1c50528	2+4,7+4	3e4874ce8ea5d8f2f3c033c01b8e39dcfdaec6598e6d9b104927433c84343f6b
+C	soft.ren	10014f30	15	soft_context.obj:__icl#0	2+4,7+4	3e4874ce8ea5d8f2f3c033c01b8e39dcfdaec6598e6d9b104927433c84343f6b
+C	soft.ren	10014f40	15	soft_context.obj:__icl#1	2+4,7+4	3e4874ce8ea5d8f2f3c033c01b8e39dcfdaec6598e6d9b104927433c84343f6b
 C	soft.ren	10014f50	256	soft_frame.obj:?soft_DrawSolidSpans@@YAXPAUSpanEdge@@HHGEHPAUSpanGradients@@@Z	91+4,106+4,112+4,137+4,161+4	a095b7b0a38be35cf0bcc5c520c46edfd001c01e04bb0d56482d277a773b02db
 C	soft.ren	10015a80	64	soft_frame.obj:?soft_DrawWorldPoly@@YAXPAUWorldPoly@@@Z	26+4,45+4,50+4	44abaf698b4a55f6ca4748bd9b02b9ca59782f8d44f2d19fb21367b2668cbfdf
 C	soft.ren	10015cd0	64	soft_frame.obj:___sti__soft_frame_cpp_a50f668c	2+4,7+4,14+4,19+4,24+4,29+4,36+4,41+4	ff479b9b4440309e68a14db1bae1b4897c34c4465cbf10603a5c5b5382239ffd
-C	soft.ren	10015d10	15	soft_frame.obj:__1c26df0	2+4,7+4	3e4874ce8ea5d8f2f3c033c01b8e39dcfdaec6598e6d9b104927433c84343f6b
-C	soft.ren	10015d20	15	soft_frame.obj:__1c271a8	2+4,7+4	3e4874ce8ea5d8f2f3c033c01b8e39dcfdaec6598e6d9b104927433c84343f6b
+C	soft.ren	10015d10	15	soft_frame.obj:__icl#0	2+4,7+4	3e4874ce8ea5d8f2f3c033c01b8e39dcfdaec6598e6d9b104927433c84343f6b
+C	soft.ren	10015d20	15	soft_frame.obj:__icl#1	2+4,7+4	3e4874ce8ea5d8f2f3c033c01b8e39dcfdaec6598e6d9b104927433c84343f6b
 C	soft.ren	10015d30	176	drawmodel.obj:?soft_SetupModelTexture@@YAXMPAK@Z	12+4,35+4,41+4,61+4,77+4,88+4,99+4,157+4	2806dcc3828591e6f8a5027a237c999e315a78037196262a375ce46b7ff9f7b3
 C	soft.ren	10015de0	176	drawmodel.obj:?soft_DrawModelTris@@YAXPAUDMatrix@@@Z	18+4,23+4,31+4,37+4,53+4,60+4,87+4,109+4,131+4,136+4,149+4	12d22decd55ab1efc4b5a3ce2e1732d89683d9362e1455f81aba915942f41e12
 C	soft.ren	10015e90	128	drawmodel.obj:?soft_ProcessModel@@YAXPAULTObject@@@Z	4+4,28+4,37+4,44+4,53+4,59+4,74+4,89+4,101+4	4ef50d5cf7f5eb467d12804ea132392d26216ac4fdc8da988bb4aa701420aadb
