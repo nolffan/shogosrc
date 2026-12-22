@@ -120,12 +120,15 @@ static float		ls_GetRadius(LTObject *pObject);
 static void			container_Init(ObjectMgr *pMgr, ObjectCreateStruct *pStruct, LTObject *pObject);
 
 
-// Client 0x4840b0, server 0x10048088.
+// Client 0x4840b0, server 0x10048088. OT_WORLDMODEL takes obj_NormalGetCenter
+// (retail entry 2: Client 0x43ef00); only OT_CONTAINER takes wm_GetCenter. With
+// wm_GetCenter (the BSP root in model space) a world model went into the wrong
+// node of the object tree and was not drawn (found by blood2src).
 ObjectTypeFns g_ObjectTypeFns[NUM_OBJECTTYPES] =
 {
 	{obj_NormalInit,	obj_NormalTerm,	obj_NormalGetCenter,	obj_NormalGetRadius},	// OT_NORMAL
 	{model_Init,		model_Term,		obj_NormalGetCenter,	model_GetRadius},		// OT_MODEL
-	{wm_Init,			obj_NormalTerm,	wm_GetCenter,			wm_GetRadius},			// OT_WORLDMODEL
+	{wm_Init,			obj_NormalTerm,	obj_NormalGetCenter,	wm_GetRadius},			// OT_WORLDMODEL
 	{sprite_Init,		obj_NormalTerm,	obj_NormalGetCenter,	sprite_GetRadius},		// OT_SPRITE
 	{light_Init,		obj_NormalTerm,	obj_NormalGetCenter,	light_GetRadius},		// OT_LIGHT
 	{camera_Init,		obj_NormalTerm,	obj_NormalGetCenter,	obj_NormalGetRadius},	// OT_CAMERA
