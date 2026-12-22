@@ -955,6 +955,16 @@ BOOL CDisplayModes::ReadDisplayConfig(const char* sFile)
 		}
 	}
 
+#ifdef SHOGOSRC_MODERN
+	// M-21 (docs/MODERN.md): the name "d3d.ren" (the retail configuration
+	// files) is the Direct3D 9 renderer, d3d9.ren, as in the engine. The
+	// DirectX 6 renderer is d3d6.ren.
+	if (bRenderDll && stricmp(sRenderDll, "d3d.ren") == 0)
+	{
+		strcpy(sRenderDll, "d3d9.ren");
+	}
+
+#endif
 	if (bRenderDll)
 	{
 		m_pCurRenderer = FindRenderer(sRenderDll);
