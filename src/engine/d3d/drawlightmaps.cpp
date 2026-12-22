@@ -589,6 +589,12 @@ BOOL d3d_DrawPanLMPoly(LMWorldPoly *pPoly)
 	LMPolyVert *pVert;
 	DWORD i, nVerts;
 
+#ifdef LITHTECH_MODERN
+	// RETAIL BUG (common_draw.h): no test of the vertex count.
+	if (pPoly->m_nVertices > CLIP_MAXVERTS)
+		return(FALSE);
+#endif
+
 	pVert = pPoly->m_Vertices;
 	pOut = verts;
 	for (i=pPoly->m_nVertices; i; i--)
@@ -650,7 +656,7 @@ BOOL d3d_DrawPanLMPoly(LMWorldPoly *pPoly)
 
 void d3d_DrawMultiPassPolies()
 {
-	LMVert clipBuffer[512];
+	LMVert clipBuffer[LMCLIP_BUFFER];
 	PolyGroup *pCur, *pNext, *pDrawn;
 	DeferredPoly *pDeferred;
 	SharedTexture *pTexture;
