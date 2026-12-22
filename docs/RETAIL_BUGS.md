@@ -1145,6 +1145,19 @@ of a polygon against the arrays that it writes:
 - `d3d_DrawMultiPassPolies` (`drawlightmaps.cpp`) gives the clippers
   `clipBuffer[512]`. Each clipper keeps its output there and moves the
   pointer two times its vertex count.
+- The clippers `ClipNear` to `ClipFar` (`drawmodel_tri.cpp`, 0x10005f20
+  to 0x10006d10) put their output in the clip scratch buffer of the
+  frame, `g_pClipScratch` (0x10045518). This is `FrameInfo`
+  (`d3d_draw.cpp`), 0x2580 bytes (300 vertices of 0x20 bytes) on the
+  stack of `d3d_RenderScene` (0x10011c50: `mov eax, 0x25dc` for its
+  frame). Each clipper moves the pointer two times its vertex count, and
+  a clipper adds one vertex at most. All the callers (`ClipPoly`,
+  `d3d_ClipPoly`, `d3d_ClipTL`, `d3d_TransformClipProject`, the sky,
+  the sprites, the poly grids, the models) use the same buffer. When the
+  6 planes cut a polygon of n vertices, the clippers use up to
+  2 * ((n + 1) + ... + (n + 6)) = 12 * n + 42 vertices: more than 300
+  for n = 22. In retail, `ClipNear` (0x10005f20) goes into its loop
+  with no compare of the count. Nothing else tests it.
 
 A polygon with more vertices writes past the array, on the stack. The
 retail levels do not have such polygons, but a level from an editor can.
@@ -1152,7 +1165,10 @@ retail levels do not have such polygons, but a level from an editor can.
 Fixed in the modern build: `common_draw.h`, MODERN.md M-B10
 (`LITHTECH_MODERN`). The renderer skips a polygon of more than 64
 vertices, and the arrays have room for one (a clipper adds one vertex at
-most). This is in `d3d6.ren` and `d3d9.ren`.
+most). The clippers `ClipNear` to `ClipFar` skip a polygon of more than
+`CLIP_INSIDE` (70) vertices, and `FrameInfo` has room for
+`CLIP_SCRATCH` = 2 * 6 * 71 = 852 vertices (`d3d_draw.cpp`, a test at
+compile time). This is in `d3d6.ren` and `d3d9.ren`.
 
 ## Known from the 2.2 release notes
 

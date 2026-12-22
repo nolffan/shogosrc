@@ -172,11 +172,18 @@ struct SceneDesc
 	long			m_ObjectListSize;		// 0xe4
 };
 
-// The clip scratch buffer of a frame (0x2580 bytes on the stack).
-// d3d_InitFrame keeps its address in g_pClipScratch.
+// The clip scratch buffer of a frame (0x2580 bytes on the stack: 300
+// vertices of 0x20 bytes). d3d_InitFrame keeps its address in
+// g_pClipScratch. RETAIL BUG: no function tests the vertex count against
+// it (common_draw.h, CLIP_SCRATCH). The modern build has room for
+// CLIP_SCRATCH vertices (the test below).
 struct FrameInfo
 {
+#ifdef LITHTECH_MODERN
+	BYTE			m_Data[2 * 6 * (64 + 6 + 1) * 0x20];
+#else
 	BYTE			m_Data[0x2580];
+#endif
 };
 
 // The queues of the texture pass (drawoverlays.cpp, lmsurfaces.cpp,
@@ -249,6 +256,11 @@ typedef TextureData* (*GetTextureFn)(void *pTexture, DBOOL *pbFlag);
 // Defined in other files (to headers at integration)
 
 #include "common_draw.h"
+
+#ifdef LITHTECH_MODERN
+// FrameInfo has room for CLIP_SCRATCH vertices of 0x20 bytes.
+typedef char FrameInfoSizeCheck[(sizeof(FrameInfo) == CLIP_SCRATCH * 0x20) ? 1 : -1];
+#endif
 
 // common_draw.cpp
 

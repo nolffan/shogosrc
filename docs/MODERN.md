@@ -131,7 +131,7 @@ Found in the first step (M-1..M-4), for the items above:
 | M-B07 | `soft.ren`: the top of the window uses the heights of the desktop and the mode, not the widths (`RETAIL_BUGS.md`; `d3d.ren` has the fix in M-6) | `src/engine/soft/common_init.cpp` (`LITHTECH_MODERN`) | compiled; `soft_Init` is not identical in legacy, and its legacy code does not change |
 | M-B08 | The screen tint rises in its ramp-up time and holds for its hold time: the four callers of `CRiotClientShell::TintScreen` give the times in the order of its parameters (`RETAIL_BUGS.md`) | `src/Shogo/ClientShellDLL/CriticalHitFX.cpp`, `RiotClientShell.cpp`, `WeaponFX.cpp` | compiled; not seen in play |
 | M-B09 | A warp (`WarpSurfaceToSurface`) on a screen higher than 1000 lines does not write past its edge tables: the tables have room for 8192 lines, and the warp is clipped to them (`RETAIL_BUGS.md`; found by blood2src) | `src/engine/client/clientde_impl.cpp` (`LITHTECH_MODERN`) | a level at 3840x2160 is ALIVE (`PLAYTEST_RES=3840x2160`, with the `code=c0000005` crash check); blood2src: the same in Blood II |
-| M-B10 | `d3d6.ren` and `d3d9.ren` skip a polygon of more than 64 vertices, and the clippers' arrays have room for one: retail does not test the vertex count against `inside[50]`, `verts[64]` and `clipBuffer[512]` (`RETAIL_BUGS.md`) | `src/engine/d3d/common_draw.h`, `lmclip.cpp`, `drawmodel_tri.cpp`, `lmworld.cpp`, `drawlightmaps.cpp` (`LITHTECH_MODERN`) | `make test-renderers`: 36 runs ALIVE; the legacy functions stay identical |
+| M-B10 | `d3d6.ren` and `d3d9.ren` skip a polygon of more than 64 vertices, and the clippers' arrays have room for one: retail does not test the vertex count against `inside[50]`, `verts[64]`, `clipBuffer[512]` and the clip scratch buffer of the frame (`g_pClipScratch`, 300 vertices) (`RETAIL_BUGS.md`) | `src/engine/d3d/common_draw.h`, `lmclip.cpp`, `drawmodel_tri.cpp`, `lmworld.cpp`, `drawlightmaps.cpp`, `d3d_draw.cpp` (`LITHTECH_MODERN`) | `make test-renderers`: 36 runs ALIVE; the legacy functions stay identical |
 
 ### M-1: the launchers
 
@@ -1265,10 +1265,15 @@ It found the fog problem above.
 **Unchecked arrays.** The clippers keep a flag for each vertex in
 `inside[50]`; `d3d_DrawLMPoly`, `d3d_DrawPanLMPoly` and
 `d3d_DrawLMOnlyPoly` copy the polygon to `verts[64]`;
-`d3d_DrawMultiPassPolies` gives the clippers `clipBuffer[512]`. No
-function tests the vertex count (`RETAIL_BUGS.md`). The modern build
-skips a polygon of more than 64 vertices, and its arrays have room for
-such a polygon (`common_draw.h`). This is in `d3d6.ren` and `d3d9.ren`.
+`d3d_DrawMultiPassPolies` gives the clippers `clipBuffer[512]`. The
+clippers `ClipNear` to `ClipFar` put their output in the clip scratch
+buffer of the frame (`g_pClipScratch`, 300 vertices on the stack of
+`d3d_RenderScene`). No function tests the vertex count
+(`RETAIL_BUGS.md`). The modern build skips a polygon of more than 64
+vertices, and its arrays have room for such a polygon (`common_draw.h`).
+The clippers `ClipNear` to `ClipFar` skip a polygon of more than
+`CLIP_INSIDE` (70) vertices, and the clip scratch buffer has room for
+`CLIP_SCRATCH` (852) vertices. This is in `d3d6.ren` and `d3d9.ren`.
 
 **For blood2src.** Blood II's renderer is the same LithTech 1.0
 `d3d.ren`, with its own light-map files. Copy `src/engine/d3d9/` (it is
@@ -1443,7 +1448,7 @@ corners).
 | M-B07 | Direct3D: the window rectangle uses the desktop width for its top (the `soft.ren` part; M-6 fixes `d3d.ren`) | `src/engine/soft/common_init.cpp` (`LITHTECH_MODERN`) |
 | M-B08 | The screen tint uses the ramp-up time as its hold time and the hold time as its ramp-up time | `src/Shogo/ClientShellDLL/CriticalHitFX.cpp`, `RiotClientShell.cpp`, `WeaponFX.cpp` |
 | M-B09 | A warp on a screen higher than 1000 lines writes past its edge tables; at 2160 lines (4K) the game stops | `src/engine/client/clientde_impl.cpp` (`LITHTECH_MODERN`) |
-| M-B10 | The light-map clippers do not test the vertex count; a polygon of more than 50 vertices writes past their arrays | `src/engine/d3d/common_draw.h`, `lmclip.cpp`, `drawmodel_tri.cpp`, `lmworld.cpp`, `drawlightmaps.cpp` (`LITHTECH_MODERN`) |
+| M-B10 | The light-map clippers do not test the vertex count; a polygon of more than 50 vertices writes past their arrays. The clip scratch buffer of the frame (300 vertices) has no test either: a polygon of 22 vertices can write past it | `src/engine/d3d/common_draw.h`, `lmclip.cpp`, `drawmodel_tri.cpp`, `lmworld.cpp`, `drawlightmaps.cpp`, `d3d_draw.cpp` (`LITHTECH_MODERN`) |
 
 M-3 also fixes "The settings are lost for a user without administrator
 rights" and "CRegMgr::Init leaks registry keys when it fails partway".
