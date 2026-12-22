@@ -1,0 +1,38 @@
+# The scaled HUD and menus (docs/MODERN.md, M-22), in the first level:
+# the HUD and the crosshair, the message box with its portrait (the first
+# transmission), the weapon list (I, held), the objectives (F1), the chat
+# line (T), then the main menu, OPTIONS and the modern page. Run it at
+# each screen size, for example:
+#   PLAYTEST_RES=1920x1080 PLAYTEST_SCRIPT=build/playtest-hud.txt PLAYTEST_NAME=hud-1080 build/playtest.sh out/shogo-modern-release
+window
+wait 12
+shot 01-hud
+wait 6
+shot 02-hud-later
+down i
+wait 1
+shot 03-weapon-list
+up i
+wait 1
+key F1
+wait 2
+shot 04-objectives
+key F1
+wait 2
+key t
+wait 1
+key h e l l o
+wait 1
+shot 05-chat
+key Escape
+wait 1
+key Escape
+wait 3
+shot 06-main-menu
+key Down Down Return
+wait 2
+shot 07-options
+key End Up Return
+wait 2
+shot 08-modern-options
+wait 1
