@@ -233,7 +233,15 @@ public:
 						m_nExtraChannels = 0;
 						m_nTypedChannels = 0;
 						m_pPriorities = NULL;
+#ifdef BLOOD2
+						// Not dl_InitList: Blood II's retail SOFTSND.DLL (_$E14,
+						// 0x10001050) stores m_pNext before m_pPrev. Shogo's retail
+						// SoftSnd.dll (_$E14, 0x10001050) has dl_InitList's order.
+						m_Instances.m_Head.m_pPrev = m_Instances.m_Head.m_pNext = &m_Instances.m_Head;
+						m_Instances.m_nElements = 0;
+#else
 						dl_InitList(&m_Instances);
+#endif
 					}
 					~CSoundMgr() {Term();}
 
