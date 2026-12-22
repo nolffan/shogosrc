@@ -889,6 +889,12 @@ void d3dm_Present()
 	DDBLTFX fx;
 	long clientW, clientH, destW, destH;
 
+#ifdef LITHTECH_D3D9
+	// M-21: the Direct3D 9 device scales the screen to the window.
+	ddemu_Present();
+	return;
+#endif
+
 	GetClientRect(g_hWnd, &client);
 	pt.x = 0;
 	pt.y = 0;
@@ -1335,6 +1341,13 @@ void d3dm_SetFilters(BOOL bForce)
 // function that draws, and SwapBuffers writes perf-d3d.log.
 // ----------------------------------------------------------------------- //
 
+// M-21: d3d9.ren writes perf-d3d9.log, d3d.ren (d3d6.ren) perf-d3d.log.
+#ifdef LITHTECH_D3D9
+	#define D3DM_PERFLOG	"perf-d3d9.log"
+#else
+	#define D3DM_PERFLOG	"perf-d3d.log"
+#endif
+
 static RenderStruct	g_PerfReal;
 
 #define M20_WRAP_VOID0(fn, id) \
@@ -1416,12 +1429,12 @@ static void m20_SwapBuffers()
 	g_PerfReal.SwapBuffers();
 	M20_END(t, 12, "SwapBuffers");
 	g_M20BlitsThisFrame = 0;
-	M20_Frame("perf-d3d.log");
+	M20_Frame(D3DM_PERFLOG);
 }
 
 void d3dm_SetupPerf(RenderStruct *pStruct)
 {
-	if(!M20_IsOn("perf-d3d.log"))
+	if(!M20_IsOn(D3DM_PERFLOG))
 		return;
 
 	g_PerfReal = *pStruct;

@@ -1,0 +1,9 @@
+; d3d9.def -- the exports of d3d9.ren (docs/MODERN.md, M-21): the
+; exports of d3d.ren (../d3d/d3d.def), with the same ordinals.
+
+LIBRARY d3d9render.DLL
+
+EXPORTS
+	GetSupportedModes	@1
+	FreeModeList		@2
+	RenderDLLSetup		@3
