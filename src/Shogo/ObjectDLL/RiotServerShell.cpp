@@ -683,6 +683,18 @@ void CRiotServerShell::OnMessage(HCLIENT hSender, DBYTE messageID, HMESSAGEREAD 
 		}
 		break;
 
+#ifdef SHOGOSRC_MODERN
+		case MID_SKIPCINEMATIC:		// M-23
+		{
+			CPlayerObj* pPlayer = GetFirstPlayer( );
+			if( GetGameType() == SINGLE && pPlayer )
+			{
+				pPlayer->SkipCinematic( );
+			}
+		}
+		break;
+
+#endif
 		case MID_TRANSMISSIONENDED:
 		{
 			CPlayerObj* pPlayer = GetFirstPlayer( );

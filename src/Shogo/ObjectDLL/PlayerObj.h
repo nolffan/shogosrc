@@ -96,6 +96,12 @@ class CPlayerObj : public CBaseCharacter
 		DList *		GetDialogQueue( ) { return &m_DialogQueue; }
 		DBOOL		IsDialogActive( ) { return m_bDialogActive; }
 		void		SetDialogActive( DBOOL bDialogActive ) { m_bDialogActive = bDialogActive; }
+#ifdef SHOGOSRC_MODERN
+
+		// M-23: the player skips a cutscene. There is no dialogue then.
+		void		SkipCinematic( );
+		DBOOL		IsSkippingCinematic( );
+#endif
 
 		// Public data members...
 
@@ -301,6 +307,9 @@ class CPlayerObj : public CBaseCharacter
 
 		DList			m_DialogQueue;
 		DBOOL			m_bDialogActive;
+#ifdef SHOGOSRC_MODERN
+		DFLOAT			m_fSkipCinematicTime;	// M-23: the game time at which the skip ends
+#endif
 
 };
 

@@ -37,7 +37,8 @@ LeakFile with no file name (M-B02); the Z speed of the sky shadows
 "Double jump" option of a hosted game (M-B05, M-B06); the window
 position of the renderers (M-6, M-B07); the times of the screen tint
 (M-B08); the two GameSpy bugs of the dedicated server (M-18); a warp
-on a screen higher than 1000 lines (M-B09).
+on a screen higher than 1000 lines (M-B09); the input in a cutscene
+(M-B11).
 
 The engine and Monolith's libraries (`src/engine/`, `src/lithshared/`)
 are shared with blood2src. Their fixes go behind `#ifdef
@@ -1177,3 +1178,25 @@ Monolith's notes (`READTHIS.txt` in the patch) name known problems of
 that causes it is found.
 
 (none examined yet)
+
+### The player can turn and fire in a cutscene
+
+`CShell.dll`, `CRiotClientShell::PauseGame`, `UpdatePlayerInfo`,
+`CalculateCameraRotation` and `UpdateWeaponModel`
+(`src/Shogo/ClientShellDLL/RiotClientShell.cpp`). A camera object with
+`AllowPlayerMovement` 0 (all the cameras of the levels) must lock the
+input of the player. `UpdatePlayerInfo` calls `SetInputState(DFALSE)` only
+in the frame in which the lock changes. `PauseGame(DFALSE)` calls
+`SetInputState(DTRUE)` at the end of each pause, and does not test for
+the lock. Thus, when the loading screen, the menu or a message box
+closes in a cutscene, the input comes on again and stays on until the
+camera goes off. The mouse then turns the player, and the fire key
+fires the weapon. The server refuses only the movement
+(`CPlayerObj::m_bAllowInput`).
+
+Many levels start with a live camera behind the loading screen, so this
+occurs in normal play.
+
+Fixed in the modern build: `RiotClientShell.cpp`, MODERN.md M-B11. No
+code can turn the input on while a camera locks it. The turn and the
+fire also test the lock.

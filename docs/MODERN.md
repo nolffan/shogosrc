@@ -122,6 +122,7 @@ Found in the first step (M-1..M-4), for the items above:
 | M-20 | Frame rate: the 32-bit 2D of `d3d.ren` (M-7) uses video memory, a 2D function locks only the part of the screen that it draws to, and `VSync` (0 by default) lets the full screen flip at once. The frame-time log (`LITHTECH_PERFLOG`) | `src/engine/d3d/d3d_modern.cpp`, `d3d_modern.h`, `d3d_surface.cpp`, `common_init.cpp`; `src/engine/client/m20_screenlock.h`, `clientde_impl.cpp`, `text_mgr.cpp`, `interface_helpers.cpp`, `clientmgr.cpp`; `src/engine/inc/m20_perf.h`; `src/modern/cshell/m9_displaymenu_impl.h` | frame times before and after (below) |
 | M-21 | `d3d9.ren`: a Direct3D 9 renderer, the default. It is `d3d.ren`'s drawing code on Direct3D 9: the same source, compiled again with `LITHTECH_D3D9`, over our own DirectDraw 6 and Direct3D 6 objects. Multisample antialiasing (`Antialiasing` 0, 2, 4, 8, on the options page), the present through the Direct3D 9 swap chain (the Steam overlay under Proton), `VSync`, all the M-5..M-9, M-20 and M-22 features. `d3d.ren` ships as `d3d6.ren`; the name `d3d.ren` is read as `d3d9.ren` | `src/engine/d3d9/` (`ddemu.cpp`, `ddemu.h`, `d9_device.cpp`, `d9.h`, `d3d9.rc`, `d3d9.def`); `src/engine/d3d/d3d_state.h`, `gdenum.cpp`, `d3d_modern.cpp` (`LITHTECH_D3D9`); `src/engine/client/render.cpp`; `src/Shogo/Launcher/dlgdisplay.cpp`; `src/modern/cshell/m9_displaymenu_impl.h`; `build/build.mk`, `build/mkd3d9.py`, `build/all.sh`, `build/test-renderers.sh`, `Makefile` | `make test-renderers` (menu, movie, four levels, 640x480 to 3840x2160, against `d3d6.ren`), `make test`, a 4x antialiasing run, frame times (below); on a real computer through Steam (Proton): the Steam overlay shows, about 240 frames a second |
 | M-22 | The HUD and the menus are scaled to the screen. The game draws them on a smaller "space" that the engine scales up onto the screen. `HUDScale` and `MenuScale`: 0 (default) is automatic, the height of the screen / 480 (2.25 at 1080 lines, 4.5 at 2160); 1 is the retail size; another value is the factor. Never less than 1, never a space smaller than 640x480. The HUD keeps its corners and edges; the menus stay centred, not stretched. The modern options page has "HUD scale" and "menu scale" | `src/engine/client/m22_uiscale.h` (`LITHTECH_MODERN`, game-side; no engine binary change); `src/Shogo/ClientShellDLL/RiotClientShell.cpp`, `RiotMenu.cpp`; `src/modern/cshell/m9_displaymenu.h`, `m9_displaymenu_impl.h`; `build/playtest.sh` (`down`, `up`), `build/playtest-hud.txt` | screenshots at 640x480, 1280x720, 1920x1080 and 3840x2160 (below) |
+| M-23 | Space (or A on a pad) skips a cutscene and each intro movie. The scene is not cut: the local server runs it fast behind a black screen until its last camera goes off, so all its events occur. Single player only | `RiotClientShell.cpp`, `PlayerObj.cpp`, `BaseCharacter.cpp`, `RiotServerShell.cpp`, `RiotMsgIDs.h`, `src/modern/cshell/m17_pad.h`; `clientshell.cpp`, `servermgr.cpp`, `engine_vars.cpp` (`LITHTECH_MODERN`) | played under Wine (below); the legacy build stays identical |
 | M-B01 | `RangeScale` needs the six arguments that it reads (`RETAIL_BUGS.md`) | `src/engine/client/consolecommands.cpp` | compiled; the legacy function stays identical |
 | M-B02 | `LeakFile` needs a file name: retail tests `argc < 0` (`RETAIL_BUGS.md`) | `src/Shogo/ClientShellDLL/RiotClientShell.cpp` | compiled; the legacy function stays identical |
 | M-B03 | The client reads `PanSkyOffsetZ` for the Z speed of the sky shadows, not `PanSkyOffsetX` (`RETAIL_BUGS.md`). It changes 04_SHUTTLEBAY (Z 10, retail 100) and 29_AIRSHIP (Z 128, retail 0) | `src/Shogo/ClientShellDLL/RiotClientShell.cpp` | compiled; the legacy function stays identical |
@@ -132,6 +133,7 @@ Found in the first step (M-1..M-4), for the items above:
 | M-B08 | The screen tint rises in its ramp-up time and holds for its hold time: the four callers of `CRiotClientShell::TintScreen` give the times in the order of its parameters (`RETAIL_BUGS.md`) | `src/Shogo/ClientShellDLL/CriticalHitFX.cpp`, `RiotClientShell.cpp`, `WeaponFX.cpp` | compiled; not seen in play |
 | M-B09 | A warp (`WarpSurfaceToSurface`) on a screen higher than 1000 lines does not write past its edge tables: the tables have room for 8192 lines, and the warp is clipped to them (`RETAIL_BUGS.md`; found by blood2src) | `src/engine/client/clientde_impl.cpp` (`LITHTECH_MODERN`) | a level at 3840x2160 is ALIVE (`PLAYTEST_RES=3840x2160`, with the `code=c0000005` crash check); blood2src: the same in Blood II |
 | M-B10 | `d3d6.ren` and `d3d9.ren` skip a polygon of more than 64 vertices, and the clippers' arrays have room for one: retail does not test the vertex count against `inside[50]`, `verts[64]`, `clipBuffer[512]` and the clip scratch buffer of the frame (`g_pClipScratch`, 300 vertices) (`RETAIL_BUGS.md`) | `src/engine/d3d/common_draw.h`, `lmclip.cpp`, `drawmodel_tri.cpp`, `lmworld.cpp`, `drawlightmaps.cpp`, `d3d_draw.cpp` (`LITHTECH_MODERN`) | `make test-renderers`: 36 runs ALIVE; the legacy functions stay identical |
+| M-B11 | The player cannot turn or fire in a cutscene: the end of a pause does not turn the input on while a camera locks it (`RETAIL_BUGS.md`) | `src/Shogo/ClientShellDLL/RiotClientShell.cpp` | played: `build/playtest-cutscene.txt` in the modern build, the same steps in the legacy build (M-23, below); the legacy functions stay identical |
 
 ### M-1: the launchers
 
@@ -1455,6 +1457,56 @@ before, 41 to 44 after; the main menu 115 to 166 before, 182 to 217
 after. The scaled draws are not slower. The host had other work at the
 same time, so take the numbers as "not worse", not as a gain.
 
+### M-23: skip the cutscenes and the movies
+
+**The keys.** Space skips, as in No One Lives Forever and Aliens vs.
+Predator 2. On a pad, A skips. Escape did stop an intro movie in retail,
+and still does. In a cutscene Escape opens the menu, as in retail. One
+push skips one movie or one scene: a held key does nothing more.
+
+**The scene is not cut.** The levels start their scenes with triggers and
+timers. The same triggers open doors, move and remove characters, and
+start the next level. If only the camera went off, these events would
+occur later, around the player. Thus the skip runs the scene fast:
+
+- In each frame of the skip, the client shell sets the engine variable
+  `FastForward` to 10. `CClientShell::Update` then calls
+  `CServerMgr::Update` 10 more times, with `UPDATEFLAG_FASTFORWARD`. Each
+  of these ticks is 0.03 seconds of game time. The engine sets the
+  variable back to 0 for each frame.
+- The screen is black, and the sound volume is 0.
+- The client sends `MID_SKIPCINEMATIC` in each frame. The server then
+  stops the dialogue of the characters and empties the queue of the
+  transmissions. (An exit trigger waits for this queue.)
+- The skip stops when no camera is live. One scene can have many cameras,
+  each started by a timer, with a small gap between two of them. Thus the
+  skip goes on for 3 more frames of 2 ticks after a camera goes off.
+- The skip also stops when the menu opens, when the game pauses, when the
+  level ends, and after 30 seconds of real time.
+
+A camera counts as a cutscene when it does not allow the player to move.
+All the cameras of the retail levels are of this type. The skip does not
+operate in a multiplayer game or in the credits.
+
+The engine part is shared with blood2src. Its game must set `FastForward`
+to use it.
+
+**Checked** (`build/playtest-cutscene.txt`): under Xvfb and Wine with `d3d9.ren`.
+
+- 01_Ambush: the menu opens and closes in the scene, then a turn and a
+  shot. In the legacy build the player looks at a wall after the scene
+  and has 47 rounds. In the modern build the view is straight ahead, with
+  50 rounds (M-B11). Space then skips the scene. A on the test pad skips
+  it too.
+- 04_Shuttlebay: the scene has 8 cameras in 48 seconds and ends the level.
+  One push of Space goes to the loading screen of 05_LZ_Minotaur.
+- 05_LZ_Minotaur (a camera with no end time) and 13_New_MCA: the skip
+  goes to the player's view.
+- The intro movies: each push of Space stops one movie, then the main menu
+  shows.
+
+Not checked: all the other scenes, and a real pad.
+
 ### soft.ren
 
 `soft.ren` lists all the 16-bit modes of the card, the wide modes too,
@@ -1479,6 +1531,7 @@ corners).
 | M-B08 | The screen tint uses the ramp-up time as its hold time and the hold time as its ramp-up time | `src/Shogo/ClientShellDLL/CriticalHitFX.cpp`, `RiotClientShell.cpp`, `WeaponFX.cpp` |
 | M-B09 | A warp on a screen higher than 1000 lines writes past its edge tables; at 2160 lines (4K) the game stops | `src/engine/client/clientde_impl.cpp` (`LITHTECH_MODERN`) |
 | M-B10 | The light-map clippers do not test the vertex count; a polygon of more than 50 vertices writes past their arrays. The clip scratch buffer of the frame (300 vertices) has no test either: a polygon of 22 vertices can write past it | `src/engine/d3d/common_draw.h`, `lmclip.cpp`, `drawmodel_tri.cpp`, `lmworld.cpp`, `drawlightmaps.cpp`, `d3d_draw.cpp` (`LITHTECH_MODERN`) |
+| M-B11 | The player can turn and fire in a cutscene | `src/Shogo/ClientShellDLL/RiotClientShell.cpp` |
 
 M-3 also fixes "The settings are lost for a user without administrator
 rights" and "CRegMgr::Init leaks registry keys when it fails partway".

@@ -63,7 +63,8 @@ enum
 {
 	M17PAD_MODE_PLAY,		// Start gives Escape
 	M17PAD_MODE_MENU,		// the arrow keys, Enter and Escape
-	M17PAD_MODE_YESNO		// A is yes, B is no
+	M17PAD_MODE_YESNO,		// A is yes, B is no
+	M17PAD_MODE_SKIP		// a movie or a cutscene (M-23): A gives Space, Start gives Escape
 };
 
 // A key that the pad gives: the client shell sends it to its OnKeyDown
@@ -173,6 +174,12 @@ namespace
 	{
 		if (nMode == M17PAD_MODE_PLAY)
 			return nKey == M17KEY_START ? VK_ESCAPE : 0;
+
+		if (nMode == M17PAD_MODE_SKIP)
+		{
+			if (nKey == M17KEY_A) return VK_SPACE;
+			return nKey == M17KEY_START ? VK_ESCAPE : 0;
+		}
 
 		if (nMode == M17PAD_MODE_YESNO)
 		{

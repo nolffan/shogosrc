@@ -104,6 +104,8 @@ pre-release "nightly" at each change of `master`
   opens the menu. The Joystick menu changes them and shows all 16
   buttons. The d-pad or the left stick, A and B operate the menus. No
   real pad was used to check it (M-17).
+- Space, or A on a pad, skips a cutscene and each intro movie. Escape
+  still stops a movie, and opens the menu in a cutscene (M-23).
 - Modern default controls: W, S, A and D move (the arrow keys Left and
   Right still turn), the mouse looks and aims, Space jumps, C ducks, Left
   Shift runs, E is the tractor beam (it was S), and the mouse wheel and Q
@@ -175,3 +177,4 @@ pre-release "nightly" at each change of `master`
   reverse (M-B08).
 - The game does not stop at 3840x2160 (4K) when it warps a picture, for
   example on the loading screen (M-B09).
+- The player cannot turn or fire in a cutscene (M-B11).

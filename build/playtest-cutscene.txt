@@ -1,0 +1,23 @@
+# The cutscene at the start of the first level (docs/MODERN.md, M-23 and
+# M-B11). The menu opens and closes in the scene: in retail the end of that
+# pause turns the input on. Then a turn and a shot must not change the view
+# or the ammunition of the player, and Space skips the scene.
+#   PLAYTEST_SCRIPT=build/playtest-cutscene.txt PLAYTEST_NAME=skip build/playtest.sh out/shogo-modern-release
+window
+wait 2
+key Escape
+wait 1
+shot 1-menu
+key Escape
+wait 0.5
+turn 300 0 10
+down Control_L
+wait 0.5
+shot 2-after-turn-and-fire
+up Control_L
+key space
+wait 1.5
+shot 3-play
+turn 300 0 10
+wait 0.5
+shot 4-turned

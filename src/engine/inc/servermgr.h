@@ -39,6 +39,14 @@
 	#include "filemgr.h"		// ServerFileMgr, UsedFile.
 
 
+#ifdef LITHTECH_MODERN
+// M-23 (docs/MODERN.md): the flag of CServerMgr::Update for an extra tick of
+// a cutscene that the player skips, and the game time of that tick.
+#define UPDATEFLAG_FASTFORWARD	2
+#define FASTFORWARD_TICKTIME	0.03f
+#define FASTFORWARD_MAXTICKS	50
+#endif
+
 	class CServerMgr;
 	class MainWorld;			// de_mainworld.cpp.
 	class SMoveAbstract;		// smoveabstract.cpp.

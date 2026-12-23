@@ -21,6 +21,12 @@
 #include "ModelNodes.h"
 #include "CharacterMgr.h"
 #include "CVarTrack.h"
+#ifdef SHOGOSRC_MODERN
+#include "PlayerObj.h"
+#include "RiotServerShell.h"
+
+extern CRiotServerShell* g_pRiotServerShellDE;
+#endif
 
 
 BEGIN_CLASS(CBaseCharacter)
@@ -2524,6 +2530,18 @@ void CBaseCharacter::UpdateSounds()
 
 	// See if it is time to shut up...
 
+#ifdef SHOGOSRC_MODERN
+	// M-23: the dialogue of a skipped cutscene stops.
+	if (m_hCurDlgSnd)
+	{
+		CPlayerObj* pSkipPlayer = g_pRiotServerShellDE ? g_pRiotServerShellDE->GetFirstPlayer() : DNULL;
+		if (pSkipPlayer && pSkipPlayer->IsSkippingCinematic())
+		{
+			KillDlgSnd();
+		}
+	}
+
+#endif
 	if (m_hCurDlgSnd)
 	{
 		DBOOL bIsDone = DFALSE;

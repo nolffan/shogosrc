@@ -83,6 +83,12 @@
 // Sent from client to server when a transimission trigger ends
 #define MID_TRANSMISSIONENDED			220
 
+#ifdef SHOGOSRC_MODERN
+// Sent from client to server in each frame in which the player skips a
+// cutscene (M-23)
+#define MID_SKIPCINEMATIC				221
+#endif
+
 // Object <-> Object messages...
 
 #define MID_PLAYDIALOG					2000

@@ -300,6 +300,23 @@ class CRiotClientShell : public CClientShellDE
 		DBOOL			m_bLastAllowPlayerMovement;
 		DBOOL			m_bWasUsingExternalCamera;	// so we can detect when we start using it
 		DBOOL			m_bUsingExternalCamera;
+#ifdef SHOGOSRC_MODERN
+
+		// M-23: the skip of a cutscene.
+		DBOOL			m_bSkipCinematic;			// the server runs the scene fast
+		DBOOL			m_bSkipKeyDown;				// Space is down: a held key skips one thing
+		DFLOAT			m_fSkipStart;				// CWinUtil::GetTime
+		unsigned short	m_nSkipSoundVolume;			// the volume to set back
+
+		DBOOL	IsInputLocked()	{return !m_bAllowPlayerMovement;}	// M-B11
+		int				m_nSkipGapFrames;			// the frames since the last live camera
+
+		DBOOL	IsSkipState();
+		DBOOL	CanSkipCinematic();
+		void	StartSkipCinematic();
+		void	StopSkipCinematic();
+		void	UpdateSkipCinematic();
+#endif
 
 		DBOOL			m_bMovieCameraRect;
 		int				m_nOldCameraLeft;

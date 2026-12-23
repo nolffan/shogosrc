@@ -207,6 +207,11 @@
 // The update flag of the server when the client window is not active
 // (the 3.x name).
 #define UPDATEFLAG_NONACTIVE	1
+#ifdef LITHTECH_MODERN
+
+// engine_vars.cpp. M-23 (docs/MODERN.md).
+extern long g_CV_FastForward;
+#endif
 
 // The world file of a world (the TYPECODE_ of 3.x).
 #define TYPECODE_WORLD			0
@@ -522,6 +527,25 @@ DRESULT CClientShell::Update()
 			cm_SetupError(m_pClientMgr, DE_SERVERERROR, errorString);
 			RETURN_ERROR_PARAM(1, CClientShell::Update, DE_SERVERERROR|ERROR_DISCONNECT, errorString);
 		}
+#ifdef LITHTECH_MODERN
+
+		// M-23 (docs/MODERN.md): the extra ticks of a cutscene that the
+		// player skips. They are for one frame only.
+		long nFastTicks = g_CV_FastForward;
+		g_CV_FastForward = 0;
+		if (nFastTicks > FASTFORWARD_MAXTICKS)
+			nFastTicks = FASTFORWARD_MAXTICKS;
+
+		for (; nFastTicks > 0 && updateFlags == 0; nFastTicks--)
+		{
+			if (!m_pServerMgr->Update(UPDATEFLAG_FASTFORWARD, m_pClientMgr->m_CurTime))
+			{
+				m_pServerMgr->GetErrorString(errorString, 256);
+				cm_SetupError(m_pClientMgr, DE_SERVERERROR, errorString);
+				RETURN_ERROR_PARAM(1, CClientShell::Update, DE_SERVERERROR|ERROR_DISCONNECT, errorString);
+			}
+		}
+#endif
 	}
 	g_Ticks_ServerUpdate += cnt_EndCounter(cServerCounter);
 

@@ -1230,6 +1230,14 @@ BOOL CServerMgr::Update(long flags, float curTime)
 	float tickTime = curTime - s_LastTickTime;
 	BOOL bTick = (m_State != SERV_RUNNINGWORLD) || (flags & UPDATEFLAG_NONACTIVE) ||
 		(m_ServerFlags & SS_PAUSED) || tickTime >= 0.01f || tickTime < 0.0f;
+
+	// M-23: a tick of a cutscene that the player skips.
+	if (flags & UPDATEFLAG_FASTFORWARD)
+	{
+		bTick = TRUE;
+		tickTime = FASTFORWARD_TICKTIME;
+	}
+
 	if (bTick)
 		s_LastTickTime = curTime;
 #endif

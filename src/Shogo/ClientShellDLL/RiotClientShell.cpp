@@ -311,6 +311,13 @@ CRiotClientShell::CRiotClientShell()
 	m_bLastAllowPlayerMovement	= DTRUE;
 	m_bWasUsingExternalCamera	= DFALSE;
 	m_bUsingExternalCamera		= DFALSE;
+#ifdef SHOGOSRC_MODERN
+	m_bSkipCinematic			= DFALSE;
+	m_bSkipKeyDown				= DFALSE;
+	m_fSkipStart				= 0.0f;
+	m_nSkipSoundVolume			= 0;
+	m_nSkipGapFrames			= 0;
+#endif
 	m_bMovieCameraRect			= DFALSE;
 
 	m_bHaveNightVision	= DFALSE;
@@ -1770,6 +1777,10 @@ void CRiotClientShell::Update()
 				nNoKey = TextHelperGetIntValFromStringID(pClientDE, IDS_NO_VK_CODE, VK_N);
 			}
 		}
+		else if (m_nGameState == GS_MOVIES || CanSkipCinematic())
+		{
+			nPadMode = M17PAD_MODE_SKIP;	// M-23
+		}
 		else if (m_nGameState == GS_PLAYING && !m_messageMgr.GetEditingState())
 		{
 			nPadMode = M17PAD_MODE_PLAY;
@@ -1779,6 +1790,11 @@ void CRiotClientShell::Update()
 		int nPadKeys = M17Pad_Update(nPadMode, nYesKey, nNoKey, padKeys);
 		for (int iPadKey = 0; iPadKey < nPadKeys; iPadKey++)
 		{
+			// M-23: the pad gives Space only when A goes down. Its release
+			// can come in another mode, which gives no key.
+			if (padKeys[iPadKey].nCode == VK_SPACE)
+				m_bSkipKeyDown = DFALSE;
+
 			if (padKeys[iPadKey].bDown)
 				OnKeyDown(padKeys[iPadKey].nCode, padKeys[iPadKey].nRepeat);
 			else
@@ -1788,6 +1804,14 @@ void CRiotClientShell::Update()
 #endif
 
 
+#ifdef SHOGOSRC_MODERN
+	// M-23: the menu, a pause or a new level ends the skip.
+	if (m_bSkipCinematic && !IsSkipState())
+	{
+		StopSkipCinematic();
+	}
+
+#endif
 	// Update tint if applicable (always do this to make sure tinting
 	// gets finished)...
 
@@ -2269,6 +2293,9 @@ void CRiotClientShell::UpdateCamera()
 	// Update the camera's position and rotation..
 
 	UpdateAlternativeCamera();
+#ifdef SHOGOSRC_MODERN
+	UpdateSkipCinematic();	// M-23
+#endif
 
 
 	// Update the player camera...
@@ -2644,6 +2671,13 @@ void CRiotClientShell::UpdatePlayerInfo()
 	{
 		SetInputState(m_bAllowPlayerMovement);
 	}
+#ifdef SHOGOSRC_MODERN
+	else if (IsInputLocked())
+	{
+		// M-B11: also when something else turned the input on.
+		SetInputState(DFALSE);
+	}
+#endif
 
 	HLOCALOBJ hPlayerObj = pClientDE->GetClientObject();
 	if (!hPlayerObj) return;
@@ -2962,6 +2996,87 @@ DBOOL CRiotClientShell::UpdateAlternativeCamera()
 }
 
 
+#ifdef SHOGOSRC_MODERN
+// ----------------------------------------------------------------------- //
+//
+//	M-23: Space skips a cutscene. The scene is not cut: its triggers open
+//	doors, move and remove characters, and start the next level. Thus the
+//	local server runs extra ticks (the engine's FastForward variable) until
+//	no camera of the scene is live, with no picture, sound or dialogue.
+//
+// ----------------------------------------------------------------------- //
+
+#define SKIP_TICKS			10			// in each frame, 0.03 s of game time each
+#define SKIP_GAPTICKS		2			// the same, with no live camera
+#define SKIP_GAPFRAMES		3			// the next camera of a scene comes on a little later than the last goes off
+#define SKIP_MAXTIME		30.0f		// s of real time: then the scene goes on as usual
+
+DBOOL CRiotClientShell::IsSkipState()
+{
+	// Not the camera of the credits (m_bGameOver), which has its own keys.
+	return (DBOOL)(m_nGameState == GS_PLAYING && m_bInWorld && !IsMultiplayerGame() &&
+		!m_bGameOver && !m_bGamePaused && !m_pMessageBox && !m_pIngameDialog);
+}
+
+DBOOL CRiotClientShell::CanSkipCinematic()
+{
+	return (DBOOL)(IsSkipState() && m_bUsingExternalCamera && IsInputLocked());
+}
+
+void CRiotClientShell::StartSkipCinematic()
+{
+	CClientDE* pClientDE = GetClientDE();
+	if (!pClientDE || m_bSkipCinematic) return;
+
+	m_bSkipCinematic = DTRUE;
+	m_nSkipGapFrames = 0;
+	m_fSkipStart	 = CWinUtil::GetTime();
+
+	m_nSkipSoundVolume = pClientDE->GetSoundVolume();
+	pClientDE->SetSoundVolume(0);
+
+	// Stop the transmission.
+	if (m_hTransmissionSound)
+	{
+		pClientDE->KillSound(m_hTransmissionSound);
+		m_hTransmissionSound = DNULL;
+	}
+	m_fTransmissionTimeLeft = 0.0f;
+}
+
+void CRiotClientShell::StopSkipCinematic()
+{
+	CClientDE* pClientDE = GetClientDE();
+	if (!pClientDE || !m_bSkipCinematic) return;
+
+	m_bSkipCinematic = DFALSE;
+	pClientDE->SetSoundVolume(m_nSkipSoundVolume);
+	AddToClearScreenCount();
+}
+
+void CRiotClientShell::UpdateSkipCinematic()
+{
+	CClientDE* pClientDE = GetClientDE();
+	if (!pClientDE || !m_bSkipCinematic) return;
+
+	m_nSkipGapFrames = CanSkipCinematic() ? 0 : m_nSkipGapFrames + 1;
+
+	if (m_nSkipGapFrames > SKIP_GAPFRAMES || CWinUtil::GetTime() - m_fSkipStart > SKIP_MAXTIME)
+	{
+		StopSkipCinematic();
+		return;
+	}
+
+	HMESSAGEWRITE hMessage = pClientDE->StartMessage(MID_SKIPCINEMATIC);
+	pClientDE->EndMessage(hMessage);
+
+	char szCmd[32];
+	sprintf(szCmd, "FastForward %d", m_nSkipGapFrames ? SKIP_GAPTICKS : SKIP_TICKS);
+	pClientDE->RunConsoleString(szCmd);
+}
+
+
+#endif
 // ----------------------------------------------------------------------- //
 //
 //	ROUTINE:	CRiotClientShell::TurnOffAlternativeCamera()
@@ -3140,6 +3255,15 @@ void CRiotClientShell::CalculateCameraRotation()
 		m_bRestoreOrientation = DFALSE;
 	}
 
+#ifdef SHOGOSRC_MODERN
+	// M-B11: no turn in a cutscene. The engine clears only the mouse; the
+	// pad (M-17) and the joystick axes were added here.
+	if (IsInputLocked())
+	{
+		memset (offsets, 0, sizeof(float) * 3);
+	}
+
+#endif
 	if (m_bStrafing)
 	{
 		m_MoveMgr->UpdateMouseStrafeFlags(offsets);
@@ -3579,6 +3703,15 @@ void CRiotClientShell::UpdateWeaponModel()
 		bFire = DTRUE;
 	}
 
+
+#ifdef SHOGOSRC_MODERN
+	// M-B11: no fire in a cutscene.
+	if (IsInputLocked())
+	{
+		bFire = DFALSE;
+	}
+
+#endif
 
 	// Babies don't get to use their weapon...
 
@@ -4585,6 +4718,17 @@ void CRiotClientShell::OnKeyDown(int key, int rep)
 	// get the vk codes for yes and no from cres.dll
 	int nYesVKCode = TextHelperGetIntValFromStringID(pClientDE, IDS_YES_VK_CODE, VK_Y);
 	int nNoVKCode = TextHelperGetIntValFromStringID(pClientDE, IDS_NO_VK_CODE, VK_N);
+#ifdef SHOGOSRC_MODERN
+
+	// M-23: Space skips one movie or cutscene for each push (a held key
+	// repeats).
+	DBOOL bSkipKey = DFALSE;
+	if (key == VK_SPACE)
+	{
+		bSkipKey = !m_bSkipKeyDown;
+		m_bSkipKeyDown = DTRUE;
+	}
+#endif
 
 
 	//********  Are We Showing a MessageBox  ********//
@@ -4643,7 +4787,11 @@ void CRiotClientShell::OnKeyDown(int key, int rep)
 	
 	if (m_nGameState == GS_MOVIES)
 	{
+#ifdef SHOGOSRC_MODERN
+		if ((key == VK_ESCAPE || bSkipKey) && pClientDE->IsVideoPlaying() == VIDEO_PLAYING)
+#else
 		if (key == VK_ESCAPE && pClientDE->IsVideoPlaying() == VIDEO_PLAYING)
+#endif
 		{
 			if (pClientDE->StopVideo() == DE_OK)
 			{
@@ -4840,6 +4988,16 @@ void CRiotClientShell::OnKeyDown(int key, int rep)
 	}
 
 
+#ifdef SHOGOSRC_MODERN
+	//********  Skipping a cutscene (M-23)  ********//
+
+	if (bSkipKey && CanSkipCinematic())
+	{
+		StartSkipCinematic();
+		return;
+	}
+
+#endif
 	if (key == VK_PAUSE)
 	{
 		if (IsMultiplayerGame() || m_nGameState != GS_PLAYING) return;
@@ -4934,6 +5092,13 @@ void CRiotClientShell::OnKeyUp(int key)
 	{
 		m_bMissionLogKeyStillDown = DFALSE;
 	}
+#ifdef SHOGOSRC_MODERN
+
+	if (key == VK_SPACE)
+	{
+		m_bSkipKeyDown = DFALSE;	// M-23
+	}
+#endif
 }
 
 // ----------------------------------------------------------------------- //
@@ -6370,6 +6535,16 @@ void CRiotClientShell::HandleTransmission (HMESSAGEREAD hMessage)
 	DDWORD	nStringID = pClientDE->ReadFromMessageDWord(hMessage);
 	pszImage = pClientDE->ReadFromMessageString (hMessage);
 	
+#ifdef SHOGOSRC_MODERN
+	// M-23: no transmission from a cutscene that the player skips.
+	if (m_bSkipCinematic)
+	{
+		hMsg = pClientDE->StartMessage( MID_TRANSMISSIONENDED );
+		pClientDE->EndMessage( hMsg );
+		return;
+	}
+
+#endif
 	DDWORD nScreenWidth, nScreenHeight;
 	HSURFACE hScreen = pClientDE->GetScreenSurface();
 	pClientDE->GetSurfaceDims (hScreen, &nScreenWidth, &nScreenHeight);
@@ -6600,6 +6775,16 @@ void CRiotClientShell::SetInputState(DBOOL bAllowInput)
 {
 	CClientDE* pClientDE = GetClientDE();
 	if (!pClientDE) return;
+#ifdef SHOGOSRC_MODERN
+
+	// M-B11. RETAIL BUG: the end of a pause (the loading screen, the menu, a
+	// message box) turns the input on, also in a cutscene, whose camera
+	// does not allow it.
+	if (IsInputLocked())
+	{
+		bAllowInput = DFALSE;
+	}
+#endif
 
 	pClientDE->SetInputState(bAllowInput);
 }
@@ -8294,6 +8479,18 @@ void CRiotClientShell::RenderCamera (DBOOL bDrawInterface)
 
 	UpdateWeaponModel();
 
+#ifdef SHOGOSRC_MODERN
+	// M-23: a black screen while the skipped cutscene runs fast.
+	if (m_bSkipCinematic)
+	{
+		pClientDE->Start3D();
+		pClientDE->StartOptimized2D();
+		pClientDE->FillRect(pClientDE->GetScreenSurface(), DNULL, pClientDE->SetupColor1(0.0f, 0.0f, 0.0f, DFALSE));
+		pClientDE->EndOptimized2D();
+		pClientDE->End3D();
+		return;
+	}
+#endif
 
 	pClientDE->Start3D();
 	pClientDE->RenderCamera (m_hCamera);

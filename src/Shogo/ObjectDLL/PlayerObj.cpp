@@ -162,6 +162,9 @@ CPlayerObj::CPlayerObj() : CBaseCharacter()
 
 	m_bDialogActive = DFALSE;
 	dl_InitList( &m_DialogQueue );
+#ifdef SHOGOSRC_MODERN
+	m_fSkipCinematicTime = -1.0f;
+#endif
 }
 
 
@@ -697,6 +700,22 @@ DBOOL CPlayerObj::Update()
 		pServerDE->EndMessage(hMessage);
 	}
 
+#ifdef SHOGOSRC_MODERN
+	// M-23: the dialogue of a skipped cutscene does not play.
+	if( IsSkippingCinematic( ))
+	{
+		while( m_DialogQueue.m_nElements )
+		{
+			DLink *pSkip = m_DialogQueue.m_Head.m_pNext;
+			DialogQueueElement *pSkipElement = ( DialogQueueElement * )pSkip->m_pData;
+
+			dl_RemoveAt( &m_DialogQueue, pSkip );
+			delete pSkipElement->m_pData;
+			delete pSkipElement;
+		}
+	}
+
+#endif
 	if( !m_bDialogActive && m_DialogQueue.m_nElements )
 	{
 		DLink *pCur;
@@ -720,6 +739,35 @@ DBOOL CPlayerObj::Update()
 }
 
 
+#ifdef SHOGOSRC_MODERN
+// ----------------------------------------------------------------------- //
+//
+//	ROUTINE:	CPlayerObj::SkipCinematic
+//
+//	PURPOSE:	M-23: the client skips a cutscene in this frame. The client
+//				sends this for each frame, thus the skip ends by itself.
+//
+// ----------------------------------------------------------------------- //
+
+void CPlayerObj::SkipCinematic()
+{
+	m_fSkipCinematicTime = g_pServerDE->GetTime( ) + 1.0f;
+
+	// The client stopped the current transmission. A character's sound
+	// ends in CBaseCharacter::UpdateSounds.
+	SetDialogActive( DFALSE );
+}
+
+DBOOL CPlayerObj::IsSkippingCinematic()
+{
+	// The times: the end of a skip is at most 1 second away. (A game that
+	// is loaded can set the clock back.)
+	DFLOAT fLeft = m_fSkipCinematicTime - g_pServerDE->GetTime( );
+	return ( DBOOL )( m_fSkipCinematicTime >= 0.0f && fLeft > 0.0f && fLeft <= 1.0f );
+}
+
+
+#endif
 // ----------------------------------------------------------------------- //
 //
 //	ROUTINE:	CPlayerObj::KillDlgSnd

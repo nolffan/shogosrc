@@ -55,6 +55,11 @@ float	g_DebugMaxDims = 3000.0f;					// Client 0x4827fc, server 0x10046cdc
 // (0: no limit). The game's display options set 60, 120, 144, 240 or 0.
 // MaxFPS (retail) also stays: the lower of the two limits applies.
 long	g_CV_FramerateLimit = 240;
+
+// M-23 (docs/MODERN.md): the extra game ticks that the local server runs in
+// the next frame. The client shell sets it for each frame while it skips a
+// cutscene; CClientShell::Update sets it back to 0.
+long	g_CV_FastForward = 0;
 #endif
 
 
@@ -184,6 +189,7 @@ LTEngineVar g_EngineVars[] =
 	EV_FLOAT("MaxFPS", &g_CV_MaxFPS),
 #ifdef LITHTECH_MODERN
 	EV_LONG("FramerateLimit", &g_CV_FramerateLimit),
+	EV_LONG("FastForward", &g_CV_FastForward),
 #endif
 	EV_FLOAT("LightTableRes", &g_LightTableRes),
 	EV_FLOAT("LatencySim", &g_CV_LatencySim),
