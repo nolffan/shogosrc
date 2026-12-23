@@ -38,7 +38,6 @@
 
 #include <math.h>
 #include "common_stuff.h"
-#include "fixedarray.h"
 
 
 // Defined in other files (to headers at integration)
@@ -89,6 +88,8 @@ inline void sb_Free(StructBank *pBank, void *pObj)
 // A vertex of the polygon draw (0x20 bytes, the layout of D3DTLVERTEX).
 struct ClipVert
 {
+					ClipVert() {}
+
 	float			x, y, z;			// +0x00
 	float			rhw;				// +0x0c
 	BYTE			b, g, r, a;			// +0x10 (r is the light value)
@@ -658,6 +659,11 @@ CLIP_PLANE(ClipFar,		(pV->z <= g_ViewParams.m_FarZ2),	ClipEdgeFar)
 //				g_ClipFlags. It gives FALSE when nothing is left. (Inline:
 //				0x10022a10 has the only copy.)
 //
+//				The store of nVerts goes through its address. Retail has
+//				nVerts in the lowest of the three stack slots, but loads
+//				it last. The slots follow the first use, and the loads
+//				follow the statements.
+//
 //	RETAIL BUG: each plane moves the scratch pointer two times past the
 //				new vertices, so the clip uses two times the scratch
 //				memory that it needs.
@@ -668,10 +674,12 @@ inline BOOL soft_ClipWMPoly(DWORD nClipFlags, ClipVert **ppVerts, DWORD *pnVerts
 	ClipVert *pOut;
 	ClipVert *pVerts;
 	DWORD nVerts;
+	DWORD *pnClipVerts;
 
-	nVerts = *pnVerts;
+	pnClipVerts = &nVerts;
 	pOut = g_pClipScratch;
 	pVerts = *ppVerts;
+	*pnClipVerts = *pnVerts;
 
 	if(nClipFlags & CLIP_NEAR)
 	{
@@ -710,6 +718,48 @@ inline BOOL soft_ClipWMPoly(DWORD nClipFlags, ClipVert **ppVerts, DWORD *pnVerts
 }
 
 
+// Transforms, clips and projects a polygon. It gives FALSE when nothing
+// is left. (Inline: 0x10022a10 has the only copy. d3d.ren has the same
+// function: d3d_XFormClipTL.)
+inline BOOL soft_XFormClip(ClipVert **ppVerts, DWORD *pnVerts, ViewParams *pParams)
+{
+	ClipVert *pVert;
+	DWORD i;
+
+	if(!g_ClipFlags)
+	{
+		pVert = *ppVerts;
+		for(i=*pnVerts; i; i--)
+		{
+			pVert->rhw = MatVMul_InPlace_H(&pParams->m_mFullTransform, (DVector*)&pVert->x);
+			pVert++;
+		}
+	}
+	else
+	{
+		// The transform, the clip and the projection.
+		pVert = *ppVerts;
+		for(i=*pnVerts; i; i--)
+		{
+			soft_TransformVert(pVert, pParams);
+			pVert++;
+		}
+
+		if(!soft_ClipWMPoly(g_ClipFlags, ppVerts, pnVerts))
+			return FALSE;
+
+		pVert = *ppVerts;
+		for(i=*pnVerts; i; i--)
+		{
+			soft_ProjectVert(pVert, pParams);
+			pVert++;
+		}
+	}
+
+	return TRUE;
+}
+
+
 // ----------------------------------------------------------------------- //
 //	ROUTINE:	soft_DrawWMPoly   [0x10022a10]
 //
@@ -718,13 +768,6 @@ inline BOOL soft_ClipWMPoly(DWORD nClipFlags, ClipVert **ppVerts, DWORD *pnVerts
 //				the dynamic lights, transforms, clips and projects the
 //				vertices, and gives them to the polygon draw.
 //
-//	NEAR:		Same size (5204 bytes, register entry). Only these are
-//				different: in soft_ClipWMPoly, the loads of g_pClipScratch,
-//				pVerts and nVerts come in a different order (the stack
-//				slots are the same), and the two stores at its end come in
-//				a different order; also two alignment fills. The order of
-//				the three statements at the start of soft_ClipWMPoly sets
-//				the stack slots; no order gives the retail loads also.
 //				The goto Done gives the one exit of retail (a return
 //				gives a second exit). The clippers are inline functions
 //				(our obj also has unused copies of them: "unlinked").
@@ -732,14 +775,14 @@ inline BOOL soft_ClipWMPoly(DWORD nClipFlags, ClipVert **ppVerts, DWORD *pnVerts
 
 void soft_DrawWMPoly(WorldPoly *pPoly, ViewParams *pParams, BOOL bTranslucent, BOOL bReverse, PolyFillFn fn)
 {
-	static CFixedArray<ClipVert, MAX_WMPOLY_VERTS> verts(MAX_WMPOLY_VERTS);
+	static ClipVert verts[MAX_WMPOLY_VERTS];
 	ClipVert *pOut, *pVerts, *pVert;
 	SPolyVertex *pSrc;
 	DWORD nVerts, i, iMipmap, id;
 	int dir;
 
 	// The vertices.
-	pOut = verts.m_Array;
+	pOut = verts;
 	if(bReverse)
 	{
 		dir = -1;
@@ -763,39 +806,12 @@ void soft_DrawWMPoly(WorldPoly *pPoly, ViewParams *pParams, BOOL bTranslucent, B
 		pOut++;
 	}
 
-	pVerts = verts.m_Array;
+	pVerts = verts;
 	nVerts = pPoly->m_nVertices;
-	soft_LightWMPoly(pPoly, verts.m_Array, nVerts);
+	soft_LightWMPoly(pPoly, verts, nVerts);
 
-	if(!g_ClipFlags)
-	{
-		pVert = pVerts;
-		for(i=nVerts; i; i--)
-		{
-			pVert->rhw = MatVMul_InPlace_H(&pParams->m_mFullTransform, (DVector*)&pVert->x);
-			pVert++;
-		}
-	}
-	else
-	{
-		// The transform, the clip and the projection.
-		pVert = pVerts;
-		for(i=nVerts; i; i--)
-		{
-			soft_TransformVert(pVert, pParams);
-			pVert++;
-		}
-
-		if(!soft_ClipWMPoly(g_ClipFlags, &pVerts, &nVerts))
-			goto Done;
-
-		pVert = pVerts;
-		for(i=nVerts; i; i--)
-		{
-			soft_ProjectVert(pVert, pParams);
-			pVert++;
-		}
-	}
+	if(!soft_XFormClip(&pVerts, &nVerts, pParams))
+		goto Done;
 
 	iMipmap = soft_GetPolyMipmap(pVerts, nVerts);
 

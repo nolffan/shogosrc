@@ -18,11 +18,14 @@
 // Flags: /Qip (register entry of the static functions) and /Qrcd (the
 // float-to-int conversions are a plain fistp, without fldcw). Without
 // /Qip the static functions get a stack entry and the inline helpers are
-// not expanded.
+// not expanded. /Qoption,0,-mIPOPT_inline_max_total_stats=2300: the clip
+// of soft_DrawRotatableSprite needs more than the default budget (2000;
+// 2200 is not sufficient).
+// The clip uses all of it, thus icl calls the small helpers and the
+// vector constructor there, as in retail.
 //
-// NEAR: 0x1001de80 (ours 5616 bytes) and 0x1001f540 (ours 9136 bytes)
-// have the retail structure, but the register allocation and the x87
-// schedule are different. The other 7 functions are identical
+// NEAR: 0x1001f540 has the retail structure, but the register allocation
+// and the x87 schedule are different. The other 8 functions are identical
 // (0x1001dc90 is one alignment byte shorter: identical code).
 //
 // Related source: d3d.ren drawsprite.cpp; PH drawsprite.cpp
@@ -31,7 +34,7 @@
 //   0x1001dbf0    96  MatVMul (SDK matrix_ops.h, COMDAT)
 //   0x1001dc50    64  soft_GetMipmapLevel
 //   0x1001dc90   496  soft_GetSpriteColor (static)
-//   0x1001de80  5824  soft_DrawRotatableSprite (static)     NEAR
+//   0x1001de80  5824  soft_DrawRotatableSprite (static)
 //   0x1001f540  8976  soft_DrawSprite (static)              NEAR
 //   0x10021850    48  soft_SpritePreFrame (module table type 3)
 //   0x10021880   128  soft_ProcessSprite (module table type 3)
@@ -46,7 +49,6 @@
 
 
 #include "../../Shogo/AppHeaders/basetypes_de.h"
-#include "fixedarray.h"
 
 
 // Inline functions of the SDK...
@@ -332,22 +334,103 @@ DLink		g_ChromakeySprites;		// 0x1005c1d0 (FLAG_SPRITECHROMAKEY)
 
 // Inline functions...
 
+inline void LerpClipVert(ClipVert *a, ClipVert *b, ClipVert *dst, float t)
+{
+	dst->m_fU = (b->m_fU - a->m_fU) * t + a->m_fU;
+	dst->m_fV = (b->m_fV - a->m_fV) * t + a->m_fV;
+	CLR(dst, 2) = (unsigned char)RoundFloatToLong(CLR(a, 2) + (CLR(b, 2) - CLR(a, 2)) * t);
+	CLR(dst, 1) = (unsigned char)RoundFloatToLong(CLR(a, 1) + (CLR(b, 1) - CLR(a, 1)) * t);
+	CLR(dst, 0) = (unsigned char)RoundFloatToLong(CLR(a, 0) + (CLR(b, 0) - CLR(a, 0)) * t);
+	CLR(dst, 3) = (unsigned char)RoundFloatToLong(CLR(a, 3) + (CLR(b, 3) - CLR(a, 3)) * t);
+}
+
+inline float ClipEdgeNear(DVector *a, DVector *b, DVector *dst)
+{
+	float t;
+
+	t = (g_ViewParams.m_NearZ - a->z) / (b->z - a->z);
+	dst->x = (b->x - a->x) * t + a->x;
+	dst->y = (b->y - a->y) * t + a->y;
+	dst->z = g_ViewParams.m_NearZ;
+	return(t);
+}
+
+inline float ClipEdgeLeft(DVector *a, DVector *b, DVector *dst)
+{
+	float t, fZ;
+
+	t = -(a->x + a->z) / (b->x - a->x + b->z - a->z);
+	dst->y = (b->y - a->y) * t + a->y;
+	fZ = (b->z - a->z) * t + a->z;
+	dst->z = fZ;
+	dst->x = -fZ;
+	return(t);
+}
+
+inline float ClipEdgeTop(DVector *a, DVector *b, DVector *dst)
+{
+	float t, fZ;
+
+	t = -(a->y - a->z) / ((b->y - a->y) - b->z + a->z);
+	dst->x = (b->x - a->x) * t + a->x;
+	fZ = (b->z - a->z) * t + a->z;
+	dst->z = fZ;
+	dst->y = fZ;
+	return(t);
+}
+
+inline float ClipEdgeRight(DVector *a, DVector *b, DVector *dst)
+{
+	float t, fZ;
+
+	t = -(a->x - a->z) / ((b->x - a->x) - b->z + a->z);
+	dst->y = (b->y - a->y) * t + a->y;
+	fZ = (b->z - a->z) * t + a->z;
+	dst->z = fZ;
+	dst->x = fZ;
+	return(t);
+}
+
+inline float ClipEdgeBottom(DVector *a, DVector *b, DVector *dst)
+{
+	float t, fZ;
+
+	t = -(a->y + a->z) / (b->y - a->y + b->z - a->z);
+	dst->x = (b->x - a->x) * t + a->x;
+	fZ = (b->z - a->z) * t + a->z;
+	dst->z = fZ;
+	dst->y = -fZ;
+	return(t);
+}
+
+inline float ClipEdgeFar(DVector *a, DVector *b, DVector *dst)
+{
+	float t;
+
+	t = (g_ViewParams.m_FarZ - a->z) / (b->z - a->z);
+	dst->x = (b->x - a->x) * t + a->x;
+	dst->y = (b->y - a->y) * t + a->y;
+	dst->z = g_ViewParams.m_FarZ;
+	return(t);
+}
+
+
 // A clipper: clips the polygon *ppVerts (*pnVerts vertices) against one
-// plane into *ppOut. When nothing is left, it goes to the label
-// ClipFailed of the function that uses it.
-#define CLIP_PLANE(INSIDE, EDGE) \
+// plane into *ppOut. Returns FALSE when nothing is left.
+#define CLIP_PLANE(NAME, INSIDE, EDGE) \
+inline int NAME(void *pUnused, ClipVert **ppVerts, int *pnVerts, ClipVert **ppOut) \
 { \
 	unsigned long inside[50]; \
-	ClipVert *pV, *pEnd, *pPrev, *pCur, *pOutStart, *pOut; \
+	ClipVert *pV, *pEnd, *pPrev, *pCur, *pOutStart; \
 	unsigned long *pFlag; \
 	long nInside, i, iPrev; \
 	float t; \
  \
-	nInside = 0; \
 	++g_nClipTests; \
+	nInside = 0; \
  \
-	pV = *ppV; \
-	pEnd = pV + *pnV; \
+	pV = *ppVerts; \
+	pEnd = pV + *pnVerts; \
 	pFlag = inside; \
 	for (; pV != pEnd; ++pV) \
 	{ \
@@ -359,131 +442,97 @@ DLink		g_ChromakeySprites;		// 0x1005c1d0 (FLAG_SPRITECHROMAKEY)
 	} \
  \
 	if (nInside == 0) \
-		goto ClipFailed; \
+		return(FALSE); \
  \
-	if (nInside != *pnV) \
+	if (nInside != *pnVerts) \
 	{ \
-		pOutStart = *ppO; \
-		iPrev = *pnV - 1; \
-		pPrev = &(*ppV)[iPrev]; \
-		for (i = 0; i < *pnV; i++) \
+		pOutStart = *ppOut; \
+		iPrev = *pnVerts - 1; \
+		pPrev = &(*ppVerts)[iPrev]; \
+		for (i = 0; i < *pnVerts; i++) \
 		{ \
-			pCur = &(*ppV)[i]; \
+			pCur = &(*ppVerts)[i]; \
  \
 			if (inside[iPrev]) \
-				*(*ppO)++ = *pPrev; \
+			{ \
+				*((*ppOut)++) = *pPrev; \
+			} \
  \
 			if (inside[iPrev] != inside[i]) \
 			{ \
-				pOut = *ppO; \
-				EDGE \
-				pOut->m_fU = (pCur->m_fU - pPrev->m_fU) * t + pPrev->m_fU; \
-				pOut->m_fV = (pCur->m_fV - pPrev->m_fV) * t + pPrev->m_fV; \
-				CLR(pOut, 2) = (unsigned char)RoundFloatToLong(CLR(pPrev, 2) + (CLR(pCur, 2) - CLR(pPrev, 2)) * t); \
-				CLR(pOut, 1) = (unsigned char)RoundFloatToLong(CLR(pPrev, 1) + (CLR(pCur, 1) - CLR(pPrev, 1)) * t); \
-				CLR(pOut, 0) = (unsigned char)RoundFloatToLong(CLR(pPrev, 0) + (CLR(pCur, 0) - CLR(pPrev, 0)) * t); \
-				CLR(pOut, 3) = (unsigned char)RoundFloatToLong(CLR(pPrev, 3) + (CLR(pCur, 3) - CLR(pPrev, 3)) * t); \
-				++(*ppO); \
+				t = EDGE(&pPrev->m_vPos, &pCur->m_vPos, &(*ppOut)->m_vPos); \
+				LerpClipVert(pPrev, pCur, *ppOut, t); \
+				++(*ppOut); \
 			} \
  \
 			iPrev = i; \
 			pPrev = pCur; \
 		} \
  \
-		*pnV = *ppO - pOutStart; \
-		*ppV = pOutStart; \
-		*ppO += *pnV; \
+		*pnVerts = *ppOut - pOutStart; \
+		*ppVerts = pOutStart; \
+		*ppOut += *pnVerts; \
 	} \
+ \
+	return(TRUE); \
 }
 
-#define EDGE_NEAR \
-	t = (g_ViewParams.m_NearZ - pPrev->m_vPos.z) / (pCur->m_vPos.z - pPrev->m_vPos.z); \
-	pOut->m_vPos.x = (pCur->m_vPos.x - pPrev->m_vPos.x) * t + pPrev->m_vPos.x; \
-	pOut->m_vPos.y = (pCur->m_vPos.y - pPrev->m_vPos.y) * t + pPrev->m_vPos.y; \
-	pOut->m_vPos.z = g_ViewParams.m_NearZ;
+CLIP_PLANE(ClipNear,	(pV->m_vPos.z >= g_ViewParams.m_NearZ),	ClipEdgeNear)
+CLIP_PLANE(ClipLeft,	(-pV->m_vPos.z < pV->m_vPos.x),			ClipEdgeLeft)
+CLIP_PLANE(ClipTop,		(pV->m_vPos.y < pV->m_vPos.z),			ClipEdgeTop)
+CLIP_PLANE(ClipRight,	(pV->m_vPos.x < pV->m_vPos.z),			ClipEdgeRight)
+CLIP_PLANE(ClipBottom,	(-pV->m_vPos.z < pV->m_vPos.y),			ClipEdgeBottom)
+CLIP_PLANE(ClipFar,		(pV->m_vPos.z <= g_ViewParams.m_FarZ),	ClipEdgeFar)
 
-#define EDGE_FAR \
-	t = (g_ViewParams.m_FarZ - pPrev->m_vPos.z) / (pCur->m_vPos.z - pPrev->m_vPos.z); \
-	pOut->m_vPos.x = (pCur->m_vPos.x - pPrev->m_vPos.x) * t + pPrev->m_vPos.x; \
-	pOut->m_vPos.y = (pCur->m_vPos.y - pPrev->m_vPos.y) * t + pPrev->m_vPos.y; \
-	pOut->m_vPos.z = g_ViewParams.m_FarZ;
 
-#define EDGE_LEFT \
-	{ \
-		float fZ; \
-		t = -(pPrev->m_vPos.x + pPrev->m_vPos.z) / (pCur->m_vPos.x - pPrev->m_vPos.x + pCur->m_vPos.z - pPrev->m_vPos.z); \
-		pOut->m_vPos.y = (pCur->m_vPos.y - pPrev->m_vPos.y) * t + pPrev->m_vPos.y; \
-		fZ = (pCur->m_vPos.z - pPrev->m_vPos.z) * t + pPrev->m_vPos.z; \
-		pOut->m_vPos.z = fZ; \
-		pOut->m_vPos.x = -fZ; \
+// Clips a polygon against the planes in nClipFlags, into the clip scratch
+// buffer. FALSE when nothing is left.
+inline BOOL ClipPoly(DWORD nClipFlags, ClipVert **ppVerts, int *pnVerts)
+{
+	ClipVert *pOut;
+	ClipVert *pVerts;
+	int nVerts;
+	BYTE cNear, cLeft, cTop, cRight, cBottom, cFar;
+
+	pOut = g_pClipScratch;
+	pVerts = *ppVerts;
+	nVerts = *pnVerts;
+
+	if(nClipFlags & CPLANE_NEAR)
+	{
+		if(!ClipNear(&cNear, &pVerts, &nVerts, &pOut))
+			return(FALSE);
+	}
+	if(nClipFlags & CPLANE_LEFT)
+	{
+		if(!ClipLeft(&cLeft, &pVerts, &nVerts, &pOut))
+			return(FALSE);
+	}
+	if(nClipFlags & CPLANE_TOP)
+	{
+		if(!ClipTop(&cTop, &pVerts, &nVerts, &pOut))
+			return(FALSE);
+	}
+	if(nClipFlags & CPLANE_RIGHT)
+	{
+		if(!ClipRight(&cRight, &pVerts, &nVerts, &pOut))
+			return(FALSE);
+	}
+	if(nClipFlags & CPLANE_BOTTOM)
+	{
+		if(!ClipBottom(&cBottom, &pVerts, &nVerts, &pOut))
+			return(FALSE);
+	}
+	if(nClipFlags & CPLANE_FAR)
+	{
+		if(!ClipFar(&cFar, &pVerts, &nVerts, &pOut))
+			return(FALSE);
 	}
 
-#define EDGE_TOP \
-	{ \
-		float fZ; \
-		t = -(pPrev->m_vPos.y - pPrev->m_vPos.z) / ((pCur->m_vPos.y - pPrev->m_vPos.y) - pCur->m_vPos.z + pPrev->m_vPos.z); \
-		pOut->m_vPos.x = (pCur->m_vPos.x - pPrev->m_vPos.x) * t + pPrev->m_vPos.x; \
-		fZ = (pCur->m_vPos.z - pPrev->m_vPos.z) * t + pPrev->m_vPos.z; \
-		pOut->m_vPos.z = fZ; \
-		pOut->m_vPos.y = fZ; \
-	}
-
-#define EDGE_RIGHT \
-	{ \
-		float fZ; \
-		t = -(pPrev->m_vPos.x - pPrev->m_vPos.z) / ((pCur->m_vPos.x - pPrev->m_vPos.x) - pCur->m_vPos.z + pPrev->m_vPos.z); \
-		pOut->m_vPos.y = (pCur->m_vPos.y - pPrev->m_vPos.y) * t + pPrev->m_vPos.y; \
-		fZ = (pCur->m_vPos.z - pPrev->m_vPos.z) * t + pPrev->m_vPos.z; \
-		pOut->m_vPos.z = fZ; \
-		pOut->m_vPos.x = fZ; \
-	}
-
-#define EDGE_BOTTOM \
-	{ \
-		float fZ; \
-		t = -(pPrev->m_vPos.y + pPrev->m_vPos.z) / (pCur->m_vPos.y - pPrev->m_vPos.y + pCur->m_vPos.z - pPrev->m_vPos.z); \
-		pOut->m_vPos.x = (pCur->m_vPos.x - pPrev->m_vPos.x) * t + pPrev->m_vPos.x; \
-		fZ = (pCur->m_vPos.z - pPrev->m_vPos.z) * t + pPrev->m_vPos.z; \
-		pOut->m_vPos.z = fZ; \
-		pOut->m_vPos.y = -fZ; \
-	}
-
-// Clips the polygon pVerts (nVerts vertices) against the planes in
-// nClipFlags, into the clip scratch buffer. When nothing is left, it
-// goes to the label ClipFailed (at the end) of the function that uses
-// it. (An inline ClipPoly as in d3d.ren, with its clippers inline.)
-// The locals have names that are not pVerts and nVerts: with these
-// names the locals hide the variables of the caller, and the result of
-// the clipper is lost.
-#define CLIP_POLY(nClipFlags, ppVerts, pnVerts) \
-	{ \
-		ClipVert *pOut; \
-		ClipVert *pClipVerts; \
-		int nClipVerts; \
-		ClipVert **ppV = &pClipVerts; \
-		int *pnV = &nClipVerts; \
-		ClipVert **ppO = &pOut; \
- \
-		pOut = g_pClipScratch; \
-		nClipVerts = *(pnVerts); \
-		pClipVerts = *(ppVerts); \
- \
-		if((nClipFlags) & CPLANE_NEAR) \
-			CLIP_PLANE((pV->m_vPos.z >= g_ViewParams.m_NearZ), EDGE_NEAR) \
-		if((nClipFlags) & CPLANE_LEFT) \
-			CLIP_PLANE((-pV->m_vPos.z < pV->m_vPos.x), EDGE_LEFT) \
-		if((nClipFlags) & CPLANE_TOP) \
-			CLIP_PLANE((pV->m_vPos.y < pV->m_vPos.z), EDGE_TOP) \
-		if((nClipFlags) & CPLANE_RIGHT) \
-			CLIP_PLANE((pV->m_vPos.x < pV->m_vPos.z), EDGE_RIGHT) \
-		if((nClipFlags) & CPLANE_BOTTOM) \
-			CLIP_PLANE((-pV->m_vPos.z < pV->m_vPos.y), EDGE_BOTTOM) \
-		if((nClipFlags) & CPLANE_FAR) \
-			CLIP_PLANE((pV->m_vPos.z <= g_ViewParams.m_FarZ), EDGE_FAR) \
- \
-		*(pnVerts) = nClipVerts; \
-		*(ppVerts) = pClipVerts; \
-	}
+	*ppVerts = pVerts;
+	*pnVerts = nVerts;
+	return(TRUE);
+}
 
 __inline float soft_Floor(float val)
 {
@@ -710,10 +759,10 @@ inline void soft_ProjectVert(ClipVert *pVert)
 // translucent sprites when dithering is on and a texture is set.
 #define DRAW_SPRITE_POLY(pObject, pVerts, nVerts) \
 	{ \
-		if(!g_CV_DrawFlat && g_pCurTexture) \
-			soft_DrawPoly(pVerts, nVerts, (WORD)(DWORD)(pObject), (pObject)->m_ColorA, 1, soft_DrawDitheredSpans); \
-		else \
+		if(g_CV_DrawFlat || !g_pCurTexture) \
 			soft_DrawPoly(pVerts, nVerts, (WORD)(DWORD)(pObject), (pObject)->m_ColorA, 1, soft_DrawSolidSpans); \
+		else \
+			soft_DrawPoly(pVerts, nVerts, (WORD)(DWORD)(pObject), (pObject)->m_ColorA, 1, soft_DrawDitheredSpans); \
 	}
 
 
@@ -746,7 +795,8 @@ inline int soft_GetMipmapLevel(float fDist)
 //				color.
 // ----------------------------------------------------------------------- //
 
-static void soft_GetSpriteColor(LTObject *pObject, SpriteColor *pColor)
+// pCamPos is not used: the retail caller loads it in ecx.
+static void soft_GetSpriteColor(LTObject *pObject, SpriteColor *pColor, DVector *pCamPos)
 {
 	SpriteColor lightColor;
 	DVector vAdd;
@@ -780,6 +830,46 @@ static void soft_GetSpriteColor(LTObject *pObject, SpriteColor *pColor)
 }
 
 
+// Transforms, clips and projects a polygon. It gives FALSE when nothing
+// is left. (Inline: drawworldmodel.cpp has the same function.)
+inline BOOL soft_XFormClip(ClipVert **ppVerts, int *pnVerts, ViewParams *pParams)
+{
+	ClipVert *pVert;
+	int i;
+
+	if(!g_ClipFlags)
+	{
+		pVert = *ppVerts;
+		for(i=*pnVerts; i; i--)
+		{
+			pVert->m_fRHW = MatVMul_InPlace_H(&pParams->m_mFullTransform, &pVert->m_vPos);
+			pVert++;
+		}
+	}
+	else
+	{
+		pVert = *ppVerts;
+		for(i=*pnVerts; i; i--)
+		{
+			soft_TransformVert(pVert, pParams);
+			pVert++;
+		}
+
+		if(!ClipPoly(g_ClipFlags, ppVerts, pnVerts))
+			return FALSE;
+
+		pVert = *ppVerts;
+		for(i=*pnVerts; i; i--)
+		{
+			soft_ProjectVert(pVert, pParams);
+			pVert++;
+		}
+	}
+
+	return TRUE;
+}
+
+
 // ----------------------------------------------------------------------- //
 //	ROUTINE:	soft_DrawRotatableSprite   [0x1001de80]
 //
@@ -790,23 +880,14 @@ static void soft_GetSpriteColor(LTObject *pObject, SpriteColor *pColor)
 //				ClipperPoly is not drawn.
 // ----------------------------------------------------------------------- //
 
-// NEAR: 5616 vs 5824 bytes. The register allocation and the x87 schedule
-// are different. Retail keeps nVerts and pVerts in memory: it reads them
-// again on the path without clipping. Ours knows that nVerts is 4 on that
-// path. Retail goes to one exit when the clipper removes all the
-// vertices: thus CLIP_PLANE uses "goto ClipFailed", not "return" (a
-// return gives one epilogue for each plane). Tried: the clipper as an
-// inline function, and one inline function for each plane (icl does not
-// expand them); the clipper on the pointers of the caller (5696 bytes,
-// worse in soft_DrawSprite).
-// RETAIL BUG: scaleX and scaleY are not used, thus the sprite size is
-// always the texture size. A sprite with a ClipperPoly is not drawn (the
-// d3d driver clips it to the poly).
+// scaleX and scaleY are not used: soft_SetupTransform applies the scale of
+// the object. A sprite with a ClipperPoly is not drawn (the d3d driver
+// clips it to the poly).
 static void soft_DrawRotatableSprite(LTObject *pObject, DVector *pPos,
 	float scaleX, float scaleY, SharedTexture *pTex)
 {
-	CFixedArray<ClipVert, 4> verts(4);
-	CFixedArray<ClipVert, MAX_SPRITE_CLIPVERTS> clippedVerts(MAX_SPRITE_CLIPVERTS);
+	ClipVert verts[4];
+	ClipVert clippedVerts[MAX_SPRITE_CLIPVERTS];
 	DMatrix mTransform;
 	DVector vForward, vToView, vCamPos;
 	ClipVert *pVerts, *pVert;
@@ -826,8 +907,8 @@ static void soft_DrawRotatableSprite(LTObject *pObject, DVector *pPos,
 	}
 	else
 	{
-		fWidth = 64.0f;
 		fHeight = 64.0f;
+		fWidth = 64.0f;
 	}
 
 	uMax = fWidth - 2.0f;
@@ -848,78 +929,51 @@ static void soft_DrawRotatableSprite(LTObject *pObject, DVector *pPos,
 
 	MatVMul(&vCamPos, &g_ViewParams.m_mWorldToCamera, &pObject->m_Pos);
 
-	soft_GetSpriteColor(pObject, &color);
+	soft_GetSpriteColor(pObject, &color, &vCamPos);
 
 	// The quad, in the sprite's own space.
-	pVert = &verts.m_Array[pOrder[0]];
-	pVert->m_Color = *(DWORD*)&color;
-	pVert->m_fV = 2.0f;
-	pVert->m_fU = 2.0f;
-	pVert->m_vPos.z = 0.0f;
-	pVert->m_vPos.y = fHeight;
+	pVert = &verts[pOrder[0]];
 	pVert->m_vPos.x = -fWidth;
-
-	pVert = &verts.m_Array[pOrder[1]];
+	pVert->m_vPos.y = fHeight;
+	pVert->m_vPos.z = 0.0f;
+	pVert->m_fU = 2.0f;
+	pVert->m_fV = 2.0f;
 	pVert->m_Color = *(DWORD*)&color;
+
+	pVert = &verts[pOrder[1]];
+	pVert->m_vPos.x = fWidth;
+	pVert->m_vPos.y = fHeight;
+	pVert->m_vPos.z = 0.0f;
 	pVert->m_fU = uMax;
 	pVert->m_fV = 2.0f;
-	pVert->m_vPos.z = 0.0f;
-	pVert->m_vPos.y = fHeight;
-	pVert->m_vPos.x = fWidth;
-
-	pVert = &verts.m_Array[pOrder[2]];
 	pVert->m_Color = *(DWORD*)&color;
+
+	pVert = &verts[pOrder[2]];
+	pVert->m_vPos.x = fWidth;
+	pVert->m_vPos.y = -fHeight;
+	pVert->m_vPos.z = 0.0f;
 	pVert->m_fU = uMax;
 	pVert->m_fV = vMax;
-	pVert->m_vPos.z = 0.0f;
-	pVert->m_vPos.y = -fHeight;
-	pVert->m_vPos.x = fWidth;
-
-	pVert = &verts.m_Array[pOrder[3]];
 	pVert->m_Color = *(DWORD*)&color;
+
+	pVert = &verts[pOrder[3]];
+	pVert->m_vPos.x = -fWidth;
+	pVert->m_vPos.y = -fHeight;
+	pVert->m_vPos.z = 0.0f;
 	pVert->m_fU = 2.0f;
 	pVert->m_fV = vMax;
-	pVert->m_vPos.z = 0.0f;
-	pVert->m_vPos.y = -fHeight;
-	pVert->m_vPos.x = -fWidth;
+	pVert->m_Color = *(DWORD*)&color;
 
 	// Into world space.
-	soft_TransformVerts(verts.m_Array, 4, &mTransform);
+	soft_TransformVerts(verts, 4, &mTransform);
 
+	pVerts = verts;
 	nVerts = 4;
-	pVerts = verts.m_Array;
 	if(pSprite->m_ClipperPoly != INVALID_HPOLY)
 		return;
 
-	if(g_ClipFlags)
-	{
-		// To camera space, clip, and project.
-		pVert = pVerts;
-		for(i=nVerts; i; i--)
-		{
-			soft_TransformVert(pVert, &g_ViewParams);
-			pVert++;
-		}
-
-		CLIP_POLY(g_ClipFlags, &pVerts, &nVerts);
-
-		pVert = pVerts;
-		for(i=nVerts; i; i--)
-		{
-			soft_ProjectVert(pVert, &g_ViewParams);
-			pVert++;
-		}
-	}
-	else
-	{
-		// Directly to the screen.
-		pVert = pVerts;
-		for(i=nVerts; i; i--)
-		{
-			pVert->m_fRHW = MatVMul_InPlace_H(&g_ViewParams.m_mFullTransform, &pVert->m_vPos);
-			pVert++;
-		}
-	}
+	if(!soft_XFormClip(&pVerts, &nVerts, &g_ViewParams))
+		goto ClipFailed;
 
 	DRAW_SPRITE_POLY(pObject, pVerts, nVerts);
 ClipFailed:
@@ -934,9 +988,11 @@ ClipFailed:
 //				FLAG_ROTATEABLESPRITE) soft_DrawRotatableSprite.
 // ----------------------------------------------------------------------- //
 
-// NEAR: 9136 vs 8976 bytes. The register allocation and the x87 schedule
-// are different (see soft_DrawRotatableSprite for the clipper). Tried:
-// the two projection paths in the other order (the same code).
+// NEAR: 9324 vs 8961 bytes. The register allocation and the x87 schedule
+// are different. Retail has the vector constructor of verts in line, ours
+// calls it. Tried: the two projection paths in the other order (the same
+// code), the light grid and the color as inline functions, the draw as a
+// function of its own that is inline here.
 static void soft_DrawSprite(LTObject *pObject)
 {
 	ClipVert verts[4], *pVerts, *pVert;
@@ -1035,7 +1091,8 @@ static void soft_DrawSprite(LTObject *pObject)
 	pVerts[3].m_fV = vMax;
 
 	nVerts = 4;
-	CLIP_POLY(g_ClipFlags, &pVerts, &nVerts);
+	if(!ClipPoly(g_ClipFlags, &pVerts, &nVerts))
+		goto ClipFailed;
 
 	if(pObject->m_Flags & FLAG_SPRITEBIAS)
 	{

@@ -28,7 +28,6 @@
 // Includes...
 
 #include "common_stuff.h"
-#include "fixedarray.h"
 
 
 
@@ -326,16 +325,3 @@ void soft_DrawModels()
 
 	dl_TieOff(&g_OpaqueModels);
 }
-
-
-// ----------------------------------------------------------------------- //
-//	ROUTINE:	CFixedArray<RastVert, 3>::CFixedArray (COMDAT; ICF)
-//
-//	drawmodel_tri.cpp calls it (two calls). That file must not see the
-//	definition: icl then puts it inline. The linker folds it into
-//	0x10005e50 (drawsky.cpp).
-// ----------------------------------------------------------------------- //
-
-FIXEDARRAY_DEFINE_CTOR()
-
-template class CFixedArray<RastVert, 3>;	// drawmodel_tri.cpp

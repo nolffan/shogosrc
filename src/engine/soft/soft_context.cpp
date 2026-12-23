@@ -37,7 +37,7 @@
 //   0x10013650    16  CSpanDrawer::CSpanDrawer
 //   0x10013660    32  CSpanDrawer::~CSpanDrawer (register entry 0x10013664)
 //   0x10013680   304  CSpanDrawer::DrawSpans (EH; the EH handler is at 0x100137a0)
-//   0x100137b0   880  CSpanDrawer::DrawLine (register entry 0x100137b4) (NEAR)
+//   0x100137b0   880  CSpanDrawer::DrawLine (register entry 0x100137b4)
 //   0x10013b20  1696  CSpanDrawer::DrawSpan (register entry 0x10013b24) (NEAR)
 //   0x100141c0    16  CSpanDrawer::Begin
 //   0x100141d0    64  soft_TermD3D
@@ -433,12 +433,12 @@ static SSurf	*s_pSpanSurf;				// 0x10040000: the surface of the span
 
 
 // ----------------------------------------------------------------------- //
-//	ROUTINE:	FillDWords (inline)
+//	ROUTINE:	StoreDWords (inline)
 //
 //	PURPOSE:	Fills count DWORDs at pDest with val.
 // ----------------------------------------------------------------------- //
 
-inline void FillDWords(void *pDest, DWORD val, int count)
+inline void StoreDWords(void *pDest, DWORD val, int count)
 {
 	__asm
 	{
@@ -447,6 +447,20 @@ inline void FillDWords(void *pDest, DWORD val, int count)
 		mov		eax, val
 		repne stosd
 	}
+}
+
+
+// ----------------------------------------------------------------------- //
+//	ROUTINE:	FillDWords (inline)
+//
+//	PURPOSE:	The fill of the z-buffer. Two inline levels: retail gives
+//				the first copy in CSpanDrawer::DrawLine the highest stack
+//				slots (0x1001380d). With one level icl gives it the lowest.
+// ----------------------------------------------------------------------- //
+
+inline void FillDWords(void *pDest, DWORD val, int count)
+{
+	StoreDWords(pDest, val, count);
 }
 
 
@@ -550,14 +564,6 @@ void CSpanDrawer::DrawSpans(CEdgeTable *pTable)
 //	PURPOSE:	Walks the edges of one line. The surface with the highest
 //				key is in front. Draws each span of the front surface and
 //				clears the z-buffer where there is no surface.
-//
-//	NEAR:		The instructions are identical. Only the stack slots of the
-//				arguments of the four FillDWords copies differ: retail gives
-//				the first copy the highest slots (ebp-0x30 .. -0x28), our
-//				icl gives it the lowest (ebp-0x60 .. -0x58). icl puts the
-//				call sites in line in the reverse order of the source
-//				(mcpcom -mIPOPT_trace=8). Tried: FillDWords static (not
-//				inline), FillDWords defined after the callers.
 // ----------------------------------------------------------------------- //
 
 void CSpanDrawer::DrawLine(CActiveEdgeList *pList, int y)

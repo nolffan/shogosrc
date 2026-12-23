@@ -8976,7 +8976,7 @@ soft.ren	sub_10004bc0
 soft.ren	sub_10004be0
 soft.ren	sub_10004c50
 soft.ren	sub_10004ce0
-soft.ren	sub_10004de0
+soft.ren	sub_10004d90
 soft.ren	sub_10004df0
 soft.ren	sub_10004e10
 soft.ren	sub_10004e30
@@ -9016,6 +9016,7 @@ soft.ren	sub_10007cb0
 soft.ren	sub_10008080
 soft.ren	sub_100083e0
 soft.ren	sub_100084e0
+soft.ren	sub_10009410
 soft.ren	sub_100095a0
 soft.ren	sub_100096a0
 soft.ren	sub_100096d0
@@ -9037,6 +9038,8 @@ soft.ren	sub_1000a1f0
 soft.ren	sub_1000a200
 soft.ren	sub_1000a230
 soft.ren	sub_1000a290
+soft.ren	sub_1000e050
+soft.ren	sub_1000e0d0
 soft.ren	sub_1000e2a0
 soft.ren	sub_1000eb50
 soft.ren	sub_1000eb90
@@ -9057,6 +9060,7 @@ soft.ren	sub_10011310
 soft.ren	sub_10011350
 soft.ren	sub_100113c0
 soft.ren	sub_10011450
+soft.ren	sub_100114a0
 soft.ren	sub_10012a30
 soft.ren	sub_10012aa0
 soft.ren	sub_10012b30
@@ -9067,6 +9071,7 @@ soft.ren	sub_10013650
 soft.ren	sub_10013660
 soft.ren	sub_10013680
 soft.ren	sub_100137a0
+soft.ren	sub_100137b0
 soft.ren	sub_100141c0
 soft.ren	sub_100141d0
 soft.ren	sub_10014210
@@ -9085,6 +9090,8 @@ soft.ren	sub_10014f30
 soft.ren	sub_10014f40
 soft.ren	sub_10014f50
 soft.ren	sub_10015a80
+soft.ren	sub_10015ac0
+soft.ren	sub_10015cc0
 soft.ren	sub_10015cd0
 soft.ren	sub_10015d10
 soft.ren	sub_10015d20
@@ -9121,6 +9128,7 @@ soft.ren	sub_1001d750
 soft.ren	sub_1001dbf0
 soft.ren	sub_1001dc50
 soft.ren	sub_1001dc90
+soft.ren	sub_1001de80
 soft.ren	sub_10021880
 soft.ren	sub_10021900
 soft.ren	sub_10021990
@@ -9128,6 +9136,7 @@ soft.ren	sub_10021a20
 soft.ren	sub_10022740
 soft.ren	sub_100227a0
 soft.ren	sub_100227b0
+soft.ren	sub_10022a10
 soft.ren	sub_10023e70
 soft.ren	sub_10023ea0
 soft.ren	sub_10024000
@@ -9155,6 +9164,7 @@ soft.ren	sub_10026b60
 soft.ren	sub_10026b70
 soft.ren	sub_10026ba0
 soft.ren	sub_10026ea0
+soft.ren	sub_10026eb0
 soft.ren	sub_10027b90
 soft.ren	sub_10027c00
 soft.ren	sub_10027c10

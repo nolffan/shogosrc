@@ -47,7 +47,11 @@
 //   0x10013600    32  soft_InitSurf
 //
 // Flags: this file needs /Qip /Qrcd (the register entries and the plain
-// fistp of the (int) casts).
+// fistp of the (int) casts), /Qmem and
+// /Qoption,0,-mIPOPT_inline_max_total_stats=2200 (AddPoly). With the
+// budget, the clippers and sb_Allocate are in line, but soft_ProjectVert
+// and soft_TransformVert are not (at 2250 they are). Without /Qmem AddPoly
+// has other registers.
 
 
 // Includes...
@@ -352,8 +356,6 @@ SEdge			*g_pCurEdge;					// 0x10061570 (common)
 
 // Functions...
 
-void	soft_ProjectVert(ClipVert *pVert, ViewParams *pParams);
-void	soft_TransformVert(ClipVert *pVert, ViewParams *pParams);
 void	soft_InitSurf(SSurf *pSurf, int nVerts);
 
 
@@ -582,31 +584,150 @@ void CEdgeTable::Reset()
 
 
 // ----------------------------------------------------------------------- //
-//	The clippers. Each one clips the polygon pVerts (nVerts vertices) of
-//	AddPoly to one plane of the view into pOut. AddPoly returns FALSE when
-//	nothing is left.
+//	ROUTINE:	soft_ProjectVert   [0x10012a30]
+//
+//	PURPOSE:	Projects a view space vertex to the screen.
 // ----------------------------------------------------------------------- //
 
-#define CLIP_INTERP_COLOR(c) \
-	(BYTE)RoundFloatToInt((DWORD)pPrev->c + (float)(int)(pCur->c - pPrev->c) * t)
+// Inline (COMDAT): AddPoly calls it with its arguments on the stack.
+inline void soft_ProjectVert(ClipVert *pVert, ViewParams *pParams)
+{
+	float invZ;
 
-#define CLIP_PLANE(INSIDE, EDGE) \
+	invZ = 1.0f / pVert->z;
+	pVert->w = invZ;
+	pVert->x = (pVert->x * pParams->m_fScaleX + pVert->z * pParams->m_fCenterX) * invZ;
+	pVert->y = (pVert->y * pParams->m_fScaleY + pVert->z * pParams->m_fCenterY) * invZ;
+	pVert->z = (pVert->z * pParams->m_fScaleZ + pParams->m_fOffsetZ) * invZ;
+}
+
+
+// ----------------------------------------------------------------------- //
+//	ROUTINE:	soft_TransformVert   [0x10012aa0]
+//
+//	PURPOSE:	Transforms a world space vertex to view space.
+// ----------------------------------------------------------------------- //
+
+inline void soft_TransformVert(ClipVert *pVert, ViewParams *pParams)
+{
+	float x, y, z;
+
+	x = pVert->x*pParams->m_mWorldToView[0][0] + pVert->y*pParams->m_mWorldToView[0][1] +
+		pVert->z*pParams->m_mWorldToView[0][2] + pParams->m_mWorldToView[0][3];
+	y = pVert->x*pParams->m_mWorldToView[1][0] + pVert->y*pParams->m_mWorldToView[1][1] +
+		pVert->z*pParams->m_mWorldToView[1][2] + pParams->m_mWorldToView[1][3];
+	z = pVert->x*pParams->m_mWorldToView[2][0] + pVert->y*pParams->m_mWorldToView[2][1] +
+		pVert->z*pParams->m_mWorldToView[2][2] + pParams->m_mWorldToView[2][3];
+	pVert->x = x;
+	pVert->y = y;
+	pVert->z = z;
+}
+
+
+// The clip helpers below (LerpClipVert, ClipEdge*, the CLIP_PLANE
+// clippers) give the retail code of the clip in AddPoly: the
+// same registers and stack slots. The clip written in one function body
+// gives other registers.
+
+// The lerp of the u, v and color values of a new vertex of the clip.
+inline void LerpClipVert(ClipVert *pPrev, ClipVert *pCur, ClipVert *pScratch, float t)
+{
+	pScratch->u = pPrev->u + (pCur->u - pPrev->u) * t;
+	pScratch->v = pPrev->v + (pCur->v - pPrev->v) * t;
+	pScratch->r = (BYTE)RoundFloatToInt(pPrev->r + (int)(pCur->r - pPrev->r) * t);
+	pScratch->g = (BYTE)RoundFloatToInt(pPrev->g + (int)(pCur->g - pPrev->g) * t);
+	pScratch->b = (BYTE)RoundFloatToInt(pPrev->b + (int)(pCur->b - pPrev->b) * t);
+	pScratch->a = (BYTE)RoundFloatToInt(pPrev->a + (int)(pCur->a - pPrev->a) * t);
+}
+
+
+// The new vertex on the edge pPrev, pCur of each plane.
+inline float ClipEdgeNear(ClipVert *pPrev, ClipVert *pCur, ClipVert *pScratch)
+{
+	float t;
+
+	t = (g_ViewParams.m_NearZ - pPrev->z) / (pCur->z - pPrev->z);
+	pScratch->x = pPrev->x + (pCur->x - pPrev->x) * t;
+	pScratch->y = pPrev->y + (pCur->y - pPrev->y) * t;
+	pScratch->z = g_ViewParams.m_NearZ;
+	return t;
+}
+
+inline float ClipEdgeLeft(ClipVert *pPrev, ClipVert *pCur, ClipVert *pScratch)
+{
+	float t;
+
+	t = -(pPrev->z + pPrev->x) / (pCur->x - pPrev->x + pCur->z - pPrev->z);
+	pScratch->y = pPrev->y + (pCur->y - pPrev->y) * t;
+	pScratch->z = pPrev->z + (pCur->z - pPrev->z) * t;
+	pScratch->x = -pScratch->z;
+	return t;
+}
+
+inline float ClipEdgeTop(ClipVert *pPrev, ClipVert *pCur, ClipVert *pScratch)
+{
+	float t;
+
+	t = -(pPrev->y - pPrev->z) / (pCur->y - pPrev->y - pCur->z + pPrev->z);
+	pScratch->x = pPrev->x + (pCur->x - pPrev->x) * t;
+	pScratch->y = pScratch->z = pPrev->z + (pCur->z - pPrev->z) * t;
+	return t;
+}
+
+inline float ClipEdgeRight(ClipVert *pPrev, ClipVert *pCur, ClipVert *pScratch)
+{
+	float t;
+
+	t = -(pPrev->x - pPrev->z) / (pCur->x - pPrev->x - pCur->z + pPrev->z);
+	pScratch->y = pPrev->y + (pCur->y - pPrev->y) * t;
+	pScratch->x = pScratch->z = pPrev->z + (pCur->z - pPrev->z) * t;
+	return t;
+}
+
+inline float ClipEdgeBottom(ClipVert *pPrev, ClipVert *pCur, ClipVert *pScratch)
+{
+	float t;
+
+	t = -(pPrev->z + pPrev->y) / (pCur->y - pPrev->y + pCur->z - pPrev->z);
+	pScratch->x = pPrev->x + (pCur->x - pPrev->x) * t;
+	pScratch->z = pPrev->z + (pCur->z - pPrev->z) * t;
+	pScratch->y = -pScratch->z;
+	return t;
+}
+
+inline float ClipEdgeFar(ClipVert *pPrev, ClipVert *pCur, ClipVert *pScratch)
+{
+	float t;
+
+	t = (g_ViewParams.m_FarZ2 - pPrev->z) / (pCur->z - pPrev->z);
+	pScratch->x = pPrev->x + (pCur->x - pPrev->x) * t;
+	pScratch->y = pPrev->y + (pCur->y - pPrev->y) * t;
+	pScratch->z = g_ViewParams.m_FarZ2;
+	return t;
+}
+
+
+// A clipper: clips the polygon *ppVerts (*pnVerts vertices) against one
+// plane into *ppOut. FALSE when nothing is left (the form of d3d.ren's
+// clippers).
+#define CLIP_PLANE(NAME, INSIDE, EDGE) \
+inline BOOL NAME(ClipVert **ppVerts, int *pnVerts, ClipVert **ppOut) \
 { \
-	unsigned long inside[50]; \
-	ClipVert *pV, *pEnd, *pPrev, *pCur, *pOutStart, *pDest; \
-	unsigned long *pFlag; \
-	long nInside, iCur, iPrev; \
+	DWORD bInside[50]; \
+	ClipVert *pV, *pEnd, *pPrev, *pCur, *pOutStart; \
+	DWORD *pFlag; \
+	int nInside, i, iPrev; \
 	float t; \
  \
-	nInside = 0; \
 	++g_nClipTests; \
  \
-	pV = pVerts; \
-	pEnd = pV + nVerts; \
-	pFlag = inside; \
+	nInside = 0; \
+	pV = *ppVerts; \
+	pEnd = pV + *pnVerts; \
+	pFlag = bInside; \
 	for(; pV != pEnd; ++pV) \
 	{ \
-		unsigned long bIn = INSIDE; \
+		DWORD bIn = INSIDE; \
  \
 		*pFlag = bIn; \
 		nInside += bIn; \
@@ -614,89 +735,159 @@ void CEdgeTable::Reset()
 	} \
  \
 	if(nInside == 0) \
-		return(FALSE); \
+		return FALSE; \
  \
-	if(nInside != nVerts) \
+	if(nInside != (int)*pnVerts) \
 	{ \
-		pOutStart = pOut; \
-		iPrev = nVerts - 1; \
-		pPrev = &pVerts[iPrev]; \
-		for(iCur=0; iCur < nVerts; iCur++) \
+		pOutStart = *ppOut; \
+		iPrev = *pnVerts - 1; \
+		pPrev = &(*ppVerts)[iPrev]; \
+		for(i=0; i < (int)*pnVerts; i++) \
 		{ \
-			pCur = &pVerts[iCur]; \
+			pCur = &(*ppVerts)[i]; \
  \
-			if(inside[iPrev]) \
+			if(bInside[iPrev]) \
 			{ \
-				*pOut++ = *pPrev; \
+				*(*ppOut)++ = *pPrev; \
 			} \
  \
-			if(inside[iPrev] != inside[iCur]) \
+			if(bInside[iPrev] != bInside[i]) \
 			{ \
-				pDest = pOut; \
-				EDGE \
- \
-				pDest = pOut; \
-				pDest->u = (pCur->u - pPrev->u) * t + pPrev->u; \
-				pDest->v = (pCur->v - pPrev->v) * t + pPrev->v; \
-				pDest->r = CLIP_INTERP_COLOR(r); \
-				pDest->g = CLIP_INTERP_COLOR(g); \
-				pDest->b = CLIP_INTERP_COLOR(b); \
-				pDest->a = CLIP_INTERP_COLOR(a); \
-				++pOut; \
+				t = EDGE(pPrev, pCur, *ppOut); \
+				LerpClipVert(pPrev, pCur, *ppOut, t); \
+				++(*ppOut); \
 			} \
  \
-			iPrev = iCur; \
+			iPrev = i; \
 			pPrev = pCur; \
 		} \
  \
-		nVerts = pOut - pOutStart; \
-		pVerts = pOutStart; \
-		pOut += nVerts; \
+		*pnVerts = *ppOut - pOutStart; \
+		*ppVerts = pOutStart; \
+		*ppOut += *pnVerts; \
 	} \
+ \
+	return TRUE; \
 }
 
-#define CLIP_NEAR_EDGE \
-	t = (g_ViewParams.m_NearZ - pPrev->z) / (pCur->z - pPrev->z); \
-	pDest->x = (pCur->x - pPrev->x) * t + pPrev->x; \
-	pDest->y = (pCur->y - pPrev->y) * t + pPrev->y; \
-	pDest->z = g_ViewParams.m_NearZ;
+CLIP_PLANE(ClipNear,	(pV->z >= g_ViewParams.m_NearZ),	ClipEdgeNear)
+CLIP_PLANE(ClipLeft,	(-pV->z < pV->x),					ClipEdgeLeft)
+CLIP_PLANE(ClipTop,		(pV->y < pV->z),					ClipEdgeTop)
+CLIP_PLANE(ClipRight,	(pV->x < pV->z),					ClipEdgeRight)
+CLIP_PLANE(ClipBottom,	(-pV->z < pV->y),					ClipEdgeBottom)
+CLIP_PLANE(ClipFar,		(pV->z <= g_ViewParams.m_FarZ2),	ClipEdgeFar)
 
-#define CLIP_LEFT_EDGE \
-	t = -(pPrev->z + pPrev->x) / ((pCur->x - pPrev->x) + pCur->z - pPrev->z); \
-	pDest->y = (pCur->y - pPrev->y) * t + pPrev->y; \
-	pDest->z = (pCur->z - pPrev->z) * t + pPrev->z; \
-	pDest->x = -pDest->z;
 
-#define CLIP_TOP_EDGE \
-	t = -(pPrev->y - pPrev->z) / ((pCur->y - pPrev->y) - pCur->z + pPrev->z); \
-	pDest->x = (pCur->x - pPrev->x) * t + pPrev->x; \
-	pDest->y = pDest->z = (pCur->z - pPrev->z) * t + pPrev->z;
+// ----------------------------------------------------------------------- //
+//	ROUTINE:	soft_ClipWMPoly
+//
+//	PURPOSE:	Clips a polygon (in camera space) to the planes of
+//				g_ClipFlags. It gives FALSE when nothing is left. (Inline:
+//				AddPoly has the only copy.)
+//
+//				The store of nVerts goes through its address. Retail has
+//				nVerts in the lowest of the three stack slots, but loads
+//				it last. The slots follow the first use, and the loads
+//				follow the statements.
+//
+//	RETAIL BUG: each plane moves the scratch pointer two times past the
+//				new vertices, so the clip uses two times the scratch
+//				memory that it needs.
+// ----------------------------------------------------------------------- //
 
-#define CLIP_RIGHT_EDGE \
-	t = -(pPrev->x - pPrev->z) / ((pCur->x - pPrev->x) - pCur->z + pPrev->z); \
-	pDest->y = (pCur->y - pPrev->y) * t + pPrev->y; \
-	pDest->x = pDest->z = (pCur->z - pPrev->z) * t + pPrev->z;
+inline BOOL soft_ClipWMPoly(DWORD nClipFlags, ClipVert **ppVerts, int *pnVerts)
+{
+	ClipVert *pOut;
+	ClipVert *pVerts;
+	int nVerts;
+	int *pnClipVerts;
 
-#define CLIP_BOTTOM_EDGE \
-	t = -(pPrev->y + pPrev->z) / (pCur->y - pPrev->y + pCur->z - pPrev->z); \
-	pDest->x = (pCur->x - pPrev->x) * t + pPrev->x; \
-	pDest->z = (pCur->z - pPrev->z) * t + pPrev->z; \
-	pDest->y = -pDest->z;
+	pnClipVerts = &nVerts;
+	pOut = g_pClipScratch;
+	pVerts = *ppVerts;
+	*pnClipVerts = *pnVerts;
 
-#define CLIP_FAR_EDGE \
-	t = (g_ViewParams.m_FarZ2 - pPrev->z) / (pCur->z - pPrev->z); \
-	pDest->x = (pCur->x - pPrev->x) * t + pPrev->x; \
-	pDest->y = (pCur->y - pPrev->y) * t + pPrev->y; \
-	pDest->z = g_ViewParams.m_FarZ2;
+	if(nClipFlags & CLIP_NEAR)
+	{
+		if(!ClipNear(&pVerts, &nVerts, &pOut))
+			return FALSE;
+	}
+	if(nClipFlags & CLIP_LEFT)
+	{
+		if(!ClipLeft(&pVerts, &nVerts, &pOut))
+			return FALSE;
+	}
+	if(nClipFlags & CLIP_TOP)
+	{
+		if(!ClipTop(&pVerts, &nVerts, &pOut))
+			return FALSE;
+	}
+	if(nClipFlags & CLIP_RIGHT)
+	{
+		if(!ClipRight(&pVerts, &nVerts, &pOut))
+			return FALSE;
+	}
+	if(nClipFlags & CLIP_BOTTOM)
+	{
+		if(!ClipBottom(&pVerts, &nVerts, &pOut))
+			return FALSE;
+	}
+	if(nClipFlags & CLIP_FAR)
+	{
+		if(!ClipFar(&pVerts, &nVerts, &pOut))
+			return FALSE;
+	}
+
+	*ppVerts = pVerts;
+	*pnVerts = nVerts;
+	return TRUE;
+}
+
+
+// Transforms, clips and projects a polygon. It gives FALSE when nothing
+// is left. (Inline: AddPoly has the only copy. d3d.ren has the same
+// function: d3d_XFormClipTL.)
+inline BOOL soft_XFormClip(ClipVert **ppVerts, int *pnVerts, ViewParams *pParams)
+{
+	ClipVert *pVert;
+	int i;
+
+	if(!g_ClipFlags)
+	{
+		pVert = *ppVerts;
+		for(i=*pnVerts; i; i--)
+		{
+			pVert->w = MatVMul_InPlace_H((DMatrix*)pParams->m_mProjection, (DVector*)&pVert->x);
+			pVert++;
+		}
+	}
+	else
+	{
+		// The transform, the clip and the projection.
+		pVert = *ppVerts;
+		for(i=*pnVerts; i; i--)
+		{
+			soft_TransformVert(pVert, pParams);
+			pVert++;
+		}
+
+		if(!soft_ClipWMPoly(g_ClipFlags, ppVerts, pnVerts))
+			return FALSE;
+
+		pVert = *ppVerts;
+		for(i=*pnVerts; i; i--)
+		{
+			soft_ProjectVert(pVert, pParams);
+			pVert++;
+		}
+	}
+
+	return TRUE;
+}
 
 
 // ----------------------------------------------------------------------- //
 //	ROUTINE:	CEdgeTable::AddPoly   [0x100114a0]
-//
-// NEAR: retail calls soft_TransformVert and soft_ProjectVert and has
-// sb_Allocate inline; icl inlines the two calls here and calls
-// sb_Allocate. The stack frame is 0x690 in retail (more space for the
-// clippers). /Ob1 does not change this.
 //
 // RETAIL BUG: when sb_Allocate fails, the NULL surface goes to
 // soft_InitSurf (no test).
@@ -716,16 +907,15 @@ BOOL CEdgeTable::AddPoly(WorldPoly *pPoly, ViewParams *pParams, DWORD bGradients
 	float x, y, z, invW, mipScale;
 	DWORD flags;
 
-	nVerts = pPoly->m_nVertices;
-	if(nVerts < 3)
+	if(pPoly->m_nVertices < 3)
 		return(FALSE);
 
 	if(m_nEdges > MAX_EDGES - 10)
 		return(FALSE);
 
+	nVerts = pPoly->m_nVertices;
 	// Copy the vertices.
-	pVerts = m_Verts;
-	pVert = pVerts;
+	pVert = m_Verts;
 	pPolyVert = pPoly->m_Vertices;
 	for(i=nVerts; i > 0; i--)
 	{
@@ -737,73 +927,18 @@ BOOL CEdgeTable::AddPoly(WorldPoly *pPoly, ViewParams *pParams, DWORD bGradients
 		pPolyVert++;
 	}
 
-	soft_LightWMPoly(pPoly, pVerts, nVerts);
+	soft_LightWMPoly(pPoly, m_Verts, nVerts);
+	pVerts = m_Verts;
 
-	if(!g_ClipFlags)
-	{
-		// Transform and project with one matrix.
-		pVert = pVerts;
-		for(i=nVerts; i; i--)
-		{
-			invW = 1.0f / (pParams->m_mProjection[3][0]*pVert->x + pParams->m_mProjection[3][1]*pVert->y +
-				pParams->m_mProjection[3][2]*pVert->z + pParams->m_mProjection[3][3]);
-			x = (pVert->x*pParams->m_mProjection[0][0] + pVert->y*pParams->m_mProjection[0][1] +
-				pVert->z*pParams->m_mProjection[0][2] + pParams->m_mProjection[0][3]) * invW;
-			y = (pParams->m_mProjection[1][0]*pVert->x + pVert->y*pParams->m_mProjection[1][1] +
-				pVert->z*pParams->m_mProjection[1][2] + pParams->m_mProjection[1][3]) * invW;
-			z = (pParams->m_mProjection[2][0]*pVert->x + pVert->y*pParams->m_mProjection[2][1] +
-				pVert->z*pParams->m_mProjection[2][2] + pParams->m_mProjection[2][3]) * invW;
-			pVert->x = x;
-			pVert->y = y;
-			pVert->w = invW;
-			pVert->z = z;
-			pVert++;
-		}
-	}
-	else
-	{
-		// Transform, clip, then project.
-		pVert = pVerts;
-		for(i=nVerts; i; i--)
-		{
-			soft_TransformVert(pVert, pParams);
-			pVert++;
-		}
-
-		flags = g_ClipFlags;
-		pOut = g_pClipScratch;
-
-		if(flags & CLIP_NEAR)
-			CLIP_PLANE((pV->z >= g_ViewParams.m_NearZ), CLIP_NEAR_EDGE)
-
-		if(flags & CLIP_LEFT)
-			CLIP_PLANE((-pV->z < pV->x), CLIP_LEFT_EDGE)
-
-		if(flags & CLIP_TOP)
-			CLIP_PLANE((pV->y < pV->z), CLIP_TOP_EDGE)
-
-		if(flags & CLIP_RIGHT)
-			CLIP_PLANE((pV->x < pV->z), CLIP_RIGHT_EDGE)
-
-		if(flags & CLIP_BOTTOM)
-			CLIP_PLANE((-pV->z < pV->y), CLIP_BOTTOM_EDGE)
-
-		if(flags & CLIP_FAR)
-			CLIP_PLANE((pV->z <= g_ViewParams.m_FarZ2), CLIP_FAR_EDGE)
-
-		pVert = pVerts;
-		for(i=nVerts; i; i--)
-		{
-			soft_ProjectVert(pVert, pParams);
-			pVert++;
-		}
-	}
+	if(!soft_XFormClip(&pVerts, &nVerts, pParams))
+		return(FALSE);
 
 	// Make the surface.
 	pSurf = (SSurf*)sb_Allocate(&g_SurfBank);
 	soft_InitSurf(pSurf, nVerts);
 	pSurf->m_bGradients = bGradients;
-	pSurf->m_Key = m_SurfKey--;
+	pSurf->m_Key = m_SurfKey;
+	m_SurfKey--;
 	pSurf->m_pPoly = pPoly;
 
 	iMipmap = soft_GetPolyMipmap(pVerts, nVerts);
@@ -827,48 +962,6 @@ BOOL CEdgeTable::AddPoly(WorldPoly *pPoly, ViewParams *pParams, DWORD bGradients
 	AddEdge(&pVerts[nVerts-1], &pVerts[0], pSurf, zOrigin, sOrigin, tOrigin);
 	return(TRUE);
 }
-
-
-
-// ----------------------------------------------------------------------- //
-//	ROUTINE:	soft_ProjectVert   [0x10012a30]
-//
-//	PURPOSE:	Projects a view space vertex to the screen.
-// ----------------------------------------------------------------------- //
-
-void soft_ProjectVert(ClipVert *pVert, ViewParams *pParams)
-{
-	float invZ;
-
-	invZ = 1.0f / pVert->z;
-	pVert->w = invZ;
-	pVert->x = (pVert->x * pParams->m_fScaleX + pVert->z * pParams->m_fCenterX) * invZ;
-	pVert->y = (pVert->y * pParams->m_fScaleY + pVert->z * pParams->m_fCenterY) * invZ;
-	pVert->z = (pVert->z * pParams->m_fScaleZ + pParams->m_fOffsetZ) * invZ;
-}
-
-
-// ----------------------------------------------------------------------- //
-//	ROUTINE:	soft_TransformVert   [0x10012aa0]
-//
-//	PURPOSE:	Transforms a world space vertex to view space.
-// ----------------------------------------------------------------------- //
-
-void soft_TransformVert(ClipVert *pVert, ViewParams *pParams)
-{
-	float x, y, z;
-
-	x = pVert->x*pParams->m_mWorldToView[0][0] + pVert->y*pParams->m_mWorldToView[0][1] +
-		pVert->z*pParams->m_mWorldToView[0][2] + pParams->m_mWorldToView[0][3];
-	y = pVert->x*pParams->m_mWorldToView[1][0] + pVert->y*pParams->m_mWorldToView[1][1] +
-		pVert->z*pParams->m_mWorldToView[1][2] + pParams->m_mWorldToView[1][3];
-	z = pVert->x*pParams->m_mWorldToView[2][0] + pVert->y*pParams->m_mWorldToView[2][1] +
-		pVert->z*pParams->m_mWorldToView[2][2] + pParams->m_mWorldToView[2][3];
-	pVert->x = x;
-	pVert->y = y;
-	pVert->z = z;
-}
-
 
 
 

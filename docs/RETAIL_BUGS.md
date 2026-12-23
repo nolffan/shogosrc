@@ -846,9 +846,8 @@ green from the blue byte when BrightRamps is on. `BindTexture`
 `DrawWMPoly` advances the scratch pointer twice for each plane.
 `DrawPolyGrid` leaks the old index buffer when it grows. `DrawSkyBox`
 always uses the view position's x as the plane distance, and the
-fallback path of `DrawSkyObjects` draws nothing. Rotatable sprites
-ignore scaleX and scaleY. `g_bChromakeySprites` is written but never
-read.
+fallback path of `DrawSkyObjects` draws nothing. `g_bChromakeySprites`
+is written but never read.
 
 Fixed in the modern build: not yet (package 9).
 

@@ -230,6 +230,28 @@ void CRasterizer::DrawTriangle(RastVert **ppVerts, RastUV *pUVs)
 
 
 // ----------------------------------------------------------------------- //
+//	ROUTINE:	CPerspEdge::Step   (inline)
+//
+//	PURPOSE:	Steps an edge of the perspective mapper to the next line.
+// ----------------------------------------------------------------------- //
+
+inline void CPerspEdge::Step()
+{
+	X += XStep; Y++; Height--;
+	UOverZ += UOverZStep; VOverZ += VOverZStep; OneOverZ += OneOverZStep;
+	Z += ZStep;
+
+	ErrorTerm += Numerator;
+	if(ErrorTerm >= Denominator)
+	{
+		X++;
+		ErrorTerm -= Denominator;
+		OneOverZ += OneOverZStepExtra; UOverZ += UOverZStepExtra; VOverZ += VOverZStepExtra;
+	}
+}
+
+
+// ----------------------------------------------------------------------- //
 //	ROUTINE:	CRasterizer::DrawPerspSpan   (inline)
 //
 //	PURPOSE:	Draws one line of a perspective triangle (Hecker's
@@ -242,6 +264,7 @@ inline void CRasterizer::DrawPerspSpan(CPerspGradients &gradients,
 	int xStart, width, subdivisions, widthModLength, counter;
 	WORD *pDest;
 	DWORD *pZ;
+	WORD zShort;
 	long u, v, deltaU, deltaV, z, dZdX;
 	float zLeft, uLeft, vLeft, zRight, uRight, vRight;
 	float oneOverZRight, uOverZRight, vOverZRight;
@@ -253,18 +276,17 @@ inline void CRasterizer::DrawPerspSpan(CPerspGradients &gradients,
 		return;
 
 	zLeft = 1.0f / pLeft->OneOverZ;
-	dOneOverZdXAff = gradients.dOneOverZdX * AFFINE_LENGTH;
-	dUOverZdXAff = AFFINE_LENGTH * gradients.dUOverZdX;
 	uLeft = zLeft * pLeft->UOverZ;
 	vLeft = zLeft * pLeft->VOverZ;
+	dOneOverZdXAff = gradients.dOneOverZdX * AFFINE_LENGTH;
+	dUOverZdXAff = AFFINE_LENGTH * gradients.dUOverZdX;
+	pDest = m_pBuffer + pLeft->Y * m_Pitch + xStart;
+	dZdX = gradients.dZdX;
 	oneOverZRight = dOneOverZdXAff + pLeft->OneOverZ;
 	dVOverZdXAff = AFFINE_LENGTH * gradients.dVOverZdX;
 	vOverZRight = dVOverZdXAff + pLeft->VOverZ;
-	uOverZRight = dUOverZdXAff + pLeft->UOverZ;
-
+	uOverZRight = pLeft->UOverZ + dUOverZdXAff;
 	pZ = g_pZBuffer + pLeft->Y * m_Width + xStart;
-	pDest = m_pBuffer + pLeft->Y * m_Pitch + xStart;
-	dZdX = gradients.dZdX;
 	z = pLeft->Z;
 
 	subdivisions = width / AFFINE_LENGTH;
@@ -279,32 +301,31 @@ inline void CRasterizer::DrawPerspSpan(CPerspGradients &gradients,
 	{
 		zRight = 1.0f / oneOverZRight;
 		uRight = zRight * uOverZRight;
-		u = (long)(uLeft * 65536.0f) + gradients.URound;
 		vRight = zRight * vOverZRight;
-		deltaU = (long)((uRight - uLeft) * 65536.0f) / AFFINE_LENGTH;
+		u = (long)(uLeft * 65536.0f) + gradients.URound;
 		v = (long)(vLeft * 65536.0f) + gradients.VRound;
+		deltaU = (long)((uRight - uLeft) * 65536.0f) / AFFINE_LENGTH;
 		deltaV = (long)((vRight - vLeft) * 65536.0f) / AFFINE_LENGTH;
 
 		for(counter=0; counter < AFFINE_LENGTH; counter++)
 		{
 			if((DWORD)z < *pZ)
 			{
-				*pDest = m_pLightPal[m_pTexels[m_pTexRows[(v >> 16) & g_TexVMask] + g_TexColOffsets[(u >> 16) & g_TexUMask]]];
+				*pDest = m_pLightPal[m_pTexels[g_TexColOffsets[(u >> 16) & g_TexUMask] + m_pTexRows[(v >> 16) & g_TexVMask]]];
 				*pZ = z;
 			}
 
-			pZ++;
+			z += dZdX;
 			pDest++;
 			u += deltaU;
 			v += deltaV;
-			z += dZdX;
+			pZ++;
 		}
 
-		uLeft = uRight;
 		vLeft = vRight;
-
 		oneOverZRight += dOneOverZdXAff;
 		uOverZRight += dUOverZdXAff;
+		uLeft = uRight;
 		vOverZRight += dVOverZdXAff;
 	}
 
@@ -326,19 +347,147 @@ inline void CRasterizer::DrawPerspSpan(CPerspGradients &gradients,
 
 		for(counter=0; counter <= widthModLength; counter++)
 		{
+			zShort = (WORD)(z >> 16);
 			// RETAIL BUG: here the z buffer gets z >> 16. The other
 			// spans write the full 16.16 value of z.
-			if((DWORD)((z >> 16) & 0xffff) < *pZ)
+			if((DWORD)zShort < *pZ)
 			{
-				*pDest = m_pLightPal[m_pTexels[m_pTexRows[(v >> 16) & g_TexVMask] + g_TexColOffsets[(u >> 16) & g_TexUMask]]];
-				*pZ = (z >> 16) & 0xffff;
+				*pDest = m_pLightPal[m_pTexels[g_TexColOffsets[(u >> 16) & g_TexUMask] + m_pTexRows[(v >> 16) & g_TexVMask]]];
+				*pZ = zShort;
 			}
 
-			pZ++;
 			pDest++;
+			z += dZdX;
+			pZ++;
 			u += deltaU;
 			v += deltaV;
+		}
+	}
+}
+
+
+// ----------------------------------------------------------------------- //
+//	ROUTINE:	CRasterizer::DrawPerspSpanTrans   [0x1000c140]
+//
+//	PURPOSE:	DrawPerspSpan with the dither mask of the translucency.
+//				Declared inline: DrawPerspTriangle puts one of its two
+//				calls in line, and this is the copy of the other call
+//				(icl gives the copy of an inline function no register
+//				entry, as retail).
+//	NEAR: one instruction. At the end of the subdivision loop retail
+//				loads pZ and x from the slots 0x30 and 0x2c, ours from 0x2c
+//				and 0x30, and then ours needs one more move. The depth in the
+//				last span is a 16-bit value (retail keeps it in one slot for
+//				the test and for the store).
+// ----------------------------------------------------------------------- //
+
+inline void CRasterizer::DrawPerspSpanTrans(CPerspGradients &gradients,
+	CPerspEdge *pLeft, CPerspEdge *pRight)
+{
+	int x, xStart, width, subdivisions, widthModLength, counter;
+	WORD *pDest;
+	DWORD *pZ;
+	WORD zShort;
+	long u, v, deltaU, deltaV, z, dZdX;
+	float zLeft, uLeft, vLeft, zRight, uRight, vRight;
+	float oneOverZRight, uOverZRight, vOverZRight;
+	float dOneOverZdXAff, dUOverZdXAff, dVOverZdXAff;
+
+	xStart = pLeft->X;
+	width = pRight->X - xStart;
+	if(width <= 0)
+		return;
+
+	pDest = m_pBuffer + pLeft->Y * m_Pitch + xStart;
+	dOneOverZdXAff = gradients.dOneOverZdX * AFFINE_LENGTH;
+	dUOverZdXAff = gradients.dUOverZdX * AFFINE_LENGTH;
+	dVOverZdXAff = gradients.dVOverZdX * AFFINE_LENGTH;
+	zLeft = 1.0f / pLeft->OneOverZ;
+	uLeft = zLeft * pLeft->UOverZ;
+	vLeft = zLeft * pLeft->VOverZ;
+	uOverZRight = pLeft->UOverZ + dUOverZdXAff;
+	vOverZRight = pLeft->VOverZ + dVOverZdXAff;
+	pZ = g_pZBuffer + pLeft->Y * m_Width + xStart;
+	z = pLeft->Z;
+	oneOverZRight = pLeft->OneOverZ + dOneOverZdXAff;
+	dZdX = gradients.dZdX;
+	m_DitherRow = m_pDitherMask[pLeft->Y & 7];
+
+	x = xStart;
+	subdivisions = width / AFFINE_LENGTH;
+	widthModLength = width % AFFINE_LENGTH;
+	if(!widthModLength)
+	{
+		subdivisions--;
+		widthModLength = AFFINE_LENGTH;
+	}
+
+	while(subdivisions-- > 0)
+	{
+		zRight = 1.0f / oneOverZRight;
+		uRight = zRight * uOverZRight;
+		vRight = zRight * vOverZRight;
+		u = (long)(uLeft * 65536.0f) + gradients.URound;
+		deltaU = (long)((uRight - uLeft) * 65536.0f) / AFFINE_LENGTH;
+		v = (long)(vLeft * 65536.0f) + gradients.VRound;
+		deltaV = (long)((vRight - vLeft) * 65536.0f) / AFFINE_LENGTH;
+
+		for(counter=0; counter < AFFINE_LENGTH; counter++)
+		{
+			if((m_DitherRow & (1 << (x & 7))) && (DWORD)z < *pZ)
+			{
+				*pDest = m_pLightPal[m_pTexels[g_TexColOffsets[(u >> 16) & g_TexUMask] + m_pTexRows[(v >> 16) & g_TexVMask]]];
+				*pZ = z;
+			}
+
 			z += dZdX;
+			pDest++;
+			pZ++;
+			u += deltaU;
+			x++;
+			v += deltaV;
+		}
+
+		vLeft = vRight;
+		uLeft = uRight;
+		oneOverZRight += dOneOverZdXAff;
+		uOverZRight += dUOverZdXAff;
+		vOverZRight += dVOverZdXAff;
+	}
+
+	if(widthModLength)
+	{
+		zRight = 1.0f / (pRight->OneOverZ - gradients.dOneOverZdX);
+		vRight = zRight * (pRight->VOverZ - gradients.dVOverZdX);
+		uRight = zRight * (pRight->UOverZ - gradients.dUOverZdX);
+
+		u = (long)(uLeft * 65536.0f) + gradients.URound;
+		v = (long)(vLeft * 65536.0f) + gradients.VRound;
+
+		if(--widthModLength)
+		{
+			// Guard against a division by 0 for 1 pixel lines.
+			deltaU = (long)((uRight - uLeft) * 65536.0f) / widthModLength;
+			deltaV = (long)((vRight - vLeft) * 65536.0f) / widthModLength;
+		}
+
+		for(counter=0; counter <= widthModLength; counter++)
+		{
+			zShort = (WORD)(z >> 16);
+			// RETAIL BUG: here the z buffer gets z >> 16 (see
+			// DrawPerspSpan).
+			if((DWORD)zShort < *pZ && (m_DitherRow & (1 << (x & 7))))
+			{
+				*pDest = m_pLightPal[m_pTexels[g_TexColOffsets[(u >> 16) & g_TexUMask] + m_pTexRows[(v >> 16) & g_TexVMask]]];
+				*pZ = zShort;
+			}
+
+			pDest++;
+			u += deltaU;
+			pZ++;
+			v += deltaV;
+			z += dZdX;
+			x++;
 		}
 	}
 }
@@ -349,17 +498,18 @@ inline void CRasterizer::DrawPerspSpan(CPerspGradients &gradients,
 //
 //	PURPOSE:	Draws a triangle with the perspective mapper (Hecker's
 //				TextureMapTriangle). Nothing calls it.
-//	NEAR: 7072 against 6880 bytes. DrawPerspSpanTrans is declared
+//	NEAR: the size is that of retail (6890 bytes). DrawPerspSpanTrans is declared
 //				inline (more than 230 statements+expressions: icl puts
 //				it in line only if it is declared inline), and the file
-//				has -mIPOPT_inline_max_total_stats=1900 (soft.dsp). icl
+//				has -mIPOPT_inline_max_total_stats=1860 (soft.dsp: 1900). icl
 //				examines the call sites in the reverse order of the
 //				source and leaves out the first call that does not fit
 //				the budget: with "if(m_bTranslucent) ... else ..." (not
 //				"if(!m_bTranslucent)") that is the first DrawPerspSpanTrans
 //				call, as in retail (0x1000a901 calls 0x1000c140; both
-//				DrawPerspSpan calls are inline). The x87 code of the
-//				inline spans and the registers differ.
+//				DrawPerspSpan calls are inline). In the first
+//				inline DrawPerspSpan retail divides the width with a plain shift;
+//				the registers of the spans after it differ.
 // ----------------------------------------------------------------------- //
 
 void CRasterizer::DrawPerspTriangle(SpanVert *pVerts)
@@ -499,129 +649,90 @@ void CRasterizer::DrawPerspTriangle(SpanVert *pVerts)
 
 
 // ----------------------------------------------------------------------- //
-//	ROUTINE:	CRasterizer::DrawPerspSpanTrans   [0x1000c140]
+//	ROUTINE:	CAffineEdge::Step   [0x1000e050]
 //
-//	PURPOSE:	DrawPerspSpan with the dither mask of the translucency.
-//				Declared inline: DrawPerspTriangle puts one of its two
-//				calls in line, and this is the copy of the other call
-//				(icl gives the copy of an inline function no register
-//				entry, as retail).
-//	NEAR: 1328 against 1344 bytes. The register schedule of the setup and
-//				of the pixel loop differs. The span values are float (retail
-//				multiplies by DWORD constants); the order of the statements
-//				of the subdivision loop is the best of 36 orders.
+//	PURPOSE:	Steps an edge of the affine mapper to the next line. Inline:
+//				0x1000e050 is the copy that one call uses.
 // ----------------------------------------------------------------------- //
 
-inline void CRasterizer::DrawPerspSpanTrans(CPerspGradients &gradients,
-	CPerspEdge *pLeft, CPerspEdge *pRight)
+inline void CAffineEdge::Step()
 {
-	int xStart, width, subdivisions, widthModLength, counter;
-	WORD *pDest;
+	X += XStep; Y++; Height--;
+	U += UStep; V += VStep; Z += ZStep;
+
+	ErrorTerm += Numerator;
+	if(ErrorTerm >= Denominator)
+	{
+		X++;
+		ErrorTerm -= Denominator;
+		U += UStepExtra; V += VStepExtra; Z += ZStepExtra;
+	}
+}
+
+
+// ----------------------------------------------------------------------- //
+//	ROUTINE:	CRasterizer::DrawAffineSpanTrans   [0x1000e0d0]
+//
+//	PURPOSE:	DrawAffineSpan with the dither mask of the translucency.
+//				0x1000e0d0 is the copy that one call uses.
+// ----------------------------------------------------------------------- //
+
+inline void CRasterizer::DrawAffineSpanTrans(CAffineGradients &gradients,
+	CAffineEdge *pLeft, CAffineEdge *pRight)
+{
+	int x, width;
 	DWORD *pZ;
-	long u, v, deltaU, deltaV, z, dZdX;
-	float zLeft, uLeft, vLeft, zRight, uRight, vRight;
-	float oneOverZRight, uOverZRight, vOverZRight;
-	float dOneOverZdXAff, dUOverZdXAff, dVOverZdXAff;
+	WORD *pDest;
+	WORD pixel;
+	long u, v, z;
+	long dUdX, dVdX, dZdX;
 
-	xStart = pLeft->X;
-	width = pRight->X - xStart;
+	width = pRight->X - pLeft->X;
 	if(width <= 0)
+	{
+		m_pZRow += m_Width;
+		m_pDestRow += m_Pitch;
 		return;
+	}
 
-	zLeft = 1.0f / pLeft->OneOverZ;
-	uLeft = zLeft * pLeft->UOverZ;
-	vLeft = zLeft * pLeft->VOverZ;
-
-	pZ = g_pZBuffer + pLeft->Y * m_Width + xStart;
-	pDest = m_pBuffer + pLeft->Y * m_Pitch + xStart;
-
-	dOneOverZdXAff = gradients.dOneOverZdX * AFFINE_LENGTH;
-	dUOverZdXAff = gradients.dUOverZdX * AFFINE_LENGTH;
-	dVOverZdXAff = gradients.dVOverZdX * AFFINE_LENGTH;
-	oneOverZRight = pLeft->OneOverZ + dOneOverZdXAff;
-	uOverZRight = pLeft->UOverZ + dUOverZdXAff;
-	vOverZRight = pLeft->VOverZ + dVOverZdXAff;
-
-	z = pLeft->Z;
+	dUdX = gradients.dUdX;
+	dVdX = gradients.dVdX;
 	dZdX = gradients.dZdX;
+	x = pLeft->X;
+	pZ = &m_pZRow[x];
+	pDest = &m_pDestRow[x];
+	u = pLeft->U;
+	v = pLeft->V;
+	z = pLeft->Z;
 	m_DitherRow = m_pDitherMask[pLeft->Y & 7];
-
-	subdivisions = width / AFFINE_LENGTH;
-	widthModLength = width % AFFINE_LENGTH;
-	if(!widthModLength)
+	width--;
+	while(width)
 	{
-		subdivisions--;
-		widthModLength = AFFINE_LENGTH;
-	}
-
-	while(subdivisions-- > 0)
-	{
-		zRight = 1.0f / oneOverZRight;
-		uRight = zRight * uOverZRight;
-		u = (long)(uLeft * 65536.0f) + gradients.URound;
-		vRight = zRight * vOverZRight;
-		deltaU = (long)((uRight - uLeft) * 65536.0f) / AFFINE_LENGTH;
-		v = (long)(vLeft * 65536.0f) + gradients.VRound;
-		deltaV = (long)((vRight - vLeft) * 65536.0f) / AFFINE_LENGTH;
-
-		for(counter=0; counter < AFFINE_LENGTH; counter++)
+		if((m_DitherRow & (1 << (x & 7))) && (DWORD)z < *pZ)
 		{
-			if((m_DitherRow & (1 << (xStart & 7))) && (DWORD)z < *pZ)
-			{
-				*pDest = m_pLightPal[m_pTexels[m_pTexRows[(v >> 16) & g_TexVMask] + g_TexColOffsets[(u >> 16) & g_TexUMask]]];
-				*pZ = z;
-			}
-
-			pZ++;
-			pDest++;
-			xStart++;
-			u += deltaU;
-			v += deltaV;
-			z += dZdX;
+			pixel = m_pLightPal[m_pTexels[g_TexColOffsets[u >> 16] + m_pTexRows[v >> 16]]];
+			*pZ = z;
+			*pDest = pixel;
 		}
 
-		uLeft = uRight;
-		vLeft = vRight;
-
-		oneOverZRight += dOneOverZdXAff;
-		uOverZRight += dUOverZdXAff;
-		vOverZRight += dVOverZdXAff;
+		pDest++;
+		width--;
+		u += dUdX;
+		pZ++;
+		v += dVdX;
+		x++;
+		z += dZdX;
 	}
 
-	if(widthModLength)
+	if((m_DitherRow & (1 << (x & 7))) && (DWORD)z < *pZ)
 	{
-		zRight = 1.0f / (pRight->OneOverZ - gradients.dOneOverZdX);
-		uRight = zRight * (pRight->UOverZ - gradients.dUOverZdX);
-		vRight = zRight * (pRight->VOverZ - gradients.dVOverZdX);
-
-		u = (long)(uLeft * 65536.0f) + gradients.URound;
-		v = (long)(vLeft * 65536.0f) + gradients.VRound;
-
-		if(--widthModLength)
-		{
-			// Guard against a division by 0 for 1 pixel lines.
-			deltaU = (long)((uRight - uLeft) * 65536.0f) / widthModLength;
-			deltaV = (long)((vRight - vLeft) * 65536.0f) / widthModLength;
-		}
-
-		for(counter=0; counter <= widthModLength; counter++)
-		{
-			// RETAIL BUG: here the z buffer gets z >> 16 (see
-			// DrawPerspSpan).
-			if((DWORD)((z >> 16) & 0xffff) < *pZ && (m_DitherRow & (1 << (xStart & 7))))
-			{
-				*pDest = m_pLightPal[m_pTexels[m_pTexRows[(v >> 16) & g_TexVMask] + g_TexColOffsets[(u >> 16) & g_TexUMask]]];
-				*pZ = (z >> 16) & 0xffff;
-			}
-
-			pDest++;
-			u += deltaU;
-			v += deltaV;
-			z += dZdX;
-			xStart++;
-			pZ++;
-		}
+		pixel = m_pLightPal[m_pTexels[g_TexColOffsets[(u >> 16) & g_TexUMask] + m_pTexRows[(v >> 16) & g_TexVMask]]];
+		*pZ = z;
+		*pDest = pixel;
 	}
+
+	m_pZRow += m_Width;
+	m_pDestRow += m_Pitch;
 }
 
 
@@ -635,45 +746,53 @@ inline void CRasterizer::DrawPerspSpanTrans(CPerspGradients &gradients,
 inline void CRasterizer::DrawAffineSpan(CAffineGradients &gradients,
 	CAffineEdge *pLeft, CAffineEdge *pRight)
 {
-	int width;
+	int x, width;
 	DWORD *pZ, *pZLast;
 	WORD *pDest;
+	WORD pixel;
 	long u, v, z;
 	long dUdX, dVdX, dZdX;
 
-	width = pRight->X - pLeft->X;
-	if(width > 0)
+	x = pLeft->X;
+	width = pRight->X - x;
+	if(width <= 0)
 	{
-		dUdX = gradients.dUdX;
-		dVdX = gradients.dVdX;
-		dZdX = gradients.dZdX;
-		pZ = &m_pZRow[pLeft->X];
-		pZLast = pZ + width - 1;
-		pDest = &m_pDestRow[pLeft->X];
-		u = pLeft->U;
-		v = pLeft->V;
-		z = pLeft->Z;
+		m_pZRow += m_Width;
+		m_pDestRow += m_Pitch;
+		return;
+	}
 
-		while(pZ < pZLast)
-		{
-			if((DWORD)z < *pZ)
-			{
-				*pDest = m_pLightPal[m_pTexels[m_pTexRows[v >> 16] + g_TexColOffsets[u >> 16]]];
-				*pZ = z;
-			}
+	dUdX = gradients.dUdX;
+	dVdX = gradients.dVdX;
+	dZdX = gradients.dZdX;
+	pZ = &m_pZRow[x];
+	pZLast = pZ + width - 1;
+	pDest = &m_pDestRow[x];
+	u = pLeft->U;
+	v = pLeft->V;
+	z = pLeft->Z;
 
-			pZ++;
-			pDest++;
-			u += dUdX;
-			v += dVdX;
-			z += dZdX;
-		}
-
+	while(pZ < pZLast)
+	{
 		if((DWORD)z < *pZ)
 		{
-			*pDest = m_pLightPal[m_pTexels[m_pTexRows[(v >> 16) & g_TexVMask] + g_TexColOffsets[(u >> 16) & g_TexUMask]]];
+			pixel = m_pLightPal[m_pTexels[g_TexColOffsets[u >> 16] + m_pTexRows[v >> 16]]];
 			*pZ = z;
+			*pDest = pixel;
 		}
+
+		pZ++;
+		v += dVdX;
+		pDest++;
+		u += dUdX;
+		z += dZdX;
+	}
+
+	if((DWORD)z < *pZ)
+	{
+		pixel = m_pLightPal[m_pTexels[g_TexColOffsets[(u >> 16) & g_TexUMask] + m_pTexRows[(v >> 16) & g_TexVMask]]];
+		*pZ = z;
+		*pDest = pixel;
 	}
 
 	m_pZRow += m_Width;
@@ -682,56 +801,21 @@ inline void CRasterizer::DrawAffineSpan(CAffineGradients &gradients,
 
 
 // ----------------------------------------------------------------------- //
-//	ROUTINE:	CRasterizer::DrawAffineSpanTrans   [0x1000e0d0]
+//	ROUTINE:	CAffineEdge::StepXY   (inline)
 //
-//	PURPOSE:	DrawAffineSpan with the dither mask of the translucency.
+//	PURPOSE:	Steps x only (an edge on the right side).
 // ----------------------------------------------------------------------- //
 
-inline void CRasterizer::DrawAffineSpanTrans(CAffineGradients &gradients,
-	CAffineEdge *pLeft, CAffineEdge *pRight)
+inline void CAffineEdge::StepXY()
 {
-	int x, width;
-	DWORD *pZ;
-	WORD *pDest;
-	long u, v, z;
+	X += XStep; Y++; Height--;
 
-	width = pRight->X - pLeft->X;
-	if(width > 0)
+	ErrorTerm += Numerator;
+	if(ErrorTerm >= Denominator)
 	{
-		m_DitherRow = m_pDitherMask[pLeft->Y & 7];
-
-		x = pLeft->X;
-		pZ = &m_pZRow[x];
-		pDest = &m_pDestRow[x];
-		u = pLeft->U;
-		v = pLeft->V;
-		z = pLeft->Z;
-
-		while(--width)
-		{
-			if((m_DitherRow & (1 << (x & 7))) && (DWORD)z < *pZ)
-			{
-				*pZ = z;
-				*pDest = m_pLightPal[m_pTexels[m_pTexRows[v >> 16] + g_TexColOffsets[u >> 16]]];
-			}
-
-			pDest++;
-			u += gradients.dUdX;
-			v += gradients.dVdX;
-			x++;
-			z += gradients.dZdX;
-			pZ++;
-		}
-
-		if((m_DitherRow & (1 << (x & 7))) && (DWORD)z < *pZ)
-		{
-			*pZ = z;
-			*pDest = m_pLightPal[m_pTexels[m_pTexRows[(v >> 16) & g_TexVMask] + g_TexColOffsets[(u >> 16) & g_TexUMask]]];
-		}
+		X++;
+		ErrorTerm -= Denominator;
 	}
-
-	m_pZRow += m_Width;
-	m_pDestRow += m_Pitch;
 }
 
 
@@ -740,24 +824,19 @@ inline void CRasterizer::DrawAffineSpanTrans(CAffineGradients &gradients,
 //
 //	PURPOSE:	Draws a triangle with the affine mapper. The edge on the
 //				right side gets only its x values (SetupXY, StepXY).
-//	NEAR: 6748 against 6608 bytes. Retail does not put one call of
-//				DrawAffineSpanTrans and one call of CAffineEdge::Step
-//				inline. Thus retail has the copies 0x1000e050 and 0x1000e0d0;
-//				ours puts all calls inline and has no copies. The registers of
-//				the spans also differ.
-//				mcpcom -mIPOPT_trace=8: icl examines the call sites in the
-//				reverse order of the source. The first pass leaves the last
-//				Step and DrawAffineSpanTrans calls for the budget of the
-//				caller, and the second pass then puts them in line. Retail
-//				leaves out the DrawAffineSpanTrans call of the second loop
-//				on the left side and the Step call of the first loop on the
-//				right side (translucent). With
-//				-mIPOPT_inline_max_total_stats=1700 .. 1850 icl leaves out
-//				one or two calls, but not these two. Tried: dead statements
-//				and real statements in the caller (no change: the budget
-//				counts the inline bodies), DrawAffineSpanTrans not declared
-//				inline, CAffineEdge::Step out of the class, local copies of
-//				the gradients in DrawAffineSpanTrans (as in retail 0x1000e0d0).
+//	NEAR: the inline bodies of the opaque half have the instructions of
+//				retail (this is in ebp, not in edi). The calls that stay calls
+//				differ. In retail these are the DrawAffineSpanTrans call of the
+//				second loop on the left side (0x1000d8c4) and the Step call of
+//				the first loop on the right side (0x1000dc67). In ours they are
+//				the call of the first loop on the left side and the Step call
+//				of the second loop on the right side.
+//				mcpcom -mIPOPT_trace=8: the first pass goes through the call
+//				sites in the reverse order of the source and leaves a call that
+//				does not fit the budget; the second pass then takes the open
+//				calls of one function in the order of the source. No budget
+//				from 1500 to 2450 gives the two calls of retail, also not with
+//				a larger DrawAffineSpanTrans.
 // ----------------------------------------------------------------------- //
 
 void CRasterizer::DrawAffineTriangle(SpanVert *pVerts)
@@ -822,6 +901,8 @@ void CRasterizer::DrawAffineTriangle(SpanVert *pVerts)
 	static CAffineEdge topToMiddle;
 	static CAffineEdge middleToBottom;
 
+	int height;
+
 	m_pLightPal = &m_pTexPalette[pVerts[top].Light << 8];
 
 	if(m_bTranslucent)
@@ -835,17 +916,21 @@ void CRasterizer::DrawAffineTriangle(SpanVert *pVerts)
 			m_pDestRow = &m_pBuffer[topToBottom.Y * m_Pitch];
 			m_pZRow = &g_pZBuffer[topToBottom.Y * m_Width];
 
-			while(topToMiddle.Height)
+			height = topToMiddle.Height;
+			while(height)
 			{
 				DrawAffineSpanTrans(gradients, &topToBottom, &topToMiddle);
+				height--;
 				topToBottom.Step();
 				topToMiddle.StepXY();
 			}
 
 			middleToBottom.SetupXY(gradients, pVerts, middle, bottom);
-			while(middleToBottom.Height)
+			height = middleToBottom.Height;
+			while(height)
 			{
 				DrawAffineSpanTrans(gradients, &topToBottom, &middleToBottom);
+				height--;
 				topToBottom.Step();
 				middleToBottom.StepXY();
 			}
@@ -859,17 +944,21 @@ void CRasterizer::DrawAffineTriangle(SpanVert *pVerts)
 			m_pDestRow = &m_pBuffer[topToMiddle.Y * m_Pitch];
 			m_pZRow = &g_pZBuffer[topToMiddle.Y * m_Width];
 
-			while(topToMiddle.Height)
+			height = topToMiddle.Height;
+			while(height)
 			{
 				DrawAffineSpanTrans(gradients, &topToMiddle, &topToBottom);
+				height--;
 				topToMiddle.Step();
 				topToBottom.StepXY();
 			}
 
 			middleToBottom.Setup(gradients, pVerts, middle, bottom);
-			while(middleToBottom.Height)
+			height = middleToBottom.Height;
+			while(height)
 			{
 				DrawAffineSpanTrans(gradients, &middleToBottom, &topToBottom);
+				height--;
 				middleToBottom.Step();
 				topToBottom.StepXY();
 			}
@@ -886,17 +975,21 @@ void CRasterizer::DrawAffineTriangle(SpanVert *pVerts)
 			m_pDestRow = &m_pBuffer[topToBottom.Y * m_Pitch];
 			m_pZRow = &g_pZBuffer[topToBottom.Y * m_Width];
 
-			while(topToMiddle.Height)
+			height = topToMiddle.Height;
+			while(height)
 			{
 				DrawAffineSpan(gradients, &topToBottom, &topToMiddle);
+				height--;
 				topToBottom.Step();
 				topToMiddle.StepXY();
 			}
 
 			middleToBottom.SetupXY(gradients, pVerts, middle, bottom);
-			while(middleToBottom.Height)
+			height = middleToBottom.Height;
+			while(height)
 			{
 				DrawAffineSpan(gradients, &topToBottom, &middleToBottom);
+				height--;
 				topToBottom.Step();
 				middleToBottom.StepXY();
 			}
@@ -910,20 +1003,26 @@ void CRasterizer::DrawAffineTriangle(SpanVert *pVerts)
 			m_pDestRow = &m_pBuffer[topToMiddle.Y * m_Pitch];
 			m_pZRow = &g_pZBuffer[topToMiddle.Y * m_Width];
 
-			while(topToMiddle.Height)
+			height = topToMiddle.Height;
+			while(height)
 			{
 				DrawAffineSpan(gradients, &topToMiddle, &topToBottom);
+				height--;
 				topToMiddle.Step();
 				topToBottom.StepXY();
 			}
 
 			middleToBottom.Setup(gradients, pVerts, middle, bottom);
-			while(middleToBottom.Height)
+			height = middleToBottom.Height;
+			while(height)
 			{
 				DrawAffineSpan(gradients, &middleToBottom, &topToBottom);
+				height--;
 				middleToBottom.Step();
 				topToBottom.StepXY();
 			}
 		}
 	}
 }
+
+

@@ -5,7 +5,8 @@
 // Flags: /Qip (the register entries 0x1001aeec, 0x1001b24c, 0x1001d66c and
 // the static functions 0x1001d500, 0x1001d5b0 that take their arguments in
 // registers) and /Qrcd (no fldcw around a float to int conversion; all of
-// soft.ren has only one fldcw, at 0x10001a5e).
+// soft.ren has only one fldcw, at 0x10001a5e). /Qmem (the clippers of
+// 0x1001b240 read their arguments through stack slots).
 //
 // Four COMDAT functions of a shared header (this file is the first object
 // that uses them; drawsprite.cpp calls them too): Mat_Identity, the view
@@ -395,8 +396,8 @@ inline float ClipEdgeRight(DVector *a, DVector *b, DVector *dst)
 	t = -(a->x - a->z) / (b->x - a->x - b->z + a->z);
 	dst->y = (b->y - a->y) * t + a->y;
 	fZ = (b->z - a->z) * t + a->z;
-	dst->x = fZ;
 	dst->z = fZ;
+	dst->x = fZ;
 	return t;
 }
 
@@ -652,28 +653,22 @@ static void MakeVertSigned(LTPolyGrid *pGrid, ClipVert *pVert, float fU, float f
 //
 //	PURPOSE:	Draws one poly grid. bForceClip is 0 from the queues.
 //
-// NEAR: 8900 vs 8884 bytes (from the register entry), 2278 vs 2270
-// instructions. The six clip planes are inline as in retail (RoundF is
-// static, not inline: as an inline function icl did not expand ClipFar).
-// The clip blocks have the retail instructions, but some stack slots of
-// the clipper (nVerts, pVerts, pOut, bInside) and of the locals (tri,
-// pParams) are different. The FPU schedule of the bounding sphere and of
-// the texture scales is different. Tried: the orders of the setup
-// statements (this order is the best), the scale expressions in other
-// forms.
+// NEAR: the size and all the instructions are those of retail. Only the
+// places of some locals in the stack frame are different (mFull, pOut,
+// pPolyVerts, nPolyVerts and one bInside array). RoundF is static, not
+// inline: as an inline function icl did not expand ClipFar.
 // ----------------------------------------------------------------------- //
 
 void soft_DrawPolyGrid(LTObject *pObject, ViewParams *pParams, DWORD bForceClip)
 {
 	LTPolyGrid *pGrid;
 	ClipVert tri[3];
-	ClipVert *pTri;
 	DMatrix mCentre, mTransform, mTemp, mCamera, mTemp2, mFull;
 	ClipVert *pVert, *pVerts, *pPolyVerts;
-	int nPolyVerts;
+	int nPolyVerts, j;
 	DWORD clipFlags, outMask;
 	DVector vDims, vScale;
-	float fU, fV, area;
+	float fU, fV, area, fDimX, fDimZ;
 	DWORD nVerts, i, x, y, nTris, nIndicesPerRow;
 	BOOL bClip;
 	int status;
@@ -681,16 +676,16 @@ void soft_DrawPolyGrid(LTObject *pObject, ViewParams *pParams, DWORD bForceClip)
 	BYTE *pURow, *pUData;
 	WORD *pRowIndices, *pIndices, *pOut;
 
-	pTri = tri;
-
 	pGrid = (LTPolyGrid*)pObject;
 	if(!pGrid->m_Data)
 		return;
 
 	// The bounding sphere.
-	vDims.x = (float)pGrid->m_Width * 0.5f * pGrid->m_Scale.x;
-	vDims.z = (float)pGrid->m_Height * 0.5f * pGrid->m_Scale.z;
+	fDimX = (float)pGrid->m_Width * 0.5f;
+	fDimZ = (float)pGrid->m_Height * 0.5f;
+	vDims.x = fDimX * pGrid->m_Scale.x;
 	vDims.y = 128.0f * pGrid->m_Scale.y;
+	vDims.z = fDimZ * pGrid->m_Scale.z;
 	if(!soft_ClipSphere(&pGrid->m_Pos, VEC_MAG(vDims) + 1.0f, pParams->m_ClipPlanes, &clipFlags))
 		return;
 
@@ -707,14 +702,16 @@ void soft_DrawPolyGrid(LTObject *pObject, ViewParams *pParams, DWORD bForceClip)
 	}
 
 	g_fPolyGridAlphaScale = (float)pGrid->m_ColorA * (1.0f / 255.0f);
+	g_fPolyGridUScale = g_CurTexture.m_ScaleU / pGrid->m_xScale;
+	g_fPolyGridVScale = g_CurTexture.m_ScaleV / pGrid->m_yScale;
 	pGrid->m_Flags |= 0x20000000;
-	g_fPolyGridVOffset = pGrid->m_yPan;
 	g_fPolyGridUOffset = pGrid->m_xPan;
+	g_fPolyGridVOffset = pGrid->m_yPan;
 	bClip = (clipFlags & CLIP_ALL) != 0;
-	g_fPolyGridVScale = (g_CurTexture.m_ScaleV / pGrid->m_yScale) * pGrid->m_Scale.z;
+	g_fPolyGridUScale *= pGrid->m_Scale.x;
+	g_fPolyGridVScale *= pGrid->m_Scale.z;
 	vScale.x = ((float)(pGrid->m_Width + 1) * pGrid->m_Scale.x) / (float)pGrid->m_Width;
 	vScale.y = pGrid->m_Scale.y;
-	g_fPolyGridUScale = (g_CurTexture.m_ScaleU / pGrid->m_xScale) * pGrid->m_Scale.x;
 	vScale.z = ((float)(pGrid->m_Height + 1) * pGrid->m_Scale.z) / (float)pGrid->m_Height;
 
 	// The transformation. The grid is centred on the object.
@@ -729,7 +726,7 @@ void soft_DrawPolyGrid(LTObject *pObject, ViewParams *pParams, DWORD bForceClip)
 	MatMul(&mCamera, &mTemp, &mCentre);
 
 	// The vertex buffer.
-	nVerts = pGrid->m_Height * pGrid->m_Width;
+	nVerts = pGrid->m_Width * pGrid->m_Height;
 	if(nVerts > g_nPolyGridVerts)
 	{
 		if(g_pPolyGridVerts)
@@ -760,8 +757,8 @@ void soft_DrawPolyGrid(LTObject *pObject, ViewParams *pParams, DWORD bForceClip)
 			{
 				MakeVertUnsigned(pGrid, pVert, fU, fV, *pUData);
 				fU += 1.0f;
-				pVert++;
 				pUData++;
+				pVert++;
 			}
 
 			fV += 1.0f;
@@ -780,8 +777,8 @@ void soft_DrawPolyGrid(LTObject *pObject, ViewParams *pParams, DWORD bForceClip)
 			{
 				MakeVertSigned(pGrid, pVert, fU, fV, *pData);
 				fU += 1.0f;
-				pVert++;
 				pData++;
+				pVert++;
 			}
 
 			fV += 1.0f;
@@ -810,7 +807,7 @@ void soft_DrawPolyGrid(LTObject *pObject, ViewParams *pParams, DWORD bForceClip)
 		// Clip and draw the triangles that the frustum cuts. Keep the
 		// others.
 		nIndicesPerRow = (pGrid->m_Width * 3 - 3) * 2;
-		nTris = pGrid->m_Width * 2 - 2;
+		nTris = (pGrid->m_Width - 1) * 2;
 		pOut = g_pPolyGridIndices;
 		pRowIndices = pGrid->m_Indices;
 		for(y=pGrid->m_Height - 1; y; y--)
@@ -829,18 +826,20 @@ void soft_DrawPolyGrid(LTObject *pObject, ViewParams *pParams, DWORD bForceClip)
 				}
 				else if(status != 1)
 				{
-					pTri[0] = pVerts[pIndices[0]];
-					pTri[1] = pVerts[pIndices[1]];
-					pTri[2] = pVerts[pIndices[2]];
+					tri[0] = pVerts[pIndices[0]];
+					tri[1] = pVerts[pIndices[1]];
+					tri[2] = pVerts[pIndices[2]];
 
-					pPolyVerts = pTri;
+					pPolyVerts = tri;
 					nPolyVerts = 3;
 					if(ClipPoly(outMask, &pPolyVerts, &nPolyVerts))
 					{
 						// Project the polygon.
 						pVert = pPolyVerts;
-						for(x=nPolyVerts; x; x--)
+						x = nPolyVerts;
+						while(x)
 						{
+							x--;
 							pVert->m_fRHW = 1.0f / pVert->m_vPos.z;
 							pVert->m_vPos.x = (pVert->m_vPos.x*g_ViewParams.m_ProjX + pVert->m_vPos.z*g_ViewParams.m_ProjXZ) * pVert->m_fRHW;
 							pVert->m_vPos.y = (pVert->m_vPos.y*g_ViewParams.m_ProjY + pVert->m_vPos.z*g_ViewParams.m_ProjYZ) * pVert->m_fRHW;
@@ -850,8 +849,8 @@ void soft_DrawPolyGrid(LTObject *pObject, ViewParams *pParams, DWORD bForceClip)
 
 						// The facing of the polygon.
 						area = 0.0f;
-						for(x=0; (int)x < nPolyVerts - 2; x++)
-							area += soft_GetTriArea(&pPolyVerts[0], &pPolyVerts[x+1], &pPolyVerts[x+2]);
+						for(j=0; j < nPolyVerts - 2; j++)
+							area += soft_GetTriArea(&pPolyVerts[0], &(pPolyVerts+1)[j], &(pPolyVerts+2)[j]);
 
 						if(area < 0.0f)
 						{
@@ -879,8 +878,10 @@ void soft_DrawPolyGrid(LTObject *pObject, ViewParams *pParams, DWORD bForceClip)
 		if(pOut - g_pPolyGridIndices > 0)
 		{
 			pVert = pVerts;
-			for(i=nVerts; i; i--)
+			i = nVerts;
+			while(i)
 			{
+				i--;
 				pVert->m_fRHW = MatVMul_InPlace_H(&g_ViewParams.m_mProjection, &pVert->m_vPos);
 				pVert++;
 			}

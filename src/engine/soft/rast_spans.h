@@ -165,32 +165,10 @@
 
 		// Steps to the next line (rast_draw.cpp has the one copy that
 		// is not inline: 0x1000e050).
-		void			Step()
-		{
-			X += XStep; Y++; Height--;
-			U += UStep; V += VStep; Z += ZStep;
-
-			ErrorTerm += Numerator;
-			if(ErrorTerm >= Denominator)
-			{
-				X++;
-				ErrorTerm -= Denominator;
-				U += UStepExtra; V += VStepExtra; Z += ZStepExtra;
-			}
-		}
+		inline void		Step();
 
 		// Steps x only (an edge on the right side).
-		void			StepXY()
-		{
-			X += XStep; Y++; Height--;
-
-			ErrorTerm += Numerator;
-			if(ErrorTerm >= Denominator)
-			{
-				X++;
-				ErrorTerm -= Denominator;
-			}
-		}
+		inline void		StepXY();
 
 		long			X;					// 0x04
 		long			XStep;				// 0x08
@@ -223,20 +201,7 @@
 							int top, int bottom);			// 0x10009da0
 
 		// Steps to the next line.
-		void			Step()
-		{
-			X += XStep; Y++; Height--;
-			UOverZ += UOverZStep; VOverZ += VOverZStep; OneOverZ += OneOverZStep;
-			Z += ZStep;
-
-			ErrorTerm += Numerator;
-			if(ErrorTerm >= Denominator)
-			{
-				X++;
-				ErrorTerm -= Denominator;
-				OneOverZ += OneOverZStepExtra; UOverZ += UOverZStepExtra; VOverZ += VOverZStepExtra;
-			}
-		}
+		inline void		Step();
 
 		long			X;					// 0x04
 		long			XStep;				// 0x08

@@ -116,6 +116,7 @@ SOURCE=.\common_stuff.cpp
 # Begin Source File
 
 SOURCE=.\conparse.cpp
+# ADD CPP /Qip /Qmem
 # End Source File
 # Begin Source File
 
@@ -133,7 +134,7 @@ SOURCE=.\drawlight.cpp
 # Begin Source File
 
 SOURCE=.\drawsky.cpp
-# ADD CPP /Qip /Qoption,0,-mIPOPT_inline_max_total_stats=2300
+# ADD CPP /Qip /Qmem /Qoption,0,-mIPOPT_inline_max_total_stats=2300
 # End Source File
 # Begin Source File
 
@@ -163,7 +164,7 @@ SOURCE=.\intersect_line.cpp
 # Begin Source File
 
 SOURCE=.\modelanim.cpp
-# ADD CPP /Qip
+# ADD CPP /Qip /Qmem
 # End Source File
 # Begin Source File
 
@@ -187,7 +188,7 @@ SOURCE=.\rast_perspedge.cpp
 # Begin Source File
 
 SOURCE=.\rast_draw.cpp
-# ADD CPP /Qip /Qoption,0,-mIPOPT_inline_max_total_stats=1900
+# ADD CPP /Qip /Qoption,0,-mIPOPT_inline_max_total_stats=1860
 # End Source File
 # Begin Source File
 
@@ -197,7 +198,7 @@ SOURCE=.\soft_model.cpp
 # Begin Source File
 
 SOURCE=.\tagnodes.cpp
-# ADD CPP /Qip
+# ADD CPP /Qip /Qmem /Qoption,0,-mIPOPT_inline_max_total_stats=2200
 # End Source File
 # Begin Source File
 
@@ -207,7 +208,7 @@ SOURCE=.\soft_context.cpp
 # Begin Source File
 
 SOURCE=.\soft_frame.cpp
-# ADD CPP /Qip
+# ADD CPP /Qip /Qmem
 # End Source File
 # Begin Source File
 
@@ -217,6 +218,7 @@ SOURCE=.\drawmodel.cpp
 # Begin Source File
 
 SOURCE=.\drawmodel_tri.cpp
+# ADD CPP /Qoption,0,-mIPOPT_inline_max_total_stats=2300
 # End Source File
 # Begin Source File
 
@@ -230,7 +232,7 @@ SOURCE=.\drawparticles.cpp
 # Begin Source File
 
 SOURCE=.\drawpolygrid.cpp
-# ADD CPP /Qip
+# ADD CPP /Qip /Qmem
 # End Source File
 # Begin Source File
 
@@ -239,7 +241,7 @@ SOURCE=.\drawskyobjects.cpp
 # Begin Source File
 
 SOURCE=.\drawsprite.cpp
-# ADD CPP /Qip
+# ADD CPP /Qip /Qoption,0,-mIPOPT_inline_max_total_stats=2300
 # End Source File
 # Begin Source File
 
@@ -258,12 +260,12 @@ SOURCE=.\soft_clip.cpp
 # Begin Source File
 
 SOURCE=.\soft_texture.cpp
-# ADD CPP /Qip
+# ADD CPP /Qip /Qmem
 # End Source File
 # Begin Source File
 
 SOURCE=.\soft_dither.cpp
-# ADD CPP /Qip
+# ADD CPP /Qip /Qmem
 # End Source File
 # Begin Source File
 

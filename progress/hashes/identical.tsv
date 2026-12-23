@@ -8973,14 +8973,14 @@ C	soft.ren	10004240	176	common_init.obj:?soft_EnumModesCallback@@YGJPAU_DDSURFAC
 C	soft.ren	100042f0	288	common_init.obj:_GetSupportedModes	9+4,18+4,24+4,29+4,73+4,85+4,121+4,140+4,189+4,206+4,211+4,222+4,236+4,247+4,253+4,258+4,263+4	419e89c565e9c968ffe06e3f299bca2013f94a58027358cb844e97682f1857f7
 C	soft.ren	10004410	48	common_init.obj:_FreeModeList	26+4	bb530d19d026d21d24f8deb67ebfd27b62a9aa42fa3d794e496e8c8afd4e50ad
 C	soft.ren	10004440	320	common_init.obj:_RenderDLLSetup	5+4,12+4,19+4,26+4,33+4,40+4,47+4,54+4,61+4,68+4,75+4,85+4,95+4,105+4,115+4,125+4,135+4,145+4,155+4,165+4,175+4,185+4,195+4,205+4,215+4,225+4,235+4,245+4,255+4,265+4,275+4,282+4,289+4,299+4,309+4	4a64c1226f5609f1d432f3005a16aa110e5b247efab30a31061eac8e6deb9c7b
-C	soft.ren	10004b30	16	drawparticles.obj:___sti__drawsky_cpp_a50f668c	-	542d04f0257290fc511dbe422ef2d87647332d0cb7168e48bfb484a253aa76b9
+C	soft.ren	10004b30	16	soft_clip.obj:___sti__drawsky_cpp_a50f668c	-	542d04f0257290fc511dbe422ef2d87647332d0cb7168e48bfb484a253aa76b9
 C	soft.ren	10004b40	48	common_stuff.obj:?dalloc@@YAPAXK@Z	12+4,19+4,34+4	0bec540fce6492149f900a7d69e72971f8ab316bd5e93010e66a88d204ee3a13
 C	soft.ren	10004b70	80	common_stuff.obj:?dalloc_z@@YAPAXK@Z	14+4,25+4,36+4	8046d85a0f65f6cdc83abcb4bdf859d621531c8662c3c2483203517857e652a1
 C	soft.ren	10004bc0	32	common_stuff.obj:?dfree@@YAXPAX@Z	13+4	b02d2fbf23e5fbda6ae2be4f1cffc378649ba753a28a565354a3c3ff00c31f9c
 C	soft.ren	10004be0	112	common_stuff.obj:?AddDebugMessage@@YAXHPADZZ	16+4,76+4,85+4	3d66cb82cacdf17bd811c551851df8175fb703aa5619ab3d964ed072bbe03e14
 C	soft.ren	10004c50	144	common_stuff.obj:?AddConsoleVariables@@YAXXZ	21+4,28+4,35+4,64+4,84+4,92+4,103+4,114+4	2a240668779bd9454dd344c0ef51de393e8c8de526d76757ed6aa2abcf659a99
 C	soft.ren	10004ce0	176	common_stuff.obj:?ReadConsoleVariables@@YAXXZ	18+4,31+4,44+4,50+4,62+4,85+4,91+4,118+4,133+4,138+4,148+4	2f0a7677cd02532dd91271c6519fe74f8404b09c36c273dd3ddcdb301d844354
-C	soft.ren	10004de0	16	drawparticles.obj:?soft_NullPost@@YIXPAUModelVert@@PAURastVert@@@Z	-	542d04f0257290fc511dbe422ef2d87647332d0cb7168e48bfb484a253aa76b9
+C	soft.ren	10004d90	96	conparse.obj:?MyStrUpr@@YAXPAD@Z	44+4	8cab9b8b01c4c4d7f4091a4ae6fec39a35affb679d5910da4b0cb38661bfa503
 C	soft.ren	10004df0	32	conparse.obj:?CountBits@@YAKK@Z	-	e435c49704c95a2d8e1b87e0b7b93b62910bb444995fcc26d44492dc66347826
 C	soft.ren	10004e10	32	counter.obj:?cnt_StartCounter@@YAXPAVCBaseCounter@@@Z	11+4	cc2e3e7e9ed794fd17ec7f508cab78a516cfda98afa61486f309db255fb17359
 C	soft.ren	10004e30	16	counter.obj:?cnt_EndCounter@@YAKPAVCBaseCounter@@@Z	6+4	46918ff3619b5e2c7b8f103069f3fe7ec38806745c56da7590c9f5818f195e99
@@ -8996,8 +8996,8 @@ C	soft.ren	10005210	288	soft_surface.obj:?soft_BlitNormal@@YAXPAUBlitRequest@@@Z
 C	soft.ren	10005330	80	soft_surface.obj:?soft_BlitToScreen@@YAXPAX@Z	7+4,37+4,45+4,56+4,68+4	b70f28365bd995e4360e9a5dffd1ce8e891cf1fd3c65ac232e157a9a5425953b
 C	soft.ren	10005760	16	soft_surface.obj:?soft_GetScreenFormat@@YAKXZ	1+4	9f4c66709dac62f4f698153379a05b31217767e07eab7cdba66c377fe89162c0
 C	soft.ren	10005770	464	soft_surface.obj:?soft_SwapBuffers@@YAXXZ	11+4,25+4,38+4,48+4,71+4,97+4,117+4,125+4,158+4,166+4,183+4,189+4,199+4,221+4,255+4,337+4,386+4	6ab126027958c8b407ada61929c2bbb881b5409c5b382c2886a68bdf245b5028
-C	soft.ren	100059d0	16	drawparticles.obj:?soft_NullPre@@YIXXZ	-	542d04f0257290fc511dbe422ef2d87647332d0cb7168e48bfb484a253aa76b9
-C	soft.ren	10005e50	16	drawpolygrid.obj:??_HClipVert@@QAEPAU0@H@Z	-	99e0339091cd0f52304915b3ff9ad4fe471a0488304b99ea6a7cbf4967efb28d
+C	soft.ren	100059d0	16	soft_clip.obj:?soft_NullPost@@YIXPAUModelVert@@PAURastVert@@@Z	-	542d04f0257290fc511dbe422ef2d87647332d0cb7168e48bfb484a253aa76b9
+C	soft.ren	10005e50	16	drawsky.obj:??_HClipVert@@QAEPAU0@H@Z	-	99e0339091cd0f52304915b3ff9ad4fe471a0488304b99ea6a7cbf4967efb28d
 C	soft.ren	10005e60	112	drawsky.obj:?soft_AddSkyPortal@@YAXPAUWorldPoly@@@Z	5+4,14+4,21+4,30+4,36+4,47+4,70+4,79+4	3e125f088fba89151bb6641379bec577578594a55b226d74b4d6ff5600093d8f
 C	soft.ren	10007490	16	drawsky.obj:?soft_InitSkyPortals@@YAXXZ	1+4,6+4,11+4	0f02091e999f90c59410389dc46fcc62485e742587414b0db23097fc560b791a
 C	soft.ren	100074a0	400	gdenum.obj:?soft_EnumDDrawCallback@@YGHPAU_GUID@@PAD1PAX@Z	59+4,174+4,274+4,303+4,309+4,314+4	1550bff296ed17054a4455191893bf654b8ed1bf215cd5e91c9a6469c818a64d
@@ -9020,6 +9020,7 @@ C	soft.ren	10007cb0	128	rast_perspgrad.obj:?GetEdgeRound@CPerspGradients@@QAEXPA
 C	soft.ren	10008080	16	intersect_line.obj:??0DPlane_t@@QAE@XZ	-	841bb41c90d230e2c513299aae223a8f28822268c6a454db392cdf75d1f28694
 C	soft.ren	100083e0	256	modelanim.obj:?quat_ConvertToMatrix@@YAXPBMQAY03M@Z	38+4,107+4,140+4,148+4	16fb13852b684034a111c98494c749091f63ce73f2ac64e3e8adc4ce8a3c1637
 C	soft.ren	100084e0	1088	modelanim.obj:?soft_TransformNode@@YAPAUDMatrix@@PAUAnimNode@@0PAU1@1@Z	20+4,42+4,49+4,63+4,69+4,75+4,94+4,112+4,132+4,160+4,171+4,214+4,278+4,286+4,292+4,358+4,387+4,468+4,494+4,503+4,508+4,514+4,524+4,552+4,577+4,596+4,666+4,731+4,750+4,762+4,773+4,783+4,795+4,804+4,816+4,825+4,837+4,846+4,858+4,881+4,928+4,936+4,944+4,952+4,960+4,968+4,976+4,984+4,992+4,1000+4,1008+4,1016+4,1024+4,1032+4,1040+4,1049+4,1054+4	e56fc80820d02780e4e452fc3a94795c7e6411e1e9b32c90b9e7b10a75dd37f2
+C	soft.ren	10009410	400	modelanim.obj:?soft_SetupNodeTransforms@@YAXPAUModel@@PAUModelAnim@@1KKM@Z	35+4,169+4	67e8ddbe9c59d7a1a25907c6237236721386d3518dd2f501829a6abbd28ce00e
 C	soft.ren	100095a0	256	soft_transform.obj:?quat_ConvertToMatrix@@YAXPAMQAY03M@Z	38+4,107+4,140+4,148+4	6a8f518ebca9c998fdbf8bc62b03be3f45a6564809b2860b3e3b8b7a60383557
 C	soft.ren	100096a0	48	rast_edge.obj:??_GCEdge@@UAEPAXI@Z	12+4,28+4	bf002702b01efbb035e8ec5c935924b1df192f499a85ccedf22b5d4a25ade9ea
 C	soft.ren	100096d0	16	rast_edge.obj:??0CEdge@@QAE@XZ	2+4	a700d9c5a6d67b0f2da7330ab084af3495f33e7f78bf5bab41c56360b5c33bd9
@@ -9041,11 +9042,13 @@ C	soft.ren	1000a1f0	10	rast_draw.obj:_B6_EH	1+4,6+4	f81e1ba004685b5c78ae3e89fa32
 C	soft.ren	1000a200	48	rast_draw.obj:?SetBuffer@CRasterizer@@QAEXPAGHHH@Z	-	5d220c7cb1041790aa455f98b4bea697d69627867b2474377e5c7cfa55fc4580
 C	soft.ren	1000a230	96	rast_draw.obj:?SetTexture@CRasterizer@@QAEXPAX@Z	38+4,47+4,58+4,68+4	019d01aa44804101ee762310c604529092f81165718d424387f4e1266a390185
 C	soft.ren	1000a290	64	rast_draw.obj:?SetAlpha@CRasterizer@@QAEXE@Z	31+4	445e88fb1a309734edeb8a8e25066eec51a39ba696edee16ffc39dd90830a60e
+C	soft.ren	1000e050	128	rast_draw.obj:?Step@CAffineEdge@@QAEXXZ	-	2ef0dbedcdc962cdce8e70f1b96241c93fc49eee55f446e7c1e6a8d4ceb46e53
+C	soft.ren	1000e0d0	464	rast_draw.obj:?DrawAffineSpanTrans@CRasterizer@@QAEXAAVCAffineGradients@@PAVCAffineEdge@@1@Z	201+4,342+4,351+4,364+4	6370ff37903512af304baaa5bbd397f57f195fccf0b7a35c5b790f6e7f1541bb
 C	soft.ren	1000e2a0	96	soft_model.obj:?MatVMul_3x3@@YAXPAV?$_CVector@M@@PAUDMatrix@@0@Z	-	d63ba6d19ab4ab43377e9494f0b82a0004b0f2f405e56734adec11b1ce903dfe
 C	soft.ren	1000eb50	64	soft_model.obj:?MatVMul_InPlace_3x3@@YAXPAUDMatrix@@PAV?$_CVector@M@@@Z	28+4	b6e13701910cef2bf6fdfba02e1208ae2062b77a78a60c1f8ac5e5f2dae7d472
 C	soft.ren	1000eb90	80	soft_model.obj:?soft_CallModelHook@@YAXXZ	4+4,12+4,18+4,28+4,33+4,56+4	97f9bb10321a9dc4871dc058eb80847f452b8af69851aadedd89ea6ab81c4250
 C	soft.ren	1000ebe0	383	soft_model.obj:?soft_ApplyCloudShadow@@YAXXZ	9+4,14+4,27+4,34+4,54+4,81+4,138+4,187+4,193+4,216+4,222+4,235+4,270+4,290+4,298+4,309+4,322+4,332+4,338+4,346+4,356+4,362+4,368+4,374+4	5fa1fc4a169223eb63771d47127564b4affcd0f8c494b7796b177586e1011d58
-C	soft.ren	1000f180	16	drawparticles.obj:___sti__common_draw_cpp_3283773b	-	542d04f0257290fc511dbe422ef2d87647332d0cb7168e48bfb484a253aa76b9
+C	soft.ren	1000f180	16	soft_clip.obj:___sti__common_draw_cpp_3283773b	-	542d04f0257290fc511dbe422ef2d87647332d0cb7168e48bfb484a253aa76b9
 C	soft.ren	1000f190	127	soft_model.obj:?soft_TransformVert@@YIXPAUModelVert@@PAURastVert@@PAUModelNodeXForm@@@Z	30+4	a15e301d477b20d09712d728ca27299e745e2516005f0a50ff3f45889840a399
 C	soft.ren	1000f210	32	soft_model.obj:?soft_WarbleStart@@YIXXZ	5+4,21+4	6a6fee3fa2550bc112384f01a0122aa2b11f81d36ad4538588adfcf32ec43e65
 C	soft.ren	1000f230	208	soft_model.obj:?soft_WarbleTransformVert@@YIXPAUModelVert@@PAURastVert@@PAUModelNodeXForm@@@Z	11+4,23+4,29+4,36+4,49+4,99+4	2ec12c29ecb9fc55688ffeb374f7a6da013ffa2d096506572c08f09cb42354e8
@@ -9061,6 +9064,7 @@ C	soft.ren	10011310	64	tagnodes.obj:??_GCEdgeTable@@UAEPAXI@Z	11+4,22+4,48+4	6d3
 C	soft.ren	10011350	112	tagnodes.obj:??0CEdgeTable@@QAE@XZ	2+4	6f98e8b1f53111877199037f2780c67620bea71990e74d695e336fce2a9a55b7
 C	soft.ren	100113c0	144	tagnodes.obj:?Term@CEdgeTable@@QAEXXZ	69+4,74+4,106+4	08430e14d055b7c0dce1750f050e697f8449d62ecc0f39ce5819054e9cec3ca8
 C	soft.ren	10011450	80	tagnodes.obj:?Reset@CEdgeTable@@QAEXXZ	49+4,54+4	6e642209b0dba938fa8a6b093cc1e354eb472d77c295996d304f4b228b093f8f
+C	soft.ren	100114a0	5520	tagnodes.obj:?AddPoly@CEdgeTable@@QAEHPAUWorldPoly@@PAUViewParams@@K@Z	157+4,162+4,235+4,249+4,257+4,307+4,358+4,582+4,642+4,1016+4,1064+4,1310+4,1364+4,1742+4,2036+4,2455+4,2741+4,3163+4,3218+4,3473+4,3523+4,3902+4,3957+4,4181+4,4241+4,4639+4,4753+4,4886+4,4898+4,4909+4,4914+4,4922+4,4936+4,4970+4,5020+4,5061+4,5247+4,5344+4,5428+4	daa7b021e419d30a5f040eefd14745d6e461bfbc50450015f20b7601d3bb2c64
 C	soft.ren	10012a30	112	tagnodes.obj:?soft_ProjectVert@@YAXPAUClipVert@@PAUViewParams@@@Z	10+4	053b52b8dc4619d6b806d95f1c0f2f730fb7a19ac9f7cf2025cf18ad72d1516d
 C	soft.ren	10012aa0	144	tagnodes.obj:?soft_TransformVert@@YAXPAUClipVert@@PAUViewParams@@@Z	-	3cbc00a5ab3fc55b365c344fd923bcaa79911c4bf45fc5011cc8611ece7809bc
 C	soft.ren	10012b30	1071	tagnodes.obj:?AddEdge@CEdgeTable@@QAEHPAUClipVert@@0PAUSSurf@@MMM@Z	88+4,116+4,221+4,289+4,328+4,349+4,388+4,412+4,567+4,573+4,594+4,614+4,683+4,733+4,902+4,939+4	c838a8104768fda4de9fbb84642de3232383c267cdf426d44a2bb02d478e507d
@@ -9071,6 +9075,7 @@ C	soft.ren	10013650	16	soft_context.obj:??0CSpanDrawer@@QAE@XZ	2+4	77db8dbfeb94c
 C	soft.ren	10013660	32	soft_context.obj:??1CSpanDrawer@@UAE@XZ	9+4	a39ca3a5c1d4e47949381611dbd6725740f68a51515d10354d565cbe8b93575e
 C	soft.ren	10013680	288	soft_context.obj:?DrawSpans@CSpanDrawer@@QAEXPAVCEdgeTable@@@Z	6+4,12+4,20+4,63+4,81+4,90+4,102+4,154+4,174+4,183+4,198+4,231+4,241+4,269+4	5f4a7fc5e26006ab0c67a4273779db4e89ac2cd8c051e87c54e5788052384df9
 C	soft.ren	100137a0	10	soft_context.obj:_B17_EH	1+4,6+4	f81e1ba004685b5c78ae3e89fa323e54f1ef7578275fd4ef4b8a5c91536f3634
+C	soft.ren	100137b0	880	soft_context.obj:?DrawLine@CSpanDrawer@@IAEXPAVCActiveEdgeList@@H@Z	86+4,101+4,189+4,199+4,225+4,237+4,248+4,253+4,261+4,275+4,464+4,469+4,521+4,533+4,548+4,566+4,587+4,593+4,609+4,621+4,642+4,648+4,701+4,706+4,718+4,744+4,749+4,755+4,760+4,780+4,785+4,810+4	e61d669c13b287c1d7625a8312bdff263e2135a7110bb7c1708bcab0b7cbd39a
 C	soft.ren	100141c0	16	soft_context.obj:?Begin@CSpanDrawer@@QAEHXZ	-	9715cff7a41110ff6675177d577a76edc07f0e5afc643084f43c80b3fd553ef7
 C	soft.ren	100141d0	64	soft_context.obj:?soft_TermD3D@@YAXXZ	2+4,12+4,21+4,33+4,39+4	f7487772f417cf3c21fe23a3e59bed3c797e57f9b3ad1bf85f322ba4217efd2c
 C	soft.ren	10014210	112	soft_context.obj:?soft_TermSubsystems@@YAXXZ	2+4,7+4,12+4,18+4,27+4,33+4,57+4,68+4,73+4,80+4,85+4,92+4,97+4	88ae50613e98aecc8cf94ae7b6f2b9c69ec7cbe8ce51509f35d47e03e04711e8
@@ -9089,6 +9094,8 @@ C	soft.ren	10014f30	15	soft_context.obj:__icl#0	2+4,7+4	3e4874ce8ea5d8f2f3c033c0
 C	soft.ren	10014f40	15	soft_context.obj:__icl#1	2+4,7+4	3e4874ce8ea5d8f2f3c033c01b8e39dcfdaec6598e6d9b104927433c84343f6b
 C	soft.ren	10014f50	256	soft_frame.obj:?soft_DrawSolidSpans@@YAXPAUSpanEdge@@HHGEHPAUSpanGradients@@@Z	91+4,106+4,112+4,137+4,161+4	a095b7b0a38be35cf0bcc5c520c46edfd001c01e04bb0d56482d277a773b02db
 C	soft.ren	10015a80	64	soft_frame.obj:?soft_DrawWorldPoly@@YAXPAUWorldPoly@@@Z	26+4,45+4,50+4	44abaf698b4a55f6ca4748bd9b02b9ca59782f8d44f2d19fb21367b2668cbfdf
+C	soft.ren	10015ac0	511	soft_frame.obj:?soft_DrawFrame@@YAXXZ	6+4,12+4,20+4,43+4,62+4,94+4,103+4,123+4,131+4,137+4,142+4,150+4,156+4,162+4,170+4,183+4,194+4,199+4,204+4,209+4,214+4,219+4,224+4,234+4,245+4,251+4,257+4,265+4,277+4,303+4,330+4,342+4,393+4,420+4,425+4,431+4,436+4,444+4,449+4,454+4,459+4,464+4,474+4,503+4	68049ea4eeff2b44bd20c73427caa6b8f4ca093ca429ef927a8d4868fe2d995c
+C	soft.ren	10015cc0	10	soft_frame.obj:_B4_EH	1+4,6+4	f81e1ba004685b5c78ae3e89fa323e54f1ef7578275fd4ef4b8a5c91536f3634
 C	soft.ren	10015cd0	64	soft_frame.obj:___sti__soft_frame_cpp_a50f668c	2+4,7+4,14+4,19+4,24+4,29+4,36+4,41+4	ff479b9b4440309e68a14db1bae1b4897c34c4465cbf10603a5c5b5382239ffd
 C	soft.ren	10015d10	15	soft_frame.obj:__icl#0	2+4,7+4	3e4874ce8ea5d8f2f3c033c01b8e39dcfdaec6598e6d9b104927433c84343f6b
 C	soft.ren	10015d20	15	soft_frame.obj:__icl#1	2+4,7+4	3e4874ce8ea5d8f2f3c033c01b8e39dcfdaec6598e6d9b104927433c84343f6b
@@ -9097,13 +9104,13 @@ C	soft.ren	10015de0	176	drawmodel.obj:?soft_DrawModelTris@@YAXPAUDMatrix@@@Z	18+
 C	soft.ren	10015e90	128	drawmodel.obj:?soft_ProcessModel@@YAXPAULTObject@@@Z	4+4,28+4,37+4,44+4,53+4,59+4,74+4,89+4,101+4	4ef50d5cf7f5eb467d12804ea132392d26216ac4fdc8da988bb4aa701420aadb
 C	soft.ren	10015f10	96	drawmodel.obj:?soft_DrawModels@@YAXXZ	7+4,14+4,23+4,45+4,50+4,60+4,69+4,77+4,82+4	fd22ca36eb1861d923bd685df002014339ac0575aa674596d05036e56348e3f7
 C	soft.ren	10017db0	895	drawmodel_tri.obj:?soft_ClipTriangle@@YAHKPAKPAURastVert@@11@Z	40+4,53+4,162+4,180+4,189+4,540+4,559+4,568+4,672+4,687+4	79d2beec6fb0153f547f123d81730c8821b399d608458ba17a13107b50161e1a
-C	soft.ren	10019820	16	drawparticles.obj:___sti__soft_clip_cpp_a50f668c	-	542d04f0257290fc511dbe422ef2d87647332d0cb7168e48bfb484a253aa76b9
+C	soft.ren	10019820	16	soft_clip.obj:?soft_NullPre@@YIXXZ	-	542d04f0257290fc511dbe422ef2d87647332d0cb7168e48bfb484a253aa76b9
 C	soft.ren	10019830	384	drawmodel_tri.obj:?soft_DrawModelSimple@@YAXKK@Z	8+4,53+4,71+4,80+4,86+4,108+4,116+4,122+4,128+4,135+4,140+4,150+4,158+4,163+4,169+4,220+4,248+4,324+4,341+4,353+4	d8d0d7ec3adf405b559c967d840e37719f3e691cdcb37c4685ebfad3ac31cb81
 C	soft.ren	100199b0	64	drawobjects.obj:?soft_TermObjectModules@@YAXXZ	13+4,24+4,38+4	af5b29fdf6b613c30aafa77e1a9752ff4be47c6a4234547df842885f8ee3455b
 C	soft.ren	100199f0	48	drawobjects.obj:?soft_DrawObjects@@YAXXZ	2+4,7+4,12+4,17+4,22+4,27+4	308df7fabb29b18520983efa7d749852e4b6fd6c16c9ee570c77583c31ff8221
 C	soft.ren	10019a20	32	drawobjects.obj:?soft_ObjectsPreFrame@@YAXXZ	8+4	b442e62d99a57aaf1a42b8c1d52e06a74ddca7fe04dbd6cdf9fc34711802ff94
 C	soft.ren	10019a40	64	drawobjects.obj:?soft_InitObjectModules@@YAXXZ	22+4,36+4	a0c5ff25622084470178e68122dac17f8258534c9a2066b1076419130ec14c9a
-C	soft.ren	1001a400	16	worldtree.obj:?wt_DefaultObjectFn@@YAXPAULTObject@@PAX@Z	-	542d04f0257290fc511dbe422ef2d87647332d0cb7168e48bfb484a253aa76b9
+C	soft.ren	1001a400	16	soft_clip.obj:___sti__soft_clip_cpp_a50f668c	-	542d04f0257290fc511dbe422ef2d87647332d0cb7168e48bfb484a253aa76b9
 C	soft.ren	1001a410	16	drawparticles.obj:?soft_ParticlePreFrame@@YAXXZ	1+4,6+4,11+4	0f02091e999f90c59410389dc46fcc62485e742587414b0db23097fc560b791a
 C	soft.ren	1001a420	304	drawparticles.obj:?soft_ProcessParticles@@YAXPAULTObject@@@Z	7+4,88+4,137+4,197+4,206+4,213+4,222+4,228+4,239+4,254+4,266+4	2054458200ec3ebec28a838909831724b1fea02f476c61af8aabad3bcaf23015
 C	soft.ren	1001a550	80	drawparticles.obj:?soft_DrawParticleSystems@@YAXXZ	4+4,11+4,20+4,29+4,43+4,48+4,58+4	d72d9f2e9fd7d15608676843f5e4cb25fd1ea56a585576ceee38f60455818c4c
@@ -9115,7 +9122,7 @@ C	soft.ren	1001aee0	576	drawpolygrid.obj:?soft_DrawTriList@@YAXPAUClipVert@@PAGH
 C	soft.ren	1001b120	48	drawpolygrid.obj:?soft_PolyGridPreFrame@@YAXXZ	1+4,6+4,11+4,16+4,22+4,28+4	2ca17bf645bb4af308e9f067bd21054ad9315b79b2e9c531bd08349cfc753e69
 C	soft.ren	1001b150	127	drawpolygrid.obj:?soft_ProcessPolyGrid@@YAXPAULTObject@@@Z	5+4,18+4,27+4,42+4,51+4,58+4,67+4,73+4,88+4	24a11138296c4db5c3da1f20e9028318c46b3c70377b0228878fd5b019b5bff5
 C	soft.ren	1001b1d0	112	drawpolygrid.obj:?soft_DrawPolyGrids@@YAXXZ	4+4,11+4,20+4,29+4,37+4,52+4,57+4,67+4,76+4,81+4,86+4	500485f827e2c9d01f0e7784ad02c6355cbcef2e477dd07af93f4b76b884ef6a
-C	soft.ren	1001d4f0	16	worldtree.obj:?wt_DefaultLeafFn@@YAXPAULeaf@@PAX@Z	-	542d04f0257290fc511dbe422ef2d87647332d0cb7168e48bfb484a253aa76b9
+C	soft.ren	1001d4f0	16	worldtree.obj:?wt_DefaultObjectFn@@YAXPAULTObject@@PAX@Z	-	542d04f0257290fc511dbe422ef2d87647332d0cb7168e48bfb484a253aa76b9
 C	soft.ren	1001d500	176	drawpolygrid.obj:?MakeVertUnsigned@@YAXPAULTPolyGrid@@PAUClipVert@@MMK@Z	43+4,73+4,79+4,107+4,113+4	08af0c80ca99812680b6d8afa1c0d79f2b84dae9f6359f3fb0956c13bef6bacb
 C	soft.ren	1001d5b0	176	drawpolygrid.obj:?MakeVertSigned@@YAXPAULTPolyGrid@@PAUClipVert@@MMH@Z	40+4,70+4,76+4,104+4,110+4	f73b80656c1654a4d9cadeecd8161855cf223ab616bef804b4cd84efc6e9ddf3
 C	soft.ren	1001d660	64	drawpolygrid.obj:?soft_GetTriArea@@YAMPAUClipVert@@00@Z	-	2bf5850b3a7b29227b9fd49caf551adf9174e75c946880c31cd02c65d3f5077c
@@ -9124,7 +9131,8 @@ C	soft.ren	1001d710	64	drawpolygrid.obj:?soft_PolyGridModuleTerm@@YAXXZ	2+4,10+4
 C	soft.ren	1001d750	32	drawpolygrid.obj:?soft_PolyGridModuleInit@@YAXXZ	3+4,8+4,13+4,18+4	c5b4714a67db68873a5ff4e42aa48258fc8937f8505d71935e3cd4ab54c5cf3d
 C	soft.ren	1001dbf0	96	drawsprite.obj:?MatVMul@@YAXPAV?$_CVector@M@@PAUDMatrix@@0@Z	-	3c4203f2afd643771278498a4524a5eea21e8892302ff171aac31af7a49eb34f
 C	soft.ren	1001dc50	64	drawsprite.obj:?soft_GetMipmapLevel@@YAHM@Z	6+4,17+4,28+4	0d11ad28ed3b43f926f064b564240994abe83f8ff39bd50033c58d25c653b2fb
-C	soft.ren	1001dc90	495	drawsprite.obj:?soft_GetSpriteColor@@YAXPAULTObject@@PAUSpriteColor@@@Z	30+4,56+4,72+4,93+4,107+4,125+4,141+4,161+4,171+4,200+4,240+4,250+4,279+4,323+4,337+4,390+4,429+4,464+4	16ecd5c6759aa82f8a09bf19b11a81e76974aced86cd33e4dc96cf3aaa4da700
+C	soft.ren	1001dc90	495	drawsprite.obj:?soft_GetSpriteColor@@YAXPAULTObject@@PAUSpriteColor@@PAV?$_CVector@M@@@Z	30+4,56+4,72+4,93+4,107+4,125+4,141+4,161+4,171+4,200+4,240+4,250+4,279+4,323+4,337+4,390+4,429+4,464+4	16ecd5c6759aa82f8a09bf19b11a81e76974aced86cd33e4dc96cf3aaa4da700
+C	soft.ren	1001de80	5824	drawsprite.obj:?soft_DrawRotatableSprite@@YAXPAULTObject@@PAV?$_CVector@M@@MMPAUSharedTexture@@@Z	12+4,85+4,104+4,119+4,128+4,141+4,163+4,186+4,199+4,205+4,220+4,263+4,269+4,332+4,380+4,388+4,397+4,403+4,423+4,433+4,473+4,498+4,512+4,535+4,567+4,692+4,829+4,875+4,907+4,929+4,944+4,949+4,997+4,1051+4,1281+4,1341+4,1716+4,1767+4,2017+4,2071+4,2450+4,2753+4,3173+4,3470+4,3893+4,3944+4,4198+4,4248+4,4628+4,4677+4,4895+4,4955+4,5360+4,5375+4,5432+4,5440+4,5451+4,5462+4,5468+4,5476+4,5485+4,5496+4,5504+4,5520+4,5529+4,5540+4,5548+4,5564+4,5573+4,5584+4,5592+4,5638+4,5645+4,5674+4,5714+4,5742+4,5782+4	92cacea397ba112a198fa8cd81f388519c147ff5a30ecab0e461d4d0886e5660
 C	soft.ren	10021880	128	drawsprite.obj:?soft_ProcessSprite@@YAXPAULTObject@@@Z	5+4,18+4,26+4,41+4,50+4,57+4,66+4,72+4,87+4	19516e6127f446da7659145a68ba60afed13a90ee1b75f04031246c9ede58b17
 C	soft.ren	10021900	144	drawsprite.obj:?soft_DrawChromakeySprites@@YAXXZ	10+4,33+4,41+4,46+4,53+4,62+4,76+4,81+4,91+4,100+4,108+4,113+4,118+4,124+4	678106e84e757a055f5e03049890bd0a1fbd065c0306b5d3362f54135326ae26
 C	soft.ren	10021990	144	drawsprite.obj:?soft_DrawSprites@@YAXXZ	14+4,25+4,33+4,38+4,45+4,54+4,74+4,79+4,89+4,98+4,106+4,111+4,116+4,122+4	6733f7687ce228623e7fc6c4eceffbabf5dadcf38ba9bee75ae320bfdd7889c5
@@ -9132,6 +9140,7 @@ C	soft.ren	10021a20	96	drawworldmodel.obj:?soft_ProcessWorldModel@@YAXPAULTObjec
 C	soft.ren	10022740	96	drawworldmodel.obj:?soft_FreeWorldModelList@@YAXXZ	2+4,9+4,18+4,24+4,34+4,46+4,56+4,67+4,72+4,77+4	8e012888655178a15acd6ba1e2a278ece7fc444504830b0c25a63a670a224e71
 C	soft.ren	100227a0	16	drawworldmodel.obj:?soft_InitWorldModelList@@YAXXZ	1+4,6+4,11+4	0f02091e999f90c59410389dc46fcc62485e742587414b0db23097fc560b791a
 C	soft.ren	100227b0	112	drawworldmodel.obj:?soft_GetPolyMipmap@@YAKPAUClipVert@@K@Z	74+4,90+4	98ff3c7ec8118bde4a0d383a44afcd577cf287f995657ff02680c33b837120df
+C	soft.ren	10022a10	5216	drawworldmodel.obj:?soft_DrawWMPoly@@YAXPAUWorldPoly@@PAUViewParams@@HHP6AXPAUSpanEdge@@HHGEHPAUSpanGradients@@@Z@Z	41+4,66+4,71+4,76+4,84+4,222+4,232+4,247+4,252+4,305+4,319+4,330+4,380+4,437+4,661+4,721+4,1095+4,1143+4,1390+4,1444+4,1822+4,2116+4,2535+4,2821+4,3243+4,3298+4,3553+4,3603+4,3982+4,4037+4,4255+4,4315+4,4715+4,4806+4,4988+4,4994+4,5052+4,5060+4,5067+4,5126+4,5145+4,5185+4	f377b927458ddb19511f44ee8ec873dd826330ab4ee030204ac7615a3d7059fe
 C	soft.ren	10023e70	48	drawworldmodel.obj:?soft_DrawWorldModelPoly@@YAXPAUWorldPoly@@HH@Z	24+4,29+4,34+4	4e86e865688e52a1d08eb45683b270384dd357d501afd1ff77d7589cf36c4718
 C	soft.ren	10023ea0	32	soft_display.obj:?soft_BlitOptimized@@YAXPAUBlitRequest@@@Z	9+4	64435e2e2dc5b700cb3da5cfcdc80aa3103fe4d8332075156e70b6dc35fee11b
 C	soft.ren	10024000	176	soft_display.obj:?soft_Clear@@YAXPAUtagRECT@@K@Z	8+4,54+4	20648b96c5a322753b65d9ef8f89d92f70ddc265d763fbecfc6ea363761f21f8
@@ -9159,6 +9168,7 @@ C	soft.ren	10026b60	16	soft_dither.obj:??1CDitherTables@@UAE@XZ	2+4	305d8c4e0329
 C	soft.ren	10026b70	48	soft_dither.obj:??_GCRunTables@@UAEPAXI@Z	12+4,28+4	bf002702b01efbb035e8ec5c935924b1df192f499a85ccedf22b5d4a25ade9ea
 C	soft.ren	10026ba0	768	soft_dither.obj:??0CRunTables@@QAE@XZ	9+4,15+4,21+4,27+4,33+4,46+4,52+4,58+4,64+4,77+4,83+4,89+4,95+4,101+4,107+4,113+4,126+4,132+4,138+4,144+4,150+4,156+4,162+4,168+4,174+4,180+4,186+4,192+4,198+4,204+4,217+4,226+4,232+4,238+4,244+4,250+4,256+4,262+4,268+4,274+4,280+4,286+4,292+4,305+4,311+4,317+4,323+4,329+4,335+4,341+4,347+4,353+4,359+4,365+4,371+4,377+4,383+4,396+4,402+4,408+4,414+4,420+4,426+4,432+4,438+4,444+4,450+4,456+4,462+4,468+4,481+4,487+4,493+4,499+4,505+4,511+4,517+4,523+4,529+4,535+4,541+4,547+4,553+4,559+4,572+4,578+4,584+4,590+4,596+4,602+4,608+4,614+4,620+4,626+4,632+4,638+4,644+4,657+4,663+4,669+4,675+4,681+4,687+4,693+4,706+4,712+4,718+4,724+4,730+4,736+4,742+4,748+4,758+4	0d4620c529e0cddae53f17d31f043e3844f407cd6d3de0c88e48ae45897dbf8c
 C	soft.ren	10026ea0	16	soft_dither.obj:??1CRunTables@@UAE@XZ	2+4	305d8c4e03290ddf113a4673fd62b93e8097074cd92d602b50de76b882e48e32
+C	soft.ren	10026eb0	3296	soft_dither.obj:?InitRuns@CRunTables@@QAEXXZ	8+4,30+4,52+4,74+4,96+4,118+4,140+4,162+4,203+4,210+4,302+4,323+4,342+4,361+4,380+4,399+4,418+4,437+4,474+4,481+4,574+4,595+4,614+4,633+4,652+4,671+4,690+4,709+4,746+4,753+4,846+4,867+4,886+4,905+4,924+4,943+4,962+4,981+4,1018+4,1025+4,1118+4,1139+4,1158+4,1177+4,1196+4,1215+4,1234+4,1253+4,1290+4,1297+4,1390+4,1411+4,1430+4,1449+4,1468+4,1487+4,1506+4,1525+4,1562+4,1569+4,1662+4,1683+4,1702+4,1721+4,1740+4,1759+4,1778+4,1797+4,1834+4,1841+4,1934+4,1955+4,1974+4,1993+4,2012+4,2031+4,2050+4,2069+4,2106+4,2113+4,2206+4,2227+4,2246+4,2265+4,2284+4,2303+4,2322+4,2341+4,2378+4,2385+4,2478+4,2499+4,2518+4,2537+4,2556+4,2575+4,2594+4,2613+4,2650+4,2657+4,2750+4,2771+4,2790+4,2809+4,2828+4,2847+4,2866+4,2885+4,2922+4,2929+4,3022+4,3043+4,3062+4,3081+4,3100+4,3119+4,3138+4,3157+4,3190+4,3197+4	4951f010ec5495872e6dfd3c2b07c947c68c88535347c203bbc15c6aa3295632
 C	soft.ren	10027b90	112	worldtree.obj:?wt_AddNodeObjects@@YAXPAUObjectTreeNode@@PAPAPAULTObject@@PAH@Z	39+4,48+4	17c84bb1e2b52398e1f29ae82d936898328ecb699f2f79f73bf3d798b81606c5
-C	soft.ren	10027c00	16	drawparticles.obj:___sti__drawparticles_cpp_a50f668c	-	542d04f0257290fc511dbe422ef2d87647332d0cb7168e48bfb484a253aa76b9
+C	soft.ren	10027c00	16	soft_clip.obj:___sti__drawparticles_cpp_a50f668c	-	542d04f0257290fc511dbe422ef2d87647332d0cb7168e48bfb484a253aa76b9
 C	soft.ren	10027c10	16	worldtree.obj:?wt_ReturnTrue@@YAHPAUWorldPortal@@@Z	-	8bd60d5dcd052bf8709b2fdc9fbbd030e0bb040093474f2b4dfd70f2c30e782d

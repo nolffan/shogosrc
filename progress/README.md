@@ -36,7 +36,7 @@ size, that these functions make.
 | `Client.exe` | the engine | 2,019 / 2,143 | 324,326 / 395,942 bytes | `████████████████░░░░` 81.9% | 3 | 8 |
 | `server.dll` | the engine's server | 1,349 / 1,417 | 152,877 / 176,636 bytes | `█████████████████░░░` 86.5% | 1 | 8 |
 | `d3d.ren` | the Direct3D renderer | 220 / 311 | 51,382 / 207,025 bytes | `████░░░░░░░░░░░░░░░░` 24.8% | 1 | 2 |
-| `soft.ren` | the software renderer | 211 / 280 | 36,827 / 160,852 bytes | `████░░░░░░░░░░░░░░░░` 22.8% | 6 | 2 |
+| `soft.ren` | the software renderer | 221 / 278 | 59,156 / 160,852 bytes | `███████░░░░░░░░░░░░░` 36.7% | 3 | 1 |
 | `SoftSnd.dll` | the sound driver | 145 / 166 | 14,138 / 19,765 bytes | `██████████████░░░░░░` 71.5% | 0 | 0 |
 | `cdaudio.dll` | the CD-audio music driver | 50 / 56 | 3,856 / 4,355 bytes | `█████████████████░░░` 88.5% | 0 | 0 |
 | `ima.dll` | the Interactive Music driver | 69 / 77 | 5,825 / 6,751 bytes | `█████████████████░░░` 86.2% | 0 | 0 |
@@ -48,7 +48,7 @@ size, that these functions make.
 | `DE_Msg.dll` | the engine's messages, not in the total | 0 / 8 resources | 0 / 3,322 bytes | `░░░░░░░░░░░░░░░░░░░░` 0.0% | 8 | -- |
 | `CRes.dll` | the game's client resources, not in the total | 149 / 149 resources | 141,738 / 141,738 bytes | `████████████████████` 100.0% | 0 | -- |
 | `SRes.dll` | the game's server resources, not in the total | 21 / 21 resources | 8,974 / 8,974 bytes | `████████████████████` 100.0% | 0 | -- |
-| **All** | | **8,987 / 9,386** | **1,424,995 / 1,807,235 bytes** | `███████████████░░░░░` **78.8%** | **11** | **20** |
+| **All** | | **8,997 / 9,384** | **1,447,324 / 1,807,235 bytes** | `████████████████░░░░` **80.0%** | **8** | **19** |
 <!-- progress:end -->
 
 Every function in that table is recorded in `identical.txt`. `make

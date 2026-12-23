@@ -399,6 +399,14 @@ one file each. The functions of all files are mixed in one object, which
 does not agree with the link order of retail. Thus retail `soft.ren` is
 not a multi-file IPO build of 98309.
 
+**The flags for each file of `soft.ren`.** They are in `soft.dsp`, from
+blood2src (d9ba6de to 85127b2), which tested `/Qmem` and the inline budget
+(`-mIPOPT_inline_max_total_stats`) on each file. With them and the inline
+form of the polygon clip, Shogo's `soft.ren` went from 211 to 221
+identical functions (36,827 to 59,156 bytes). The budgets are one solution
+that gives the retail code. They do not prove Monolith's options. The
+tests are in blood2src's `progress/COMPILERS.md`.
+
 ## The linker: what the Rich header and the folded copies show
 
 **Shogo.exe.** The PE header of retail and of our build both give link

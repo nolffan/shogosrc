@@ -12,7 +12,10 @@
 // Retail calls soft_ClipTriangle and the draw functions with stack
 // arguments: this object does not have /Qip (drawmodel.cpp has it).
 //
-// Flags: no /Qip.
+// Flags: no /Qip, and no /Qmem (it makes the two large functions worse).
+// /Qoption,0,-mIPOPT_inline_max_total_stats=2300: with the default budget
+// (2000) icl does not put all six clippers in line. The values 2100 to
+// 2800 give the same code.
 //
 // Related source: d3d.ren drawmodel_tri.cpp
 //
@@ -26,7 +29,6 @@
 // Includes...
 
 #include "common_stuff.h"
-#include "fixedarray.h"
 
 
 
@@ -38,6 +40,8 @@
 // screen space after it).
 struct RastVert
 {
+	RastVert() {}
+
 	float			x, y, z;			// 0x00
 	float			rhw;				// 0x0c
 	union
@@ -231,103 +235,99 @@ void	soft_DrawModel(ModelInstance *pInstance);	// 0x10010c60 (soft_model.cpp: th
 // inline.
 // ----------------------------------------------------------------------- //
 
-// The constructor of the fixed array (fixedarray.h) is not defined in
-// this file: when icl sees its definition, it puts it inline, but retail
-// calls it (0x10005e50). drawmodel.cpp defines the instance
-// CFixedArray<RastVert, 3>, and the linker folds it into 0x10005e50.
+// RastVert has a constructor. Thus icl calls the vector constructor for
+// the arrays poly (two calls); the linker folds it into 0x10005e50.
 
 
-// Rounds f to the nearest integer (n) in the mode of the FPU.
-#define ROUND_F(f, n) \
-{ \
-	float fRound = (f); \
-	__asm fld fRound \
-	__asm fistp n \
+// Round to the nearest integer in the mode of the FPU.
+inline long RoundF(float f)
+{
+	long n;
+	__asm fld f
+	__asm fistp n
+	return n;
 }
 
-// The color channel i of a clipped vertex.
-#define LERP_CLIP_COLOR(pA, pB, pDest, t, i) \
-{ \
-	DWORD a = (pA)->rgba[i], b = (pB)->rgba[i]; \
-	long n; \
-	ROUND_F(a + (int)(b - a) * (t), n) \
-	(pDest)->rgba[i] = (BYTE)n; \
+// The clip helpers (as d3d.ren drawmodel_tri.cpp).
+
+inline void LerpClipVert(RastVert *a, RastVert *b, RastVert *dst, float t)
+{
+	dst->u = (b->u - a->u) * t + a->u;
+	dst->v = (b->v - a->v) * t + a->v;
+	dst->rgba[2] = (unsigned char)RoundF(a->rgba[2] + (b->rgba[2] - a->rgba[2]) * t);
+	dst->rgba[1] = (unsigned char)RoundF(a->rgba[1] + (b->rgba[1] - a->rgba[1]) * t);
+	dst->rgba[0] = (unsigned char)RoundF(a->rgba[0] + (b->rgba[0] - a->rgba[0]) * t);
+	dst->rgba[3] = (unsigned char)RoundF(a->rgba[3] + (b->rgba[3] - a->rgba[3]) * t);
 }
 
-// The texture coordinates and the color of a clipped vertex.
-#define LERP_CLIP_VERT(pA, pB, pDestIn, t) \
-{ \
-	RastVert *pDest = (pDestIn); \
-	(pDest)->u = ((pB)->u - (pA)->u) * (t) + (pA)->u; \
-	(pDest)->v = ((pB)->v - (pA)->v) * (t) + (pA)->v; \
-	LERP_CLIP_COLOR(pA, pB, pDest, t, 2) \
-	LERP_CLIP_COLOR(pA, pB, pDest, t, 1) \
-	LERP_CLIP_COLOR(pA, pB, pDest, t, 0) \
-	LERP_CLIP_COLOR(pA, pB, pDest, t, 3) \
+inline float ClipEdgeNear(RastVert *a, RastVert *b, RastVert *dst)
+{
+	float t;
+
+	t = (g_ViewParams.m_NearZ - a->z) / (b->z - a->z);
+	dst->x = (b->x - a->x) * t + a->x;
+	dst->y = (b->y - a->y) * t + a->y;
+	dst->z = g_ViewParams.m_NearZ;
+	return(t);
 }
 
-// The clipped vertex of an edge for each plane: t gets the position of
-// the plane on the edge a .. b.
-#define CLIP_EDGE_NEAR(a, b, dstIn, t) \
-{ \
-	RastVert *dst = (dstIn); \
-	t = (g_ViewParams.m_NearZ - (a)->z) / ((b)->z - (a)->z); \
-	(dst)->x = ((b)->x - (a)->x) * t + (a)->x; \
-	(dst)->y = ((b)->y - (a)->y) * t + (a)->y; \
-	(dst)->z = g_ViewParams.m_NearZ; \
+inline float ClipEdgeLeft(RastVert *a, RastVert *b, RastVert *dst)
+{
+	float t, fZ;
+
+	t = -(a->x + a->z) / (b->x - a->x + b->z - a->z);
+	dst->y = (b->y - a->y) * t + a->y;
+	fZ = (b->z - a->z) * t + a->z;
+	dst->z = fZ;
+	dst->x = -fZ;
+	return(t);
 }
 
-#define CLIP_EDGE_LEFT(a, b, dstIn, t) \
-{ \
-	RastVert *dst = (dstIn); \
-	float fZ; \
-	t = -((a)->x + (a)->z) / ((b)->x - (a)->x + (b)->z - (a)->z); \
-	(dst)->y = ((b)->y - (a)->y) * t + (a)->y; \
-	fZ = ((b)->z - (a)->z) * t + (a)->z; \
-	(dst)->z = fZ; \
-	(dst)->x = -fZ; \
+inline float ClipEdgeTop(RastVert *a, RastVert *b, RastVert *dst)
+{
+	float t, fZ;
+
+	t = -(a->y - a->z) / ((b->y - a->y) - b->z + a->z);
+	dst->x = (b->x - a->x) * t + a->x;
+	fZ = (b->z - a->z) * t + a->z;
+	dst->z = fZ;
+	dst->y = fZ;
+	return(t);
 }
 
-#define CLIP_EDGE_TOP(a, b, dstIn, t) \
-{ \
-	RastVert *dst = (dstIn); \
-	float fZ; \
-	t = -((a)->y - (a)->z) / (((b)->y - (a)->y) - (b)->z + (a)->z); \
-	(dst)->x = ((b)->x - (a)->x) * t + (a)->x; \
-	fZ = ((b)->z - (a)->z) * t + (a)->z; \
-	(dst)->y = fZ; \
-	(dst)->z = fZ; \
+inline float ClipEdgeRight(RastVert *a, RastVert *b, RastVert *dst)
+{
+	float t, fZ;
+
+	t = -(a->x - a->z) / ((b->x - a->x) - b->z + a->z);
+	dst->y = (b->y - a->y) * t + a->y;
+	fZ = (b->z - a->z) * t + a->z;
+	dst->z = fZ;
+	dst->x = fZ;
+	return(t);
 }
 
-#define CLIP_EDGE_RIGHT(a, b, dstIn, t) \
-{ \
-	RastVert *dst = (dstIn); \
-	float fZ; \
-	t = -((a)->x - (a)->z) / (((b)->x - (a)->x) - (b)->z + (a)->z); \
-	(dst)->y = ((b)->y - (a)->y) * t + (a)->y; \
-	fZ = ((b)->z - (a)->z) * t + (a)->z; \
-	(dst)->z = fZ; \
-	(dst)->x = fZ; \
+inline float ClipEdgeBottom(RastVert *a, RastVert *b, RastVert *dst)
+{
+	float t, fZ;
+
+	t = -(a->y + a->z) / (b->y - a->y + b->z - a->z);
+	dst->x = (b->x - a->x) * t + a->x;
+	fZ = (b->z - a->z) * t + a->z;
+	dst->z = fZ;
+	dst->y = -fZ;
+	return(t);
 }
 
-#define CLIP_EDGE_BOTTOM(a, b, dstIn, t) \
-{ \
-	RastVert *dst = (dstIn); \
-	float fZ; \
-	t = -((a)->y + (a)->z) / ((b)->y - (a)->y + (b)->z - (a)->z); \
-	(dst)->x = ((b)->x - (a)->x) * t + (a)->x; \
-	fZ = ((b)->z - (a)->z) * t + (a)->z; \
-	(dst)->z = fZ; \
-	(dst)->y = -fZ; \
-}
+inline float ClipEdgeFar(RastVert *a, RastVert *b, RastVert *dst)
+{
+	float t;
 
-#define CLIP_EDGE_FAR(a, b, dstIn, t) \
-{ \
-	RastVert *dst = (dstIn); \
-	t = (g_ViewParams.m_FarZ2 - (a)->z) / ((b)->z - (a)->z); \
-	(dst)->x = ((b)->x - (a)->x) * t + (a)->x; \
-	(dst)->y = ((b)->y - (a)->y) * t + (a)->y; \
-	(dst)->z = g_ViewParams.m_FarZ2; \
+	t = (g_ViewParams.m_FarZ2 - a->z) / (b->z - a->z);
+	dst->x = (b->x - a->x) * t + a->x;
+	dst->y = (b->y - a->y) * t + a->y;
+	dst->z = g_ViewParams.m_FarZ2;
+	return(t);
 }
 
 
@@ -348,7 +348,7 @@ inline int NAME(void *pUnused, RastVert **ppVerts, int *pnVerts, RastVert **ppOu
 	pV = *ppVerts; \
 	pEnd = pV + *pnVerts; \
 	pFlag = inside; \
-	for(; pV != pEnd; ++pV) \
+	for (; pV != pEnd; ++pV) \
 	{ \
 		unsigned long bIn = INSIDE; \
  \
@@ -357,36 +357,27 @@ inline int NAME(void *pUnused, RastVert **ppVerts, int *pnVerts, RastVert **ppOu
 		pFlag++; \
 	} \
  \
-	if(nInside == 0) \
+	if (nInside == 0) \
 		return(FALSE); \
  \
-	if(nInside != *pnVerts) \
+	if (nInside != *pnVerts) \
 	{ \
 		pOutStart = *ppOut; \
 		iPrev = *pnVerts - 1; \
 		pPrev = &(*ppVerts)[iPrev]; \
-		for(i=0; i < *pnVerts; i++) \
+		for (i = 0; i < *pnVerts; i++) \
 		{ \
 			pCur = &(*ppVerts)[i]; \
  \
-			if(inside[iPrev]) \
+			if (inside[iPrev]) \
 			{ \
-				RastVert *pCopy = (*ppOut)++; \
- \
-				pCopy->x = pPrev->x; \
-				pCopy->y = pPrev->y; \
-				pCopy->z = pPrev->z; \
-				pCopy->rhw = pPrev->rhw; \
-				pCopy->color = pPrev->color; \
-				pCopy->specular = pPrev->specular; \
-				pCopy->u = pPrev->u; \
-				pCopy->v = pPrev->v; \
+				*((*ppOut)++) = *pPrev; \
 			} \
  \
-			if(inside[iPrev] != inside[i]) \
+			if (inside[iPrev] != inside[i]) \
 			{ \
-				EDGE(pPrev, pCur, *ppOut, t) \
-				LERP_CLIP_VERT(pPrev, pCur, *ppOut, t) \
+				t = EDGE(pPrev, pCur, *ppOut); \
+				LerpClipVert(pPrev, pCur, *ppOut, t); \
 				++(*ppOut); \
 			} \
  \
@@ -402,12 +393,13 @@ inline int NAME(void *pUnused, RastVert **ppVerts, int *pnVerts, RastVert **ppOu
 	return(TRUE); \
 }
 
-CLIP_PLANE(ClipNear,	(pV->z >= g_ViewParams.m_NearZ),		CLIP_EDGE_NEAR)
-CLIP_PLANE(ClipLeft,	(-pV->z < pV->x),		CLIP_EDGE_LEFT)
-CLIP_PLANE(ClipTop,		(pV->y < pV->z),		CLIP_EDGE_TOP)
-CLIP_PLANE(ClipRight,	(pV->x < pV->z),		CLIP_EDGE_RIGHT)
-CLIP_PLANE(ClipBottom,	(-pV->z < pV->y),		CLIP_EDGE_BOTTOM)
-CLIP_PLANE(ClipFar,		(pV->z <= g_ViewParams.m_FarZ2),		CLIP_EDGE_FAR)
+CLIP_PLANE(ClipNear,	(pV->z >= g_ViewParams.m_NearZ),	ClipEdgeNear)
+CLIP_PLANE(ClipLeft,	(-pV->z < pV->x),			ClipEdgeLeft)
+CLIP_PLANE(ClipTop,		(pV->y < pV->z),			ClipEdgeTop)
+CLIP_PLANE(ClipRight,	(pV->x < pV->z),			ClipEdgeRight)
+CLIP_PLANE(ClipBottom,	(-pV->z < pV->y),			ClipEdgeBottom)
+CLIP_PLANE(ClipFar,		(pV->z <= g_ViewParams.m_FarZ2),	ClipEdgeFar)
+
 
 // Clips a polygon against the planes in nClipFlags, into the clip
 // scratch buffer. Returns FALSE when nothing is left.
@@ -540,13 +532,12 @@ int		soft_ClipTriangle(DWORD flags, DWORD *pOutFlags, RastVert *pV0, RastVert *p
 //	sums in QWORD temporaries) and in the loop of the clipped vertices
 //	(retail does the depth row first). Tried: the operand order of the
 //	rhw sums (icl gives the same code), the depth row first in the
-//	loop, the projection as an inline function (icl then does not put
-//	it inline).
+//	loop, the projection as an inline function (worse).
 // ----------------------------------------------------------------------- //
 
 void soft_DrawModelZBias(DWORD texInfo, DWORD flags)
 {
-	CFixedArray<RastVert, 3> poly(3);
+	RastVert poly[3];
 	RastVert *tvPtrs[3];
 	RastVert *fanPtrs[3];
 	UVPair fanUVs[3];
@@ -580,9 +571,9 @@ void soft_DrawModelZBias(DWORD texInfo, DWORD flags)
 	g_Rasterizer.SetTexture(g_pCurTexture);
 	g_Rasterizer.SetAlpha(g_pInstance->m_ColorA);
 
-	tvPtrs[0] = &poly.m_Array[0];
-	tvPtrs[1] = &poly.m_Array[1];
-	tvPtrs[2] = &poly.m_Array[2];
+	tvPtrs[0] = &poly[0];
+	tvPtrs[1] = &poly[1];
+	tvPtrs[2] = &poly[2];
 
 	pUV = &g_pModel->m_UVs[g_iModelLOD * 6];
 	pTri = &g_pModel->m_Tris[g_iModelLOD * 2];
@@ -603,38 +594,38 @@ void soft_DrawModelZBias(DWORD texInfo, DWORD flags)
 				TRI_FACING(pTriVerts[0], pTriVerts[1], pTriVerts[2])
 				if(facing > 0.0f)
 				{
-					PROJECT_VERT_PUSHED(&poly.m_Array[0], (DVector*)pTriVerts[0], REALLYCLOSE_ZPUSH)
-					poly.m_Array[0].color = pTriVerts[0]->color;
-					PROJECT_VERT_PUSHED(&poly.m_Array[1], (DVector*)pTriVerts[1], REALLYCLOSE_ZPUSH)
-					poly.m_Array[1].color = pTriVerts[1]->color;
-					PROJECT_VERT_PUSHED(&poly.m_Array[2], (DVector*)pTriVerts[2], REALLYCLOSE_ZPUSH)
-					poly.m_Array[2].color = pTriVerts[2]->color;
+					PROJECT_VERT_PUSHED(&poly[0], (DVector*)pTriVerts[0], REALLYCLOSE_ZPUSH)
+					poly[0].color = pTriVerts[0]->color;
+					PROJECT_VERT_PUSHED(&poly[1], (DVector*)pTriVerts[1], REALLYCLOSE_ZPUSH)
+					poly[1].color = pTriVerts[1]->color;
+					PROJECT_VERT_PUSHED(&poly[2], (DVector*)pTriVerts[2], REALLYCLOSE_ZPUSH)
+					poly[2].color = pTriVerts[2]->color;
 
 					g_Rasterizer.DrawTriangle(tvPtrs, (RastUV*)pUV);
 				}
 			}
 			else if(result == 2)
 			{
-				poly.m_Array[0].x = pTriVerts[0]->x;
-				poly.m_Array[0].y = pTriVerts[0]->y;
-				poly.m_Array[0].z = pTriVerts[0]->z;
-				poly.m_Array[0].color = pTriVerts[0]->color;
-				poly.m_Array[0].u = pUV[0].u;
-				poly.m_Array[0].v = pUV[0].v;
-				poly.m_Array[1].x = pTriVerts[1]->x;
-				poly.m_Array[1].y = pTriVerts[1]->y;
-				poly.m_Array[1].z = pTriVerts[1]->z;
-				poly.m_Array[1].color = pTriVerts[1]->color;
-				poly.m_Array[1].u = pUV[1].u;
-				poly.m_Array[1].v = pUV[1].v;
-				poly.m_Array[2].x = pTriVerts[2]->x;
-				poly.m_Array[2].y = pTriVerts[2]->y;
-				poly.m_Array[2].z = pTriVerts[2]->z;
-				poly.m_Array[2].color = pTriVerts[2]->color;
-				poly.m_Array[2].u = pUV[2].u;
-				poly.m_Array[2].v = pUV[2].v;
+				poly[0].x = pTriVerts[0]->x;
+				poly[0].y = pTriVerts[0]->y;
+				poly[0].z = pTriVerts[0]->z;
+				poly[0].color = pTriVerts[0]->color;
+				poly[0].u = pUV[0].u;
+				poly[0].v = pUV[0].v;
+				poly[1].x = pTriVerts[1]->x;
+				poly[1].y = pTriVerts[1]->y;
+				poly[1].z = pTriVerts[1]->z;
+				poly[1].color = pTriVerts[1]->color;
+				poly[1].u = pUV[1].u;
+				poly[1].v = pUV[1].v;
+				poly[2].x = pTriVerts[2]->x;
+				poly[2].y = pTriVerts[2]->y;
+				poly[2].z = pTriVerts[2]->z;
+				poly[2].color = pTriVerts[2]->color;
+				poly[2].u = pUV[2].u;
+				poly[2].v = pUV[2].v;
 
-				pVerts = poly.m_Array;
+				pVerts = poly;
 				nVerts = 3;
 				if(ClipPoly(clipFlags, &pVerts, &nVerts))
 				{
@@ -771,15 +762,13 @@ int soft_ClipTriangle(DWORD flags, DWORD *pOutFlags, RastVert *pV0, RastVert *pV
 //	PURPOSE:	Draws the model triangles. Clips the triangles that cross
 //				a view plane.
 //
-//	NEAR: same size (5888 bytes). Only the registers of the unclipped
-//	triangle part are different: retail keeps pTriVerts[0..2] in esi
-//	through the calls of soft_MatVMul_H, ours loads them again from the
-//	stack.
+//	NEAR: the size and all the instructions are those of retail. Only
+//	the places of some locals in the stack frame are different.
 // ----------------------------------------------------------------------- //
 
 void soft_DrawModelClipped(DWORD texInfo, DWORD flags)
 {
-	CFixedArray<RastVert, 3> poly(3);
+	RastVert poly[3];
 	RastVert *tvPtrs[3];
 	RastVert *fanPtrs[3];
 	UVPair fanUVs[3];
@@ -813,9 +802,9 @@ void soft_DrawModelClipped(DWORD texInfo, DWORD flags)
 	g_Rasterizer.SetTexture(g_pCurTexture);
 	g_Rasterizer.SetAlpha(g_pInstance->m_ColorA);
 
-	tvPtrs[0] = &poly.m_Array[0];
-	tvPtrs[1] = &poly.m_Array[1];
-	tvPtrs[2] = &poly.m_Array[2];
+	tvPtrs[0] = &poly[0];
+	tvPtrs[1] = &poly[1];
+	tvPtrs[2] = &poly[2];
 
 	pUV = &g_pModel->m_UVs[g_iModelLOD * 6];
 	pTri = &g_pModel->m_Tris[g_iModelLOD * 2];
@@ -836,38 +825,41 @@ void soft_DrawModelClipped(DWORD texInfo, DWORD flags)
 				TRI_FACING(pTriVerts[0], pTriVerts[1], pTriVerts[2])
 				if(facing > 0.0f)
 				{
-					poly.m_Array[0].rhw = soft_MatVMul_H((_CVector<float>*)&poly.m_Array[0], (DMatrix*)g_ViewParams.m_DeviceTimesProjection, (_CVector<float>*)pTriVerts[0]);
-					poly.m_Array[0].color = pTriVerts[0]->color;
-					poly.m_Array[1].rhw = soft_MatVMul_H((_CVector<float>*)&poly.m_Array[1], (DMatrix*)g_ViewParams.m_DeviceTimesProjection, (_CVector<float>*)pTriVerts[1]);
-					poly.m_Array[1].color = pTriVerts[1]->color;
-					poly.m_Array[2].rhw = soft_MatVMul_H((_CVector<float>*)&poly.m_Array[2], (DMatrix*)g_ViewParams.m_DeviceTimesProjection, (_CVector<float>*)pTriVerts[2]);
-					poly.m_Array[2].color = pTriVerts[2]->color;
+					pVert = pTriVerts[0];
+					poly[0].rhw = soft_MatVMul_H((_CVector<float>*)&poly[0], (DMatrix*)g_ViewParams.m_DeviceTimesProjection, (_CVector<float>*)pVert);
+					poly[0].color = pVert->color;
+					pVert = pTriVerts[1];
+					poly[1].rhw = soft_MatVMul_H((_CVector<float>*)&poly[1], (DMatrix*)g_ViewParams.m_DeviceTimesProjection, (_CVector<float>*)pVert);
+					poly[1].color = pVert->color;
+					pVert = pTriVerts[2];
+					poly[2].rhw = soft_MatVMul_H((_CVector<float>*)&poly[2], (DMatrix*)g_ViewParams.m_DeviceTimesProjection, (_CVector<float>*)pVert);
+					poly[2].color = pVert->color;
 
 					g_Rasterizer.DrawTriangle(tvPtrs, (RastUV*)pUV);
 				}
 			}
 			else if(result == 2)
 			{
-				poly.m_Array[0].x = pTriVerts[0]->x;
-				poly.m_Array[0].y = pTriVerts[0]->y;
-				poly.m_Array[0].z = pTriVerts[0]->z;
-				poly.m_Array[0].color = pTriVerts[0]->color;
-				poly.m_Array[0].u = pUV[0].u;
-				poly.m_Array[0].v = pUV[0].v;
-				poly.m_Array[1].x = pTriVerts[1]->x;
-				poly.m_Array[1].y = pTriVerts[1]->y;
-				poly.m_Array[1].z = pTriVerts[1]->z;
-				poly.m_Array[1].color = pTriVerts[1]->color;
-				poly.m_Array[1].u = pUV[1].u;
-				poly.m_Array[1].v = pUV[1].v;
-				poly.m_Array[2].x = pTriVerts[2]->x;
-				poly.m_Array[2].y = pTriVerts[2]->y;
-				poly.m_Array[2].z = pTriVerts[2]->z;
-				poly.m_Array[2].color = pTriVerts[2]->color;
-				poly.m_Array[2].u = pUV[2].u;
-				poly.m_Array[2].v = pUV[2].v;
+				poly[0].x = pTriVerts[0]->x;
+				poly[0].y = pTriVerts[0]->y;
+				poly[0].z = pTriVerts[0]->z;
+				poly[0].color = pTriVerts[0]->color;
+				poly[0].u = pUV[0].u;
+				poly[0].v = pUV[0].v;
+				poly[1].x = pTriVerts[1]->x;
+				poly[1].y = pTriVerts[1]->y;
+				poly[1].z = pTriVerts[1]->z;
+				poly[1].color = pTriVerts[1]->color;
+				poly[1].u = pUV[1].u;
+				poly[1].v = pUV[1].v;
+				poly[2].x = pTriVerts[2]->x;
+				poly[2].y = pTriVerts[2]->y;
+				poly[2].z = pTriVerts[2]->z;
+				poly[2].color = pTriVerts[2]->color;
+				poly[2].u = pUV[2].u;
+				poly[2].v = pUV[2].v;
 
-				pVerts = poly.m_Array;
+				pVerts = poly;
 				nVerts = 3;
 				if(ClipPoly(clipFlags, &pVerts, &nVerts))
 				{

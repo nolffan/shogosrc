@@ -19,13 +19,14 @@
 // linker removes them. /Qoption,0,-mIPOPT_inline_max_total_stats=2300:
 // with the default budget (2000) icl does not put ClipFar in line in
 // soft_GetSkyPortalBox. From 2269, all six clippers are in line, as in
-// retail.
+// retail. /Qmem: retail's clippers read ppVerts, pnVerts and ppOut
+// through stack slots, and icl does this only with /Qmem.
 //
 // Related source: d3d.ren drawsky.cpp; d3d.ren drawmodel_tri.cpp (the
 // clippers); PH d3d_drawsky.cpp
 //
 // Functions (retail address, size, name):
-//   0x10005e50    16  CFixedArray<ClipVert, N>::CFixedArray (COMDAT; ICF)
+//   0x10005e50    16  ClipVert's vector constructor (??_H; COMDAT; ICF)
 //   0x10005e60   112  soft_AddSkyPortal
 //   0x10005ed0  5104  soft_GetSkyPortalBox (the six clippers are inline)
 //   0x100072c0   464  soft_DrawSky
@@ -36,7 +37,6 @@
 
 #include <windows.h>
 #include "../../Shogo/AppHeaders/basetypes_de.h"
-#include "fixedarray.h"
 
 
 // Defined in other files (to headers at integration)
@@ -287,8 +287,8 @@ inline int NAME(void *pUnused, ClipVert **ppVerts, int *pnVerts, ClipVert **ppOu
 	long nInside, i, iPrev; \
 	float t; \
  \
-	nInside = 0; \
 	++g_nClipTests; \
+	nInside = 0; \
  \
 	pV = *ppVerts; \
 	pEnd = pV + *pnVerts; \
@@ -415,24 +415,6 @@ float			g_SkyPortalMaxY;				// 0x1003bc00
 // Functions...
 
 // ----------------------------------------------------------------------- //
-//	ROUTINE:	CFixedArray<ClipVert, N>::CFixedArray   [0x10005e50] (COMDAT)
-//
-//	PURPOSE:	Does nothing (fixedarray.h). The instances of the other
-//				files with ClipVert are here (they have /Qip): the linker
-//				folds all of them into this one. The order of the
-//				instances is the order of their use.
-// ----------------------------------------------------------------------- //
-
-FIXEDARRAY_DEFINE_CTOR()
-
-template class CFixedArray<ClipVert, MAX_SKYPORTAL_VERTS>;	// this file
-template class CFixedArray<ClipVert, 3>;					// drawpolygrid.cpp
-template class CFixedArray<ClipVert, 4>;					// drawsprite.cpp
-template class CFixedArray<ClipVert, 300>;					// drawsprite.cpp
-template class CFixedArray<ClipVert, 30>;					// drawworldmodel.cpp
-
-
-// ----------------------------------------------------------------------- //
 //	ROUTINE:	soft_AddSkyPortal   [0x10005e60]
 //
 //	PURPOSE:	Puts a sky portal polygon in the list of the frame.
@@ -456,46 +438,41 @@ void soft_AddSkyPortal(WorldPoly *pPoly)
 //	PURPOSE:	Finds the screen box of all the sky portals of the frame,
 //				and frees the list. FALSE when the box is too small.
 //
-//	NEAR: 5216 vs 5104. With the raised budget (see FLAGS) all six
-//		clippers are inline, as in retail. Retail calls the constructor
-//		(0x10005e50); our icl puts it in line with all budgets (it is
-//		the last call that icl examines, and it is small). Earlier, with
-//		the default budget, icl inlined five clippers and called ClipFar
-//		(the notes below are from that time). The inline clippers of retail read ppVerts, pnVerts and
-//		ppOut through stack slots; ours uses the values directly. The
-//		frame is 0xbc8 vs 0xcc8. Tried: /Qip, /O1, /Ob1, /Oi-, static
-//		clippers, static inline, __inline, references, other definition
-//		orders, asm in LerpClipVert, pOut from the caller, the constructor
-//		defined at the end of the file, ClipPoly without local copies, the
-//		clippers called directly (then icl inlines only four),
-//		LerpClipVert and the ClipEdge helpers as macros. The limit is the
-//		size of the clippers: without three of the four color lerps, icl
-//		inlines all six.
+//	The array verts has elements with a constructor. Thus icl calls the
+//	vector constructor (0x10005e50, 5 bytes; the element count is its
+//	argument). The linker folds the copies of the other files into it.
+//
+//	NEAR: the size and all the instructions are those of retail. Only
+//		the places of some locals in the stack frame are different
+//		(nVerts, pVerts, pOut and the bInside arrays of the clippers).
+//		Tried: other declaration orders (no effect), other orders of the
+//		first statements of ClipPoly.
 // ----------------------------------------------------------------------- //
 
 BOOL soft_GetSkyPortalBox()
 {
-	CFixedArray<ClipVert, MAX_SKYPORTAL_VERTS> verts(MAX_SKYPORTAL_VERTS);
+	ClipVert verts[MAX_SKYPORTAL_VERTS];
 	ClipVert *pVerts, *pVert, *pEnd;
 	int nVerts, i;
-	DLink *pCur;
+	DLink *pCur, *pNext;
 	WorldPoly *pPoly;
 	DVector vScreen;
 
 	g_SkyPortalMinY = g_SkyPortalMinX = SKY_BOX_BIG;
-	g_SkyPortalMaxY = g_SkyPortalMaxX = -SKY_BOX_BIG;
+	g_SkyPortalMaxX = g_SkyPortalMaxY = -SKY_BOX_BIG;
 
-	for(pCur=g_SkyPortals.m_pNext; pCur != &g_SkyPortals; pCur=pCur->m_pNext)
+	pCur = g_SkyPortals.m_pNext;
+	while(pCur != &g_SkyPortals)
 	{
 		pPoly = (WorldPoly*)pCur->m_pData;
 
 		for(i=0; i < pPoly->m_nVertices; i++)
 		{
-			MatVMul_H(&verts.m_Array[i].m_vPos, &g_ViewParams.m_mWorldToCamera, pPoly->m_Vertices[i].m_pVert);
+			MatVMul_H(&verts[i].m_vPos, &g_ViewParams.m_mWorldToCamera, pPoly->m_Vertices[i].m_pVert);
 		}
 
+		pVerts = verts;
 		nVerts = pPoly->m_nVertices;
-		pVerts = verts.m_Array;
 		if(ClipPoly(CPLANE_ALL, &pVerts, &nVerts))
 		{
 			pEnd = &pVerts[nVerts];
@@ -511,15 +488,14 @@ BOOL soft_GetSkyPortalBox()
 			g_nSkyPortals++;
 		}
 
+		pNext = pCur->m_pNext;
 		sb_Free(&g_WorldBank12, pCur);
+		pCur = pNext;
 	}
 
 	dl_TieOff(&g_SkyPortals);
 
-	if(g_SkyPortalMaxX - g_SkyPortalMinX <= 0.9f || g_SkyPortalMaxY - g_SkyPortalMinY <= 0.9f)
-		return(FALSE);
-
-	return(TRUE);
+	return(g_SkyPortalMaxX - g_SkyPortalMinX > 0.9f && g_SkyPortalMaxY - g_SkyPortalMinY > 0.9f);
 }
 
 
