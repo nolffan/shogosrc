@@ -232,6 +232,10 @@ struct VisNode
 	{\
 		(v).x = (float)(vx); (v).y = (float)(vy); (v).z = (float)(vz);\
 	}
+#define VEC_COPY(d, s) \
+	{\
+		(d).x = (s).x; (d).y = (s).y; (d).z = (s).z;\
+	}
 #define VEC_ADD(d, v1, v2) \
 	{\
 	(d).x = (v1).x + (v2).x;\
@@ -244,7 +248,11 @@ struct VisNode
 // same overloads of acos and sin). VEC_MAG with this overload gives the
 // two copies of the argument (two inline levels: this function and
 // sqrtf of math.h) in the unoptimized d3d_InitViewParams.
+//
+// Blood II (0x10013e00) gives the sum directly to sqrt(double).
+#ifndef BLOOD2
 __inline float sqrt(float x) {return sqrtf(x);}
+#endif
 
 #define VEC_NORM(v) \
 	{\
@@ -548,7 +556,15 @@ extern long		g_CV_LockPVS;				// 0x10045b6c (common_stuff.cpp)
 extern long		g_CV_CoolFog;				// 0x10045bac (common_stuff.cpp)
 extern long		g_CV_LightModels;			// 0x10041168 (common_stuff.cpp)
 
-int d3d_InitFrustum(ViewParams *pParams, DVector vUnused,
+// Three floats that the function does not use. In Blood II, the caller
+// does not make a DVector for them.
+#ifdef BLOOD2
+	#define FRUSTUM_UNUSED	float xUnused, float yUnused, float zUnused
+#else
+	#define FRUSTUM_UNUSED	DVector vUnused
+#endif
+
+int d3d_InitFrustum(ViewParams *pParams, FRUSTUM_UNUSED,
 	float xFov, float yFov, float nearZ, float farZ,
 	float screenMinX, float screenMinY, float screenMaxX, float screenMaxY,
 	DVector *pPos, DRotation *pRot);
@@ -636,6 +652,28 @@ static void d3d_SetupPerspectiveMatrix(DMatrix *pMatrix, float nearZ, float farZ
 //				x87 order is different.
 // ----------------------------------------------------------------------- //
 
+#ifdef BLOOD2
+void d3d_SetupSkyStuff()
+{
+	DVector p;
+
+	if(g_pSceneDesc->m_DrawMode == 1)
+	{
+		p.x = (g_ViewParams.m_Pos.x - g_pWorldBsp->m_MinBox.x) / (g_pWorldBsp->m_MaxBox.x - g_pWorldBsp->m_MinBox.x);
+		p.y = (g_ViewParams.m_Pos.y - g_pWorldBsp->m_MinBox.y) / (g_pWorldBsp->m_MaxBox.y - g_pWorldBsp->m_MinBox.y);
+		p.z = (g_ViewParams.m_Pos.z - g_pWorldBsp->m_MinBox.z) / (g_pWorldBsp->m_MaxBox.z - g_pWorldBsp->m_MinBox.z);
+	}
+	else
+	{
+		p.z = p.y = p.x = 0.5f;
+	}
+
+	p.x = g_pSceneDesc->m_SkyViewMin.x + (g_pSceneDesc->m_SkyViewMax.x - g_pSceneDesc->m_SkyViewMin.x) * p.x;
+	p.y = g_pSceneDesc->m_SkyViewMin.y + (g_pSceneDesc->m_SkyViewMax.y - g_pSceneDesc->m_SkyViewMin.y) * p.y;
+	p.z = g_pSceneDesc->m_SkyViewMin.z + (g_pSceneDesc->m_SkyViewMax.z - g_pSceneDesc->m_SkyViewMin.z) * p.z;
+	VEC_COPY(g_ViewParams.m_SkyViewPos, p);
+}
+#else
 void d3d_SetupSkyStuff()
 {
 	float px, py, pz;
@@ -655,6 +693,7 @@ void d3d_SetupSkyStuff()
 	g_ViewParams.m_SkyViewPos.y = g_pSceneDesc->m_SkyViewMin.y + (g_pSceneDesc->m_SkyViewMax.y - g_pSceneDesc->m_SkyViewMin.y) * py;
 	g_ViewParams.m_SkyViewPos.z = g_pSceneDesc->m_SkyViewMin.z + (g_pSceneDesc->m_SkyViewMax.z - g_pSceneDesc->m_SkyViewMin.z) * pz;
 }
+#endif
 
 
 // ----------------------------------------------------------------------- //
@@ -884,6 +923,28 @@ __inline void d3d_ResetBspFrameCodes(WorldBsp *pBsp)
 }
 
 
+#ifdef BLOOD2
+// Finds the leaf of a point: the last leaf on the path from the root.
+inline Leaf* d3d_FindLeaf(WorldNode *pNode, DVector *pPos)
+{
+	void *pLeaf;
+	DPlane *pPlane;
+
+	pLeaf = NULL;
+	for(;;)
+	{
+		if(pNode->m_Flags & 3)
+			return((Leaf*)pLeaf);
+		if(pNode->m_pLeaf)
+			pLeaf = pNode->m_pLeaf;
+
+		pPlane = pNode->m_pPlane;
+		pNode = pNode->m_Sides[(VEC_DOT(*pPos, pPlane->m_Normal) - pPlane->m_Dist) >= -0.0001f];
+	}
+}
+#endif
+
+
 // ----------------------------------------------------------------------- //
 //	ROUTINE:	d3d_InitFrame   [0x1000d230]
 //
@@ -903,11 +964,18 @@ int d3d_InitFrame(SceneDesc *pDesc, void *pClipScratch)
 	RenderWorld *pTable;
 	DVector vLocal, vInv;
 	int iPos[3];
+#ifdef BLOOD2
+	float c[8], cY[2], cX[2], val;
+	DWORD yStride;
+#else
 	float c000, c100, c010, c110, c001, c101, c011, c111, val;
+#endif
 	BYTE *pData;
+#ifndef BLOOD2
 	WorldNode *pNode;
 	void *pLeaf;
 	DPlane *pPlane;
+#endif
 
 	// Use 24 bit precision in the FPU.
 	__asm
@@ -920,18 +988,31 @@ int d3d_InitFrame(SceneDesc *pDesc, void *pClipScratch)
 	ReadConsoleVariables();
 	g_nFramesDrawn++;
 	g_pGlobalPan = (PanInfo*)((char*)g_pStruct + 0xe0);
+#ifdef BLOOD2
+	g_pClipScratch = (ClipVert*)pClipScratch;
+	g_pSceneDesc = pDesc;
+
+	pWorld = pDesc->m_pWorld;
+#else
 	g_pSceneDesc = pDesc;
 	g_pClipScratch = (ClipVert*)pClipScratch;
-
+#endif
 	if(pDesc->m_DrawMode == 1)
 	{
+#ifndef BLOOD2
 		pWorld = pDesc->m_pWorld;
+#endif
 		if(!pWorld)
 			return(0);
 
 		g_pRenderWorld = pWorld->m_pWorldData;
+#ifdef BLOOD2
+		g_pWorldBsp = g_pRenderWorld->m_pBsp;
+		g_pMainWorld = pWorld;
+#else
 		g_pMainWorld = pWorld;
 		g_pWorldBsp = g_pRenderWorld->m_pBsp;
+#endif
 		if((DWORD)g_pWorldBsp->m_pRootNode < 0)
 			return(0);
 
@@ -981,6 +1062,28 @@ int d3d_InitFrame(SceneDesc *pDesc, void *pClipScratch)
 
 		pData = &pTable->m_pData[iPos[2]*pTable->m_ZStride + iPos[1]*pTable->m_YStride + iPos[0]];
 
+#ifdef BLOOD2
+		// Blood II: the same blend with the order of d3d_GetLightGridColor
+		// (along y, then x, then z).
+		yStride = pTable->m_YStride;
+		c[0] = pData[yStride];
+		c[2] = pData[0];
+		c[3] = pData[1];
+		c[1] = pData[yStride + 1];
+		pData += pTable->m_ZStride;
+		c[4] = pData[yStride];
+		c[6] = pData[0];
+		c[7] = pData[1];
+		c[5] = pData[yStride + 1];
+
+		cY[0] = vLocal.y*c[0] + vInv.y*c[2];
+		cY[1] = vLocal.y*c[1] + vInv.y*c[3];
+		cX[0] = vLocal.x*cY[1] + vInv.x*cY[0];
+		cY[0] = vLocal.y*c[4] + vInv.y*c[6];
+		cY[1] = vLocal.y*c[5] + vInv.y*c[7];
+		cX[1] = vLocal.x*cY[1] + vInv.x*cY[0];
+		val = vLocal.z*cX[1] + vInv.z*cX[0];
+#else
 		c000 = pData[0];
 		c100 = pData[1];
 		c010 = pData[pTable->m_YStride];
@@ -992,6 +1095,7 @@ int d3d_InitFrame(SceneDesc *pDesc, void *pClipScratch)
 
 		val = ((c000*vInv.x + c100*vLocal.x)*vInv.y + (c010*vInv.x + c110*vLocal.x)*vLocal.y)*vInv.z +
 			((c001*vInv.x + c101*vLocal.x)*vInv.y + (c011*vInv.x + c111*vLocal.x)*vLocal.y)*vLocal.z;
+#endif
 
 		// Retail reads the byte into al and uses all of eax (the
 		// compiler does not clear the high bits).
@@ -1000,6 +1104,17 @@ int d3d_InitFrame(SceneDesc *pDesc, void *pClipScratch)
 
 	g_ClipFlags = 0x3f;
 
+#ifdef BLOOD2
+	VEC_COPY(g_10045a0c, pDesc->m_Color38);
+	VEC_COPY(g_10045a00, pDesc->m_Color44);
+	VEC_COPY(g_vLightScale, pDesc->m_FogColor);
+	g_100459e8.x = g_vLightScale.x * 255.0f;
+	g_100459e8.y = g_vLightScale.y * 255.0f;
+	g_100459e8.z = g_vLightScale.z * 255.0f;
+	g_100459dc = g_vLightScale.x * (1.0f / 255.0f);
+	g_100459e0 = g_vLightScale.y * (1.0f / 255.0f);
+	g_100459e4 = g_vLightScale.z * (1.0f / 255.0f);
+#else
 	g_10045a0c = pDesc->m_Color38;
 	g_10045a00 = pDesc->m_Color44;
 	g_vLightScale.x = pDesc->m_FogColor.x;
@@ -1011,6 +1126,7 @@ int d3d_InitFrame(SceneDesc *pDesc, void *pClipScratch)
 	g_100459e8.x = pDesc->m_FogColor.x * 255.0f;
 	g_100459e8.y = pDesc->m_FogColor.y * 255.0f;
 	g_100459e8.z = pDesc->m_FogColor.z * 255.0f;
+#endif
 
 	((BYTE*)&g_LMColor)[2] = (BYTE)RoundFloatToInt(g_vLightScale.x * 255.0f);
 	((BYTE*)&g_LMColor)[1] = (BYTE)RoundFloatToInt(g_vLightScale.y * 255.0f);
@@ -1038,6 +1154,17 @@ int d3d_InitFrame(SceneDesc *pDesc, void *pClipScratch)
 	g_nTextureUploadSaves = 0;
 
 	// The leaf of the eye.
+#ifdef BLOOD2
+	if(g_pWorldBsp)
+	{
+		if(!g_CV_LockPVS)
+			g_pViewLeaf = d3d_FindLeaf(g_pWorldBsp->m_pRootNode, &pDesc->m_Pos);
+	}
+	else
+	{
+		g_pViewLeaf = NULL;
+	}
+#else
 	if(!g_pWorldBsp)
 	{
 		g_pViewLeaf = NULL;
@@ -1057,8 +1184,13 @@ int d3d_InitFrame(SceneDesc *pDesc, void *pClipScratch)
 
 		g_pViewLeaf = (Leaf*)pLeaf;
 	}
+#endif
 
+#ifdef BLOOD2
+	d3d_InitFrustum(&g_ViewParams, 1.0f, 1.0f, 1.0f,
+#else
 	d3d_InitFrustum(&g_ViewParams, DVector(1.0f, 1.0f, 1.0f),
+#endif
 		pDesc->m_xFov, pDesc->m_yFov, 7.0f, pDesc->m_FarZ,
 		(float)pDesc->m_Rect[0], (float)pDesc->m_Rect[1],
 		(float)pDesc->m_Rect[2] - 0.1f, (float)pDesc->m_Rect[3] - 0.1f,
@@ -1300,7 +1432,7 @@ int d3d_InitViewParams(ViewParams *pParams, ViewBox *pViewBox,
 //	(fdivrs).
 // ----------------------------------------------------------------------- //
 
-int d3d_InitFrustum(ViewParams *pParams, DVector vUnused,
+int d3d_InitFrustum(ViewParams *pParams, FRUSTUM_UNUSED,
 	float xFov, float yFov, float nearZ, float farZ,
 	float screenMinX, float screenMinY, float screenMaxX, float screenMaxY,
 	DVector *pPos, DRotation *pRot)

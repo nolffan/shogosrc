@@ -84,8 +84,10 @@ __inline void MatMul(DMatrix *pDest, DMatrix *pMat1, DMatrix *pMat2)
 // d3d_TransformNode, thus our object does not have these copies. The
 // form through acosf and sinf (math.h) gives a TransformNode that is
 // nearer to retail than the form with (double) casts.
+#ifndef BLOOD2
 __inline float acos(float x) {return acosf(x);}
 __inline float sin(float x) {return sinf(x);}
+#endif
 
 // The model file data (model.h), as this file reads it.
 
@@ -221,12 +223,73 @@ __inline void quat_ConvertToMatrix(const float *pQuat, float mat[4][4])
 }
 
 
+#ifdef BLOOD2
+// A copy of a matrix, element by element. With a structure copy the order
+// of some operands in the MatMul after it is not the retail order.
+#define COPY_MATRIX(pDest, pSrc) \
+	(pDest)->m[0][0] = (pSrc)->m[0][0]; (pDest)->m[0][1] = (pSrc)->m[0][1]; \
+	(pDest)->m[0][2] = (pSrc)->m[0][2]; (pDest)->m[0][3] = (pSrc)->m[0][3]; \
+	(pDest)->m[1][0] = (pSrc)->m[1][0]; (pDest)->m[1][1] = (pSrc)->m[1][1]; \
+	(pDest)->m[1][2] = (pSrc)->m[1][2]; (pDest)->m[1][3] = (pSrc)->m[1][3]; \
+	(pDest)->m[2][0] = (pSrc)->m[2][0]; (pDest)->m[2][1] = (pSrc)->m[2][1]; \
+	(pDest)->m[2][2] = (pSrc)->m[2][2]; (pDest)->m[2][3] = (pSrc)->m[2][3]; \
+	(pDest)->m[3][0] = (pSrc)->m[3][0]; (pDest)->m[3][1] = (pSrc)->m[3][1]; \
+	(pDest)->m[3][2] = (pSrc)->m[3][2]; (pDest)->m[3][3] = (pSrc)->m[3][3];
+
+// ----------------------------------------------------------------------- //
+//	ROUTINE:	quat_Slerp (inline)
+//
+//	PURPOSE:	The slerp between two rotations (Blood II). Its t
+//				argument is the value that retail keeps on the stack as a
+//				double.
+// ----------------------------------------------------------------------- //
+__inline void quat_Slerp(float *pDest, const float *pFrom, const float *pTo, float t)
+{
+	float rot1q[4];
+	float cosom, omega, sinom, scale0, scale1;
+	int i;
+
+	cosom = pFrom[0]*pTo[0] + pFrom[1]*pTo[1] + pFrom[2]*pTo[2] + pFrom[3]*pTo[3];
+
+	if (cosom < 0.0f)
+	{
+		cosom = -cosom;
+		for (i=0; i < 4; i++)
+			rot1q[i] = -pTo[i];
+	}
+	else
+	{
+		for (i=0; i < 4; i++)
+			rot1q[i] = pTo[i];
+	}
+
+	if ((1.0 - cosom) > 0.00001f)
+	{
+		omega = acos(cosom);
+		sinom = sin(omega);
+		scale0 = (float)sin((1.0 - t) * omega) / sinom;
+		scale1 = (float)sin(t * omega) / sinom;
+	}
+	else
+	{
+		scale0 = 1.0f - t;
+		scale1 = t;
+	}
+
+	for (i=0; i < 4; i++)
+		pDest[i] = (float)(scale0 * pFrom[i] + scale1 * rot1q[i]);
+}
+#endif
+
+
 // ----------------------------------------------------------------------- //
 //	ROUTINE:	d3d_TransformNode   [0x10030970]
 //
 //	PURPOSE:	Makes the transform of a node and of its children.
 //				Returns the next free matrix.
 //
+//	Blood II: identical (the form under BLOOD2, with quat_Slerp). The
+//	note below is for Shogo.
 //	NEAR: 1136 vs 1120. Here and in retail, acos(float) and sin(float)
 //		are calls (0x10030840, 0x10030860): mcpcom -mIPOPT_trace=8 says
 //		"stmt(8) + expr(12) > inline_min_stats(15)" once _sinf is inline
@@ -240,6 +303,55 @@ __inline void quat_ConvertToMatrix(const float *pQuat, float mat[4][4])
 //		the flags /Oi-, /Ob2, /Op.
 // ----------------------------------------------------------------------- //
 
+#ifdef BLOOD2
+static __inline DMatrix* d3d_TransformNode(AnimNode *pFrom, AnimNode *pTo, DMatrix *pParent, DMatrix *pOut)
+{
+	static DVector vScale;					// 0x10047f94
+	static DVector vTranslation;			// 0x10047f88
+	static DMatrix tempMat;					// 0x10047f48
+	static float quat[4];					// 0x10047f38
+	DMatrix mat;
+	DMatrix *pNext;
+	int i;
+
+	g_pFromKey = &pFrom->m_KeyFrames[g_iFromKey];
+	g_pToKey = &pTo->m_KeyFrames[g_iToKey];
+
+	quat_Slerp(quat, g_pFromKey->m_Quaternion, g_pToKey->m_Quaternion, g_fPercent);
+
+	quat_ConvertToMatrix(quat, mat.m);
+
+	mat.m[0][3] = g_pFromKey->m_Translation.x + (g_pToKey->m_Translation.x - g_pFromKey->m_Translation.x) * g_fPercent;
+	mat.m[1][3] = g_pFromKey->m_Translation.y + (g_pToKey->m_Translation.y - g_pFromKey->m_Translation.y) * g_fPercent;
+	mat.m[2][3] = g_pFromKey->m_Translation.z + (g_pToKey->m_Translation.z - g_pFromKey->m_Translation.z) * g_fPercent;
+
+	MatMul(pOut, pParent, &mat);
+
+	pNext = pOut + 1;
+	for (i=0; i < pFrom->m_pNode->m_nChildren; i++)
+		pNext = d3d_TransformNode(&pFrom->m_Children[i], &pTo->m_Children[i], pOut, pNext);
+
+	if (pFrom->m_pNode->m_Flags & MNODE_SCALE)
+	{
+		vScale.x = pFrom->m_Scale.x + (pTo->m_Scale.x - pFrom->m_Scale.x) * g_fPercent;
+		vScale.y = pFrom->m_Scale.y + (pTo->m_Scale.y - pFrom->m_Scale.y) * g_fPercent;
+		vScale.z = pFrom->m_Scale.z + (pTo->m_Scale.z - pFrom->m_Scale.z) * g_fPercent;
+		vTranslation.x = pFrom->m_Translation.x + (pTo->m_Translation.x - pFrom->m_Translation.x) * g_fPercent;
+		vTranslation.y = pFrom->m_Translation.y + (pTo->m_Translation.y - pFrom->m_Translation.y) * g_fPercent;
+		vTranslation.z = pFrom->m_Translation.z + (pTo->m_Translation.z - pFrom->m_Translation.z) * g_fPercent;
+
+		mat.m[0][0] = vScale.x;		mat.m[0][1] = 0.0f;			mat.m[0][2] = 0.0f;			mat.m[0][3] = vTranslation.x;
+		mat.m[1][0] = 0.0f;			mat.m[1][1] = vScale.y;		mat.m[1][2] = 0.0f;			mat.m[1][3] = vTranslation.y;
+		mat.m[2][0] = 0.0f;			mat.m[2][1] = 0.0f;			mat.m[2][2] = vScale.z;		mat.m[2][3] = vTranslation.z;
+		mat.m[3][0] = 0.0f;			mat.m[3][1] = 0.0f;			mat.m[3][2] = 0.0f;			mat.m[3][3] = 1.0f;
+
+		COPY_MATRIX(&tempMat, pOut);
+		MatMul(pOut, &tempMat, &mat);
+	}
+
+	return(pNext);
+}
+#else
 static __inline DMatrix* d3d_TransformNode(AnimNode *pFrom, AnimNode *pTo, DMatrix *pParent, DMatrix *pOut)
 {
 	static DVector vScale;					// 0x10047f94
@@ -322,6 +434,7 @@ static __inline DMatrix* d3d_TransformNode(AnimNode *pFrom, AnimNode *pTo, DMatr
 
 	return(pNext);
 }
+#endif // BLOOD2
 
 
 // ----------------------------------------------------------------------- //
@@ -335,6 +448,7 @@ static __inline DMatrix* d3d_TransformNode(AnimNode *pFrom, AnimNode *pTo, DMatr
 //	ModelInstance +0x20 (pFromAnim), +0x30 (pToAnim), +0x2c (iFromKey),
 //	+0x3c (iToKey) and +0x40 (fPercent).
 //
+//	Blood II: identical. The note below is for Shogo.
 //	NEAR: 2848 vs 2816. It has the inline copy of d3d_TransformNode (with
 //		acos, sin, quat_ConvertToMatrix and MatMul inline), as in retail.
 //		Retail compares cosom with "fcomp st(1)" (a 0.0 that it loads

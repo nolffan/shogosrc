@@ -7477,6 +7477,7 @@ d3d.ren	sub_10021ad0
 d3d.ren	sub_10021af0
 d3d.ren	sub_10021b10
 d3d.ren	sub_10021b40
+d3d.ren	sub_10021bf0
 d3d.ren	sub_10021c30
 d3d.ren	sub_10021c60
 d3d.ren	sub_10021cf0

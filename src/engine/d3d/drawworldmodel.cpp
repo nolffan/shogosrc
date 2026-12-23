@@ -195,7 +195,11 @@ struct SharedTexture
 // The view state (common_draw.cpp, 0x3c0 bytes).
 struct ViewParams
 {
-	BYTE			m_Pad000[0x11c];
+	BYTE			m_Pad000[0x88];
+	float			m_NearZ;			// +0x88
+	BYTE			m_Pad08C[0x90 - 0x8c];
+	float			m_FarZ;				// +0x90
+	BYTE			m_Pad094[0x11c - 0x94];
 	DMatrix			m_mView;			// +0x11c (0x10045638)
 	DMatrix			m_mProjection;		// +0x15c (0x10045678)
 	BYTE			m_Pad19C[0x1dc - 0x19c];
@@ -225,6 +229,18 @@ extern DrawPolyFn	g_pfnDrawTexturedPoly;	// 0x10045ca8 (d3d_draw.cpp) (surface f
 // d3d_SetDrawMode (0x100119c0) and d3d_DrawWorldPolies (0x10011a40) are in d3d_state.h.
 void	d3d_DrawPolyFlat(WorldPoly *pPoly);	// 0x10010e20 (d3d_draw.cpp)
 
+#ifdef BLOOD2
+
+// Blood II: the clippers are inline functions.
+#include "clipvert.h"
+#include "clippoly.h"
+
+int		d3d_SetTextureStage(SharedTexture *pTexture, DWORD iStage);		// 0x1000ae40 (texstage.cpp)
+void	d3d_TransformToView(struct TLVec *pVec, ViewParams *pParams);	// 0x1003b010
+void	d3d_ProjectTLVert(struct TLVertex *pVert, ViewParams *pParams);	// 0x1000aaf0 (drawlinesystem.cpp)
+
+#else
+
 // The six clippers (drawmodel_tri.cpp). The first argument is not used.
 int		ClipNear(void *pUnused, ClipVert **ppVerts, int *pnVerts, ClipVert **ppOut);	// 0x10005f20
 int		ClipLeft(void *pUnused, ClipVert **ppVerts, int *pnVerts, ClipVert **ppOut);	// 0x100061f0
@@ -232,6 +248,8 @@ int		ClipTop(void *pUnused, ClipVert **ppVerts, int *pnVerts, ClipVert **ppOut);
 int		ClipRight(void *pUnused, ClipVert **ppVerts, int *pnVerts, ClipVert **ppOut);	// 0x10006780
 int		ClipBottom(void *pUnused, ClipVert **ppVerts, int *pnVerts, ClipVert **ppOut);	// 0x10006a40
 int		ClipFar(void *pUnused, ClipVert **ppVerts, int *pnVerts, ClipVert **ppOut);		// 0x10006d10
+
+#endif
 
 
 // Defines...
@@ -324,6 +342,51 @@ void d3d_ProcessWorldModel(LTObject *pObject)
 	}
 }
 
+
+#ifdef BLOOD2
+
+void d3d_UnsetTexture();	// 0x10016700
+
+// Transforms, clips and projects a polygon. FALSE when nothing is left.
+// (Inline, as in drawsprite.cpp.)
+inline BOOL d3d_XFormClip(ClipVert **ppVerts, int *pnVerts, ViewParams *pParams)
+{
+	ClipVert *pVert;
+	int i;
+
+	if(!g_ClipFlags)
+	{
+		pVert = *ppVerts;
+		for(i=*pnVerts; i; i--)
+		{
+			pVert->m_fRHW = MatVMul_InPlace_H(&pParams->m_FullTransform, &pVert->m_vPos);
+			pVert++;
+		}
+	}
+	else
+	{
+		pVert = *ppVerts;
+		for(i=*pnVerts; i; i--)
+		{
+			d3d_TransformToView((TLVec*)pVert, pParams);
+			pVert++;
+		}
+
+		if(!ClipPoly(g_ClipFlags, ppVerts, pnVerts))
+			return FALSE;
+
+		pVert = *ppVerts;
+		for(i=*pnVerts; i; i--)
+		{
+			d3d_ProjectTLVert((TLVertex*)pVert, pParams);
+			pVert++;
+		}
+	}
+
+	return TRUE;
+}
+
+#else
 
 // ----------------------------------------------------------------------- //
 //	ROUTINE:	d3d_TransformClipProject
@@ -492,6 +555,21 @@ Bind:
 	return(TRUE);
 }
 
+#endif  // BLOOD2
+
+
+// ----------------------------------------------------------------------- //
+//	ROUTINE:	d3d_RestoreViewTransforms
+//
+//	PURPOSE:	Gives the view its transforms again after a world model.
+// ----------------------------------------------------------------------- //
+
+inline void d3d_RestoreViewTransforms(DMatrix &mView, DMatrix &mFull)
+{
+	g_ViewParams.m_mView = mView;
+	g_ViewParams.m_FullTransform = mFull;
+}
+
 
 // ----------------------------------------------------------------------- //
 //	ROUTINE:	d3d_DrawTranslucentWMList   [0x10027770]
@@ -499,16 +577,16 @@ Bind:
 //	PURPOSE:	Draws the world models of a list with gouraud polygons,
 //				and empties the list.
 //
-// NEAR: retail puts mSavedView at esp+0x40 and mSavedFull at esp+0x00;
-// ours has them the other way, and then the FPU schedule of the two
-// MatMuls is different (16 bytes, 7 instructions). Tried: the order of
-// the declarations, a scope in the loop, the order of the restores.
+// Blood II (D3D.REN 0x10032d40): identical. The pointer to the view
+// parameters (for the save and the MatMuls) and the inline function for
+// the restore are necessary: without them the copies use four registers.
 // ----------------------------------------------------------------------- //
 
 static void d3d_DrawTranslucentWMList(DLink *pList, BOOL bTranslucent)
 {
 	DLink *pCur, *pNext;
 	ObjectLink *pLink;
+	ViewParams *pParams;
 	WorldModelInstance *pObj;
 	DMatrix mSavedView, mSavedFull;
 
@@ -521,15 +599,15 @@ static void d3d_DrawTranslucentWMList(DLink *pList, BOOL bTranslucent)
 
 		g_CurObjectAlpha = pLink->m_pObject->m_ColorA;
 
-		mSavedView = g_ViewParams.m_mView;
-		mSavedFull = g_ViewParams.m_FullTransform;
-		MatMul(&g_ViewParams.m_mView, &mSavedView, &pObj->m_Transform);
-		MatMul(&g_ViewParams.m_FullTransform, &g_ViewParams.m_mProjection, &g_ViewParams.m_mView);
+		pParams = &g_ViewParams;
+		mSavedView = pParams->m_mView;
+		mSavedFull = pParams->m_FullTransform;
+		MatMul(&pParams->m_mView, &mSavedView, &pObj->m_Transform);
+		MatMul(&pParams->m_FullTransform, &pParams->m_mProjection, &pParams->m_mView);
 
 		d3d_DrawGouraudWMTree(pObj->m_pWorldData->m_pWorldBsp->m_RootNode, CLIP_ALL);
 
-		g_ViewParams.m_mView = mSavedView;
-		g_ViewParams.m_FullTransform = mSavedFull;
+		d3d_RestoreViewTransforms(mSavedView, mSavedFull);
 
 		sb_Free(&g_ObjectLinkBank, pLink);
 		pCur = pNext;
@@ -538,6 +616,230 @@ static void d3d_DrawTranslucentWMList(DLink *pList, BOOL bTranslucent)
 	dl_TieOff(pList);
 }
 
+
+#ifdef BLOOD2
+
+// ----------------------------------------------------------------------- //
+//	ROUTINE:	d3d_BindWMTexture
+//
+//	PURPOSE:	Sets the texture of a polygon. FALSE when it cannot be
+//				loaded. (Inline.)
+// ----------------------------------------------------------------------- //
+
+inline BOOL d3d_BindWMTexture(SharedTexture *pTexture)
+{
+	if (pTexture)
+		return d3d_SetTextureStage(pTexture, g_CurTextureStage);
+
+	d3d_UnsetTexture();
+	return TRUE;
+}
+
+
+// ----------------------------------------------------------------------- //
+//	ROUTINE:	d3d_GetWMPolyVertices
+//
+//	PURPOSE:	The inline copy of d3d_GetPolyVertices.
+// ----------------------------------------------------------------------- //
+
+inline void d3d_GetWMPolyVertices(WorldPoly *pPoly, SPolyVertex **ppVerts, DWORD *pnVerts)
+{
+	if (g_CV_FixTJunc)
+	{
+		*ppVerts = &pPoly->m_Vertices[pPoly->m_nVertices];
+		*pnVerts = pPoly->m_nExtraVertices;
+	}
+	else
+	{
+		*ppVerts = pPoly->m_Vertices;
+		*pnVerts = pPoly->m_nVertices;
+	}
+}
+
+
+// ----------------------------------------------------------------------- //
+//	ROUTINE:	d3d_LightWMPoly
+//
+//	PURPOSE:	Adds the dynamic lights that touch a polygon to the colors
+//				of its vertices. (Inline; as d3d_LightGouraudPoly.)
+//
+//				RETAIL BUG: the loop uses m_nVertices, not the vertex count of
+//				d3d_GetWMPolyVertices. With FixTJunc the two counts are different.
+// ----------------------------------------------------------------------- //
+
+inline void d3d_LightWMPoly(WorldPoly *pPoly, ClipVert *pVerts)
+{
+	ClipVert *pOut;
+	DWORD i;
+	LightLink *pLightLink;
+	LTObject *pLight;
+	DPlane *pPlane;
+	DVector vLightPos, vDelta;
+	float dist, radius, distSqr, scale, oneOverRadius, radiusSqr;
+	float fR, fG, fB;
+	DWORD r, g, b;
+	long newR, newG, newB;
+
+	for (pLightLink=pPoly->m_pLights; pLightLink; pLightLink=pLightLink->m_pNext)
+	{
+		pLight = pLightLink->m_pLight;
+		vLightPos = pLight->m_Pos;
+		r = pLight->m_ColorR;
+		g = pLight->m_ColorG;
+		b = pLight->m_ColorB;
+		g_nLightTests++;
+
+		pPlane = pPoly->m_pSurface->m_pPlane;
+		dist = vLightPos.x*pPlane->m_Normal.x + vLightPos.y*pPlane->m_Normal.y + vLightPos.z*pPlane->m_Normal.z - pPlane->m_Dist;
+		fR = (float)r - (255.0f - (float)r);
+		fG = (float)g - (255.0f - (float)g);
+		fB = (float)b - (255.0f - (float)b);
+		dist = (dist < 0.0f) ? -dist : dist;
+
+		radius = pLight->m_LightRadius;
+		if (dist < radius)
+		{
+			radiusSqr = radius * radius;
+			oneOverRadius = 1.0f / radius;
+
+			pOut = pVerts;
+			for (i=pPoly->m_nVertices; i > 0; i--)
+			{
+				vDelta.x = pOut->m_vPos.x - vLightPos.x;
+				vDelta.y = pOut->m_vPos.y - vLightPos.y;
+				vDelta.z = pOut->m_vPos.z - vLightPos.z;
+				distSqr = vDelta.x*vDelta.x + vDelta.y*vDelta.y + vDelta.z*vDelta.z;
+				if (distSqr < radiusSqr)
+				{
+					scale = 1.0f - (float)sqrt(distSqr) * oneOverRadius;
+					newR = pOut->m_Color[2] + (long)(fR * scale);
+					newG = pOut->m_Color[1] + (long)(fG * scale);
+					newB = pOut->m_Color[0] + (long)(fB * scale);
+
+					if (newR > 255) newR = 255; else if (newR < 0) newR = 0;
+					if (newG > 255) newG = 255; else if (newG < 0) newG = 0;
+					if (newB > 255) newB = 255; else if (newB < 0) newB = 0;
+
+					pOut->m_Color[2] = (BYTE)newR;
+					pOut->m_Color[1] = (BYTE)newG;
+					pOut->m_Color[0] = (BYTE)newB;
+				}
+
+				pOut++;
+			}
+		}
+	}
+}
+
+
+// ----------------------------------------------------------------------- //
+//	ROUTINE:	d3d_DrawGouraudWMPoly
+//
+//	PURPOSE:	Draws one gouraud polygon of a world model: the vertex colors,
+//				the dynamic lights, the transform, the clip and the projection.
+//				(Inline.)
+// ----------------------------------------------------------------------- //
+
+inline void d3d_DrawGouraudWMPoly(WorldPoly *pPoly)
+{
+	ClipVert verts[MAX_WMPOLY_VERTS], *pVerts, *pOut;
+	SPolyVertex *pSrc;
+	DWORD nVerts, i;
+	float u, v;
+
+	pOut = verts;
+	d3d_GetWMPolyVertices(pPoly, &pSrc, &nVerts);
+	for (i=nVerts; i > 0; i--)
+	{
+		pOut->m_vPos = pSrc->m_Vertex->m_Vec;
+		pOut->m_Color[2] = g_LightTableR[pSrc->m_ColorR];
+		pOut->m_Color[1] = g_LightTableG[pSrc->m_ColorG];
+		pOut->m_Color[0] = g_LightTableB[pSrc->m_ColorB];
+		pOut->m_Color[3] = g_CurObjectAlpha;
+		u = pSrc->m_U;
+		v = pSrc->m_V;
+		pOut->m_fU = u;
+		pOut->m_fV = v;
+		pOut++;
+		pSrc++;
+	}
+
+	pVerts = verts;
+	d3d_LightWMPoly(pPoly, pVerts);
+
+	g_ClipFlags = CLIP_ALL;
+	if (!d3d_XFormClip(&pVerts, (int*)&nVerts, &g_ViewParams))
+		return;
+
+	if (!d3d_BindWMTexture((SharedTexture*)pPoly->m_pSurface->m_pTexture))
+	{
+		d3d_DrawPolyFlat(pPoly);
+	}
+	else
+	{
+		pOut = pVerts;
+		i = nVerts;
+		while (i--)
+		{
+			v = pOut->m_fV;
+			v *= g_TextureScale[0][1];
+			u = pOut->m_fU * g_TextureScale[0][0];
+			pOut->m_fV = v;
+			pOut->m_fU = u;
+			pOut++;
+		}
+
+		g_pD3DDevice->DrawPrimitive(D3DPT_TRIANGLEFAN, D3DFVF_TLVERTEX, pVerts, nVerts,
+			D3DDP_DONOTCLIP|D3DDP_DONOTUPDATEEXTENTS|D3DDP_DONOTLIGHT);
+	}
+}
+
+
+// ----------------------------------------------------------------------- //
+//	ROUTINE:	d3d_DrawGouraudWMTree   [D3D.REN 0x100337a0]
+//
+//	PURPOSE:	Draws the polygons of a world model BSP as gouraud
+//				polygons. All callers give CLIP_ALL, and retail has it as
+//				a constant.
+//
+// NEAR: each instruction is the same (6511 bytes). Only the order of the
+// arrays and of the local variables in the stack frame is different.
+// ----------------------------------------------------------------------- //
+
+static void d3d_DrawGouraudWMTree(Node *pRoot, DWORD clipFlags)
+{
+	Node *stack[NODESTACK_SIZE], **pStack;
+	Node *pNode;
+	WorldPoly *pPoly;
+
+	g_ClipFlags = CLIP_ALL;
+	pStack = stack;
+	pNode = pRoot;
+
+	for (;;)
+	{
+		while (pNode->m_Flags & (NF_IN|NF_OUT))
+		{
+			if (pStack == stack)
+				return;
+
+			pNode = *--pStack;
+		}
+
+		pPoly = pNode->m_pPoly;
+		if (pPoly && !(pPoly->m_pSurface->m_Flags & SURF_INVISIBLE))
+		{
+			d3d_DrawGouraudWMPoly(pPoly);
+		}
+
+		if (!(pNode->m_Sides[0]->m_Flags & (NF_IN|NF_OUT)))
+			*pStack++ = pNode->m_Sides[0];
+
+		pNode = pNode->m_Sides[1];
+	}
+}
+
+#else
 
 // ----------------------------------------------------------------------- //
 //	ROUTINE:	d3d_DrawGouraudWMTree   [0x100282f0]
@@ -697,6 +999,71 @@ NextNode:
 	}
 }
 
+#endif  // BLOOD2
+
+
+// ----------------------------------------------------------------------- //
+//	ROUTINE:	d3d_DrawWMTree
+//
+//	PURPOSE:	Draws the polygons of a world model that face the camera,
+//				with the polygon drawers of the world. (Inline.)
+// ----------------------------------------------------------------------- //
+
+inline void d3d_DrawWMTree(WorldBsp *pBsp, DVector *pCamPos)
+{
+	Node *stack[NODESTACK_SIZE], **pStack;
+	Node *pNode;
+	DPlane *pPlane;
+	WorldPoly *pPoly;
+	DWORD flags;
+
+	g_ClipFlags = CLIP_ALL;
+	pStack = stack;
+	pNode = pBsp->m_RootNode;
+	for (;;)
+	{
+		while (pNode->m_Flags & (NF_IN|NF_OUT))
+		{
+			if (pStack == stack)
+				return;
+
+			pNode = *--pStack;
+		}
+
+		pPlane = pNode->m_pPlane;
+		if (pPlane->m_Normal.x*pCamPos->x + pPlane->m_Normal.y*pCamPos->y + pPlane->m_Normal.z*pCamPos->z - pPlane->m_Dist > 0.0001f)
+		{
+			pPoly = pNode->m_pPoly;
+			if (pPoly)
+			{
+				g_nWorldPoliesProcessed++;
+				flags = pPoly->m_pSurface->m_Flags;
+				if (!(flags & SURF_INVISIBLE))
+				{
+					if (pPoly->m_pSurface->m_pTexture)
+					{
+						if (flags & 0x80)
+							g_pfnDrawLightmapPoly(pPoly);
+						else if (flags & 0x8000)
+							g_pfnDrawTexturedPoly(pPoly);
+						else
+							g_pfnDrawGouraudPoly(pPoly);
+					}
+					else
+					{
+						g_pfnDrawDeferredPoly(pPoly);
+					}
+				}
+			}
+		}
+
+		if (!(pNode->m_Sides[0]->m_Flags & (NF_IN|NF_OUT)))
+			*pStack++ = pNode->m_Sides[0];
+
+		pNode = pNode->m_Sides[1];
+	}
+}
+
 
 // ----------------------------------------------------------------------- //
 //	ROUTINE:	d3d_DrawWorldModels   [0x10028f40]
@@ -712,16 +1079,12 @@ NextNode:
 
 void d3d_DrawWorldModels()
 {
-	Node *stack[NODESTACK_SIZE], **pStack;
 	DLink *pCur, *pNext;
 	ObjectLink *pLink;
+	ViewParams *pParams;
 	WorldModelInstance *pObj;
 	DMatrix mSavedView, mSavedFull;
 	DVector vCamPos;
-	Node *pNode;
-	DPlane *pPlane;
-	WorldPoly *pPoly;
-	DWORD flags;
 
 	pCur = g_WorldModels.m_pNext;
 	while (pCur != &g_WorldModels)
@@ -730,67 +1093,22 @@ void d3d_DrawWorldModels()
 		pNext = pCur->m_pNext;
 		pObj = (WorldModelInstance*)pLink->m_pObject;
 
-		mSavedView = g_ViewParams.m_mView;
-		mSavedFull = g_ViewParams.m_FullTransform;
-		MatMul(&g_ViewParams.m_mView, &mSavedView, &pObj->m_Transform);
-		MatMul(&g_ViewParams.m_FullTransform, &g_ViewParams.m_mProjection, &g_ViewParams.m_mView);
+		pParams = &g_ViewParams;
+		mSavedView = pParams->m_mView;
+		mSavedFull = pParams->m_FullTransform;
+		MatMul(&pParams->m_mView, &mSavedView, &pObj->m_Transform);
+		MatMul(&pParams->m_FullTransform, &pParams->m_mProjection, &pParams->m_mView);
 
 		d3d_SetDrawMode(0);
 
 		// The camera position in the space of the world model.
 		MatVMul_H(&vCamPos, &pObj->m_BackTransform, &g_ViewParams.m_Pos);
 
-		pStack = stack;
-		pNode = pObj->m_pWorldData->m_pWorldBsp->m_RootNode;
-		g_ClipFlags = CLIP_ALL;
-		for (;;)
-		{
-			while (pNode->m_Flags & (NF_IN|NF_OUT))
-			{
-				if (pStack == stack)
-					goto Done;
+		d3d_DrawWMTree(pObj->m_pWorldData->m_pWorldBsp, &vCamPos);
 
-				pNode = *--pStack;
-			}
-
-			pPlane = pNode->m_pPlane;
-			if (pPlane->m_Normal.x*vCamPos.x + pPlane->m_Normal.y*vCamPos.y + pPlane->m_Normal.z*vCamPos.z - pPlane->m_Dist > 0.0001f)
-			{
-				pPoly = pNode->m_pPoly;
-				if (pPoly)
-				{
-					g_nWorldPoliesProcessed++;
-					flags = pPoly->m_pSurface->m_Flags;
-					if (!(flags & SURF_INVISIBLE))
-					{
-						if (pPoly->m_pSurface->m_pTexture)
-						{
-							if (flags & 0x80)
-								g_pfnDrawLightmapPoly(pPoly);
-							else if (flags & 0x8000)
-								g_pfnDrawTexturedPoly(pPoly);
-							else
-								g_pfnDrawGouraudPoly(pPoly);
-						}
-						else
-						{
-							g_pfnDrawDeferredPoly(pPoly);
-						}
-					}
-				}
-			}
-
-			if (!(pNode->m_Sides[0]->m_Flags & (NF_IN|NF_OUT)))
-				*pStack++ = pNode->m_Sides[0];
-
-			pNode = pNode->m_Sides[1];
-		}
-
-Done:
 		d3d_DrawWorldPolies(0);
 
-		g_ViewParams.m_mView = mSavedView;
-		g_ViewParams.m_FullTransform = mSavedFull;
+		d3d_RestoreViewTransforms(mSavedView, mSavedFull);
 
 		sb_Free(&g_ObjectLinkBank, pLink);
 		pCur = pNext;

@@ -115,8 +115,13 @@ struct WorldPortal
 {
 	char		*m_pName;			// +0x00
 	WORD		m_Unknown04;		// +0x04
+#ifdef BLOOD2
+	WORD		m_Flags;			// +0x06 (bit 1: open (?))
+	BYTE		m_Pad08[0x24 - 0x08];
+#else
 	BYTE		m_Flags;			// +0x06 (bit 1: open (?))
 	BYTE		m_Pad07[0x24 - 0x07];
+#endif
 };
 
 struct WorldBsp
@@ -250,6 +255,29 @@ static __inline BYTE wt_NextVisBit()
 //				past the end of the object list.
 // ----------------------------------------------------------------------- //
 
+#ifdef BLOOD2
+static __inline LTObject** wt_FilterBackObjects(DPlane *pPlane, LTObject **pCur, int i, int &nNewObjects)
+{
+	LTObject **pNewList = pCur;
+
+	nNewObjects = 0;
+	if (&pNewList[i] >= g_pObjListEnd)
+		return(pNewList);
+
+	while (i--)
+	{
+		if ((*pCur)->m_FrameCode != g_pFindInfo->m_FrameCode)
+		{
+			if (pPlane->m_Normal.x*(*pCur)->m_Pos.x + pPlane->m_Normal.y*(*pCur)->m_Pos.y + pPlane->m_Normal.z*(*pCur)->m_Pos.z - pPlane->m_Dist > -(*pCur)->m_Radius)
+				pNewList[nNewObjects++] = *pCur;
+		}
+
+		pCur++;
+	}
+
+	return(pNewList);
+}
+#else
 static __inline LTObject** wt_FilterBackObjects(DPlane *pPlane, LTObject **pCur, int i, LTObject **pNewList, int &nNewObjects)
 {
 	if (&pNewList[i] >= g_pObjListEnd)
@@ -272,7 +300,42 @@ static __inline LTObject** wt_FilterBackObjects(DPlane *pPlane, LTObject **pCur,
 
 	return(pNewList);
 }
+#endif // BLOOD2
 
+#ifdef BLOOD2
+
+// ----------------------------------------------------------------------- //
+//	ROUTINE:	wt_FilterFrontObjects
+//
+//	PURPOSE:	The same for the front side. The new list goes after the
+//				objects if the back side is visible too, else in place.
+// ----------------------------------------------------------------------- //
+
+static __inline LTObject** wt_FilterFrontObjects(DPlane *pPlane, LTObject **pCur, int i, DWORD bBack, int &nNewObjects)
+{
+	LTObject **pNewList = pCur;
+	if (bBack)
+		pNewList = &pCur[i];
+
+	nNewObjects = 0;
+	if (&pNewList[i] >= g_pObjListEnd)
+		return(pNewList);
+
+	while (i--)
+	{
+		if ((*pCur)->m_FrameCode != g_pFindInfo->m_FrameCode)
+		{
+			if (pPlane->m_Normal.x*(*pCur)->m_Pos.x + pPlane->m_Normal.y*(*pCur)->m_Pos.y + pPlane->m_Normal.z*(*pCur)->m_Pos.z - pPlane->m_Dist < (*pCur)->m_Radius)
+				pNewList[nNewObjects++] = *pCur;
+		}
+
+		pCur++;
+	}
+
+	return(pNewList);
+}
+
+#endif
 
 // ----------------------------------------------------------------------- //
 //	ROUTINE:	wt_RecurseTree   [0x10033530]
@@ -282,6 +345,7 @@ static __inline LTObject** wt_FilterBackObjects(DPlane *pPlane, LTObject **pCur,
 //				list after the objects (if the back side is visible
 //				too) or in place.
 //
+//	Blood II: identical (the forms under BLOOD2). The note below is for Shogo.
 //	NEAR: 912, the same size. Retail copies the new list pointer to a
 //		register on each path before it stores it (g_pNewObjList and
 //		pList), and keeps the plane pointer of the back side in esi
@@ -330,6 +394,9 @@ static __inline void wt_RecurseTree(ObjectTreeNode *pNode, LTObject **pList, int
 			if (wt_NextVisBit())
 			{
 				pPlane = pNode->m_pNode->m_pPlane;
+#ifdef BLOOD2
+				g_pNewObjList = wt_FilterFrontObjects(pPlane, pList, nObjects, bBack, g_nNewObjects);
+#else
 				pCur = pList;
 				pNewList = pList;
 				i = nObjects;
@@ -352,14 +419,20 @@ static __inline void wt_RecurseTree(ObjectTreeNode *pNode, LTObject **pList, int
 				}
 
 				g_pNewObjList = pNewList;
+#endif
 				if (bBack)
 				{
 					wt_RecurseTree(pNode->m_Sides[0], g_pNewObjList, g_nNewObjects);
 				}
 				else
 				{
-					nObjects = g_nNewObjects;
+#ifdef BLOOD2
 					pList = g_pNewObjList;
+#endif
+					nObjects = g_nNewObjects;
+#ifndef BLOOD2
+					pList = g_pNewObjList;
+#endif
 					pNode = pNode->m_Sides[0];
 					continue;
 				}
@@ -371,7 +444,11 @@ static __inline void wt_RecurseTree(ObjectTreeNode *pNode, LTObject **pList, int
 			if (wt_NextVisBit())
 			{
 				pPlane = pNode->m_pNode->m_pPlane;
+#ifdef BLOOD2
+				pList = wt_FilterBackObjects(pPlane, pList, nObjects, nObjects);
+#else
 				pList = wt_FilterBackObjects(pPlane, pList, nObjects, pList, nObjects);
+#endif
 				pNode = pNode->m_Sides[1];
 				continue;
 			}
@@ -388,6 +465,7 @@ static __inline void wt_RecurseTree(ObjectTreeNode *pNode, LTObject **pList, int
 //	PURPOSE:	Walks the object tree of the world. It uses the PVS of
 //				the viewer's leaf if there is one.
 //
+//	Blood II: identical (the forms under BLOOD2). The note below is for Shogo.
 //	NEAR: 1312 vs 1280. The walk is the same as wt_RecurseTree (the same
 //		near). In the portal test, ours keeps i*8 in a register for the
 //		two uses of pLeafList[i] (retail uses [edi+ebx*8] two times), and
@@ -395,6 +473,54 @@ static __inline void wt_RecurseTree(ObjectTreeNode *pNode, LTObject **pList, int
 //		one test with ||, the portal by index, an index variable.
 // ----------------------------------------------------------------------- //
 
+#ifdef BLOOD2
+void wt_FindObjectsInVisibleArea(FindObjInfo *pInfo)
+{
+	LTObject *objectList[MAX_VISIBLE_OBJECTS];
+	int nObjects;
+	LTObject **pList;
+	DWORD i;
+	int j;
+	LeafList *pLeafList;
+	WorldPortal *pPortal;
+
+	g_pObjListEnd = &objectList[MAX_VISIBLE_OBJECTS];
+	g_pFindInfo = pInfo;
+
+	if (pInfo->m_pViewLeaf && pInfo->m_pViewLeaf->m_nLeafLists > 0)
+	{
+		for (i=0; i < pInfo->m_pViewLeaf->m_nLeafLists; i++)
+		{
+			pLeafList = &pInfo->m_pViewLeaf->m_LeafLists[i];
+			if (i != 0)
+			{
+				pPortal = &pInfo->m_pWorld->m_Portals[pLeafList->m_iPortal];
+				if (!(pPortal->m_Flags & 1))
+					continue;
+
+				if (!pInfo->m_PortalFilterCB(pPortal))
+					continue;
+			}
+
+			g_pVisBits = pLeafList->m_pData;
+			g_iVisBit = 0;
+			wt_RecurseTree(pInfo->m_pWorld->m_ObjRootNode, objectList, 0);
+		}
+	}
+	else
+	{
+		for (i=0; i < pInfo->m_pWorld->m_nObjNodes; i++)
+		{
+			pList = objectList;
+			nObjects = 0;
+			pInfo->m_ObjListCB(&pInfo->m_pWorld->m_ObjNodes[i], &pList, &nObjects);
+
+			for (j=0; j < nObjects; j++)
+				pInfo->m_ObjectCB(pList[j], pInfo->m_pUser);
+		}
+	}
+}
+#else
 void wt_FindObjectsInVisibleArea(FindObjInfo *pInfo)
 {
 	LTObject *objectList[MAX_VISIBLE_OBJECTS];
@@ -442,3 +568,4 @@ void wt_FindObjectsInVisibleArea(FindObjInfo *pInfo)
 		}
 	}
 }
+#endif // BLOOD2

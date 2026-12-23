@@ -120,6 +120,106 @@ extern __inline void MatVMul_InPlace_3x3(DMatrix *pMat, DVector *pSrc)
 //				(z, y, x) makes the index code as retail.
 // ----------------------------------------------------------------------- //
 
+#ifdef BLOOD2
+// Blood II 0x1000fde0 (2,060 bytes): all the instructions are the same.
+// Only the stack slots of vInv and vColor are exchanged (8 instructions).
+extern __inline void d3d_GetLightGridColor(LightGridInfo *pGrid, DVector *pPos, DVector *pColorOut)
+{
+	int iCell[3];
+	DVector v;
+	DVector vSample[8];
+	DVector vY[2], vX[2];
+	DVector vColor;
+	DVector vInv;
+	LightGridSample *pCell;
+	unsigned char *pColor;
+
+	pColor = (unsigned char*)pColorOut;
+
+	v.x = pPos->x - pGrid->m_vBase.x;
+	v.y = pPos->y - pGrid->m_vBase.y;
+	v.z = pPos->z - pGrid->m_vBase.z;
+	v.x *= pGrid->m_vScale.x;
+	v.y *= pGrid->m_vScale.y;
+	v.z *= pGrid->m_vScale.z;
+
+	iCell[0] = (int)v.x;
+	iCell[1] = (int)v.y;
+	iCell[2] = (int)v.z;
+
+	iCell[0] = (iCell[0] < 0) ? 0 : ((iCell[0] > pGrid->m_nMaxX) ? pGrid->m_nMaxX : iCell[0]);
+	iCell[1] = (iCell[1] < 0) ? 0 : ((iCell[1] > pGrid->m_nMaxY) ? pGrid->m_nMaxY : iCell[1]);
+	iCell[2] = (iCell[2] < 0) ? 0 : ((iCell[2] > pGrid->m_nMaxZ) ? pGrid->m_nMaxZ : iCell[2]);
+
+	v.x -= d3d_Floor(v.x);
+	v.y -= d3d_Floor(v.y);
+	v.z -= d3d_Floor(v.z);
+
+	vInv.x = 1.0f - v.x;
+	vInv.y = 1.0f - v.y;
+	vInv.z = 1.0f - v.z;
+
+	pCell = pGrid->m_pData + (pGrid->m_nZStride * iCell[2] + pGrid->m_nYStride * iCell[1] + iCell[0]);
+
+	vSample[0].x = pCell[pGrid->m_nYStride].m_r;
+	vSample[0].y = pCell[pGrid->m_nYStride].m_g;
+	vSample[0].z = pCell[pGrid->m_nYStride].m_b;
+	vSample[1].x = pCell[pGrid->m_nYStride + 1].m_r;
+	vSample[1].y = pCell[pGrid->m_nYStride + 1].m_g;
+	vSample[1].z = pCell[pGrid->m_nYStride + 1].m_b;
+	vSample[2].x = pCell[0].m_r;
+	vSample[2].y = pCell[0].m_g;
+	vSample[2].z = pCell[0].m_b;
+	vSample[3].x = pCell[1].m_r;
+	vSample[3].y = pCell[1].m_g;
+	vSample[3].z = pCell[1].m_b;
+	pCell += pGrid->m_nZStride;
+	vSample[4].x = pCell[pGrid->m_nYStride].m_r;
+	vSample[4].y = pCell[pGrid->m_nYStride].m_g;
+	vSample[4].z = pCell[pGrid->m_nYStride].m_b;
+	vSample[5].x = pCell[pGrid->m_nYStride + 1].m_r;
+	vSample[5].y = pCell[pGrid->m_nYStride + 1].m_g;
+	vSample[5].z = pCell[pGrid->m_nYStride + 1].m_b;
+	vSample[6].x = pCell[0].m_r;
+	vSample[6].y = pCell[0].m_g;
+	vSample[6].z = pCell[0].m_b;
+	vSample[7].x = pCell[1].m_r;
+	vSample[7].y = pCell[1].m_g;
+	vSample[7].z = pCell[1].m_b;
+
+	vY[0].x = v.y * vSample[0].x + vInv.y * vSample[2].x;
+	vY[0].y = v.y * vSample[0].y + vInv.y * vSample[2].y;
+	vY[0].z = v.y * vSample[0].z + vInv.y * vSample[2].z;
+
+	vY[1].x = v.y * vSample[1].x + vInv.y * vSample[3].x;
+	vY[1].y = v.y * vSample[1].y + vInv.y * vSample[3].y;
+	vY[1].z = v.y * vSample[1].z + vInv.y * vSample[3].z;
+
+	vX[0].x = v.x * vY[1].x + vInv.x * vY[0].x;
+	vX[0].y = v.x * vY[1].y + vInv.x * vY[0].y;
+	vX[0].z = v.x * vY[1].z + vInv.x * vY[0].z;
+
+	vY[0].x = v.y * vSample[4].x + vInv.y * vSample[6].x;
+	vY[0].y = v.y * vSample[4].y + vInv.y * vSample[6].y;
+	vY[0].z = v.y * vSample[4].z + vInv.y * vSample[6].z;
+
+	vY[1].x = v.y * vSample[5].x + vInv.y * vSample[7].x;
+	vY[1].y = v.y * vSample[5].y + vInv.y * vSample[7].y;
+	vY[1].z = v.y * vSample[5].z + vInv.y * vSample[7].z;
+
+	vX[1].x = v.x * vY[1].x + vInv.x * vY[0].x;
+	vX[1].y = v.x * vY[1].y + vInv.x * vY[0].y;
+	vX[1].z = v.x * vY[1].z + vInv.x * vY[0].z;
+
+	vColor.x = v.z * vX[1].x + vInv.z * vX[0].x;
+	vColor.y = v.z * vX[1].y + vInv.z * vX[0].y;
+	vColor.z = v.z * vX[1].z + vInv.z * vX[0].z;
+
+	pColor[2] = (unsigned char)vColor.x;
+	pColor[1] = (unsigned char)vColor.y;
+	pColor[0] = (unsigned char)vColor.z;
+}
+#else
 extern __inline void d3d_GetLightGridColor(LightGridInfo *pGrid, DVector *pPos, DVector *pColorOut)
 {
 	int iCell[3];
@@ -218,6 +318,7 @@ extern __inline void d3d_GetLightGridColor(LightGridInfo *pGrid, DVector *pPos, 
 	pColor[1] = (unsigned char)vColor.y;
 	pColor[0] = (unsigned char)vColor.z;
 }
+#endif
 
 // ----------------------------------------------------------------------- //
 //	ROUTINE:	MatVMul_3x3   [0x10009610]

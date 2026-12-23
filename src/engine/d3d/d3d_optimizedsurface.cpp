@@ -126,12 +126,146 @@ void d3d_FreeOptimizedSurface(D3DSurface *pSurface)
 //	PURPOSE:	Copies the pixels of the surface to its tiles, in the
 //				texture format.
 //
+// Blood II (0x1001df40, 979 bytes): 9 instructions differ, in the loop
+// without a transparent color (the end test of the loop).
+// Shogo:
 // NEAR: the same instructions, other registers. Retail keeps pSurface in
 // edi and pFormat in esi, and x in ebx; ours keeps pSurface in esi and
 // pFormat in ebx. Tried: the rect.top/bottom of the tile from y*128 or
 // from two counters.
 // ----------------------------------------------------------------------- //
 
+#ifdef BLOOD2
+BOOL d3d_FillOptimizedSurface(D3DSurface *pSurface, TextureFormat *pFormat, DWORD transparentColor)
+{
+	DDSURFACEDESC2 desc;
+	long rRight, rLeft, gRight, gLeft, bRight, bLeft;
+	DWORD alphaBits, transColor;
+	long srcPitch, destPitch;
+	WORD *pSrcBits;
+	WORD *pSrcLine, *pDestLine, *pSrc, *pDest;
+	DWORD x, y;
+	OptimizedTile *pTile;
+	RECT rect;
+	long nLines, nPixels;
+	long color;
+
+	if(g_ScreenFormat == 1)
+	{
+		rLeft = pFormat->m_555Shifts[0][1];
+		rRight = pFormat->m_555Shifts[0][0];
+		gLeft = pFormat->m_555Shifts[1][1];
+		gRight = pFormat->m_555Shifts[1][0];
+		bLeft = pFormat->m_555Shifts[2][1];
+		bRight = pFormat->m_555Shifts[2][0];
+	}
+	else
+	{
+		rLeft = pFormat->m_565Shifts[0][1];
+		rRight = pFormat->m_565Shifts[0][0];
+		gLeft = pFormat->m_565Shifts[1][1];
+		gRight = pFormat->m_565Shifts[1][0];
+		bLeft = pFormat->m_565Shifts[2][1];
+		bRight = pFormat->m_565Shifts[2][0];
+	}
+
+	alphaBits = pFormat->m_Masks[3];
+	transColor = transparentColor & 0xFFFF;
+
+	memset(&desc, 0, sizeof(desc));
+	desc.dwSize = sizeof(desc);
+	if(pSurface->m_pSurface->Lock(NULL, &desc, DDLOCK_WAIT | DDLOCK_READONLY, NULL) != DD_OK)
+		return(FALSE);
+
+	srcPitch = desc.lPitch >> 1;
+	pSrcBits = (WORD*)desc.lpSurface;
+
+	for(x=0; x < pSurface->m_pOptimized->m_nTilesX; x++)
+	{
+		for(y=0; y < pSurface->m_pOptimized->m_nTilesY; y++)
+		{
+			pTile = &pSurface->m_pOptimized->m_Tiles[y*pSurface->m_pOptimized->m_nTilesX + x];
+
+			memset(&desc, 0, sizeof(desc));
+			desc.dwSize = sizeof(desc);
+			if(pTile->m_pSurface->Lock(NULL, &desc, DDLOCK_WAIT | DDLOCK_WRITEONLY, NULL) != DD_OK)
+			{
+				pSurface->m_pSurface->Unlock(NULL);
+				return(FALSE);
+			}
+
+			destPitch = desc.lPitch >> 1;
+			pDestLine = (WORD*)desc.lpSurface;
+
+			rect.left = x * TILE_SIZE;
+			rect.right = rect.left + TILE_SIZE;
+			if(rect.right > (long)pSurface->m_Desc.dwWidth)
+				rect.right = pSurface->m_Desc.dwWidth;
+
+			rect.top = y * TILE_SIZE;
+			rect.bottom = rect.top + TILE_SIZE;
+			if(rect.bottom > (long)pSurface->m_Desc.dwHeight)
+				rect.bottom = pSurface->m_Desc.dwHeight;
+
+			memcpy(&pTile->m_Rect, &rect, sizeof(RECT));
+
+			pSrcLine = &pSrcBits[rect.top*srcPitch + rect.left];
+
+			nLines = rect.bottom - rect.top;
+			while(nLines--)
+			{
+				pSrc = pSrcLine;
+				pDest = pDestLine;
+				nPixels = rect.right - rect.left;
+
+				if(transparentColor == 0xFFFFFFFF)
+				{
+					while(nPixels--)
+					{
+						color = *pSrc;
+						*pDest = (WORD)((((color >> rRight) << rLeft) & pFormat->m_Masks[0]) |
+							(((color >> gRight) << gLeft) & pFormat->m_Masks[1]) |
+							(((color >> bRight) << bLeft) & pFormat->m_Masks[2]) |
+							alphaBits);
+
+						++pDest;
+						++pSrc;
+					}
+				}
+				else
+				{
+					while(nPixels--)
+					{
+						color = *pSrc;
+						if(color == transColor)
+						{
+							*pDest = 0;
+						}
+						else
+						{
+							*pDest = (WORD)((((color >> rRight) << rLeft) & pFormat->m_Masks[0]) |
+								(((color >> gRight) << gLeft) & pFormat->m_Masks[1]) |
+								(((color >> bRight) << bLeft) & pFormat->m_Masks[2]) |
+								alphaBits);
+						}
+
+						++pDest;
+						++pSrc;
+					}
+				}
+
+				pSrcLine += srcPitch;
+				pDestLine += destPitch;
+			}
+
+			pTile->m_pSurface->Unlock(NULL);
+		}
+	}
+
+	pSurface->m_pSurface->Unlock(NULL);
+	return(TRUE);
+}
+#else
 BOOL d3d_FillOptimizedSurface(D3DSurface *pSurface, TextureFormat *pFormat, DWORD transparentColor)
 {
 	DDSURFACEDESC2 desc;
@@ -261,6 +395,7 @@ BOOL d3d_FillOptimizedSurface(D3DSurface *pSurface, TextureFormat *pFormat, DWOR
 	pSurface->m_pSurface->Unlock(NULL);
 	return(TRUE);
 }
+#endif // BLOOD2
 
 
 // ----------------------------------------------------------------------- //
@@ -408,7 +543,14 @@ int d3d_StartOptimized2D()
 
 void d3d_EndOptimized2D()
 {
+#ifdef BLOOD2
+	if(!g_pD3DDevice || !g_bIn3D)
+		return;
+
+	if(!g_bInOptimized2D)
+#else
 	if(!g_pD3DDevice || !g_bIn3D || !g_bInOptimized2D)
+#endif
 		return;
 
 	g_pD3DDevice->SetRenderState(D3DRENDERSTATE_ZENABLE, TRUE);
@@ -450,11 +592,96 @@ int d3d_IsInOptimized2D()
 // The sizes are floats: icl keeps them as doubles on the stack, and
 // "/ srcWidth" becomes "* (1.0f / srcWidth)" (the float 1.0f in the pool).
 //
+// Blood II (0x1001e990, 890 bytes): the same size; the loads of the two
+// sizes and of g_pD3DDevice are in a different order (17 instructions).
+// Shogo:
 // NEAR: the same 293 instructions. Our frame is 8 bytes bigger (verts
 // at -0xf8, retail -0xf0), retail keeps pDestRect in ebx and sets rhw
 // from one register. Tried: chained stores to the vertices (worse).
 // ----------------------------------------------------------------------- //
 
+#ifdef BLOOD2
+// Sets a corner of the tile. The calls keep the store order of retail.
+inline void d3d_SetBlitVert(D3DTLVERTEX *pVert, float x, float y, float tu, float tv)
+{
+	pVert->sx = x;
+	pVert->sy = y;
+	pVert->sz = 1.0f;
+	pVert->tu = tu;
+	pVert->tv = tv;
+}
+
+void d3d_BlitOptimized(BlitRequest *pRequest)
+{
+	OptimizedSurface *pOpt;
+	RECT *pSrcRect, *pDestRect;
+	float srcWidth, srcHeight, destWidth, destHeight;
+	LPDIRECT3DTEXTURE2 pOldTexture;
+	D3DTLVERTEX verts[4];
+	long x, y, xEnd, yEnd, tileX;
+	OptimizedTile *pTile;
+	float left, top, right, bottom;
+	float uLeft, vTop, uRight, vBottom;
+
+	pOpt = pRequest->m_pSurface->m_pOptimized;
+	if(!pOpt)
+		return;
+
+	pSrcRect = pRequest->m_pSrcRect;
+	pDestRect = pRequest->m_pDestRect;
+
+	srcWidth = pSrcRect->right - pSrcRect->left;
+	srcHeight = pSrcRect->bottom - pSrcRect->top;
+	destWidth = pDestRect->right - pDestRect->left;
+	destHeight = pDestRect->bottom - pDestRect->top;
+
+	verts[3].color = 0xFFFFFFFF;
+	verts[2].color = 0xFFFFFFFF;
+	verts[1].color = 0xFFFFFFFF;
+	verts[0].color = 0xFFFFFFFF;
+	verts[3].rhw = 1.0f;
+	verts[2].rhw = 1.0f;
+	verts[1].rhw = 1.0f;
+	verts[0].rhw = 1.0f;
+
+	pOldTexture = NULL;
+	g_pD3DDevice->GetTexture(0, &pOldTexture);
+
+	for(x=pSrcRect->left; x < pSrcRect->right; x=xEnd)
+	{
+		tileX = x / TILE_SIZE;
+		pTile = &pOpt->m_Tiles[tileX];
+		xEnd = MIN(pTile->m_Rect.right, MIN(x+TILE_SIZE, pSrcRect->right));
+
+		for(y=pSrcRect->top; y < pSrcRect->bottom; y=yEnd)
+		{
+			pTile = &pOpt->m_Tiles[(y / TILE_SIZE)*pOpt->m_nTilesX + tileX];
+			yEnd = MIN(pTile->m_Rect.bottom, MIN(y+TILE_SIZE, pSrcRect->bottom));
+
+			left = (x - pSrcRect->left) / srcWidth * destWidth + pDestRect->left;
+			right = (xEnd - pSrcRect->left) / srcWidth * destWidth + pDestRect->left;
+			top = (y - pSrcRect->top) / srcHeight * destHeight + pDestRect->top;
+			bottom = (yEnd - pSrcRect->top) / srcHeight * destHeight + pDestRect->top;
+
+			uLeft = (float)(x - pTile->m_Rect.left) / pTile->m_TexWidth;
+			uRight = (float)(xEnd - pTile->m_Rect.left) / pTile->m_TexWidth;
+			vTop = (float)(y - pTile->m_Rect.top) / pTile->m_TexHeight;
+			vBottom = (float)(yEnd - pTile->m_Rect.top) / pTile->m_TexHeight;
+
+			d3d_SetBlitVert(&verts[0], left, top, uLeft, vTop);
+			d3d_SetBlitVert(&verts[1], right, top, uRight, vTop);
+			d3d_SetBlitVert(&verts[2], right, bottom, uRight, vBottom);
+			d3d_SetBlitVert(&verts[3], left, bottom, uLeft, vBottom);
+
+			g_pD3DDevice->SetTexture(0, pTile->m_pTexture);
+			g_pD3DDevice->DrawPrimitive(D3DPT_TRIANGLEFAN, D3DFVF_TLVERTEX, verts, 4,
+				D3DDP_DONOTCLIP | D3DDP_DONOTUPDATEEXTENTS | D3DDP_DONOTLIGHT);
+		}
+	}
+
+	g_pD3DDevice->SetTexture(0, pOldTexture);
+}
+#else
 void d3d_BlitOptimized(BlitRequest *pRequest)
 {
 	OptimizedSurface *pOpt;
@@ -540,3 +767,4 @@ void d3d_BlitOptimized(BlitRequest *pRequest)
 
 	g_pD3DDevice->SetTexture(0, pOldTexture);
 }
+#endif // BLOOD2

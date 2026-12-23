@@ -607,6 +607,8 @@ inline WORD RoundW(float f)
 //				also makes the DirectDraw palette.
 // ----------------------------------------------------------------------- //
 
+// Blood II: identical (the forms under BLOOD2). The notes below are for
+// Shogo.
 // NEAR: same size (1112 bytes), 4 small blocks. Only the zero of peFlags
 // differs: here icl uses one "xor ecx,ecx" for peFlags and for the high
 // word of the next fild, and stores peFlags after peGreen. Retail stores
@@ -621,7 +623,11 @@ PaletteData* d3d_GetPaletteData(void *pTexture, BOOL bCreateDDPalette)
 	PaletteColor *pPalette, *pCur;
 	TextureFormat *pFormat;
 	DWORD i, j;
+#ifdef BLOOD2
+	WORD rAdd, gAdd, bAdd, wAlpha;
+#else
 	WORD rAdd, gAdd, bAdd;
+#endif
 	WORD r, g, b;
 	WORD rBits, gBits, bBits;
 	WORD *pColor;
@@ -678,9 +684,16 @@ PaletteData* d3d_GetPaletteData(void *pTexture, BOOL bCreateDDPalette)
 			}
 
 			// The last colors are the transparent ones.
+#ifdef BLOOD2
+			wAlpha = (WORD)pFormat->m_PF.dwRGBAlphaBitMask;
+#endif
 			for(j=246; j < 256; j++)
 			{
+#ifdef BLOOD2
+				pData->m_Colors[i][j] |= wAlpha;
+#else
 				pData->m_Colors[i][j] |= (WORD)pFormat->m_PF.dwRGBAlphaBitMask;
+#endif
 			}
 		}
 
@@ -693,6 +706,18 @@ PaletteData* d3d_GetPaletteData(void *pTexture, BOOL bCreateDDPalette)
 		if(!pPalette)
 			return(NULL);
 
+#ifdef BLOOD2
+		for(i=0; i < 256; i++)
+		{
+			val = RoundW((float)(DWORD)pPalette[i].r * g_CV_ColorScale);
+			entries[i].peRed = (BYTE)(val > 255 ? 255 : val);
+			val = RoundW((float)(DWORD)pPalette[i].g * g_CV_ColorScale);
+			entries[i].peGreen = (BYTE)(val > 255 ? 255 : val);
+			val = RoundW((float)(DWORD)pPalette[i].b * g_CV_ColorScale);
+			entries[i].peBlue = (BYTE)(val > 255 ? 255 : val);
+			entries[i].peFlags = 0;
+		}
+#else
 		for(i=0; i < 256; i++)
 		{
 			val = RoundW((float)(DWORD)pPalette[i].r * g_CV_ColorScale);
@@ -711,6 +736,7 @@ PaletteData* d3d_GetPaletteData(void *pTexture, BOOL bCreateDDPalette)
 				val = 255;
 			entries[i].peBlue = (BYTE)val;
 		}
+#endif
 
 		// RETAIL BUG: If CreatePalette fails, the palette data stays on
 		// the texture and in g_PaletteList, but this returns NULL.
@@ -750,6 +776,88 @@ static void d3d_FreePaletteData(PaletteData *pData)
 // Converts 8-bit pixels to 16-bit pixels with a palette of 16-bit colors.
 // Write "loopnz", not "loopne": the icl 2.4 inline assembler encodes
 // "loopne" as loope (0xe1). Retail has loopne (0xe0).
+#ifdef BLOOD2
+inline void d3d_Convert8To16(DWORD width, DWORD height, WORD *pDest, DWORD pitch,
+	BYTE *pSrc, WORD *pColors)
+{
+	DWORD destAdd;
+
+	__asm
+	{
+			mov		eax, width
+			and		eax, 3
+			jz		Aligned
+			mov		edi, pDest
+			mov		esi, pSrc
+			mov		ecx, pitch
+			sub		ecx, width
+			mov		destAdd, ecx
+			shl		destAdd, 1
+			xor		ebx, ebx
+
+			mov		edx, pColors
+		YLoop1:
+			mov		ecx, width
+
+		XLoop1:
+			mov		ebx, 0
+			mov		bl, [esi]
+			inc		esi
+			shl		ebx, 1
+			mov		ax, [edx+ebx]
+			stosw
+			loopnz	XLoop1
+
+			add		edi, destAdd
+			dec		height
+			jne		YLoop1
+			jmp		Done
+
+		Aligned:
+			mov		edi, pDest
+			mov		esi, pSrc
+			mov		ecx, pitch
+			sub		ecx, width
+			mov		destAdd, ecx
+			shl		destAdd, 1
+			xor		ebx, ebx
+			xor		edx, edx
+			shr		width, 2
+
+		YLoop2:
+			mov		ecx, width
+			push	ebp
+			mov		ebp, pColors
+
+		XLoop2:
+			mov		ebx, [esi]
+			mov		dl, bh
+			inc		esi
+			mov		ax, [ebp+edx*2]
+			shl		eax, 16
+			mov		dl, bl
+			inc		esi
+			mov		ax, [ebp+edx*2]
+			stosd
+			shr		ebx, 16
+			mov		dl, bh
+			inc		esi
+			mov		ax, [ebp+edx*2]
+			shl		eax, 16
+			mov		dl, bl
+			inc		esi
+			mov		ax, [ebp+edx*2]
+			stosd
+			loopnz	XLoop2
+
+			pop		ebp
+			add		edi, destAdd
+			dec		height
+			jne		YLoop2
+		Done:
+	}
+}
+#else
 inline void d3d_Convert8To16(DWORD width, DWORD height, WORD *pDest, DWORD pitch,
 	BYTE *pSrc, WORD *pColors)
 {
@@ -832,9 +940,203 @@ inline void d3d_Convert8To16(DWORD width, DWORD height, WORD *pDest, DWORD pitch
 		}
 	}
 }
+#endif // BLOOD2
 
+// Blood II: identical (the forms under BLOOD2). The notes below are for
+// Shogo.
 // NEAR: same size and instruction count; other registers and a
 // smaller frame (0x158, retail 0x160).
+#ifdef BLOOD2
+static BOOL d3d_UploadTexture(TextureData *pData, LPDIRECTDRAWSURFACE4 pSurface,
+	DWORD iFormat, DWORD startMip, DWORD nMips)
+{
+	CBaseCounter counter;
+	TextureFormat *pFormat;
+	PaletteData *pPalData;
+	DDSURFACEDESC2 desc;
+	DDSCAPS2 caps;
+	LPDIRECTDRAWSURFACE4 pCur;
+	TextureMip *pMip;
+	DWORD w, h, width, height, mipWidth, mipHeight;
+	DWORD iMip, i, nTilesX, nTilesY, count, ticks;
+	DWORD sizeIndexX, sizeIndexY;
+	long pitch;
+	WORD *pDest, *pDestEnd, *pTileSrc, *pTileDest, *pTileEnd;
+	BYTE *pAlpha, *pCurAlpha, *pSrc, *pSrcByte, *pDestByte, *pDestByteEnd, *pCurDestByte;
+	WORD *pCurDest;
+	HRESULT hResult;
+
+	pFormat = g_TextureFormats[iFormat];
+	pPalData = NULL;
+
+	if(pData->m_Flags44 & 2)
+	{
+		if(g_pMasterPalette && g_bUseMasterPalette)
+		{
+			pPalData = g_pMasterPalette;
+		}
+		else
+		{
+			pPalData = d3d_GetPaletteData(pData->m_pSharedTexture, FALSE);
+			if(!pPalData)
+				return(FALSE);
+		}
+
+		if((pFormat->m_PF.dwFlags & DDPF_PALETTEINDEXED8) && pPalData->m_pDDPalette)
+		{
+			hResult = pSurface->SetPalette(pPalData->m_pDDPalette);
+			if(hResult != DD_OK)
+				return(FALSE);
+		}
+	}
+
+	desc.dwSize = sizeof(desc);
+	desc.dwFlags = DDSD_WIDTH | DDSD_HEIGHT;
+	pSurface->GetSurfaceDesc(&desc);
+
+	width = desc.dwWidth;
+	height = desc.dwHeight;
+	w = width;
+	h = height;
+	AddDebugMessage(4, "Uploading a (%dx%d) texture", w, h);
+	g_UploadCounts[g_SizeIndex[w]][g_SizeIndex[h]]++;
+
+	caps.dwCaps = DDSCAPS_TEXTURE | DDSCAPS_MIPMAP;
+	pCur = pSurface;
+
+	for(iMip=startMip; iMip < startMip+nMips; iMip++)
+	{
+		pMip = &pData->m_Mips[iMip];
+
+		if(!pCur)
+			return(FALSE);
+
+		mipWidth = pMip->m_Width;
+		mipHeight = pMip->m_Height;
+		sizeIndexX = g_SizeIndex[width];
+		sizeIndexY = g_SizeIndex[height];
+
+		cnt_StartCounter(&counter);
+
+		desc.dwSize = sizeof(desc);
+		hResult = pCur->Lock(NULL, &desc, DDLOCK_WRITEONLY, NULL);
+		if(hResult != DD_OK)
+			return(FALSE);
+
+		pitch = desc.lPitch >> 1;
+
+		if(pFormat->m_PF.dwFlags & DDPF_PALETTEINDEXED8)
+		{
+			// 8-bit to 8-bit.
+			pSrc = pMip->m_Data;
+			pDestByte = (BYTE*)desc.lpSurface;
+			pDestByteEnd = pDestByte + mipHeight * desc.lPitch;
+
+			if(g_bRemapPalette)
+			{
+				while(pDestByte != pDestByteEnd)
+				{
+					pCurDestByte = pDestByte;
+					pSrcByte = pSrc;
+					count = mipWidth;
+					while(count--)
+					{
+						*pCurDestByte = g_PaletteRemap[*pSrcByte];
+						pCurDestByte++;
+						pSrcByte++;
+					}
+
+					pSrc += mipWidth;
+					pDestByte += desc.lPitch;
+				}
+			}
+			else
+			{
+				while(pDestByte != pDestByteEnd)
+				{
+					memcpy(pDestByte, pSrc, mipWidth);
+					pSrc += mipWidth;
+					pDestByte += desc.lPitch;
+				}
+			}
+		}
+		else if(pData->m_Flags44 & 2)
+		{
+			// 8-bit to 16-bit.
+			pDest = (WORD*)desc.lpSurface;
+			pDestEnd = pDest + mipHeight * pitch;
+			pSrc = pMip->m_Data;
+			d3d_Convert8To16(mipWidth, mipHeight, pDest, pitch, pSrc, pPalData->m_Colors[iFormat]);
+
+			// Add the 4-bit alpha (two pixels in each byte).
+			if(pData->m_Flags & TD_ALPHA)
+			{
+				pAlpha = pMip->m_AlphaData;
+				pDest = (WORD*)desc.lpSurface;
+				pDestEnd = pDest + mipHeight * pitch;
+
+				while(pDest != pDestEnd)
+				{
+					pCurAlpha = pAlpha;
+					pCurDest = pDest;
+					count = mipWidth >> 1;
+					while(count--)
+					{
+						pCurDest[0] |= *pCurAlpha << 12;
+						pCurDest[1] |= (*pCurAlpha & 0xF0) << 8;
+						pCurDest += 2;
+						pCurAlpha++;
+					}
+
+					pAlpha += mipWidth >> 1;
+					pDest += pitch;
+				}
+			}
+		}
+
+		// Repeat the mipmap if the surface is larger (square textures).
+		// RETAIL BUG: This uses 16-bit pixels for 8-bit formats too.
+		nTilesX = width / mipWidth;
+		for(i=1; i < nTilesX; i++)
+		{
+			pTileSrc = (WORD*)desc.lpSurface;
+			pTileDest = (WORD*)desc.lpSurface + i * mipWidth;
+			pTileEnd = pTileDest + mipHeight * pitch;
+			while(pTileDest != pTileEnd)
+			{
+				memcpy(pTileDest, pTileSrc, mipWidth * 2);
+				pTileSrc += pitch;
+				pTileDest += pitch;
+			}
+		}
+
+		nTilesY = height / mipHeight;
+		for(i=1; i < nTilesY; i++)
+		{
+			pTileSrc = (WORD*)desc.lpSurface;
+			pTileDest = (WORD*)desc.lpSurface + i * pitch * mipHeight;
+			pTileEnd = pTileDest + pitch * mipHeight;
+			while(pTileDest != pTileEnd)
+			{
+				memcpy(pTileDest, pTileSrc, width * 2);
+				pTileSrc += pitch;
+				pTileDest += pitch;
+			}
+		}
+
+		pCur->Unlock(NULL);
+		ticks = cnt_EndCounter(&counter);
+		g_SysToVidTicks += ticks;
+
+		pCur->GetAttachedSurface(&caps, &pCur);
+
+		width >>= 1;
+		height >>= 1;
+	}
+
+	return(TRUE);
+}
+#else
 static BOOL d3d_UploadTexture(TextureData *pData, LPDIRECTDRAWSURFACE4 pSurface,
 	DWORD iFormat, DWORD startMip, DWORD nMips)
 {
@@ -1022,6 +1324,7 @@ static BOOL d3d_UploadTexture(TextureData *pData, LPDIRECTDRAWSURFACE4 pSurface,
 
 	return(TRUE);
 }
+#endif // BLOOD2
 
 
 // ----------------------------------------------------------------------- //
@@ -1031,6 +1334,10 @@ static BOOL d3d_UploadTexture(TextureData *pData, LPDIRECTDRAWSURFACE4 pSurface,
 //				copies the mipmaps to it.
 // ----------------------------------------------------------------------- //
 
+// Blood II: identical (the forms under BLOOD2). The notes below are for
+// Shogo.
+// Blood II asks for DDSCAPS2_OPAQUE, Shogo for DDSCAPS2_HINTSTATIC. The
+// modern build keeps HINTSTATIC.
 // NEAR: retail keeps pointers to the width and the height of mipmap 0
 // and puts the two counters at other frame offsets. Retail gets the
 // local addresses with "lea" before the "add esp" of the call (ours:
@@ -1060,11 +1367,21 @@ static BOOL d3d_CreateTextureSurface(TextureData *pData, TextureSurfaceInfo *pIn
 	desc.dwSize = sizeof(desc);
 	desc.dwFlags = DDSD_CAPS | DDSD_HEIGHT | DDSD_WIDTH | DDSD_PIXELFORMAT |
 		DDSD_MIPMAPCOUNT | DDSD_TEXTURESTAGE;
+#ifdef BLOOD2
+	desc.ddsCaps.dwCaps = DDSCAPS_TEXTURE | DDSCAPS_MIPMAP | DDSCAPS_COMPLEX;
+#ifdef LITHTECH_MODERN
+	desc.ddsCaps.dwCaps2 = DDSCAPS2_TEXTUREMANAGE | DDSCAPS2_HINTSTATIC;
+#else
+	desc.ddsCaps.dwCaps2 = DDSCAPS2_TEXTUREMANAGE | DDSCAPS2_OPAQUE;
+#endif
+#endif
 	desc.dwWidth = pData->m_Mips[startMip].m_Width;
 	desc.dwHeight = pData->m_Mips[startMip].m_Height;
 	desc.dwMipMapCount = nMips;
+#ifndef BLOOD2
 	desc.ddsCaps.dwCaps = DDSCAPS_TEXTURE | DDSCAPS_MIPMAP | DDSCAPS_COMPLEX;
 	desc.ddsCaps.dwCaps2 = DDSCAPS2_TEXTUREMANAGE | DDSCAPS2_HINTSTATIC;
+#endif
 	desc.dwTextureStage = stage;
 	memcpy(&desc.ddpfPixelFormat, &g_TextureFormats[iFormat]->m_PF, sizeof(DDPIXELFORMAT));
 
@@ -1126,7 +1443,183 @@ static BOOL d3d_CreateTextureSurface(TextureData *pData, TextureSurfaceInfo *pIn
 //				its RTexture.
 // ----------------------------------------------------------------------- //
 
-// NEAR: register allocation in the palette remap and the memory loop.
+#ifdef BLOOD2
+// Blood II (0x10020fb0, 1,114 bytes): the same size; 12 instructions
+// differ. Retail clears the two palette flags after the first test, and
+// it reads g_bUseMasterPalette before the store of m_pSelf.
+static RTexture* d3d_CreateRTexture(void *pSharedTexture, TextureData *pData,
+	DWORD stage, DWORD flags)
+{
+	TextureSurfaceInfo info;
+	RTexture *pTexture;
+	DWORD iFormat;
+	PaletteColor *pSrcColors, *pMasterColors;
+	DWORD i, j, best;
+	long r, g, b, dist, bestDist;
+	long mipOffset, startMip, nMips, nMipsLeft;
+	long group;
+	DWORD shift;
+	void *pMasterTex;
+	TextureSurfaceInfo *pInfo;
+	DWORD mem, dataFlags;
+
+	dataFlags = pData->m_Flags;
+	g_bUseMasterPalette = g_bRemapPalette = FALSE;
+	if(dataFlags & TD_ALPHA)
+	{
+		iFormat = TF_ALPHA;
+	}
+	else if(pData->m_Flags & TD_FULLBRITE)
+	{
+		if(g_bPowerVR)
+			iFormat = TF_NORMAL;
+		else if(g_TextureFormats[TF_NORMAL] && g_TextureFormats[TF_NORMAL]->m_nABits > 0)
+			iFormat = TF_NORMAL;
+		else
+			iFormat = TF_ALPHA;
+	}
+	else if(pData->m_Flags & TD_NOPALETTE)
+	{
+		iFormat = TF_NORMAL;
+	}
+	else
+	{
+		iFormat = TF_NORMAL;
+
+		if(g_TextureFormats[TF_PALETTIZED] && g_pMasterPalette)
+		{
+			pMasterTex = g_pMasterPalette->m_pSharedTexture;
+			if(pData->m_pSharedTexture == pMasterTex)
+			{
+				iFormat = TF_PALETTIZED;
+				g_bUseMasterPalette = TRUE;
+			}
+			else if(g_CV_MasterPaletteMode == 1)
+			{
+				pSrcColors = (PaletteColor*)g_pStruct->GetTextureRect(pData->m_pSharedTexture);
+				if(pSrcColors)
+				{
+					pMasterColors = (PaletteColor*)g_pStruct->GetTextureRect(pMasterTex);
+					if(pMasterColors)
+					{
+						// Find the nearest master palette color for each color.
+						for(i=0; i < 256; i++)
+						{
+							r = pSrcColors[i].r;
+							g = pSrcColors[i].g;
+							b = pSrcColors[i].b;
+
+							bestDist = 0x50000;
+							best = 0;
+							for(j=0; j < 256; j++)
+							{
+								dist = (pMasterColors[j].r - r) * (pMasterColors[j].r - r) +
+									(pMasterColors[j].g - g) * (pMasterColors[j].g - g) +
+									(pMasterColors[j].b - b) * (pMasterColors[j].b - b);
+
+								if(dist < bestDist)
+								{
+									best = j;
+									bestDist = dist;
+								}
+							}
+
+							g_PaletteRemap[i] = (BYTE)best;
+						}
+
+						iFormat = TF_PALETTIZED;
+						g_bRemapPalette = g_bUseMasterPalette = TRUE;
+					}
+				}
+			}
+		}
+	}
+
+	memset(&info, 0, sizeof(info));
+
+	// The first mipmap to use.
+	group = pData->m_Group;
+	if(group > 9)
+		group = 9;
+
+	mipOffset = (&g_CV_GroupOffset0)[group] + g_CV_MipmapOffset;
+	if(mipOffset < 0)
+		startMip = 0;
+	else if(mipOffset > 3)
+		startMip = 3;
+	else
+		startMip = mipOffset;
+
+	if(startMip < 0)
+		startMip = 0;
+	else if(startMip > pData->m_nMipmaps - 1)
+		startMip = pData->m_nMipmaps - 1;
+
+	nMips = pData->m_nMipsWanted;
+	if(!nMips)
+		nMips = 4;
+
+	nMipsLeft = pData->m_nMipmaps - startMip;
+	if(!nMipsLeft)
+		return(NULL);
+
+	if(nMips <= 0)
+		nMips = 1;
+	else if(nMips > nMipsLeft)
+		nMips = nMipsLeft;
+
+	if(!d3d_CreateTextureSurface(pData, &info, iFormat, startMip, nMips, stage))
+		return(NULL);
+
+	pTexture = (RTexture*)sb_Allocate(&g_RTextureBank);
+	if(!pTexture)
+	{
+		info.m_pSurface->Release();
+		info.m_pD3DTexture->Release();
+		return(NULL);
+	}
+
+	pTexture->m_pNext = NULL;
+	pTexture->m_Flags = flags;
+	pTexture->m_Stage = (BYTE)stage;
+	pInfo = &info;
+	pTexture->m_fInvWidth = pInfo->m_fInvWidth;
+	pTexture->m_fInvHeight = pInfo->m_fInvHeight;
+	pTexture->m_pD3DTexture = pInfo->m_pD3DTexture;
+	pTexture->m_pSurface = pInfo->m_pSurface;
+	pTexture->m_MemoryUse = pInfo->m_MemoryUse;
+	pTexture->m_FrameCode = pInfo->m_FrameCode;
+	pTexture->m_pSelf = pTexture;
+	pTexture->m_bMasterPalette = (WORD)g_bUseMasterPalette;
+
+	// 16-bit formats use two bytes for each pixel.
+	// 16-bit formats use two bytes for each pixel.
+	shift = !(g_TextureFormats[iFormat]->m_PF.dwFlags & DDPF_PALETTEINDEXED8);
+	pTexture->m_MemoryUse = 0;
+	for(i=startMip; i < (DWORD)(startMip + nMips); i++)
+	{
+		pTexture->m_MemoryUse += (pData->m_Mips[i].m_Width * pData->m_Mips[i].m_Height) << shift;
+	}
+
+	pTexture->m_pSharedTexture = pSharedTexture;
+	if(!(flags & RT_KEEP))
+		((SharedTexture*)pSharedTexture)->m_pRTexture = pTexture;
+
+	pTexture->m_bFullbrite = (pData->m_Flags & TD_FULLBRITE) != 0;
+	pTexture->m_Width = (WORD)pData->m_Mips[0].m_Width;
+	pTexture->m_Height = (WORD)pData->m_Mips[0].m_Height;
+
+	pTexture->m_Link.m_pData = pTexture;
+	dl_Insert(&g_TextureList, &pTexture->m_Link);
+
+	mem = pTexture->m_MemoryUse;
+	g_pStruct->m_Data48 += mem;
+	if(pTexture->m_bMasterPalette)
+		g_pStruct->m_Data4C += mem;
+
+	return(pTexture);
+}
+#else
 static RTexture* d3d_CreateRTexture(void *pSharedTexture, TextureData *pData,
 	DWORD stage, DWORD flags)
 {
@@ -1297,6 +1790,7 @@ static RTexture* d3d_CreateRTexture(void *pSharedTexture, TextureData *pData,
 
 	return(pTexture);
 }
+#endif // BLOOD2
 
 
 // Makes one lightmap texture. iSize indexes g_LMSizes: retail reads the
@@ -1320,9 +1814,14 @@ static inline RTexture* d3d_CreateLMTexture(DWORD iSize, DWORD caps)
 	desc.dwSize = sizeof(desc);
 	desc.dwFlags = DDSD_CAPS | DDSD_HEIGHT | DDSD_WIDTH | DDSD_PIXELFORMAT | DDSD_TEXTURESTAGE;
 	desc.ddsCaps.dwCaps = caps;
+#ifndef BLOOD2
 	desc.dwTextureStage = g_b1PassLightmaps;
+#endif
 	desc.dwWidth = size;
 	desc.dwHeight = size;
+#ifdef BLOOD2
+	desc.dwTextureStage = g_b1PassLightmaps;
+#endif
 	memcpy(&desc.ddpfPixelFormat, &pFormat->m_PF, sizeof(DDPIXELFORMAT));
 
 	if(g_pDirectDraw->CreateSurface(&desc, &pSurface, NULL) != DD_OK)
@@ -1343,10 +1842,19 @@ static inline RTexture* d3d_CreateLMTexture(DWORD iSize, DWORD caps)
 	}
 
 	pTexture->m_pSurface = pSurface;
-	pTexture->m_pSelf = pTexture;
+#ifdef BLOOD2
 	pTexture->m_pD3DTexture = pD3DTexture;
-	pTexture->m_Width = (WORD)size;
+#endif
+	pTexture->m_pSelf = pTexture;
+#ifdef BLOOD2
 	pTexture->m_pSharedTexture = NULL;
+#else
+	pTexture->m_pD3DTexture = pD3DTexture;
+#endif
+	pTexture->m_Width = (WORD)size;
+#ifndef BLOOD2
+	pTexture->m_pSharedTexture = NULL;
+#endif
 	pTexture->m_Link.m_pData = NULL;
 	pTexture->m_bFullbrite = FALSE;
 	pTexture->m_FrameCode = 0;
@@ -1363,6 +1871,8 @@ static inline RTexture* d3d_CreateLMTexture(DWORD iSize, DWORD caps)
 //				lightmap textures in system memory.
 // ----------------------------------------------------------------------- //
 
+// Blood II: identical (the forms under BLOOD2). The notes below are for
+// Shogo.
 // NEAR: 1184 bytes, retail 1232. The two inline d3d_CreateLMTexture have
 // the retail code for the most part. The differences: (1) retail does
 // not thread the NULL returns of the inline code to the end of
@@ -1385,8 +1895,12 @@ static void d3d_CreateLMTextures()
 	{
 		for(j=0; j < g_LMCounts[i]; j++)
 		{
+#ifdef BLOOD2
+			if((pTexture = d3d_CreateLMTexture(i, DDSCAPS_TEXTURE | DDSCAPS_VIDEOMEMORY)) != NULL)
+#else
 			pTexture = d3d_CreateLMTexture(i, DDSCAPS_TEXTURE | DDSCAPS_VIDEOMEMORY);
 			if(pTexture)
+#endif
 			{
 				pTexture->m_Link.m_pData = pTexture;
 				dl_Insert(&g_LMTextureLists[i], &pTexture->m_Link);
@@ -1644,8 +2158,110 @@ int d3d_SetTexture(void *pTexture, DWORD stage, DWORD flags)
 //				dynamic light changed the lightmap.
 // ----------------------------------------------------------------------- //
 
+// Blood II: identical (the forms under BLOOD2). The notes below are for
+// Shogo.
 // NEAR: 32 bytes smaller; the order of the rectangle code and the
 // CountAdder frame differ.
+#ifdef BLOOD2
+int d3d_UpdateLightmap(LMWorldPoly *pPoly)
+{
+	float fScale, *pScale;
+	DWORD i;
+	DLink *pList;
+	RTexture *pTexture, *pSysTexture;
+	LPDIRECTDRAWSURFACE4 pSurface;
+	LMTexture *pLMTexture;
+	DDSURFACEDESC2 desc;
+	RECT srcRect, destRect;
+	BOOL bChanged, bRet;
+
+	if(!pPoly->m_pLMTexture)
+		return(FALSE);
+
+	// The smallest lightmap size that it fits in.
+	pList = NULL;
+	for(i=0; i < NUM_LM_SIZES; i++)
+	{
+		if(pPoly->m_LMWidth <= g_LMSizes[i] && pPoly->m_LMHeight <= g_LMSizes[i])
+		{
+			pList = &g_LMTextureLists[i];
+			break;
+		}
+	}
+
+	if(!pList || pList->m_pNext == pList)
+		return(FALSE);
+
+	{
+		CountAdder counter(g_pSceneDesc->m_pTicks[5]);
+
+		bRet = FALSE;
+		pLMTexture = pPoly->m_pLMTexture;
+
+		memset(&desc, 0, sizeof(desc));
+		desc.dwSize = sizeof(desc);
+
+		srcRect.left = pPoly->m_LMX;
+		srcRect.top = pPoly->m_LMY;
+		srcRect.right = pPoly->m_LMX + pPoly->m_LMWidth;
+		srcRect.bottom = pPoly->m_LMY + pPoly->m_LMHeight;
+
+		g_nLitPoliesUploaded++;
+
+		pSysTexture = g_pLMTextures[i];
+		pSurface = pSysTexture->m_pSurface;
+
+		destRect.top = 0;
+		destRect.left = 0;
+		destRect.right = pPoly->m_LMWidth;
+		destRect.bottom = pPoly->m_LMHeight;
+
+		if(pSurface->BltFast(0, 0, pLMTexture->m_pSurface, &srcRect, DDBLTFAST_WAIT) == DD_OK)
+		{
+			if(pSurface->Lock(&destRect, &desc, DDLOCK_WAIT | DDLOCK_NOSYSLOCK, NULL) == DD_OK)
+			{
+				bChanged = lm_AddDynamicLights((LMPoly*)pPoly,
+					(WORD*)desc.lpSurface, desc.lPitch, pPoly->m_LMWidth, pPoly->m_LMHeight,
+					(WORD*)desc.lpSurface, desc.lPitch);
+
+				pSurface->Unlock(&destRect);
+
+				if(bChanged)
+				{
+					// Use the least recently used texture.
+					pTexture = (RTexture*)pList->m_pNext->m_pData;
+
+					if(pTexture->m_FrameCode == g_CurFrameCode)
+						g_pD3DDevice->SetRenderState(D3DRENDERSTATE_FLUSHBATCH, 0);
+					else
+						pTexture->m_FrameCode = g_CurFrameCode;
+
+					if(pTexture->m_pD3DTexture->Load(pSysTexture->m_pD3DTexture) == DD_OK)
+					{
+						dl_Remove(&pTexture->m_Link);
+						dl_Insert(pList->m_pPrev, &pTexture->m_Link);
+
+						g_pCurTexture[g_b1PassLightmaps] = pTexture;
+						g_pD3DDevice->SetTexture(g_b1PassLightmaps, pTexture->m_pD3DTexture);
+
+						fScale = g_LMInvSizes[i];
+						pScale = g_TextureScale[g_b1PassLightmaps];
+						pScale[0] = fScale;
+						pScale[1] = fScale;
+						bRet = TRUE;
+					}
+				}
+				else
+				{
+					g_nTextureUploadSaves++;
+				}
+			}
+		}
+	}
+
+	return(bRet);
+}
+#else
 int d3d_UpdateLightmap(LMWorldPoly *pPoly)
 {
 	DWORD i;
@@ -1739,6 +2355,7 @@ int d3d_UpdateLightmap(LMWorldPoly *pPoly)
 
 	return(bRet);
 }
+#endif // BLOOD2
 
 
 // ----------------------------------------------------------------------- //

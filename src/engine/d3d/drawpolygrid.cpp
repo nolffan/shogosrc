@@ -188,6 +188,7 @@ extern BYTE			g_LightTableR[256];			// 0x10045cb0 (d3d_draw.cpp)
 int		d3d_SetTextureStage(SharedTexture *pTexture, DWORD iStage);			// 0x10007d10 (drawpsys_tri.cpp)
 void	d3d_SetupTransform(DVector *pPos, float *pRot, DVector *pScale, DMatrix *pMat);	// 0x10007b20 (drawpsys_tri.cpp)
 
+#ifndef BLOOD2
 // drawmodel_tri.cpp: the six clippers.
 int ClipNear(void *pUnused, ClipVert **ppVerts, int *pnVerts, ClipVert **ppOut);		// 0x10005f20
 int ClipLeft(void *pUnused, ClipVert **ppVerts, int *pnVerts, ClipVert **ppOut);		// 0x100061f0
@@ -195,6 +196,7 @@ int ClipTop(void *pUnused, ClipVert **ppVerts, int *pnVerts, ClipVert **ppOut);	
 int ClipRight(void *pUnused, ClipVert **ppVerts, int *pnVerts, ClipVert **ppOut);		// 0x10006780
 int ClipBottom(void *pUnused, ClipVert **ppVerts, int *pnVerts, ClipVert **ppOut);	// 0x10006a40
 int ClipFar(void *pUnused, ClipVert **ppVerts, int *pnVerts, ClipVert **ppOut);		// 0x10006d10
+#endif
 
 // The shared header (0x1001d5f0, a COMDAT of an earlier object): takes the
 // texture off the current texture stage.
@@ -215,13 +217,24 @@ static DLink			g_SolidPolyGrids;				// 0x100466e0
 static DLink			g_TranslucentPolyGrids;			// 0x100466ec
 static float			g_fPolyGridAlphaScale;			// 0x100466f8
 static float			g_fPolyGridVScale;				// 0x100466fc
+#ifdef BLOOD2
+// icl 3.0 puts .bss in the order of use. The order of these definitions
+// gives the order of the stores in d3d_PolyGridModuleInit (0x1002cd40).
+static ClipVert		*g_pPolyGridVerts;				// 0x10053730
+static DWORD			g_nPolyGridVerts;				// 0x1005372c
+static WORD			*g_pPolyGridIndices;			// 0x10053738
+static DWORD			g_nPolyGridIndices;				// 0x10053734
+#else
 static DWORD			g_nPolyGridVerts;				// 0x10046700
+#endif
 static float			g_fPolyGridUScale;				// 0x10046704
 static float			g_fPolyGridVOffset;				// 0x10046708
 static float			g_fPolyGridUOffset;				// 0x1004670c
+#ifndef BLOOD2
 static ClipVert		*g_pPolyGridVerts;				// 0x10046710
 static DWORD			g_nPolyGridIndices;				// 0x10046714
 static WORD			*g_pPolyGridIndices;			// 0x10046718
+#endif
 
 
 // Inline functions...
@@ -247,12 +260,12 @@ inline BOOL d3d_ClipSphere(DVector *pPos, float radius, DPlane *pPlanes, DWORD *
 	return TRUE;
 }
 
-// A texture's copy for a stage.
-inline RTexture* d3d_FindStageTexture(RTexture *pTexture, BYTE iStage)
+// The texture of the stage in the chain of texture copies.
+inline RTexture* d3d_FindStageTexture(RTexture *pTexture, DWORD iStage)
 {
 	while(pTexture)
 	{
-		if(pTexture->m_Stage == iStage)
+		if(pTexture->m_Stage == (BYTE)iStage)
 			return pTexture;
 
 		pTexture = pTexture->m_pNext;
@@ -261,18 +274,17 @@ inline RTexture* d3d_FindStageTexture(RTexture *pTexture, BYTE iStage)
 	return NULL;
 }
 
-// d3d_SetTextureDirect (drawpsys_tri.cpp 0x10007c60), inline.
-inline void d3d_SetTextureDirectInline(RTexture *pTexture)
+// The same as d3d_SetTextureDirect (0x10007c60, texstage.cpp): puts the
+// texture on its stage.
+inline void d3d_SetStageTextureDirect(RTexture *pTexture)
 {
-	DWORD iStage;
+	float *pScale;
 	float fInvWidth, fInvHeight;
 
 	g_pCurTexture[pTexture->m_Stage] = pTexture;
-
 	if(pTexture->m_FrameCode != g_CurFrameCode)
 	{
-		pTexture->m_Link.m_pPrev->m_pNext = pTexture->m_Link.m_pNext;
-		pTexture->m_Link.m_pNext->m_pPrev = pTexture->m_Link.m_pPrev;
+		dl_Remove(&pTexture->m_Link);
 		dl_Insert(g_TextureList.m_pPrev, &pTexture->m_Link);
 		g_pStruct->m_nTrisDrawn += pTexture->m_MemoryUse;
 		pTexture->m_FrameCode = g_CurFrameCode;
@@ -281,51 +293,52 @@ inline void d3d_SetTextureDirectInline(RTexture *pTexture)
 	g_pD3DDevice->SetTexture(pTexture->m_Stage, pTexture->m_pD3DTexture);
 
 	fInvWidth = pTexture->m_fInvWidth;
-	iStage = pTexture->m_Stage;
+	pScale = g_TextureScale[pTexture->m_Stage];
 	fInvHeight = pTexture->m_fInvHeight;
+	pScale[0] = fInvWidth;
+	pScale[1] = fInvHeight;
 	g_nTextureBinds++;
-	g_TextureScale[iStage][0] = fInvWidth;
-	g_TextureScale[iStage][1] = fInvHeight;
 }
 
-// d3d_SetTextureStage (drawpsys_tri.cpp 0x10007d10), inline.
-inline int d3d_SetTextureStageInline(SharedTexture *pTexture, DWORD iStage)
+// The same as d3d_SetTextureStage (0x10007d10, texstage.cpp): puts the
+// texture on the stage. Returns FALSE if it cannot make the RTexture.
+inline BOOL d3d_SetStageTexture(SharedTexture *pTexture, DWORD iStage)
 {
-	RTexture *pRenderData, *pCur;
+	RTexture *pRenderData, *pCur, *pNew;
 
 	pRenderData = pTexture->m_pRenderData;
-
-	pCur = NULL;
-	if(pRenderData)
-		pCur = d3d_FindStageTexture(pRenderData, (BYTE)iStage);
-
-	if(!pCur || pCur != g_pCurTexture[iStage])
+	if(pRenderData && (pCur = d3d_FindStageTexture(pRenderData, iStage)))
 	{
+		if(pCur == g_pCurTexture[iStage])
+			return(TRUE);
+	}
+	else if(pRenderData = pTexture->m_pRenderData)
+	{
+		pNew = (RTexture*)d3d_SetTexture(pTexture, iStage, TRUE);
+		if(!pNew)
+			return(FALSE);
+
+		pNew->m_pNext = pRenderData->m_pNext;
+		pRenderData->m_pNext = pNew;
+		pCur = pNew;
+	}
+	else
+	{
+		pCur = (RTexture*)d3d_SetTexture(pTexture, iStage, FALSE);
 		if(!pCur)
-		{
-			pRenderData = pTexture->m_pRenderData;
-			if(pRenderData)
-			{
-				pCur = (RTexture*)d3d_SetTexture(pTexture, iStage, TRUE);
-				if(!pCur)
-					return(FALSE);
-
-				pCur->m_pNext = pRenderData->m_pNext;
-				pRenderData->m_pNext = pCur;
-			}
-			else
-			{
-				pCur = (RTexture*)d3d_SetTexture(pTexture, iStage, FALSE);
-				if(!pCur)
-					return(FALSE);
-			}
-		}
-
-		d3d_SetTextureDirectInline(pCur);
+			return(FALSE);
 	}
 
+	d3d_SetStageTextureDirect(pCur);
 	return(TRUE);
 }
+
+#ifdef BLOOD2
+
+// Blood II: the clippers are inline functions.
+#include "clippoly.h"
+
+#else
 
 // Which frustum planes a triangle is fully outside of (1), cuts (2, with
 // the planes that are still to clip in *pOutMask), or is inside of (0).
@@ -366,7 +379,7 @@ inline BYTE d3d_ClassifyTriangle(DWORD nClipMask, DWORD *pOutMask,
 
 // Clips a polygon against the planes in nClipFlags, into the clip
 // scratch buffer. FALSE when nothing is left.
-inline BOOL d3d_ClipPoly(DWORD nClipFlags, ClipVert **ppVerts, int *pnVerts)
+inline BOOL ClipPoly(DWORD nClipFlags, ClipVert **ppVerts, int *pnVerts)
 {
 	ClipVert *pOut;
 	ClipVert *pVerts;
@@ -413,6 +426,8 @@ inline BOOL d3d_ClipPoly(DWORD nClipFlags, ClipVert **ppVerts, int *pnVerts)
 	return(TRUE);
 }
 
+#endif
+
 // A camera-space vertex to the screen.
 inline void d3d_ProjectVert(ClipVert *pVert)
 {
@@ -425,10 +440,28 @@ inline void d3d_ProjectVert(ClipVert *pVert)
 	pVert->m_vPos.z = rhw * (pVert->m_vPos.z*g_ViewParams.m_ProjZZ + g_ViewParams.m_ProjZ);
 }
 
+// Transforms the positions of the vertices in place.
+inline void d3d_TransformVerts(ClipVert *pVerts, DWORD nVerts, DMatrix *pMat)
+{
+	if(nVerts)
+	{
+		do
+		{
+			MatVMul_InPlace_H(pMat, &pVerts->m_vPos);
+			pVerts++;
+		}
+		while(--nVerts);
+	}
+}
+
 
 // Functions...
 
 void d3d_DrawPolyGrid(LTObject *pObject, ViewParams *pParams, DWORD bForceClip);
+
+static void MakeVertUnsigned(LTPolyGrid *pGrid, ClipVert *pVert, float fU, float fV, DWORD height);
+static void MakeVertSigned(LTPolyGrid *pGrid, ClipVert *pVert, float fU, float fV, int height);
+static void MakeEnvMapCoords(LTPolyGrid *pGrid);
 
 
 // ----------------------------------------------------------------------- //
@@ -501,8 +534,12 @@ void d3d_DrawPolyGrids()
 //				environment map. bForceClip is 1 from 0x10013057 (the sky
 //				view), 0 from the queues.
 //
-// NEAR (with /Qip /Ot /Oi): 7267 bytes, retail 7732 (from the register
-// entry). The inlining is different. Retail calls Mat_Identity
+// NEAR (Blood II, 0x1002a360): 9427 of 9444 bytes, 58 different mnemonics.
+// The calls and the flow are the same. The schedule of the scale and the
+// stack slots of the arguments of ClipPoly are different.
+//
+// NEAR (Shogo, with /Qip /Ot /Oi): 7267 bytes, retail 7732 (from the
+// register entry). The inlining is different. Retail calls Mat_Identity
 // (0x10021bf0) and d3d_UnsetTexture (0x1001d5f0), and calls MatMul
 // (0x100093b0) three times but expands the last MatMul inline. Retail
 // expands the texture bind of the environment map in full. Ours expands
@@ -524,19 +561,17 @@ void d3d_DrawPolyGrid(LTObject *pObject, ViewParams *pParams, DWORD bForceClip)
 	LTPolyGrid *pGrid;
 	DMatrix mCentre, mTransform, mTemp, mCamera, mTemp2, mFull;
 	ClipVert tri[3];
-	ClipVert *pClipVerts, *pVert, *pRowVerts;
-	ClipVert *pV0, *pV1, *pV2;
+	ClipVert *pClipVerts, *pVert, *pVerts;
 	int nClipVerts;
 	DWORD clipFlags, outMask;
 	DVector vDims, vScale;
-	float radius, fU, fV;
-	float fDX, fDZ, fScale;
-	DWORD nVerts, i, x, y, nTris, nIndicesPerRow;
+	float fDimX, fDimZ, fU, fV;
+	DWORD nHeight, nVerts, i, x, y, nTris, nIndicesPerRow;
 	BOOL bClip;
-	BYTE bEnvPass, status;
+	BOOL bEnvPass;
+	int status;
 	char *pRow, *pData;
 	BYTE *pURow, *pUData;
-	PGColor *pColor;
 	WORD *pRowIndices, *pIndices, *pOut;
 
 	pGrid = (LTPolyGrid*)pObject;
@@ -544,35 +579,37 @@ void d3d_DrawPolyGrid(LTObject *pObject, ViewParams *pParams, DWORD bForceClip)
 		return;
 
 	// The bounding sphere.
-	vDims.x = (float)pGrid->m_Width * 0.5f * pGrid->m_Scale.x;
+	fDimX = (float)pGrid->m_Width * 0.5f;
+	fDimZ = (float)pGrid->m_Height * 0.5f;
+	vDims.x = fDimX * pGrid->m_Scale.x;
 	vDims.y = 128.0f * pGrid->m_Scale.y;
-	vDims.z = (float)pGrid->m_Height * 0.5f * pGrid->m_Scale.z;
-	radius = VEC_MAG(vDims) + 1.0f;
-	if(!d3d_ClipSphere(&pGrid->m_Pos, radius, pParams->m_ClipPlanes, &clipFlags))
+	vDims.z = fDimZ * pGrid->m_Scale.z;
+	if(!d3d_ClipSphere(&pGrid->m_Pos, VEC_MAG(vDims) + 1.0f, pParams->m_ClipPlanes, &clipFlags))
 		return;
 
 	// The texture.
-	if(!(pGrid->m_pSprite && pGrid->m_SpriteTracker.m_pCurFrame &&
-		pGrid->m_SpriteTracker.m_pCurFrame->m_pTex &&
-		d3d_SetTextureStage(pGrid->m_SpriteTracker.m_pCurFrame->m_pTex, g_CurTextureStage)))
+	if(!pGrid->m_pSprite || !pGrid->m_SpriteTracker.m_pCurFrame ||
+		!pGrid->m_SpriteTracker.m_pCurFrame->m_pTex ||
+		!d3d_SetStageTexture(pGrid->m_SpriteTracker.m_pCurFrame->m_pTex, g_CurTextureStage))
 	{
 		d3d_UnsetTexture();
 	}
 
-	g_fPolyGridAlphaScale = (float)pGrid->m_ColorA * (1.0f / 255.0f);
-	vScale.z = ((float)(pGrid->m_Height + 1) * pGrid->m_Scale.z) / (float)pGrid->m_Height;
-	g_fPolyGridUOffset = g_TextureScale[0][0] * pGrid->m_xPan;
+	g_fPolyGridUScale = g_TextureScale[0][0] / pGrid->m_xScale;
+	g_fPolyGridVScale = g_TextureScale[0][1] / pGrid->m_yScale;
+	g_fPolyGridUOffset = pGrid->m_xPan * g_TextureScale[0][0];
 	g_fPolyGridVOffset = g_TextureScale[0][1] * pGrid->m_yPan;
+	g_fPolyGridVScale *= pGrid->m_Scale.z;
 	pGrid->m_Flags |= FLAG_INTERNAL1;
+	bClip = (clipFlags & CPLANE_ALL) != 0;
+	g_fPolyGridUScale *= pGrid->m_Scale.x;
+	bEnvPass = FALSE;
+	g_fPolyGridUScale *= (float)pGrid->m_Width / (float)(pGrid->m_Width - 1);
+	g_fPolyGridVScale *= (float)pGrid->m_Height / (float)(pGrid->m_Height - 1);
 	vScale.x = ((float)(pGrid->m_Width + 1) * pGrid->m_Scale.x) / (float)pGrid->m_Width;
 	vScale.y = pGrid->m_Scale.y;
-	bClip = (clipFlags & CPLANE_ALL) != 0;
-	g_fPolyGridVScale = (g_TextureScale[0][1] / pGrid->m_yScale) * pGrid->m_Scale.z *
-		((float)pGrid->m_Height / (float)(pGrid->m_Height - 1));
-	g_fPolyGridUScale = ((float)pGrid->m_Width / (float)(pGrid->m_Width - 1)) *
-		(g_TextureScale[0][0] / pGrid->m_xScale) * pGrid->m_Scale.x;
-	bEnvPass = FALSE;
-
+	g_fPolyGridAlphaScale = (float)pGrid->m_ColorA * (1.0f / 255.0f);
+	vScale.z = ((float)(pGrid->m_Height + 1) * pGrid->m_Scale.z) / (float)pGrid->m_Height;
 	// The transformation. The grid is centred on the object.
 	d3d_SetupTransform(&pGrid->m_Pos, (float*)&pGrid->m_Rotation, &vScale, &mTransform);
 	Mat_Identity(&mCentre);
@@ -585,7 +622,7 @@ void d3d_DrawPolyGrid(LTObject *pObject, ViewParams *pParams, DWORD bForceClip)
 	MatMul(&mCamera, &mTemp, &mCentre);
 
 	// The vertex buffer.
-	nVerts = pGrid->m_Height * pGrid->m_Width;
+	nVerts = pGrid->m_Width * pGrid->m_Height;
 	if(nVerts > g_nPolyGridVerts)
 	{
 		dfree(g_pPolyGridVerts);
@@ -604,63 +641,22 @@ void d3d_DrawPolyGrid(LTObject *pObject, ViewParams *pParams, DWORD bForceClip)
 		if(!(pGrid->m_Flags & 0x20) || bEnvPass)
 		{
 			// Make the vertices.
+			nHeight = pGrid->m_Height;
 			fV = 0.0f;
-			pVert = g_pPolyGridVerts;
-			if(!(pGrid->m_Flags & 2))
-			{
-				// Signed heights.
-				pRow = pGrid->m_Data;
-				y = pGrid->m_Height;
-				while(y--)
-				{
-					fU = 0.0f;
-					pData = pRow;
-					x = pGrid->m_Width;
-					while(x--)
-					{
-						pColor = &pGrid->m_ColorTable[*pData + 128];
-						pVert->m_vPos.y = (float)*pData;
-						pData++;
-						pVert->m_vPos.x = fU;
-						pVert->m_vPos.z = fV;
-						pVert->m_Color[2] = g_LightTableR[(BYTE)pColor->x];
-						pVert->m_Color[1] = g_LightTableG[(BYTE)pColor->y];
-						pVert->m_Color[0] = g_LightTableB[(BYTE)pColor->z];
-						pVert->m_fV = (fV + g_fPolyGridVOffset) * g_fPolyGridVScale;
-						pVert->m_Color[3] = (BYTE)(pColor->a * g_fPolyGridAlphaScale);
-						pVert->m_fU = (fU + g_fPolyGridUOffset) * g_fPolyGridUScale;
-						fU += 1.0f;
-						pVert++;
-					}
-
-					fV += 1.0f;
-					pRow += pGrid->m_Width;
-				}
-			}
-			else
+			pVert = pVerts = g_pPolyGridVerts;
+			if(pGrid->m_Flags & 2)
 			{
 				// Unsigned heights.
 				pURow = (BYTE*)pGrid->m_Data;
-				y = pGrid->m_Height;
-				while(y--)
+				for(y=nHeight; y; y--)
 				{
 					fU = 0.0f;
 					pUData = pURow;
-					x = pGrid->m_Width;
-					while(x--)
+					for(x=pGrid->m_Width; x; x--)
 					{
-						pColor = &pGrid->m_ColorTable[*pUData];
-						pVert->m_vPos.y = (float)*pUData;
-						pUData++;
-						pVert->m_vPos.x = fU;
-						pVert->m_vPos.z = fV;
-						pVert->m_Color[2] = g_LightTableR[(BYTE)pColor->x];
-						pVert->m_Color[1] = g_LightTableG[(BYTE)pColor->y];
-						pVert->m_Color[0] = g_LightTableB[(BYTE)pColor->z];
-						pVert->m_fV = (fV + g_fPolyGridVOffset) * g_fPolyGridVScale;
-						pVert->m_Color[3] = (BYTE)(pColor->a * g_fPolyGridAlphaScale);
-						pVert->m_fU = (fU + g_fPolyGridUOffset) * g_fPolyGridUScale;
+						MakeVertUnsigned(pGrid, pVert, fU, fV, *pUData);
 						fU += 1.0f;
+						pUData++;
 						pVert++;
 					}
 
@@ -668,60 +664,32 @@ void d3d_DrawPolyGrid(LTObject *pObject, ViewParams *pParams, DWORD bForceClip)
 					pURow += pGrid->m_Width;
 				}
 			}
-
-			// The environment map coordinates of the inner vertices.
-			if(bEnvPass)
+			else
 			{
-				pRowVerts = &g_pPolyGridVerts[pGrid->m_Width + 1];
-				pRow = &pGrid->m_Data[pGrid->m_Width + 1];
-				y = pGrid->m_Height - 2;
-				while(y--)
+				// Signed heights.
+				pRow = pGrid->m_Data;
+				for(y=nHeight; y; y--)
 				{
-					pVert = pRowVerts;
+					fU = 0.0f;
 					pData = pRow;
-					x = pGrid->m_Width - 2;
-					while(x--)
+					for(x=pGrid->m_Width; x; x--)
 					{
-						// RETAIL BUG: these are sums of the heights, not
-						// differences. Thus they do not give the slope.
-						fDZ = (float)(pData[-(int)pGrid->m_Width] + *pData);
-						fDX = (float)(*pData + pData[-1]);
-						fScale = 1.0f / (float)sqrt(fDZ*fDZ + fDX*fDX);
-						pVert->m_fV = fDZ * fScale + 0.5f;
-						pVert->m_fU = fDX * fScale + 0.5f;
+						MakeVertSigned(pGrid, pVert, fU, fV, *pData);
+						fU += 1.0f;
 						pData++;
 						pVert++;
 					}
 
-					pRowVerts += pGrid->m_Width;
+					fV += 1.0f;
 					pRow += pGrid->m_Width;
 				}
 			}
 
-			if(!bForceClip && !bClip)
-			{
-				// Nothing to clip: project all the vertices and draw the
-				// grid with one call.
-				MatMul(&mTemp2, &pParams->m_mFullTransform, &mTransform);
-				MatMul(&mFull, &mTemp2, &mCentre);
+			// The environment map coordinates of the inner vertices.
+			if(bEnvPass)
+				MakeEnvMapCoords(pGrid);
 
-				pVert = g_pPolyGridVerts;
-				i = nVerts;
-				while(i--)
-				{
-					pVert->m_fRHW = MatVMul_InPlace_H(&mFull, &pVert->m_vPos);
-					pVert++;
-				}
-
-				if(pGrid->m_nIndices)
-				{
-					g_pD3DDevice->DrawIndexedPrimitive(D3DPT_TRIANGLELIST,
-						D3DFVF_XYZRHW|D3DFVF_DIFFUSE|D3DFVF_SPECULAR|D3DFVF_TEX1,
-						g_pPolyGridVerts, nVerts, pGrid->m_Indices, pGrid->m_nIndices,
-						D3DDP_DONOTCLIP|D3DDP_DONOTUPDATEEXTENTS|D3DDP_DONOTLIGHT);
-				}
-			}
-			else
+			if(bForceClip || bClip)
 			{
 				// RETAIL BUG: the old index buffer is not freed.
 				if(pGrid->m_nIndices > g_nPolyGridIndices)
@@ -737,30 +705,21 @@ void d3d_DrawPolyGrid(LTObject *pObject, ViewParams *pParams, DWORD bForceClip)
 				}
 
 				// The vertices to camera space.
-				pVert = g_pPolyGridVerts;
-				for(i=nVerts; i; i--)
-				{
-					MatVMul_InPlace_H(&mCamera, &pVert->m_vPos);
-					pVert++;
-				}
+				d3d_TransformVerts(pVerts, nVerts, &mCamera);
 
 				// Clip and draw the triangles that the frustum cuts. Keep
 				// the others.
 				nIndicesPerRow = (pGrid->m_Width * 3 - 3) * 2;
-				nTris = pGrid->m_Width * 2 - 2;
-				pOut = g_pPolyGridIndices;
+				nTris = (pGrid->m_Width - 1) * 2;
 				pRowIndices = pGrid->m_Indices;
-				y = pGrid->m_Height - 1;
-				while(y--)
+				pOut = g_pPolyGridIndices;
+				for(y=pGrid->m_Height - 1; y; y--)
 				{
 					pIndices = pRowIndices;
-					i = nTris;
-					while(i--)
+					for(i=nTris; i; i--)
 					{
-						pV0 = &g_pPolyGridVerts[pIndices[0]];
-						pV1 = &g_pPolyGridVerts[pIndices[1]];
-						pV2 = &g_pPolyGridVerts[pIndices[2]];
-						status = d3d_ClassifyTriangle(clipFlags, &outMask, pV0, pV1, pV2);
+						status = d3d_ClassifyTriangle(clipFlags, &outMask,
+							&pVerts[pIndices[0]], &pVerts[pIndices[1]], &pVerts[pIndices[2]]);
 						if(status == 0)
 						{
 							pOut[0] = pIndices[0];
@@ -770,17 +729,19 @@ void d3d_DrawPolyGrid(LTObject *pObject, ViewParams *pParams, DWORD bForceClip)
 						}
 						else if(status != 1)
 						{
-							tri[0] = *pV0;
-							tri[1] = *pV1;
-							tri[2] = *pV2;
+							tri[0] = pVerts[pIndices[0]];
+							tri[1] = pVerts[pIndices[1]];
+							tri[2] = pVerts[pIndices[2]];
 
 							pClipVerts = tri;
 							nClipVerts = 3;
-							if(d3d_ClipPoly(outMask, &pClipVerts, &nClipVerts))
+							if(ClipPoly(outMask, &pClipVerts, &nClipVerts))
 							{
 								pVert = pClipVerts;
-								for(x=nClipVerts; x; x--)
+								x = nClipVerts;
+								while(x)
 								{
+									x--;
 									d3d_ProjectVert(pVert);
 									pVert++;
 								}
@@ -802,7 +763,7 @@ void d3d_DrawPolyGrid(LTObject *pObject, ViewParams *pParams, DWORD bForceClip)
 				// one of the clipped triangles use g_ViewParams, not pParams.
 				if(pOut - g_pPolyGridIndices > 0)
 				{
-					pVert = g_pPolyGridVerts;
+					pVert = pVerts;
 					for(i=nVerts; i; i--)
 					{
 						pVert->m_fRHW = MatVMul_InPlace_H(&g_ViewParams.m_mProjection, &pVert->m_vPos);
@@ -811,20 +772,132 @@ void d3d_DrawPolyGrid(LTObject *pObject, ViewParams *pParams, DWORD bForceClip)
 
 					g_pD3DDevice->DrawIndexedPrimitive(D3DPT_TRIANGLELIST,
 						D3DFVF_XYZRHW|D3DFVF_DIFFUSE|D3DFVF_SPECULAR|D3DFVF_TEX1,
-						g_pPolyGridVerts, nVerts, g_pPolyGridIndices, pOut - g_pPolyGridIndices,
+						pVerts, nVerts, g_pPolyGridIndices, pOut - g_pPolyGridIndices,
+						D3DDP_DONOTCLIP|D3DDP_DONOTUPDATEEXTENTS|D3DDP_DONOTLIGHT);
+				}
+			}
+			else
+			{
+				// Nothing to clip: project all the vertices and draw the
+				// grid with one call.
+				MatMul(&mTemp2, &pParams->m_mFullTransform, &mTransform);
+				MatMul(&mFull, &mTemp2, &mCentre);
+
+				pVert = pVerts;
+				for(i=nVerts; i; i--)
+				{
+					pVert->m_fRHW = MatVMul_InPlace_H(&mFull, &pVert->m_vPos);
+					pVert++;
+				}
+
+				if(pGrid->m_nIndices)
+				{
+					g_pD3DDevice->DrawIndexedPrimitive(D3DPT_TRIANGLELIST,
+						D3DFVF_XYZRHW|D3DFVF_DIFFUSE|D3DFVF_SPECULAR|D3DFVF_TEX1,
+						pVerts, nVerts, pGrid->m_Indices, pGrid->m_nIndices,
 						D3DDP_DONOTCLIP|D3DDP_DONOTUPDATEEXTENTS|D3DDP_DONOTLIGHT);
 				}
 			}
 		}
 
 		// A second pass with the environment map.
-		if(!pGrid->m_pEnvMap || bEnvPass)
-			return;
-
-		if(!d3d_SetTextureStageInline(pGrid->m_pEnvMap, g_CurTextureStage))
+		if(!pGrid->m_pEnvMap || bEnvPass ||
+			!d3d_SetStageTexture(pGrid->m_pEnvMap, g_CurTextureStage))
 			return;
 
 		bEnvPass = TRUE;
+	}
+}
+
+
+// ----------------------------------------------------------------------- //
+//	ROUTINE:	MakeVertUnsigned (static)
+//
+//	PURPOSE:	Makes the vertex of an unsigned height.
+// ----------------------------------------------------------------------- //
+
+static void MakeVertUnsigned(LTPolyGrid *pGrid, ClipVert *pVert, float fU, float fV, DWORD height)
+{
+	PGColor *pColor;
+	float u, v;
+
+	pColor = &pGrid->m_ColorTable[height];
+	pVert->m_vPos.y = (float)height;
+	pVert->m_vPos.x = fU;
+	pVert->m_vPos.z = fV;
+	u = (fU + g_fPolyGridUOffset) * g_fPolyGridUScale;
+	v = (fV + g_fPolyGridVOffset) * g_fPolyGridVScale;
+	pVert->m_Color[2] = g_LightTableR[(BYTE)pColor->x];
+	pVert->m_Color[1] = g_LightTableG[(BYTE)pColor->y];
+	pVert->m_Color[0] = g_LightTableB[(BYTE)pColor->z];
+	pVert->m_Color[3] = (BYTE)(pColor->a * g_fPolyGridAlphaScale);
+	pVert->m_fU = u;
+	pVert->m_fV = v;
+}
+
+
+// ----------------------------------------------------------------------- //
+//	ROUTINE:	MakeVertSigned (static)
+//
+//	PURPOSE:	Makes the vertex of a signed height.
+// ----------------------------------------------------------------------- //
+
+static void MakeVertSigned(LTPolyGrid *pGrid, ClipVert *pVert, float fU, float fV, int height)
+{
+	PGColor *pColor;
+	float u, v;
+
+	pColor = &pGrid->m_ColorTable[height + 128];
+	pVert->m_vPos.y = (float)height;
+	pVert->m_vPos.x = fU;
+	pVert->m_vPos.z = fV;
+	u = (fU + g_fPolyGridUOffset) * g_fPolyGridUScale;
+	v = (fV + g_fPolyGridVOffset) * g_fPolyGridVScale;
+	pVert->m_Color[2] = g_LightTableR[(BYTE)pColor->x];
+	pVert->m_Color[1] = g_LightTableG[(BYTE)pColor->y];
+	pVert->m_Color[0] = g_LightTableB[(BYTE)pColor->z];
+	pVert->m_Color[3] = (BYTE)(pColor->a * g_fPolyGridAlphaScale);
+	pVert->m_fU = u;
+	pVert->m_fV = v;
+}
+
+
+// ----------------------------------------------------------------------- //
+//	ROUTINE:	MakeEnvMapCoords (static)
+//
+//	PURPOSE:	Makes the environment map coordinates of the inner vertices.
+// ----------------------------------------------------------------------- //
+
+static void MakeEnvMapCoords(LTPolyGrid *pGrid)
+{
+	ClipVert *pRowVerts, *pVert;
+	char *pRow, *pData;
+	DWORD x, y;
+	int nHeight;
+	float fDX, fDZ, fScale;
+
+	pRowVerts = g_pPolyGridVerts + pGrid->m_Width + 1;
+	pRow = pGrid->m_Data + pGrid->m_Width + 1;
+	for(y=pGrid->m_Height - 2; y; y--)
+	{
+		pVert = pRowVerts;
+		pData = pRow;
+		for(x=pGrid->m_Width - 2; x; x--)
+		{
+			// RETAIL BUG: these are sums of the heights, not
+			// differences. Thus they do not give the slope.
+			nHeight = *pData;
+			fDX = (float)(nHeight + pData[-1]);
+			fDZ = (float)(*pData + *(pData - pGrid->m_Width));
+			fScale = 1.0f / (float)sqrt(fDX*fDX + fDZ*fDZ);
+			pVert->m_fU = fDX * fScale + 0.5f;
+			pVert->m_fV = fDZ * fScale + 0.5f;
+			pData++;
+			pVert++;
+		}
+
+		pRowVerts += pGrid->m_Width;
+		pRow += pGrid->m_Width;
 	}
 }
 

@@ -616,6 +616,7 @@ void d3d_DrawNodes(Node *pNode)
 //
 //	PURPOSE:	Finds the visible leaves, objects and polygons, then draws
 //				the polygons.
+//	Blood II: identical (the form under BLOOD2). The note is for Shogo.
 //	NEAR: 1024, the same size. Register choice in the draw loop: retail
 //		keeps ppPoly in esi (and saves it in the clip loop) and keeps
 //		the surface flags in eax for the draw tests; ours keeps ppPoly in
@@ -623,6 +624,110 @@ void d3d_DrawNodes(Node *pNode)
 //		test, a DWORD texture field.
 // ----------------------------------------------------------------------- //
 
+#ifdef BLOOD2
+static void d3d_TagAndDrawWorld(BOOL bNoPVS)
+{
+	FindObjInfo info;
+	DWORD i;
+	Leaf *pLeaf;
+	WorldPoly **ppPoly, *pPoly;
+	DWORD surfFlags;
+	DPlane *pPlane;
+	DWORD j;
+	float dist;
+
+	g_nLeavesVisible = 0;
+	g_nVisiblePolies = 0;
+
+	if (bNoPVS)
+	{
+		d3d_TagNodes(g_pWorldBsp->m_RootNode);
+
+		for (i=0; i < g_pWorldBsp->m_nLeafs; i++)
+		{
+			pLeaf = &g_pWorldBsp->m_Leafs[i];
+			d3d_ProcessLeafObjects(pLeaf);
+		}
+	}
+	else
+	{
+		info.m_pViewLeaf = g_pViewLeaf;
+		info.m_pWorld = g_pRenderWorld->m_pWorldBsp;
+		info.m_FrameCode = g_CurObjectFrameCode;
+		info.m_ObjectCB = d3d_ProcessObjectCB;
+		info.m_LeafCB = d3d_ProcessLeafCB;
+		info.m_ObjListCB = d3d_AddNodeObjects;
+		info.m_PortalFilterCB = (WTPortalFn)d3d_NodeFilter;
+		wt_FindObjectsInVisibleArea(&info);
+	}
+
+	d3d_DrawSky();
+
+	if (!g_CV_DrawWorld)
+		return;
+
+	if (g_CV_ShowPVS)
+	{
+		g_pD3DDevice->SetRenderState(D3DRENDERSTATE_ZENABLE, FALSE);
+		g_pD3DDevice->SetRenderState(D3DRENDERSTATE_ZWRITEENABLE, FALSE);
+		d3d_DrawNodes(g_pWorldBsp->m_RootNode);
+		g_pD3DDevice->SetRenderState(D3DRENDERSTATE_ZENABLE, TRUE);
+		g_pD3DDevice->SetRenderState(D3DRENDERSTATE_ZWRITEENABLE, TRUE);
+		return;
+	}
+
+	for (ppPoly=g_VisiblePolies.GetArray(); g_nVisiblePolies--; ppPoly++)
+	{
+		pPoly = *ppPoly;
+
+		pPlane = pPoly->m_pSurface->m_pPlane;
+		if (d3d_PlaneDist(pPlane, g_ViewPos) <= 0.01f)
+			continue;
+
+		g_ClipFlags = pPoly->m_ClipFlags;
+		if (g_ClipFlags)
+		{
+			pPlane = g_ClipPlanes2;
+			for (j=0; j < 6; j++)
+			{
+				if (g_ClipFlags & (1 << j))
+				{
+					dist = pPlane->m_Normal.x*pPoly->m_Center.x + pPlane->m_Normal.y*pPoly->m_Center.y + pPlane->m_Normal.z*pPoly->m_Center.z - pPlane->m_Dist;
+					if (dist < -pPoly->m_Radius)
+						goto NextPoly;
+
+					if (dist > pPoly->m_Radius)
+						g_ClipFlags &= ~(1 << j);
+				}
+
+				pPlane++;
+			}
+		}
+
+		g_nWorldPoliesProcessed++;
+
+		surfFlags = pPoly->m_pSurface->m_Flags;
+		if (surfFlags & SURF_INVISIBLE)
+			continue;
+
+		if (pPoly->m_pSurface->m_pTexture)
+		{
+			if (surfFlags & 0x80)
+				g_pfnDrawLightmapPoly(pPoly);
+			else if (surfFlags & 0x8000)
+				g_pfnDrawTexturedPoly(pPoly);
+			else
+				g_pfnDrawGouraudPoly(pPoly);
+		}
+		else
+		{
+			g_pfnDrawDeferredPoly(pPoly);
+		}
+
+NextPoly:;
+	}
+}
+#else
 static void d3d_TagAndDrawWorld(BOOL bNoPVS)
 {
 	FindObjInfo info;
@@ -723,6 +828,7 @@ static void d3d_TagAndDrawWorld(BOOL bNoPVS)
 NextPoly:;
 	}
 }
+#endif // BLOOD2
 
 
 // ----------------------------------------------------------------------- //
@@ -731,8 +837,16 @@ NextPoly:;
 
 void d3d_DrawWorld()
 {
+#ifdef BLOOD2
+	if (g_pViewLeaf && g_pWorldBsp->m_nUnknown40 > 0 && !g_CV_DrawAll)
+		d3d_TagAndDrawWorld(FALSE);
+	else
+#else
 	if (!g_pViewLeaf || g_pWorldBsp->m_nUnknown40 <= 0 || g_CV_DrawAll)
+#endif
 		d3d_TagAndDrawWorld(TRUE);
+#ifndef BLOOD2
 	else
 		d3d_TagAndDrawWorld(FALSE);
+#endif
 }

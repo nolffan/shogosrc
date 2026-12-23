@@ -67,10 +67,20 @@ CBaseCounter::CBaseCounter(DWORD startMode)
 // body (register entry 0x10010474, this in ecx) gives the address of the
 // local with "lea eax,[esp+8]; push eax". Ours has no stack entry and
 // gives it with "mov eax,0xc; add eax,esp". cnt_EndCounter calls the
-// register entry. Tried: inline (then it is inlined). The source form
+// register entry. The Blood II form (0x100166d4) is identical from the
+// register entry on. Tried: inline (then it is inlined). The source form
 // that makes icl give a stack entry to a thiscall function is not known.
 // ----------------------------------------------------------------------- //
 
+#ifdef BLOOD2
+DWORD CBaseCounter::CountTicks()
+{
+	LARGE_INTEGER curTime;
+
+	QueryPerformanceCounter(&curTime);
+	return(curTime.LowPart - m_Data[0]);
+}
+#else
 LONGLONG CBaseCounter::CountTicks()
 {
 	LARGE_INTEGER curTime;
@@ -78,3 +88,4 @@ LONGLONG CBaseCounter::CountTicks()
 	QueryPerformanceCounter(&curTime);
 	return(curTime.QuadPart - m_Data.QuadPart);
 }
+#endif

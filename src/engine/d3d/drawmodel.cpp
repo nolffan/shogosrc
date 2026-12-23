@@ -299,7 +299,12 @@ struct RenderStruct
 
 typedef void (__fastcall *TransformFn)(ModelVert *pSrc, TLVertex *pDest, ModelNodeXForm *pNode);
 typedef void (__fastcall *PostFn)(ModelVert *pSrc, TLVertex *pDest);
-typedef void (*PreFn)();
+#ifdef BLOOD2
+#define PRE_CALL	__fastcall				// as the other two callbacks
+#else
+#define PRE_CALL
+#endif
+typedef void (PRE_CALL *PreFn)();
 
 
 // Defined in other files (to headers at integration)
@@ -432,8 +437,14 @@ static DWORD			g_nNodeXForms;									// 0x10045300
 //	NAME:		Not known. Retail does not put it inline in
 //				d3d_DrawModelInstance. With the name "init" icl 2.4 /Qip
 //				marks it "infreq" and keeps the call, as retail (see
-//				d3d_RebuildWarbleTable).
+//				d3d_RebuildWarbleTable). Blood II has it inline in
+//				d3d_DrawModelInstance and has no copy of it: its name
+//				there has no "init".
 // ----------------------------------------------------------------------- //
+
+#ifdef BLOOD2
+#define d3d_InitModelBuffers	d3d_GrowModelBuffers
+#endif
 
 int d3d_InitModelBuffers()
 {
@@ -595,12 +606,14 @@ void d3d_ApplyCloudShadow()
 #define CLAMP255(v) \
 	(v) = ((v) < 0.0f) ? 0.0f : (((v) > 255.0f) ? 255.0f : (v));
 
-// NEAR: register allocation, the clamp code and the colour array address differ (145 lines).
+// With no render world, the scene light and the maximum also apply (Shogo:
+// the jump at 0x1000a5c1 to 0x1000a628). Identical in Blood II (D3D.REN
+// 0x10010840), near in Shogo.
 void d3d_LightModel()
 {
 	ModelInstance *pInstance;
 	DVector vDynamic, vMax;
-	unsigned char color[4];
+	struct { unsigned char b, g, r, a; } color;
 
 	pInstance = g_100453d8;
 	g_ModelAlpha = pInstance->m_ColorA;
@@ -655,21 +668,10 @@ void d3d_LightModel()
 
 		if (g_pRenderWorld)
 		{
-			d3d_GetLightGridColor((LightGridInfo*)&g_pRenderWorld->m_LightGrid, &g_100453d8->m_Pos, (DVector*)color);
-			g_ModelAmbient.x = (float)(DWORD)color[2];
-			g_ModelAmbient.y = (float)(DWORD)color[1];
-			g_ModelAmbient.z = (float)(DWORD)color[0];
-
-			g_ModelAmbient.x = (g_ModelAmbient.x + g_pSceneDesc->m_ModelDirAdd.x) * g_vLightScale.x;
-			g_ModelAmbient.y = (g_ModelAmbient.y + g_pSceneDesc->m_ModelDirAdd.y) * g_vLightScale.y;
-			g_ModelAmbient.z = (g_ModelAmbient.z + g_pSceneDesc->m_ModelDirAdd.z) * g_vLightScale.z;
-
-			if (g_ModelAmbient.x > vMax.x)
-				g_ModelAmbient.x = vMax.x;
-			if (g_ModelAmbient.y > vMax.y)
-				g_ModelAmbient.y = vMax.y;
-			if (g_ModelAmbient.z > vMax.z)
-				g_ModelAmbient.z = vMax.z;
+			d3d_GetLightGridColor((LightGridInfo*)&g_pRenderWorld->m_LightGrid, &g_100453d8->m_Pos, (DVector*)&color);
+			g_ModelAmbient.x = (float)(DWORD)color.r;
+			g_ModelAmbient.y = (float)(DWORD)color.g;
+			g_ModelAmbient.z = (float)(DWORD)color.b;
 		}
 		else
 		{
@@ -678,7 +680,22 @@ void d3d_LightModel()
 			g_ModelAmbient.x = 0.0f;
 		}
 
+		g_ModelAmbient.x += g_pSceneDesc->m_ModelDirAdd.x;
+		g_ModelAmbient.y += g_pSceneDesc->m_ModelDirAdd.y;
+		g_ModelAmbient.z += g_pSceneDesc->m_ModelDirAdd.z;
+		g_ModelAmbient.x *= g_vLightScale.x;
+		g_ModelAmbient.y *= g_vLightScale.y;
+		g_ModelAmbient.z *= g_vLightScale.z;
+
+		if (g_ModelAmbient.x > vMax.x)
+			g_ModelAmbient.x = vMax.x;
+		if (g_ModelAmbient.y > vMax.y)
+			g_ModelAmbient.y = vMax.y;
+		if (g_ModelAmbient.z > vMax.z)
+			g_ModelAmbient.z = vMax.z;
+
 		d3d_ApplyCloudShadow();
+		return;
 	}
 }
 
@@ -718,7 +735,7 @@ void __fastcall d3d_TransformVert(ModelVert *pSrc, TLVertex *pDest, ModelNodeXFo
 //	ROUTINE:	d3d_WarbleStart   [0x1000a8c0]
 // ----------------------------------------------------------------------- //
 
-void d3d_WarbleStart()
+void PRE_CALL d3d_WarbleStart()
 {
 	g_iWarble = (long)g_fWarbleSpeed;
 }
@@ -779,7 +796,7 @@ void __fastcall d3d_EnvMapVert(ModelVert *pSrc, TLVertex *pDest)
 //				functions (0x10009380).
 // ----------------------------------------------------------------------- //
 
-static void d3d_NullPre()
+static void PRE_CALL d3d_NullPre()
 {
 }
 
@@ -796,10 +813,116 @@ static void __fastcall d3d_NullPost(ModelVert *pSrc, TLVertex *pDest)
 //				vertex.
 // ----------------------------------------------------------------------- //
 
-// NEAR: register allocation and spills in the set-up and in the loops
+// NEAR (Shogo): register allocation and spills in the set-up and in the loops
 // differ (23 blocks, retail is 48 bytes larger). It is not static, thus
 // icl makes the stack entry 0x1000aa90 in front of the register entry
 // 0x1000aa9c, as retail.
+#ifdef BLOOD2
+// Identical in D3D.REN (0x10010e70). The color ramp array has 32 entries
+// in Blood II; only the first 16 are used.
+void d3d_TransformModelVerts(PreFn fnPre, TransformFn fnTransform, PostFn fnPost)
+{
+	DWORD colors[32];
+	unsigned char *pColor;
+	ModelVert *pVert, *pStart, *pEnd;
+	TLVertex *pTL, *pDest;
+	TLVertex **ppVert, **ppLODEnd, **ppList, **ppStop;
+	long *pNormal;
+	DVector vColor, vStep;
+	float tu, tv;
+	ModelNodeXForm *pNode;
+	DWORD i, iStart;
+
+	d3d_SetupNodeTransforms(g_100453dc, g_100453d4->m_pFromAnim, g_100453d4->m_pToAnim,
+		g_100453d4->m_iFromKey, g_100453d4->m_iToKey, g_100453d4->m_fPercent);
+
+	iStart = g_100453dc->m_LODStarts[g_100453d0];
+	pStart = &g_100453dc->m_Verts[iStart];
+	pEnd = &g_100453dc->m_Verts[g_100453dc->m_nLODVerts];
+	ppList = g_10045334;
+	ppLODEnd = &g_10045334[g_100453dc->m_nLODVerts];
+
+	vColor.x = g_ModelLightAdd.x;
+	vColor.y = g_ModelLightAdd.y;
+	vColor.z = g_ModelLightAdd.z;
+	vStep.x = g_ModelAmbient.x * 0.0625f;
+	vStep.y = g_ModelAmbient.y * 0.0625f;
+	vStep.z = g_ModelAmbient.z * 0.0625f;
+
+	// Make the color ramp.
+	pColor = (unsigned char*)colors;
+	for (i=16; i != 0; i--)
+	{
+		pColor[2] = (unsigned char)RoundFloatToLong(vColor.x);
+		pColor[1] = (unsigned char)RoundFloatToLong(vColor.y);
+		pColor[0] = (unsigned char)RoundFloatToLong(vColor.z);
+		pColor[3] = g_ModelAlpha;
+		vColor.x += vStep.x;
+		vColor.y += vStep.y;
+		vColor.z += vStep.z;
+		pColor += 4;
+	}
+
+	fnPre();
+
+	// Transform the vertices of the LOD.
+	ppVert = &g_10045334[iStart];
+	pTL = g_10045354;
+	for (pVert=pStart; pVert < pEnd; pVert++)
+	{
+		*ppVert++ = pTL;
+		pNode = &g_100453dc->m_Nodes[pVert->m_iNode];
+		fnTransform(pVert, pTL, pNode);
+		pNormal = ((long (*)[3])g_NodeNormals[0])[pVert->m_iNode];
+		pTL->color = colors[(pVert->m_Normal[0]*pNormal[0] + pVert->m_Normal[1]*pNormal[1] +
+			pVert->m_Normal[2]*pNormal[2] + 0x20000) >> 14];
+		tu = pVert->m_tu;
+		tv = pVert->m_tv;
+		pTL->tu = tu;
+		pTL->tv = tv;
+		fnPost(pVert, pTL);
+		pTL++;
+	}
+
+	// The extra vertices start as their own vertices.
+	pTL = &g_10045354[g_100453dc->m_nLODVerts - iStart];
+	ppStop = &ppLODEnd[g_100453d0];
+	for (ppVert=ppLODEnd; ppVert < ppStop; ppVert++)
+	{
+		*ppVert = pTL;
+		pTL++;
+	}
+
+	// Go back over them: transform the ones that are used, and give
+	// each one to its two parents.
+	pDest = &g_10045354[g_100453dc->m_nLODVerts + g_100453d0 - 1 - iStart];
+	pTL = pDest;
+	ppVert = ppLODEnd + g_100453d0 - 1;
+	pVert = pEnd + g_100453d0 - 1;
+	for ( ; pVert >= pEnd; pVert--)
+	{
+		if (*ppVert == pTL)
+		{
+			pNode = &g_100453dc->m_Nodes[pVert->m_iNode];
+			fnTransform(pVert, pDest, pNode);
+			pNormal = ((long (*)[3])g_NodeNormals[0])[pVert->m_iNode];
+			pTL->color = colors[(pVert->m_Normal[0]*pNormal[0] + pVert->m_Normal[1]*pNormal[1] +
+				pVert->m_Normal[2]*pNormal[2] + 0x20000) >> 14];
+			tu = pVert->m_tu;
+			tv = pVert->m_tv;
+			pTL->tu = tu;
+			pTL->tv = tv;
+			fnPost(pVert, pTL);
+		}
+
+		ppList[pVert->m_Index1] = *ppVert;
+		ppList[pVert->m_Index2] = *ppVert;
+		ppVert--;
+		pTL--;
+		pDest--;
+	}
+}
+#else
 void d3d_TransformModelVerts(PreFn fnPre, TransformFn fnTransform, PostFn fnPost)
 {
 	DWORD colors[16];
@@ -893,6 +1016,7 @@ void d3d_TransformModelVerts(PreFn fnPre, TransformFn fnTransform, PostFn fnPost
 		pDest--;
 	}
 }
+#endif
 
 
 // ----------------------------------------------------------------------- //
@@ -954,10 +1078,21 @@ __inline void MatVMul_InPlace_3x3_Inline(DMatrix *pMat, DVector *pSrc)
 {
 	DVector temp;
 
+#ifdef BLOOD2
+	float x = pSrc->x;
+
+	temp.x = pMat->m[0][0]*x + pMat->m[0][1]*pSrc->y + pMat->m[0][2]*pSrc->z;
+	temp.y = pMat->m[1][0]*x + pMat->m[1][1]*pSrc->y + pMat->m[1][2]*pSrc->z;
+	temp.z = pMat->m[2][0]*x + pMat->m[2][1]*pSrc->y + pMat->m[2][2]*pSrc->z;
+	*(DWORD*)&pSrc->x = *(DWORD*)&temp.x;
+	*(DWORD*)&pSrc->y = *(DWORD*)&temp.y;
+	*(DWORD*)&pSrc->z = *(DWORD*)&temp.z;
+#else
 	MatVMul_3x3_Inline(&temp, pMat, pSrc);
 	pSrc->x = temp.x;
 	pSrc->y = temp.y;
 	pSrc->z = temp.z;
+#endif
 }
 
 __inline void MatVMul_Transposed3x3(DVector *pDest, DMatrix *pMat, DVector *pSrc)
@@ -1041,6 +1176,56 @@ __inline void d3d_SetupTransform_Inline(DVector *pPos, float *pRot, DVector *pSc
 }
 
 
+#ifdef BLOOD2
+// Blood II only: the last part of the light set-up of d3d_DrawModelInstance.
+// The name is not known. As an inline function its locals get the stack
+// slots of retail.
+__inline void d3d_LightNodes()
+{
+	DVector vLight, vNormal;
+	DMatrix *pXForm;
+	long *pNormal;
+	float fMag, fInv;
+	DWORD i;
+
+	// The light direction in the space of each node (x 1024).
+	vLight.y = -g_ModelLightDirs[3].y;
+	vLight.z = -g_ModelLightDirs[3].z;
+	vLight.x = -g_ModelLightDirs[3].x;
+	MatVMul_InPlace_3x3_Inline(&g_ViewParams.m_mView, &vLight);
+
+	pXForm = g_pNodeXFormsCur;
+	pNormal = g_NodeNormals[0];
+	for (i=g_100453dc->m_nNodes; i != 0; i--)
+	{
+		MatVMul_Transposed3x3(&vNormal, pXForm, &vLight);
+
+		fMag = VEC_MAG(vNormal);
+		if (fMag < 0.0001f || fMag > 10000.0f)
+		{
+			vNormal.x = 1.0f;
+			vNormal.y = 0.0f;
+			vNormal.z = 0.0f;
+		}
+		else
+		{
+			fInv = 1.0f / fMag;
+			vNormal.x *= fInv;
+			vNormal.y *= fInv;
+			vNormal.z *= fInv;
+		}
+
+		pNormal[0] = RoundFloatToLong(vNormal.x * 1024.0f);
+		pNormal[1] = RoundFloatToLong(vNormal.y * 1024.0f);
+		pNormal[2] = RoundFloatToLong(vNormal.z * 1024.0f);
+
+		pNormal += 3;
+		pXForm++;
+	}
+}
+#endif
+
+
 // ----------------------------------------------------------------------- //
 //	ROUTINE:	d3d_DrawModelInstance   [0x1000aea0]
 //
@@ -1049,7 +1234,7 @@ __inline void d3d_SetupTransform_Inline(DVector *pPos, float *pRot, DVector *pSc
 //				normals, transforms the vertices and draws the triangles.
 // ----------------------------------------------------------------------- //
 
-// NEAR: 4800 bytes as retail. 17 small blocks differ: three float compares use a memory operand
+// Identical in D3D.REN (0x10011230). Shogo: NEAR, 4800 bytes as retail. 17 small blocks differ: three float compares use a memory operand
 // where retail loads the constant or g_fModelDist into a register
 // (the LOD compare, the quaternion w test, the node normal length test),
 // and the x87 order in the quaternion products is different.
@@ -1113,10 +1298,17 @@ static void d3d_DrawModelInstance(ModelInstance *pInstance)
 	if (g_100453d0 < 0)
 		g_100453d0 = 0;
 
+#ifdef BLOOD2
+	if (g_fModelDist >= g_100453dc->m_D8)
+		g_100453c0 = 1;
+	else
+		g_100453c0 = 0;
+#else
 	if (g_fModelDist < g_100453dc->m_D8)
 		g_100453c0 = 0;
 	else
 		g_100453c0 = 1;
+#endif
 
 	d3d_LightModel();
 
@@ -1173,6 +1365,9 @@ static void d3d_DrawModelInstance(ModelInstance *pInstance)
 	d3d_SetupModelTransforms(g_100453dc, pFromAnim, pToAnim, g_100453d4->m_iFromKey,
 		g_100453d4->m_iToKey, g_100453d4->m_fPercent, &mNodes, (DMatrix*)g_100453dc->m_Nodes);
 
+#ifdef BLOOD2
+	d3d_LightNodes();
+#else
 	// The light direction in the space of each node (x 1024).
 	vLight.x = -g_ModelLightDirs[3].x;
 	vLight.y = -g_ModelLightDirs[3].y;
@@ -1207,6 +1402,7 @@ static void d3d_DrawModelInstance(ModelInstance *pInstance)
 		pXForm++;
 		pNormal += 3;
 	}
+#endif
 
 	// Show all the pieces, then hide the pieces of the instance.
 	d3d_FillDWords(g_10045364, 0x01010101, g_100453dc->m_nTris);
@@ -1255,7 +1451,10 @@ static void d3d_DrawModelInstance(ModelInstance *pInstance)
 // d3d_ClipModel is a function of its own with the register entry, as in
 // retail (soft.ren has the same form).
 //
-// NEAR (d3d_ClipModel): 272 bytes, retail 256. The loop is as retail. The
+// NEAR (d3d_ClipModel): in D3D.REN (0x10012580) two instructions differ:
+// retail takes the negated radius from the FPU stack in each pass (fld st(1);
+// fsubr [0.0]), ours from g_fModelRadius (with the argument icl moves the
+// negation out of the loop). In Shogo: 272 bytes, retail 256. The loop is as retail. The
 // MAX compares use a memory operand (fxch; fcom [mem]); retail compares
 // two registers (fcom st(1)) and tests only C0. The soft.ren retail code
 // has our form. Tried: locals for the two radii, MAX written with <, <=,
@@ -1270,7 +1469,11 @@ static int d3d_ClipToPlanes(DPlane *pPlane, DVector *pPos, float radius, DWORD *
 	{
 		dist = pPlane->DistTo(*pPos);
 
+#ifdef BLOOD2
+		if (-g_fModelRadius > dist)		// the same value
+#else
 		if (dist < -radius)
+#endif
 			return(0);
 
 		if (dist > radius)
@@ -1296,7 +1499,13 @@ static int d3d_ClipModel(ModelInstance *pInstance, DWORD *pClipFlags)
 	else
 		pPlane = g_ViewParams.m_ClipPlanes;
 
+#ifdef BLOOD2
+	if (!d3d_ClipToPlanes(pPlane, &pInstance->m_Pos, g_fModelRadius, pClipFlags))
+		return(0);
+	return(1);
+#else
 	return(d3d_ClipToPlanes(pPlane, &pInstance->m_Pos, g_fModelRadius, pClipFlags));
+#endif
 }
 
 
@@ -1304,7 +1513,8 @@ static int d3d_ClipModel(ModelInstance *pInstance, DWORD *pClipFlags)
 //	ROUTINE:	d3d_DrawModel   [0x1000c260]
 // ----------------------------------------------------------------------- //
 
-// NEAR: only the frame differs: icl gives 0x14 bytes and makes the
+// Identical in D3D.REN (0x10012670): see CBaseCounter in counter.h for the
+// reason. Shogo: NEAR, only the frame differs: icl gives 0x14 bytes and makes the
 // counter address with mov and add; retail has 0x0c bytes, `lea` and a
 // push for the argument slot (soft.ren has the same difference). Tried: a
 // pointer local for the counter, a local for the ticks.

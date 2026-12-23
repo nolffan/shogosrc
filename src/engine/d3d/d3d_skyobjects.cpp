@@ -30,6 +30,12 @@
 
 #include "common_draw.h"
 
+#ifdef BLOOD2
+// Blood II: the inline clippers and the types that they use.
+#define B2_LMCLIP_OWN_TEXTURE
+#include "../../engine-blood2/d3d/b2_lmclip.h"
+#endif
+
 // The engine's world (src/engine/inc/de_world.h), as this file uses it.
 struct Vertex
 {
@@ -113,7 +119,11 @@ struct LTObject
 	BYTE			m_Pad34[0x38 - 0x34];
 	DVector			m_Pos;				// +0x38
 	BYTE			m_Pad44[0x6e - 0x44];
+#ifdef BLOOD2
+	char			m_ObjectType;		// +0x6e
+#else
 	BYTE			m_ObjectType;		// +0x6e
+#endif
 	BYTE			m_Pad6F[0x128 - 0x6f];
 	float			m_LightRadius;		// +0x128 (DynamicLight)
 };
@@ -140,6 +150,7 @@ struct SceneDesc
 	long			m_nSkyObjects;		// +0xa4
 };
 
+#ifndef BLOOD2	// (b2_lmclip.h)
 // The view state (common_draw.cpp, 0x3cc bytes).
 struct ViewParams
 {
@@ -156,6 +167,7 @@ struct ViewParams
 	DVector			m_Pos;				// +0x3b4
 	DVector			m_SkyViewPos;		// +0x3c0
 };
+#endif
 
 extern ViewParams	g_SkyViewParams;		// 0x10046730 (drawsky.cpp (?)) the sky view
 extern BYTE			g_LightTableR[256];		// 0x10045cb0 (d3d_draw.cpp (?))
@@ -167,6 +179,14 @@ void	d3d_UnsetTranslucentStates(int bZWrite);	// 0x10010830 (d3d_draw.cpp)
 void	d3d_DrawPolyGrid(LTObject *pObject, ViewParams *pParams, DWORD flags);	// 0x10021d50 (drawpolygrid.cpp)
 void	d3d_DrawSprite(ViewParams *pParams, LTObject *pObject);	// 0x100260a0 (drawsprite.cpp)
 
+#ifdef BLOOD2
+#include "../../engine-blood2/d3d/b2_bindtexture.h"
+
+struct LMWorldPoly;
+struct GouraudVert;
+void	d3d_GetPolyVertices(WorldPoly *pPoly, SPolyVertex **ppVerts, DWORD *pnVerts);		// 0x10008f20 (drawworldmodel.cpp)
+void	d3d_LightGouraudPoly(LMWorldPoly *pPoly, GouraudVert *pVerts, int nVerts);			// 0x10009000 (drawgouraud_new.cpp)
+#else
 // The six clippers (drawmodel_tri.cpp). The first argument is not used.
 struct ClipVert;
 int		ClipNear(void *pUnused, ClipVert **ppVerts, int *pnVerts, ClipVert **ppBuf);	// 0x10005f20
@@ -175,6 +195,7 @@ int		ClipTop(void *pUnused, ClipVert **ppVerts, int *pnVerts, ClipVert **ppBuf);
 int		ClipRight(void *pUnused, ClipVert **ppVerts, int *pnVerts, ClipVert **ppBuf);	// 0x10006780
 int		ClipBottom(void *pUnused, ClipVert **ppVerts, int *pnVerts, ClipVert **ppBuf);	// 0x10006a40
 int		ClipFar(void *pUnused, ClipVert **ppVerts, int *pnVerts, ClipVert **ppBuf);		// 0x10006d10
+#endif
 
 
 // Defines...
@@ -195,6 +216,7 @@ int		ClipFar(void *pUnused, ClipVert **ppVerts, int *pnVerts, ClipVert **ppBuf);
 
 // Functions...
 
+#ifndef BLOOD2
 // ----------------------------------------------------------------------- //
 //	ROUTINE:	d3d_GetSkyPolyVertices
 //
@@ -215,6 +237,7 @@ inline void d3d_GetSkyPolyVertices(WorldPoly *pPoly, SPolyVertex **ppVerts, DWOR
 		*pnVerts = pPoly->m_nVertices;
 	}
 }
+#endif
 
 
 // ----------------------------------------------------------------------- //
@@ -233,6 +256,112 @@ inline void d3d_DisableSkyTexture()
 }
 
 
+#ifdef BLOOD2
+// ----------------------------------------------------------------------- //
+//	ROUTINE:	d3d_DrawSkyPoly   [Blood II 0x1001a440]
+//
+//	PURPOSE:	Draws one polygon of a sky world model as a gouraud
+//				polygon: the transform of the object, the dynamic lights,
+//				the sky view, the clip and the projection. Blood II has the
+//				inline clippers and the inline texture bind of the other
+//				world drawers. The light code is the function
+//				d3d_LightGouraudPoly.
+// ----------------------------------------------------------------------- //
+
+// Sets the texture coordinates of a vertex.
+inline void d3d_SetSkyUV(ClipVert *pVert, float u, float v)
+{
+	pVert->m_fU = u;
+	pVert->m_fV = v;
+}
+
+// Sets the scaled texture coordinates of a vertex.
+inline void d3d_ScaleSkyUV(ClipVert *pVert, float v, float u)
+{
+	pVert->m_fV = v;
+	pVert->m_fU = u;
+}
+
+#ifdef LITHTECH_MODERN
+	#undef MAX_SKYPOLY_VERTS
+	#define MAX_SKYPOLY_VERTS	CLIP_MAXVERTS
+#endif
+
+void d3d_DrawSkyPoly(WorldPoly *pPoly, DMatrix *pTransform)
+{
+	ClipVert verts[MAX_SKYPOLY_VERTS], *pVerts, *pOut;
+	SPolyVertex *pSrc;
+	DWORD nVerts, i;
+	float rhw, x, y, z;
+
+	// The vertices, in the space of the sky.
+	pOut = verts;
+	d3d_GetPolyVertices(pPoly, &pSrc, &nVerts);
+#ifdef LITHTECH_MODERN
+	// RETAIL BUG (common_draw.h, M-B10): no test of the vertex count.
+	if(nVerts > CLIP_MAXVERTS)
+		return;
+#endif
+
+	for(i=nVerts; i > 0; i--)
+	{
+		MatVMul_H((DVector*)&pOut->m_vPos, pTransform, &pSrc->m_Vertex->m_Vec);
+		pOut->m_Color[2] = g_LightTableR[pSrc->m_ColorR];
+		pOut->m_Color[1] = g_LightTableG[pSrc->m_ColorG];
+		pOut->m_Color[0] = g_LightTableB[pSrc->m_ColorB];
+		pOut->m_Color[3] = g_CurObjectAlpha;
+		d3d_SetSkyUV(pOut, pSrc->m_U, pSrc->m_V);
+		pOut++;
+		pSrc++;
+	}
+
+	// The dynamic lights.
+	pVerts = verts;
+	d3d_LightGouraudPoly((LMWorldPoly*)pPoly, (GouraudVert*)pVerts, nVerts);
+
+	// The sky view.
+	i = nVerts;
+	pOut = pVerts;
+	while(i--)
+	{
+		x = g_SkyViewParams.m_mWorldToCamera.m[0][0]*pOut->m_vPos.x + g_SkyViewParams.m_mWorldToCamera.m[0][1]*pOut->m_vPos.y + g_SkyViewParams.m_mWorldToCamera.m[0][2]*pOut->m_vPos.z + g_SkyViewParams.m_mWorldToCamera.m[0][3];
+		y = g_SkyViewParams.m_mWorldToCamera.m[1][0]*pOut->m_vPos.x + g_SkyViewParams.m_mWorldToCamera.m[1][1]*pOut->m_vPos.y + g_SkyViewParams.m_mWorldToCamera.m[1][2]*pOut->m_vPos.z + g_SkyViewParams.m_mWorldToCamera.m[1][3];
+		z = g_SkyViewParams.m_mWorldToCamera.m[2][0]*pOut->m_vPos.x + g_SkyViewParams.m_mWorldToCamera.m[2][1]*pOut->m_vPos.y + g_SkyViewParams.m_mWorldToCamera.m[2][2]*pOut->m_vPos.z + g_SkyViewParams.m_mWorldToCamera.m[2][3];
+		pOut->m_vPos.x = x;
+		pOut->m_vPos.y = y;
+		pOut->m_vPos.z = z;
+		pOut++;
+	}
+
+	// The clip (all the planes).
+	if(!LMClipPoly(CPLANE_NEAR|CPLANE_FAR|CPLANE_LEFT|CPLANE_TOP|CPLANE_RIGHT|CPLANE_BOTTOM, &pVerts, (int*)&nVerts))
+		return;
+
+	// The texture.
+	if(g_CV_ShowSkySplits || !pPoly->m_pSurface->m_pTexture)
+		d3d_DisableSkyTexture();
+	else if(!d3d_BindTexture((SharedTexture*)pPoly->m_pSurface->m_pTexture, g_CurTextureStage))
+		d3d_DisableSkyTexture();
+
+	// The projection.
+	pOut = pVerts;
+	i = nVerts;
+	while(i)
+	{
+		i--;
+		rhw = 1.0f / pOut->m_vPos.z;
+		pOut->m_fRHW = rhw;
+		pOut->m_vPos.x = (pOut->m_vPos.x*g_SkyViewParams.m_fProjScaleX + pOut->m_vPos.z*g_SkyViewParams.m_fProjCenterX) * rhw;
+		pOut->m_vPos.y = (pOut->m_vPos.y*g_SkyViewParams.m_fProjScaleY + pOut->m_vPos.z*g_SkyViewParams.m_fProjCenterY) * rhw;
+		pOut->m_vPos.z = (pOut->m_vPos.z*g_SkyViewParams.m_fProjScaleZ + g_SkyViewParams.m_fProjOffsetZ) * rhw;
+		d3d_ScaleSkyUV(pOut, pOut->m_fV * g_TextureScale[0][1], pOut->m_fU * g_TextureScale[0][0]);
+		pOut++;
+	}
+
+	g_pD3DDevice->DrawPrimitive(D3DPT_TRIANGLEFAN, D3DFVF_TLVERTEX, pVerts, nVerts,
+		D3DDP_DONOTCLIP|D3DDP_DONOTUPDATEEXTENTS|D3DDP_DONOTLIGHT);
+}
+#else
 // ----------------------------------------------------------------------- //
 //	ROUTINE:	d3d_SetSkyPolyTexture
 //
@@ -509,6 +638,7 @@ void d3d_DrawSkyPoly(WorldPoly *pPoly, DMatrix *pTransform)
 	g_pD3DDevice->DrawPrimitive(D3DPT_TRIANGLEFAN, D3DFVF_TLVERTEX, pVerts, nVerts,
 		D3DDP_DONOTCLIP|D3DDP_DONOTUPDATEEXTENTS|D3DDP_DONOTLIGHT);
 }
+#endif
 
 
 // ----------------------------------------------------------------------- //

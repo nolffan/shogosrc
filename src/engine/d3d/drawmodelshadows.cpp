@@ -173,6 +173,104 @@ struct TLVertex
 
 void	d3d_ProjectTLVert(TLVertex *pVert, ViewParams *pParams);	// 0x1001b120 (drawlinesystem.cpp)
 
+#ifdef BLOOD2
+
+// 0x100246a0: the texture coordinates and the color of a clipped vertex.
+inline long d3d_RoundFloatToLong(float f)
+{
+	long n;
+	__asm fld f
+	__asm fistp n
+	return n;
+}
+
+inline void LerpClipVert(TLVertex *a, TLVertex *b, TLVertex *dst, float t)
+{
+	dst->tu = (b->tu - a->tu) * t + a->tu;
+	dst->tv = (b->tv - a->tv) * t + a->tv;
+	dst->rgba[2] = (BYTE)d3d_RoundFloatToLong(a->rgba[2] + (b->rgba[2] - a->rgba[2]) * t);
+	dst->rgba[1] = (BYTE)d3d_RoundFloatToLong(a->rgba[1] + (b->rgba[1] - a->rgba[1]) * t);
+	dst->rgba[0] = (BYTE)d3d_RoundFloatToLong(a->rgba[0] + (b->rgba[0] - a->rgba[0]) * t);
+	dst->rgba[3] = (BYTE)d3d_RoundFloatToLong(a->rgba[3] + (b->rgba[3] - a->rgba[3]) * t);
+}
+
+// 0x10026120: clips a line (two vertices in camera space) against the
+// planes in flags. Returns FALSE if the line is outside.
+#define CLIPLINE_PLANE(FLAG, INSIDE, EDGE) \
+	if(flags & FLAG) \
+	{ \
+		if(INSIDE(pVerts[0])) \
+		{ \
+			if(!(INSIDE(pVerts[1]))) \
+			{ \
+				EDGE(pVerts[0], pVerts[1], pVerts[1]) \
+				LerpClipVert(&pVerts[0], &pVerts[1], &pVerts[1], t); \
+			} \
+		} \
+		else \
+		{ \
+			if(!(INSIDE(pVerts[1]))) \
+				return(FALSE); \
+	 \
+			EDGE(pVerts[0], pVerts[1], pVerts[0]) \
+			LerpClipVert(&pVerts[0], &pVerts[1], &pVerts[0], t); \
+		} \
+	}
+
+#define LINE_IN_NEAR(v)		((v).z >= g_ViewParams.m_NearZ)
+#define LINE_IN_LEFT(v)		(-(v).z < (v).x)
+#define LINE_IN_TOP(v)		((v).y < (v).z)
+#define LINE_IN_RIGHT(v)	((v).x < (v).z)
+#define LINE_IN_BOTTOM(v)	(-(v).z < (v).y)
+#define LINE_IN_FAR(v)		((v).z <= g_ViewParams.m_FarZ)
+
+#define LINE_EDGE_Z(a, b, dst, fPlaneZ) \
+	t = (fPlaneZ - a.z) / (b.z - a.z); \
+	dst.x = (b.x - a.x) * t + a.x; \
+	dst.y = (b.y - a.y) * t + a.y; \
+	dst.z = fPlaneZ;
+
+#define LINE_EDGE_NEAR(a, b, dst)	LINE_EDGE_Z(a, b, dst, g_ViewParams.m_NearZ)
+#define LINE_EDGE_FAR(a, b, dst)	LINE_EDGE_Z(a, b, dst, g_ViewParams.m_FarZ)
+
+#define LINE_EDGE_LEFT(a, b, dst) \
+	t = -(a.x + a.z) / (b.x - a.x + b.z - a.z); \
+	dst.y = (b.y - a.y) * t + a.y; \
+	dst.z = (b.z - a.z) * t + a.z; \
+	dst.x = -dst.z;
+
+#define LINE_EDGE_BOTTOM(a, b, dst) \
+	t = -(a.y + a.z) / (b.y - a.y + b.z - a.z); \
+	dst.x = (b.x - a.x) * t + a.x; \
+	dst.z = (b.z - a.z) * t + a.z; \
+	dst.y = -dst.z;
+
+#define LINE_EDGE_TOP(a, b, dst) \
+	t = -(a.y - a.z) / (b.y - a.y - b.z + a.z); \
+	dst.x = (b.x - a.x) * t + a.x; \
+	dst.y = dst.z = (b.z - a.z) * t + a.z;
+
+#define LINE_EDGE_RIGHT(a, b, dst) \
+	t = -(a.x - a.z) / (b.x - a.x - b.z + a.z); \
+	dst.y = (b.y - a.y) * t + a.y; \
+	dst.x = dst.z = (b.z - a.z) * t + a.z;
+
+inline BOOL d3d_ClipLine(TLVertex *pVerts, DWORD flags)
+{
+	float t;
+
+	CLIPLINE_PLANE(CLIP_NEAR,	LINE_IN_NEAR,	LINE_EDGE_NEAR)
+	CLIPLINE_PLANE(CLIP_LEFT,	LINE_IN_LEFT,	LINE_EDGE_LEFT)
+	CLIPLINE_PLANE(CLIP_TOP,	LINE_IN_TOP,	LINE_EDGE_TOP)
+	CLIPLINE_PLANE(CLIP_RIGHT,	LINE_IN_RIGHT,	LINE_EDGE_RIGHT)
+	CLIPLINE_PLANE(CLIP_BOTTOM,	LINE_IN_BOTTOM,	LINE_EDGE_BOTTOM)
+	CLIPLINE_PLANE(CLIP_FAR,	LINE_IN_FAR,	LINE_EDGE_FAR)
+
+	return(TRUE);
+}
+
+#else
+
 // 0x1001b1a0: the texture coordinates and the color of a clipped vertex.
 // The linker keeps the copy of drawlinesystem.cpp (identical there, with
 // d3d_RoundFloatToLong). This form keeps d3d_DrawModelBox nearer (6528
@@ -393,6 +491,8 @@ inline BOOL d3d_ClipLine(TLVertex *pVerts, DWORD flags)
 	return(TRUE);
 }
 
+#endif  // BLOOD2
+
 // 0x1001d5f0: takes the texture off the current texture stage.
 inline void d3d_UnsetTexture()
 {
@@ -476,6 +576,28 @@ inline BOOL d3d_SetStageTexture(SharedTexture *pTexture, DWORD iStage)
 	return(TRUE);
 }
 
+// 0x1002a1c0 (Blood II; it keeps the copy of drawpolygrid.cpp). Returns FALSE
+// if the sphere is outside a view plane. Clears the bit of each plane that
+// the sphere is fully inside of.
+inline BOOL d3d_ClipSphere(DVector *pPos, float radius, DPlane *pPlanes, DWORD *pClipFlags)
+{
+	int i;
+	float dist;
+
+	*pClipFlags = 0x3f;
+	for(i=0; i < 6; pPlanes++, i++)
+	{
+		dist = DIST_TO_PLANE(*pPos, *pPlanes);
+		if(dist < -radius)
+			return FALSE;
+
+		if(dist > radius)
+			*pClipFlags &= ~(1 << i);
+	}
+
+	return TRUE;
+}
+
 
 // Functions...
 
@@ -489,12 +611,12 @@ DWORD d3d_GetAlphaBlendEnable();
 //
 //	PURPOSE:	Draws the box of the current model (ModelBoxes).
 //
-//	NEAR:		6528 bytes, retail 6688. The third d3d_DrawLine of the loop
-//				is inline, as in retail, with 7 inline LerpClipVert and 5
+//	NEAR:		Shogo: 6528 bytes, retail 6688. Blood II (0x100269b0): 6400
+//				bytes, retail 6592. The third d3d_DrawLine of the loop is
+//				inline, as in retail, with 7 inline LerpClipVert and 5
 //				calls. But retail also puts the two d3d_ProjectTLVert of
 //				that line inline; here the inline limit of icl keeps them
-//				as calls. The float compares have the operand order of
-//				d3d_ClipLine.
+//				as calls. For Blood II that is the only difference.
 //				The inliner trace (-mIPOPT_trace=8, with an inline copy of
 //				d3d_ProjectTLVert in this file) shows: in the copy of
 //				d3d_DrawLine in this function, inline_max_total_stats
@@ -615,14 +737,10 @@ static void d3d_DrawLine(DVector *pPt1, DVector *pPt2, DWORD color)
 //				The compiler gives pMat in eax at the register entry
 //				0x1001f134 (d3d_DrawModelPart calls it).
 //
-//	NEAR:		3676 bytes from the register entry, retail 3740. The retail
-//				stack frame is 0x60 bytes larger (0x23c, here 0x1dc): retail
-//				has more locals (unknown). The clamp of MaxModelShadows is
-//				a minimum and then a clamp (retail tests "> 3" with the
-//				flags of the first compare); retail tests the count for
-//				zero again after the clamp (about 15 forms tried). The
-//				arguments of GetRenderState: retail "lea edx,[esp+N]"
-//				before "add esp,-12", here "mov edx,N; add edx,esp" after.
+//				Blood II: identical (0x10028440). Shogo: NEAR, the size is
+//				the same (3740 bytes). The arguments of GetRenderState are
+//				different: retail "lea edx,[esp+N]" before "add esp,-12",
+//				here "mov edx,N; add edx,esp" after.
 //
 //	RETAIL BUG:	the light loop writes the light position nLights but
 //				reads the position i. The draw loop uses the light
@@ -633,32 +751,27 @@ static void d3d_DrawLine(DVector *pPt1, DVector *pPt2, DWORD color)
 
 void d3d_DrawModelShadows(DMatrix *pMat)
 {
-	DVector vLightPos[3];
+	DVector vLightPos[8];
 	DVector vCenter;
-	DPlane planes[3];
-	DPlane *pPlane;
+	DPlane planes[8];
 	DMatrix mTemp, mFinal, mShadow;
 	DWORD oldShadeMode, oldAlphaBlend, oldSrcBlend, oldDestBlend, oldZWrite;
 	DWORD oldClipFlags;
-	double fAlpha;
-	float fDist, fRadius, fTemp;
-	int nShadows, nLights, i, iPlane;
+	float fAlpha;
+	float fDist, fTemp;
+	int nShadows, nLights, i;
 
 	nShadows = g_CV_MaxModelShadows < 3 ? g_CV_MaxModelShadows : 3;
 	if(nShadows > 3)
 		nShadows = 3;
-	else if(nShadows < 0)
-		return;
-
-	if(!nShadows)
-		return;
-
-	if(!g_bCanDoShadows)
+	if(nShadows < 0)
+		nShadows = 0;
+	if(!nShadows || !g_bCanDoShadows)
 		return;
 
 	fDist = g_fModelDist < 1000.0f ? g_fModelDist : 1000.0f;
 	fTemp = (1000.0f - fDist) * 0.001f * 255.0f;
-	fAlpha = fTemp > 110.0f ? 110.0f : fTemp;
+	fAlpha = fTemp < 110.0f ? fTemp : 110.0f;
 
 	if(fAlpha >= 254.4)
 		return;
@@ -726,29 +839,15 @@ void d3d_DrawModelShadows(DMatrix *pMat)
 		// Clip the shadow sphere against the view planes.
 		MatVMul_H(&vCenter, &mShadow, &g_100453d8->m_Pos);
 
-		g_ClipFlags = 0x3f;
-		fRadius = g_fModelRadius;
-		for(iPlane=0; iPlane < 6; iPlane++)
+		if(d3d_ClipSphere(&vCenter, g_fModelRadius, g_ViewParams.m_ClipPlanes, &g_ClipFlags))
 		{
-			pPlane = &g_ViewParams.m_ClipPlanes[iPlane];
-			fDist = pPlane->m_Normal.x * vCenter.x + pPlane->m_Normal.y * vCenter.y +
-				pPlane->m_Normal.z * vCenter.z - pPlane->m_Dist;
+			d3d_TransformModelVertsDefault();
 
-			if(fDist < -fRadius)
-				goto NextShadow;
-
-			if(fDist > fRadius)
-				g_ClipFlags &= ~(1 << iPlane);
+			if(g_ClipFlags)
+				d3d_DrawModelShadowClip((DWORD)fAlpha << 24);
+			else
+				d3d_DrawModelShadow((DWORD)fAlpha << 24);
 		}
-
-		d3d_TransformModelVertsDefault();
-
-		if(!g_ClipFlags)
-			d3d_DrawModelShadow((DWORD)fAlpha << 24);
-		else
-			d3d_DrawModelShadowClip((DWORD)fAlpha << 24);
-
-NextShadow:;
 	}
 
 	g_pD3DDevice->SetRenderState(D3DRENDERSTATE_SHADEMODE, oldShadeMode);
@@ -768,14 +867,12 @@ NextShadow:;
 // texture. Then sets the fill mode and gives the fullbrite flag.
 inline void d3d_SetupModelTexture(BOOL *pbFullbrite)
 {
-	SharedTexture *pSkin;
 	DWORD bAlphaBlend;
 	BOOL bFullbrite;
 
-	pSkin = (SharedTexture*)g_100453d8->m_pSkin;
-	if(pSkin && g_CV_TextureModels && (g_ModelHookData.m_Flags & MHF_USETEXTURE))
+	if(g_100453d8->m_pSkin && g_CV_TextureModels && (g_ModelHookData.m_Flags & MHF_USETEXTURE))
 	{
-		if(!d3d_SetStageTexture(pSkin, g_CurTextureStage))
+		if(!d3d_SetStageTexture((SharedTexture*)g_100453d8->m_pSkin, g_CurTextureStage))
 			d3d_UnsetTexture();
 	}
 	else
@@ -815,13 +912,9 @@ inline void d3d_SetupModelTexture(BOOL *pbFullbrite)
 //
 //	NOTE:		SPLIT.md lists 0x1001ffd0 (1584) and 0x10020600 (976).
 //
-//	NEAR:		2544 bytes, retail 2560. Retail puts the address of pMat in
-//				edi at the start ("lea edi,[esp+0x14]") and keeps it for
-//				the d3d_DrawModelShadows call at the end. Thus retail has
-//				one register less, and it reads pRenderData again from
-//				memory in the inline d3d_SetStageTexture. The arguments of
-//				GetRenderState have the lea residual of
-//				d3d_DrawModelShadows.
+//				Blood II: identical (0x10029190). Shogo: NEAR, 2544 bytes,
+//				retail 2560: the arguments of GetRenderState, as in
+//				d3d_DrawModelShadows, and the test of FLAG_SHADOW.
 //				It is one function of 2560 bytes: 0x10020600 is in an
 //				instruction and has no caller.
 // ----------------------------------------------------------------------- //
@@ -833,9 +926,9 @@ void d3d_DrawModelPart(DMatrix *pMat)
 	BOOL bFullbrite;
 	BOOL bShadow;
 
-	if(g_CV_EnvMapAll && (pEnvMap = (SharedTexture*)g_pStruct->m_DataDC))
+	if(g_CV_EnvMapAll && g_pStruct->m_DataDC)
 	{
-		d3d_SetStageTexture(pEnvMap, g_CurTextureStage);
+		d3d_SetStageTexture((SharedTexture*)g_pStruct->m_DataDC, g_CurTextureStage);
 		((DrawModelTrisFn)d3d_DrawModelTris)(FALSE, TRUE, 0);
 	}
 	else if(g_bModelEnvMap)
@@ -863,8 +956,8 @@ void d3d_DrawModelPart(DMatrix *pMat)
 		g_pD3DDevice->SetRenderState(D3DRENDERSTATE_FILLMODE, g_SavedFillMode);
 	}
 
-	bShadow = (g_ModelHookData.m_ObjectFlags & FLAG_SHADOW) != 0;
-	if(bShadow)
+	// The compare of the assignment keeps the BOOL (setne), as in retail.
+	if((bShadow = (g_ModelHookData.m_ObjectFlags & FLAG_SHADOW) != 0) != 0)
 		d3d_DrawModelShadows(pMat);
 
 	if(g_CV_ModelBoxes)

@@ -182,6 +182,7 @@ extern long			g_CV_DynamicLight;			// 0x10041164 (common_stuff.cpp)
 //	PURPOSE:	Adds a visible light to the dynamic light list (for the
 //				models), and finds the world polygons that it lights.
 //
+//	Blood II: identical (the form under BLOOD2). The note is for Shogo.
 //	NEAR:		1216 bytes, the same size. The retail stack frame is 8 bytes
 //				larger (0x100c, here 0x1004): the inline sb_Allocate has a
 //				second temporary, and pPoly is on the stack. Retail reads
@@ -190,6 +191,115 @@ extern long			g_CV_DynamicLight;			// 0x10041164 (common_stuff.cpp)
 //				address: retail "lea ebx,[esp+8]", here "mov ebx,esp; add".
 // ----------------------------------------------------------------------- //
 
+#ifdef BLOOD2
+void d3d_ProcessLight(LTObject *pObject)
+{
+	CountAdder cntAdd(g_pSceneDesc->m_pLightTicks);
+	DVector vMax, vMin;
+	Node *nodeStack[LIGHT_NODESTACK_SIZE];
+	Node **pStackPos;
+	Node *pNode;
+	WorldPoly *pPoly;
+	DPlane *pPlane;
+	DVector *pVec;
+	SPolyVertex *pVert;
+	LitPolyLink *pPolyLink;
+	LightLink *pLightLink;
+	float radius, x, y, z;
+	float dist;
+	DWORD nVerts;
+
+	if(!g_CV_DynamicLight || (pObject->m_Flags & FLAG_FOGLIGHT))
+		return;
+
+	if(!(pObject->m_Flags & FLAG_ONLYLIGHTWORLD) && g_nDynamicLights < MAX_DYNAMIC_LIGHTS)
+	{
+		g_DynamicLights[g_nDynamicLights++] = pObject;
+	}
+
+	pStackPos = nodeStack;
+	pNode = g_pWorldBsp->m_RootNode;
+	for(;;)
+	{
+		while(pNode->m_Flags & (NF_IN|NF_OUT))
+		{
+			if(pStackPos == nodeStack)
+				return;
+
+			pNode = *(--pStackPos);
+		}
+
+		pPlane = pNode->m_pPlane;
+		dist = pPlane->m_Normal.x*pObject->m_Pos.x + pPlane->m_Normal.y*pObject->m_Pos.y + pPlane->m_Normal.z*pObject->m_Pos.z - pPlane->m_Dist;
+		radius = ((DynamicLight*)pObject)->m_LightRadius;
+		x = pObject->m_Pos.x;
+		y = pObject->m_Pos.y;
+		z = pObject->m_Pos.z;
+
+		if(dist < -((DynamicLight*)pObject)->m_LightRadius)
+		{
+			pNode = pNode->m_Sides[0];
+			continue;
+		}
+
+		if(dist > radius)
+		{
+			pNode = pNode->m_Sides[1];
+			continue;
+		}
+
+		// The light touches the node's plane: test the box of the polygon.
+		pPoly = pNode->m_pPoly;
+		vMin.z = vMin.y = vMin.x = 100000.0f;
+		vMax.z = vMax.y = vMax.x = -100000.0f;
+
+		pVert = pPoly->m_Vertices;
+		nVerts = pPoly->m_nVertices;
+		while(nVerts--)
+		{
+
+			if(pVert->m_Vertex->m_Vec.x < vMin.x) vMin.x = pVert->m_Vertex->m_Vec.x;
+			if(pVert->m_Vertex->m_Vec.y < vMin.y) vMin.y = pVert->m_Vertex->m_Vec.y;
+			if(pVert->m_Vertex->m_Vec.z < vMin.z) vMin.z = pVert->m_Vertex->m_Vec.z;
+			if(pVert->m_Vertex->m_Vec.x > vMax.x) vMax.x = pVert->m_Vertex->m_Vec.x;
+			if(pVert->m_Vertex->m_Vec.y > vMax.y) vMax.y = pVert->m_Vertex->m_Vec.y;
+			if(pVert->m_Vertex->m_Vec.z > vMax.z) vMax.z = pVert->m_Vertex->m_Vec.z;
+
+			pVert++;
+		}
+
+		if(x - vMax.x > radius || y - vMax.y > radius || z - vMax.z > radius ||
+			vMin.x - x > radius || vMin.y - y > radius || vMin.z - z > radius ||
+			((pObject->m_Flags & FLAG_DONTLIGHTBACKFACING) && dist < 0.01f))
+		{
+			g_nLightPolysRejected++;
+		}
+		else
+		{
+			// Put the polygon in the lit polygon list (once).
+			if(!pPoly->m_pLights)
+			{
+				if(pPolyLink = (LitPolyLink*)sb_Allocate(&g_LitPolyBank))
+				{
+					pPolyLink->m_pPoly = pPoly;
+					pPolyLink->m_pNext = g_LitPolys;
+					g_LitPolys = pPolyLink;
+				}
+			}
+
+			if(pLightLink = (LightLink*)sb_Allocate(&g_LightLinkBank))
+			{
+				pLightLink->m_pLight = pObject;
+				pLightLink->m_pNext = pPoly->m_pLights;
+				pPoly->m_pLights = pLightLink;
+			}
+		}
+
+		*pStackPos++ = pNode->m_Sides[1];
+		pNode = pNode->m_Sides[0];
+	}
+}
+#else
 void d3d_ProcessLight(LTObject *pObject)
 {
 	CountAdder cntAdd(g_pSceneDesc->m_pLightTicks);
@@ -301,3 +411,4 @@ void d3d_ProcessLight(LTObject *pObject)
 		pNode = pNode->m_Sides[0];
 	}
 }
+#endif // BLOOD2

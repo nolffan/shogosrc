@@ -264,6 +264,180 @@ inline void d3d_ProjectLineVert(TLVertex *pVert)
 // Clips a line (two vertices in camera space) against the planes in
 // flags (the same clipper as drawmodelshadows.cpp 0x1001cd10). Returns
 // FALSE if the line is outside.
+#ifdef BLOOD2
+// Blood II: the same clipper with the operands of the compares exchanged,
+// and x before y at the near and far planes.
+inline BOOL d3d_ClipLine(TLVertex *pVerts, DWORD flags)
+{
+	float t;
+
+	if(flags & CLIP_NEAR)
+	{
+		if(pVerts[0].m_Vec.z >= g_ViewParams.m_NearZ)
+		{
+			if(pVerts[1].m_Vec.z < g_ViewParams.m_NearZ)
+			{
+				t = (g_ViewParams.m_NearZ - pVerts[0].m_Vec.z) / (pVerts[1].m_Vec.z - pVerts[0].m_Vec.z);
+				pVerts[1].m_Vec.x = (pVerts[1].m_Vec.x - pVerts[0].m_Vec.x) * t + pVerts[0].m_Vec.x;
+				pVerts[1].m_Vec.y = (pVerts[1].m_Vec.y - pVerts[0].m_Vec.y) * t + pVerts[0].m_Vec.y;
+				pVerts[1].m_Vec.z = g_ViewParams.m_NearZ;
+				LerpClipVert(&pVerts[0], &pVerts[1], &pVerts[1], t);
+			}
+		}
+		else
+		{
+			if(pVerts[1].m_Vec.z >= g_ViewParams.m_NearZ)
+			{
+			t = (g_ViewParams.m_NearZ - pVerts[0].m_Vec.z) / (pVerts[1].m_Vec.z - pVerts[0].m_Vec.z);
+			pVerts[0].m_Vec.x = (pVerts[1].m_Vec.x - pVerts[0].m_Vec.x) * t + pVerts[0].m_Vec.x;
+			pVerts[0].m_Vec.y = (pVerts[1].m_Vec.y - pVerts[0].m_Vec.y) * t + pVerts[0].m_Vec.y;
+			pVerts[0].m_Vec.z = g_ViewParams.m_NearZ;
+			LerpClipVert(&pVerts[0], &pVerts[1], &pVerts[0], t);
+			}
+			else
+				return(FALSE);
+		}
+	}
+
+	if(flags & CLIP_LEFT)
+	{
+		if(-pVerts[0].m_Vec.z < pVerts[0].m_Vec.x)
+		{
+			if(-pVerts[1].m_Vec.z >= pVerts[1].m_Vec.x)
+			{
+				t = -(pVerts[0].m_Vec.z + pVerts[0].m_Vec.x) / (pVerts[1].m_Vec.x - pVerts[0].m_Vec.x + pVerts[1].m_Vec.z - pVerts[0].m_Vec.z);
+				pVerts[1].m_Vec.z = (pVerts[1].m_Vec.z - pVerts[0].m_Vec.z) * t + pVerts[0].m_Vec.z;
+				pVerts[1].m_Vec.x = -pVerts[1].m_Vec.z;
+				pVerts[1].m_Vec.y = (pVerts[1].m_Vec.y - pVerts[0].m_Vec.y) * t + pVerts[0].m_Vec.y;
+				LerpClipVert(&pVerts[0], &pVerts[1], &pVerts[1], t);
+			}
+		}
+		else
+		{
+			if(-pVerts[1].m_Vec.z < pVerts[1].m_Vec.x)
+			{
+			t = -(pVerts[0].m_Vec.z + pVerts[0].m_Vec.x) / (pVerts[1].m_Vec.x - pVerts[0].m_Vec.x + pVerts[1].m_Vec.z - pVerts[0].m_Vec.z);
+			pVerts[0].m_Vec.z = (pVerts[1].m_Vec.z - pVerts[0].m_Vec.z) * t + pVerts[0].m_Vec.z;
+			pVerts[0].m_Vec.x = -pVerts[0].m_Vec.z;
+			pVerts[0].m_Vec.y = (pVerts[1].m_Vec.y - pVerts[0].m_Vec.y) * t + pVerts[0].m_Vec.y;
+			LerpClipVert(&pVerts[0], &pVerts[1], &pVerts[0], t);
+			}
+			else
+				return(FALSE);
+		}
+	}
+
+	if(flags & CLIP_TOP)
+	{
+		if(pVerts[0].m_Vec.y < pVerts[0].m_Vec.z)
+		{
+			if(pVerts[1].m_Vec.y >= pVerts[1].m_Vec.z)
+			{
+				t = -(pVerts[0].m_Vec.y - pVerts[0].m_Vec.z) / (pVerts[1].m_Vec.y - pVerts[0].m_Vec.y - pVerts[1].m_Vec.z + pVerts[0].m_Vec.z);
+				pVerts[1].m_Vec.y = pVerts[1].m_Vec.z = (pVerts[1].m_Vec.z - pVerts[0].m_Vec.z) * t + pVerts[0].m_Vec.z;
+				pVerts[1].m_Vec.x = (pVerts[1].m_Vec.x - pVerts[0].m_Vec.x) * t + pVerts[0].m_Vec.x;
+				LerpClipVert(&pVerts[0], &pVerts[1], &pVerts[1], t);
+			}
+		}
+		else
+		{
+			if(pVerts[1].m_Vec.y < pVerts[1].m_Vec.z)
+			{
+			t = -(pVerts[0].m_Vec.y - pVerts[0].m_Vec.z) / (pVerts[1].m_Vec.y - pVerts[0].m_Vec.y - pVerts[1].m_Vec.z + pVerts[0].m_Vec.z);
+			pVerts[0].m_Vec.y = pVerts[0].m_Vec.z = (pVerts[1].m_Vec.z - pVerts[0].m_Vec.z) * t + pVerts[0].m_Vec.z;
+			pVerts[0].m_Vec.x = (pVerts[1].m_Vec.x - pVerts[0].m_Vec.x) * t + pVerts[0].m_Vec.x;
+			LerpClipVert(&pVerts[0], &pVerts[1], &pVerts[0], t);
+			}
+			else
+				return(FALSE);
+		}
+	}
+
+	if(flags & CLIP_RIGHT)
+	{
+		if(pVerts[0].m_Vec.x < pVerts[0].m_Vec.z)
+		{
+			if(pVerts[1].m_Vec.x >= pVerts[1].m_Vec.z)
+			{
+				t = -(pVerts[0].m_Vec.x - pVerts[0].m_Vec.z) / (pVerts[1].m_Vec.x - pVerts[0].m_Vec.x - pVerts[1].m_Vec.z + pVerts[0].m_Vec.z);
+				pVerts[1].m_Vec.x = pVerts[1].m_Vec.z = (pVerts[1].m_Vec.z - pVerts[0].m_Vec.z) * t + pVerts[0].m_Vec.z;
+				pVerts[1].m_Vec.y = (pVerts[1].m_Vec.y - pVerts[0].m_Vec.y) * t + pVerts[0].m_Vec.y;
+				LerpClipVert(&pVerts[0], &pVerts[1], &pVerts[1], t);
+			}
+		}
+		else
+		{
+			if(pVerts[1].m_Vec.x < pVerts[1].m_Vec.z)
+			{
+			t = -(pVerts[0].m_Vec.x - pVerts[0].m_Vec.z) / (pVerts[1].m_Vec.x - pVerts[0].m_Vec.x - pVerts[1].m_Vec.z + pVerts[0].m_Vec.z);
+			pVerts[0].m_Vec.x = pVerts[0].m_Vec.z = (pVerts[1].m_Vec.z - pVerts[0].m_Vec.z) * t + pVerts[0].m_Vec.z;
+			pVerts[0].m_Vec.y = (pVerts[1].m_Vec.y - pVerts[0].m_Vec.y) * t + pVerts[0].m_Vec.y;
+			LerpClipVert(&pVerts[0], &pVerts[1], &pVerts[0], t);
+			}
+			else
+				return(FALSE);
+		}
+	}
+
+	if(flags & CLIP_BOTTOM)
+	{
+		if(-pVerts[0].m_Vec.z < pVerts[0].m_Vec.y)
+		{
+			if(-pVerts[1].m_Vec.z >= pVerts[1].m_Vec.y)
+			{
+				t = -(pVerts[0].m_Vec.z + pVerts[0].m_Vec.y) / (pVerts[1].m_Vec.y - pVerts[0].m_Vec.y + pVerts[1].m_Vec.z - pVerts[0].m_Vec.z);
+				pVerts[1].m_Vec.z = (pVerts[1].m_Vec.z - pVerts[0].m_Vec.z) * t + pVerts[0].m_Vec.z;
+				pVerts[1].m_Vec.y = -pVerts[1].m_Vec.z;
+				pVerts[1].m_Vec.x = (pVerts[1].m_Vec.x - pVerts[0].m_Vec.x) * t + pVerts[0].m_Vec.x;
+				LerpClipVert(&pVerts[0], &pVerts[1], &pVerts[1], t);
+			}
+		}
+		else
+		{
+			if(-pVerts[1].m_Vec.z < pVerts[1].m_Vec.y)
+			{
+			t = -(pVerts[0].m_Vec.z + pVerts[0].m_Vec.y) / (pVerts[1].m_Vec.y - pVerts[0].m_Vec.y + pVerts[1].m_Vec.z - pVerts[0].m_Vec.z);
+			pVerts[0].m_Vec.z = (pVerts[1].m_Vec.z - pVerts[0].m_Vec.z) * t + pVerts[0].m_Vec.z;
+			pVerts[0].m_Vec.y = -pVerts[0].m_Vec.z;
+			pVerts[0].m_Vec.x = (pVerts[1].m_Vec.x - pVerts[0].m_Vec.x) * t + pVerts[0].m_Vec.x;
+			LerpClipVert(&pVerts[0], &pVerts[1], &pVerts[0], t);
+			}
+			else
+				return(FALSE);
+		}
+	}
+
+	if(flags & CLIP_FAR)
+	{
+		if(pVerts[0].m_Vec.z <= g_ViewParams.m_FarZ2)
+		{
+			if(pVerts[1].m_Vec.z > g_ViewParams.m_FarZ2)
+			{
+				t = (g_ViewParams.m_FarZ2 - pVerts[0].m_Vec.z) / (pVerts[1].m_Vec.z - pVerts[0].m_Vec.z);
+				pVerts[1].m_Vec.x = (pVerts[1].m_Vec.x - pVerts[0].m_Vec.x) * t + pVerts[0].m_Vec.x;
+				pVerts[1].m_Vec.y = (pVerts[1].m_Vec.y - pVerts[0].m_Vec.y) * t + pVerts[0].m_Vec.y;
+				pVerts[1].m_Vec.z = g_ViewParams.m_FarZ2;
+				LerpClipVert(&pVerts[0], &pVerts[1], &pVerts[1], t);
+			}
+		}
+		else
+		{
+			if(pVerts[1].m_Vec.z <= g_ViewParams.m_FarZ2)
+			{
+			t = (g_ViewParams.m_FarZ2 - pVerts[0].m_Vec.z) / (pVerts[1].m_Vec.z - pVerts[0].m_Vec.z);
+			pVerts[0].m_Vec.x = (pVerts[1].m_Vec.x - pVerts[0].m_Vec.x) * t + pVerts[0].m_Vec.x;
+			pVerts[0].m_Vec.y = (pVerts[1].m_Vec.y - pVerts[0].m_Vec.y) * t + pVerts[0].m_Vec.y;
+			pVerts[0].m_Vec.z = g_ViewParams.m_FarZ2;
+			LerpClipVert(&pVerts[0], &pVerts[1], &pVerts[0], t);
+			}
+			else
+				return(FALSE);
+		}
+	}
+
+	return(TRUE);
+}
+#else
 inline BOOL d3d_ClipLine(TLVertex *pVerts, DWORD flags)
 {
 	float t;
@@ -422,6 +596,7 @@ inline BOOL d3d_ClipLine(TLVertex *pVerts, DWORD flags)
 
 	return(TRUE);
 }
+#endif
 
 
 // Functions...
@@ -539,8 +714,14 @@ static void d3d_DrawLineSystem(LineSystem *pSystem)
 
 	alphaScale = (float)pSystem->m_ColorA;
 
+#ifdef BLOOD2
+	pLine = pSystem->m_LineHead.m_pNext;
+	while(pLine != &pSystem->m_LineHead)
+	{
+#else
 	for(pLine=pSystem->m_LineHead.m_pNext; pLine != &pSystem->m_LineHead; pLine=pLine->m_pNext)
 	{
+#endif
 		verts[0].rhw = MatVMul_H(&verts[0].m_Vec, &mFull, &pLine->m_Points[0].m_Pos);
 		verts[0].m_Color[2] = (BYTE)RoundFloatToLong(pLine->m_Points[0].r * 255.0f);
 		verts[0].m_Color[1] = (BYTE)RoundFloatToLong(pLine->m_Points[0].g * 255.0f);
@@ -553,13 +734,25 @@ static void d3d_DrawLineSystem(LineSystem *pSystem)
 		verts[1].m_Color[0] = (BYTE)RoundFloatToLong(pLine->m_Points[1].b * 255.0f);
 		verts[1].m_Color[3] = (BYTE)RoundFloatToLong(pLine->m_Points[1].a * alphaScale);
 
+#ifdef BLOOD2
+		if(!d3d_ClipLine(verts, CLIP_ALL))
+		{
+			pLine = pLine->m_pNext;
+			continue;
+		}
+#else
 		if(!d3d_ClipLine(verts, CLIP_ALL))
 			continue;
+#endif
 
 		d3d_ProjectLineVert(&verts[0]);
 		d3d_ProjectLineVert(&verts[1]);
 
 		g_pD3DDevice->DrawPrimitive(D3DPT_LINELIST, D3DFVF_TLVERTEX, verts, 2,
 			D3DDP_DONOTCLIP | D3DDP_DONOTLIGHT | D3DDP_DONOTUPDATEEXTENTS);
+#ifdef BLOOD2
+
+		pLine = pLine->m_pNext;
+#endif
 	}
 }

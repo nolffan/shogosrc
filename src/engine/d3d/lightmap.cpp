@@ -107,6 +107,23 @@ __inline long lm_FixedMul(long a, long b)
 //	Retail writes d[] and delta[] to the frame, thus they are arrays.
 // ----------------------------------------------------------------------- //
 
+#ifdef BLOOD2
+__inline void lm_InitDeltas(DVector *pPos, DVector *pStep, float *pDelta, float *pDeltaDelta)
+{
+	DVector v1, v2;
+	float d[3], delta[2];
+
+	VEC_ADD(v1, *pPos, *pStep);
+	VEC_ADD(v2, v1, *pStep);
+	d[1] = VEC_MAGSQR(v1);
+	d[0] = VEC_MAGSQR(*pPos);
+	d[2] = VEC_MAGSQR(v2);
+	delta[0] = d[1] - d[0];
+	delta[1] = d[2] - d[1];
+	*pDelta = delta[0];
+	*pDeltaDelta = delta[1] - delta[0];
+}
+#else
 __inline float lm_InitDeltas(DVector *pPos, DVector *pStep, float *pDelta, float *pDeltaDelta)
 {
 	DVector v1, v2;
@@ -123,6 +140,7 @@ __inline float lm_InitDeltas(DVector *pPos, DVector *pStep, float *pDelta, float
 	*pDeltaDelta = delta[1] - delta[0];
 	return d[0];
 }
+#endif // BLOOD2
 
 
 // ----------------------------------------------------------------------- //
@@ -133,6 +151,11 @@ __inline float lm_InitDeltas(DVector *pPos, DVector *pStep, float *pDelta, float
 //				a pixel.
 // ----------------------------------------------------------------------- //
 
+// Blood II (the forms under BLOOD2): the same size and the same code.
+// Retail calculates rowDist after the two calls of lm_InitDeltas. Some
+// stack slots and the order of 16 instructions of the setup differ. The
+// slots change with the order of the arguments of lm_InitDeltas (all
+// orders tried). The note below is for Shogo.
 // NEAR: The frame (0x140) and the two pixel loops are the same as retail.
 // The x87 code of the setup is different: retail keeps the constants
 // 20.0 (the lightmap axes) and 1.0 (the inverse of the radius) in FPU
@@ -168,7 +191,11 @@ BOOL lm_AddDynamicLights(LMPoly *pPoly, WORD *pSrc, long srcPitch,
 	if (!pPoly->m_pLights)
 	{
 		memcpy(pDest, pSrc, width*height*2);
+#ifdef BLOOD2
+		goto End;
+#else
 		return(bChanged);
+#endif
 	}
 
 	mag = LM_PIXELSIZE / pPoly->m_pSurface->P.Mag() / pPoly->m_pSurface->P.Mag();
@@ -210,8 +237,15 @@ BOOL lm_AddDynamicLights(LMPoly *pPoly, WORD *pSrc, long srcPitch,
 
 		// The squared distance and its first and second differences
 		// on the Y axis and on the X axis of the lightmap.
+#ifdef BLOOD2
+		lm_InitDeltas(&vDelta, &vUp, &rowDelta, &rowDeltaDelta);
+#else
 		rowDist = lm_InitDeltas(&vDelta, &vUp, &rowDelta, &rowDeltaDelta);
+#endif
 		lm_InitDeltas(&vDelta, &vRight, &xDelta, &xDeltaDelta);
+#ifdef BLOOD2
+		rowDist = VEC_MAGSQR(vDelta);
+#endif
 		xDelta0 = xDelta;
 
 		pSrcLine = pSrc;
@@ -307,6 +341,9 @@ BOOL lm_AddDynamicLights(LMPoly *pPoly, WORD *pSrc, long srcPitch,
 		srcPitch = destPitch;
 	}
 
+#ifdef BLOOD2
+End:
+#endif
 	return(bChanged);
 }
 

@@ -318,6 +318,7 @@ __inline void d3d_ResetLMPaging(WorldBsp *pBsp)
 //
 //	PURPOSE:	Pages in the lightmaps of all the world polygons.
 //
+//	Blood II: identical (the forms under BLOOD2). The note below is for Shogo.
 //	NEAR:		The size is the same (1104 bytes). Only the schedule of the
 //				FindObjInfo stores in the leaf loop is different. Retail
 //				keeps the stores of m_pWorld and m_ObjListCB after the
@@ -329,6 +330,22 @@ __inline void d3d_ResetLMPaging(WorldBsp *pBsp)
 //				the declaration order of dummy, volatile globals.
 // Also tried: info at function scope, before and after dummy.
 // ----------------------------------------------------------------------- //
+
+#ifdef BLOOD2
+// Pages in the polygons that the viewer can see from pLeaf.
+__inline void d3d_PageLeaf(LMContext *pContext, DWORD *pDummy, WorldBsp *pBsp, Leaf *pLeaf)
+{
+	FindObjInfo info;
+
+	g_pPageContext = pContext;
+	g_pPageDummy = pDummy;
+	info.m_pViewLeaf = pLeaf;
+	info.m_pWorld = pBsp;
+	info.m_LeafCB = d3d_PageLeafPolies;
+	info.m_ObjListCB = wt_AddNodeObjects;
+	wt_FindObjectsInVisibleArea(&info);
+}
+#endif
 
 int d3d_CreateLightmapPages(void *pContextIn)
 {
@@ -353,6 +370,9 @@ int d3d_CreateLightmapPages(void *pContextIn)
 	{
 		for (i=0; i < pBsp->m_nLeafs; i++)
 		{
+#ifdef BLOOD2
+			d3d_PageLeaf(pContext, &dummy, pBsp, &pBsp->m_Leafs[i]);
+#else
 			Leaf *pLeaf = &pBsp->m_Leafs[i];
 			FindObjInfo info;
 
@@ -363,6 +383,7 @@ int d3d_CreateLightmapPages(void *pContextIn)
 			info.m_ObjListCB = wt_AddNodeObjects;
 			info.m_LeafCB = d3d_PageLeafPolies;
 			wt_FindObjectsInVisibleArea(&info);
+#endif
 		}
 	}
 	else
@@ -484,6 +505,7 @@ __inline BOOL d3d_FindLMSpace(LMPage **ppPages, DWORD width, DWORD height,
 //	PURPOSE:	Finds room for the lightmap of a polygon, copies it to the
 //				page and maps the vertices of the polygon into the page.
 //
+//	Blood II: identical (the forms under BLOOD2). The note below is for Shogo.
 //	NEAR:		The size is the same (1652 bytes, register entry
 //				0x1002b28c). Two small differences: retail calculates pEnd
 //				as nVertices*24 with shl/sub and then adds the polygon
@@ -530,8 +552,13 @@ BOOL d3d_PageInPolyLM(LMContext *pContext, DWORD *pDummy, LMPoly *pPoly)
 		if (!pPage)
 			return(FALSE);
 
-		x = 0;
+#ifdef BLOOD2
 		y = 0;
+#endif
+		x = 0;
+#ifndef BLOOD2
+		y = 0;
+#endif
 	}
 
 	memset(&ddsd, 0, sizeof(ddsd));
@@ -590,7 +617,11 @@ BOOL d3d_PageInPolyLM(LMContext *pContext, DWORD *pDummy, LMPoly *pPoly)
 	}
 
 	// Map the vertices into the page.
+#ifdef BLOOD2
+	pEnd = (LMPolyVertex*)((BYTE*)pPoly->m_Vertices + pPoly->m_nVertices*sizeof(LMPolyVertex) + pPoly->m_nExtraVertices*sizeof(LMPolyVertex));
+#else
 	pEnd = &pPoly->m_Vertices[pPoly->m_nVertices] + pPoly->m_nExtraVertices;
+#endif
 	for (pVert=pPoly->m_Vertices; pVert != pEnd; pVert++)
 	{
 		VEC_SUB(vec, *pVert->m_Vec, pPoly->m_LMOrigin);

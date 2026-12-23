@@ -305,6 +305,8 @@ static PSParticle* d3d_DrawParticleBatch(LTParticleSystem *pSystem, PSParticle *
 //	PURPOSE:	Draws a particle system, and its shadow on the world
 //				polygon under it (PS_SHADOWS).
 //
+//	Blood II: identical (the form under BLOOD2). The note is for Shogo.
+//
 //	NEAR: 1092 instructions, retail 1088. This file is compiled with
 //		-mIPOPT_inline_max_total_stats=2100 (d3d.dsp): with the default
 //		limit (about 2000) icl stops inlining before the third MatMul
@@ -316,6 +318,119 @@ static PSParticle* d3d_DrawParticleBatch(LTParticleSystem *pSystem, PSParticle *
 //		code and some register choices.
 // ----------------------------------------------------------------------- //
 
+#ifdef BLOOD2
+void d3d_DrawParticleSystem(LTParticleSystem *pSystem)
+{
+	CountAdder cntAdd(g_pSceneDesc->m_pTicks_Render_Particles);
+	DMatrix mObj, mShadow, mTemp, mFull;
+	DVector vFrom, vTo, vIPos;
+	DPlane iPlane;
+	RTexture *pTex;
+	SharedTexture *pTexture;
+	float fRadius;
+	DMatrix *pFull;
+	PSParticle *pParticle;
+	int i, nBatches, nLeft;
+
+	pTexture = (SharedTexture*)pSystem->m_pCurTexture;
+	if(pTexture && d3d_SetTextureStage(pTexture, g_CurTextureStage))
+	{
+		pTex = g_pCurTexture[g_CurTextureStage];
+		g_PSUMin = g_TextureScale[0][0] * 2.0f;
+		g_PSUMax = ((float)pTex->m_pSelf->m_Width - 2.0f) * g_TextureScale[0][0];
+		g_PSVMin = 2.0f * g_TextureScale[0][1];
+		g_PSVMax = ((float)pTex->m_pSelf->m_Height - 2.0f) * g_TextureScale[0][1];
+	}
+	else
+	{
+		g_PSUMin = g_PSVMin = g_PSUMax = g_PSVMax = 0.0f;
+
+		if(g_pCurTexture[g_CurTextureStage])
+		{
+			g_pD3DDevice->SetTexture(0, NULL);
+			g_pCurTexture[g_CurTextureStage] = NULL;
+		}
+	}
+
+	d3d_SetupTransform(&pSystem->m_Pos, pSystem->m_Rotation, &pSystem->m_Scale, &mObj);
+	pFull = &mFull;
+	MatMul(pFull, &g_ViewParams.m_mProjection, &mObj);
+
+	vFrom = pSystem->m_Pos;
+
+	g_PSColorScale.x = g_100459dc;
+	g_PSColorScale.y = g_100459e0;
+	g_PSColorScale.z = g_100459e4;
+
+	fRadius = pSystem->m_ParticleRadius;
+	pParticle = pSystem->m_ParticleHead.m_pNext;
+	nBatches = pSystem->m_nParticles / MAX_PS_BATCH;
+	nLeft = pSystem->m_nParticles - nBatches * MAX_PS_BATCH;
+	for(i=0; i < nBatches; i++)
+	{
+		pParticle = d3d_DrawParticleBatch(pSystem, pParticle, MAX_PS_BATCH, pFull,
+			PSDRAW_NORMAL, fRadius);
+	}
+
+	if(nLeft)
+	{
+		d3d_DrawParticleBatch(pSystem, pParticle, nLeft, pFull,
+			PSDRAW_NORMAL, fRadius);
+	}
+
+	// The shadow: the particles projected along -y on the first world
+	// polygon under the system.
+	if(pSystem->m_psFlags & PS_SHADOWS)
+	{
+		vTo.x = vFrom.x;
+		vTo.y = vFrom.y - 200.0f;
+		vTo.z = vFrom.z;
+
+		if(i_IntersectLine(g_pWorldBsp->m_pRootNode, &vFrom, &vTo, &vIPos, &iPlane, NULL))
+		{
+			mShadow.m[0][0] = iPlane.m_Normal.y;
+			mShadow.m[0][1] = 0.0f;
+			mShadow.m[0][2] = 0.0f;
+			mShadow.m[0][3] = 0.0f;
+
+			mShadow.m[1][0] = -iPlane.m_Normal.x;
+			mShadow.m[1][1] = 0.0f;
+			mShadow.m[1][2] = -iPlane.m_Normal.z;
+			mShadow.m[1][3] = iPlane.m_Dist;
+
+			mShadow.m[2][0] = 0.0f;
+			mShadow.m[2][1] = 0.0f;
+			mShadow.m[2][2] = iPlane.m_Normal.y;
+			mShadow.m[2][3] = 0.0f;
+
+			mShadow.m[3][0] = 0.0f;
+			mShadow.m[3][1] = 0.0f;
+			mShadow.m[3][2] = 0.0f;
+			mShadow.m[3][3] = iPlane.m_Normal.y;
+
+			g_PSColorScale.z = g_PSColorScale.y = g_PSColorScale.x = 0.0f;
+
+			MatMul(&mTemp, &g_ViewParams.m_mProjection, &mShadow);
+			MatMul(&mShadow, &mTemp, &mObj);
+
+			pParticle = pSystem->m_ParticleHead.m_pNext;
+			nBatches = pSystem->m_nParticles / MAX_PS_BATCH;
+			nLeft = pSystem->m_nParticles - nBatches * MAX_PS_BATCH;
+			for(i=0; i < nBatches; i++)
+			{
+				pParticle = d3d_DrawParticleBatch(pSystem, pParticle, MAX_PS_BATCH, &mShadow,
+					PSDRAW_SHADOW, 1.0f);
+			}
+
+			if(nLeft)
+			{
+				d3d_DrawParticleBatch(pSystem, pParticle, nLeft, &mShadow,
+					PSDRAW_SHADOW, 1.0f);
+			}
+		}
+	}
+}
+#else
 void d3d_DrawParticleSystem(LTParticleSystem *pSystem)
 {
 	CountAdder cntAdd(g_pSceneDesc->m_pTicks_Render_Particles);
@@ -423,6 +538,7 @@ void d3d_DrawParticleSystem(LTParticleSystem *pSystem)
 		}
 	}
 }
+#endif // BLOOD2
 
 
 // ----------------------------------------------------------------------- //
@@ -434,10 +550,145 @@ void d3d_DrawParticleSystem(LTParticleSystem *pSystem)
 //	RETAIL BUG:	only PSDRAW_NORMAL draws. The shadow pass (PSDRAW_SHADOW)
 //				walks no particle and draws nothing.
 //
+//	Blood II: identical (the form under BLOOD2). The note is for Shogo.
+//
 //	NEAR: 1680 vs 1696 bytes. The x87 order of the corner and UV math,
 //		and the order of the clamp compares (fcomp against fcom).
 // ----------------------------------------------------------------------- //
 
+#ifdef BLOOD2
+static PSParticle* d3d_DrawParticleBatch(LTParticleSystem *pSystem, PSParticle *pParticle,
+	int nParticles, DMatrix *pMat, int drawMode, float fParticleSize)
+{
+	D3DTLVERTEX verts[MAX_PS_BATCH * 4];
+	D3DTLVERTEX *pVert;
+	DVector vColor;
+	D3DTLVERTEX vPt;
+	float fSizeScale, fSize;
+	float fUMin, fVMin, fUMax, fVMax;
+	float x0, y0, x1, y1;
+	float u0, v0, u1, v1;
+	DWORD alpha, color;
+	long r, g, b;
+	int nVerts, nQuads;
+
+	vColor.x = pSystem->m_ColorR * g_PSColorScale.x;
+	vColor.y = pSystem->m_ColorG * g_PSColorScale.y;
+	vColor.z = pSystem->m_ColorB * g_PSColorScale.z;
+	fSizeScale = g_ViewParams.m_fFovXScale * fParticleSize * (float)(g_ViewParams.m_Right - g_ViewParams.m_Left);
+	alpha = (DWORD)pSystem->m_ColorA << 24;
+
+	pVert = verts;
+	fUMin = g_PSUMin;
+	fVMin = g_PSVMin;
+	fUMax = g_PSUMax;
+	fVMax = g_PSVMax;
+
+	if(drawMode == PSDRAW_NORMAL)
+	{
+		while(nParticles)
+		{
+			vPt.rhw = MatVMul_H((DVector*)&vPt.sx, pMat, &pParticle->m_Pos);
+
+			if(vPt.sz > g_ViewParams.m_NearZ && vPt.sz < g_ViewParams.m_FarZ &&
+				vPt.sx > -vPt.sz && vPt.sx < vPt.sz && vPt.sy < vPt.sz && vPt.sy > -vPt.sz)
+			{
+				vPt.rhw = MatVMul_InPlace_H(&g_ViewParams.m_mDevice, (DVector*)&vPt.sx);
+				fSize = fSizeScale * vPt.rhw;
+
+				r = RoundFloatToLong(vColor.x * pParticle->m_Color.x);
+				g = RoundFloatToLong(vColor.y * pParticle->m_Color.y);
+				b = RoundFloatToLong(vColor.z * pParticle->m_Color.z);
+				color = (r << 16) | (g << 8) | b | alpha;
+
+				u0 = fUMin;
+				v0 = fVMin;
+				u1 = fUMax;
+				v1 = fVMax;
+
+				x0 = vPt.sx - fSize;
+				x1 = vPt.sx + fSize;
+				y0 = vPt.sy - fSize;
+				y1 = vPt.sy + fSize;
+
+				if(x0 < g_ViewParams.m_fScreenMinX)
+				{
+					u0 += ((g_ViewParams.m_fScreenMinX - x0) / (x1 - x0)) * (u1 - u0);
+					x0 = g_ViewParams.m_fScreenMinX;
+				}
+
+				if(y0 < g_ViewParams.m_fScreenMinY)
+				{
+					v0 += ((g_ViewParams.m_fScreenMinY - y0) / (y1 - y0)) * (v1 - v0);
+					y0 = g_ViewParams.m_fScreenMinY;
+				}
+
+				if(g_ViewParams.m_fScreenMaxX < x1)
+				{
+					u1 = u0 + ((g_ViewParams.m_fScreenMaxX - x0) / (x1 - x0)) * (u1 - u0);
+					x1 = g_ViewParams.m_fScreenMaxX;
+				}
+
+				if(y1 > g_ViewParams.m_fScreenMaxY)
+				{
+					v1 = v0 + ((g_ViewParams.m_fScreenMaxY - y0) / (y1 - y0)) * (v1 - v0);
+					y1 = g_ViewParams.m_fScreenMaxY;
+				}
+
+				pVert[0].sx = x0;
+				pVert[0].sy = y0;
+				pVert[0].sz = vPt.sz;
+				pVert[0].rhw = vPt.rhw;
+				pVert[0].color = color;
+				pVert[0].tu = u0;
+				pVert[0].tv = v0;
+
+				pVert[1].sx = x1;
+				pVert[1].sy = y0;
+				pVert[1].sz = vPt.sz;
+				pVert[1].rhw = vPt.rhw;
+				pVert[1].color = color;
+				pVert[1].tu = u1;
+				pVert[1].tv = v0;
+
+				pVert[2].sx = x1;
+				pVert[2].sy = y1;
+				pVert[2].sz = vPt.sz;
+				pVert[2].rhw = vPt.rhw;
+				pVert[2].color = color;
+				pVert[2].tu = u1;
+				pVert[2].tv = v1;
+
+				pVert[3].sx = x0;
+				pVert[3].sy = y1;
+				pVert[3].sz = vPt.sz;
+				pVert[3].rhw = vPt.rhw;
+				pVert[3].color = color;
+				pVert[3].tu = u0;
+				pVert[3].tv = v1;
+				pVert += 4;
+
+			}
+
+			pParticle = pParticle->m_pNext;
+			nParticles--;
+		}
+
+		if(pVert != verts)
+		{
+			nVerts = pVert - verts;
+			nQuads = nVerts >> 2;
+			g_nParticlesDrawn += nQuads;
+
+			g_pD3DDevice->DrawIndexedPrimitive(D3DPT_TRIANGLELIST, D3DFVF_TLVERTEX,
+				verts, nVerts, g_ParticleIndices.GetArray(), nQuads * 6,
+				D3DDP_DONOTCLIP | D3DDP_DONOTUPDATEEXTENTS | D3DDP_DONOTLIGHT);
+		}
+	}
+
+	return(pParticle);
+}
+#else
 static PSParticle* d3d_DrawParticleBatch(LTParticleSystem *pSystem, PSParticle *pParticle,
 	int nParticles, DMatrix *pMat, int drawMode, float fParticleSize)
 {
@@ -569,6 +820,7 @@ static PSParticle* d3d_DrawParticleBatch(LTParticleSystem *pSystem, PSParticle *
 
 	return(pParticle);
 }
+#endif // BLOOD2
 
 
 // ----------------------------------------------------------------------- //

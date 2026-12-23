@@ -44,9 +44,9 @@
   },
   "Shogo.exe": {
    "cmd": "ff0554d4e4bcb12dc8640e65079af6d9e7f3410bdb78114bd04d11b555231d4d",
-   "image": "90d5bdca1a0bbe720a2f3de76d5e563aa372f7771c8b14c3265f1512a7b60366",
+   "image": "547664ea9a77883f6cb70b5777dbdce90609ddaf56567bd0ec66322220e922ce",
    "link_command": "cd src/Shogo/Launcher && { printf '%s\\n' 'kernel32.lib' 'user32.lib' 'gdi32.lib' 'winspool.lib' 'comdlg32.lib' 'advapi32.lib' 'shell32.lib' 'mss32imp.lib' 'nafxcw.lib' 'libcmt.lib' 'comctl32.lib' 'winmm.lib' 'mss32.lib' '/nologo' '/subsystem:windows' '/machine:I386' '/out:Release/Shogo.exe' '/map:s:\\Shogo\\Launcher\\Release\\Shogo.map' 'Release\\cdcheck.obj' 'Release\\dlgcustom.obj' 'Release\\dlgdisplay.obj' 'Release\\dlghelp.obj' 'Release\\preview.obj' 'Release\\RezFind.obj' 'Release\\launcher.obj' 'Release\\dlgsound.obj' 'Release\\Utils.obj' 'Release\\StdAfx.obj' 'Release\\Shogo.res' > /repo/out/release-tree/src/Shogo/Launcher/Release/Shogo.exe.rsp; } && WINEPREFIX=/repo/out/release-tree/out/wine-build WINEPATH='t:\\msvc-5.00-7303\\BIN' INCLUDE='t:\\dxsdk-6.0\\include;t:\\msvc-5.00-7303\\INCLUDE;t:\\msvc-5.00-7303\\MFC\\INCLUDE' LIB='t:\\dxsdk-6.0\\lib;t:\\msvc-5.00-7303\\LIB;t:\\msvc-5.00-7303\\MFC\\LIB;z:\\repo\\out\\release-tree\\out\\build\\launcher\\miles;s:\\lithshared\\RegMgr\\Release;s:\\lithshared\\RegMgr32\\Release;s:\\lithshared\\DibMgr\\Release;s:\\lithshared\\MusicMgr\\Release' WINEDLLOVERRIDES='mscoree,mshtml=;msvcrt=n' flock /repo/out/release-tree/out/wine-build/../link.lock wine /repo/out/release-tree/ext/toolchains/msvc-5.00-7303/BIN/link.exe '@s:\\Shogo\\Launcher\\Release\\Shogo.exe.rsp'",
-   "map": "f7fe76876a21ea7df9aef847fe1b88411988f0822edb48b5c2973c3183afe6f3",
+   "map": "51e30a694ab792ad0caa461661a65f1fd8af289e5d7b121323b291c9816f396a",
    "rsp": "9eb88977bd14228edde016b399a5947533f46981b130afdea7068ee2fe8b2d69"
   },
   "ShogoSrv.exe": {
@@ -72,16 +72,16 @@
   },
   "d3d.ren": {
    "cmd": "5c78a9beffea573d596c03b4c82ebf521a1b902dfb6035cef48be4410131d176",
-   "image": "be005308bdbb83f14f820eda59bdea7faee4ac447fa6c77eae8aa1704abdf4f6",
+   "image": "9c25fb3ce787047872d4e553c65e856409858f255243c9966c10a28ef411df4b",
    "link_command": "cd src/engine/d3d && { printf '%s\\n' 'ddraw.lib' 'dxguid.lib' 'winmm.lib' 'kernel32.lib' 'user32.lib' '..\\lib\\StdLith\\Release\\StdLith.lib' '/nologo' '/subsystem:windows' '/dll' '/machine:I386' '/out:Release/d3d.ren' '/def:.\\d3d.def' '/map:s:\\engine\\d3d\\Release\\d3d.map' 'Release\\drawmodel_tri.obj' 'Release\\texstage.obj' 'Release\\drawpsys_tri.obj' 'Release\\d3d_matrix.obj' 'Release\\drawmodel.obj' 'Release\\objlight.obj' 'Release\\common_draw.obj' 'Release\\common_init.obj' 'Release\\common_stuff.obj' 'Release\\conparse.obj' 'Release\\counter.obj' 'Release\\d3d_draw.obj' 'Release\\d3d_skyobjects.obj' 'Release\\d3d_init.obj' 'Release\\d3d_optimizedsurface.obj' 'Release\\d3d_surface.obj' 'Release\\d3d_texture.obj' 'Release\\drawgouraud.obj' 'Release\\drawlight.obj' 'Release\\drawlinesystem.obj' 'Release\\drawmodelshadows.obj' 'Release\\drawobjects.obj' 'Release\\drawoverlays.obj' 'Release\\drawparticles.obj' 'Release\\drawpolygrid.obj' 'Release\\drawsky.obj' 'Release\\drawsprite.obj' 'Release\\drawworldmodel.obj' 'Release\\gdenum.obj' 'Release\\intersect_line.obj' 'Release\\lightmap.obj' 'Release\\lmpaging.obj' 'Release\\lmsurfaces.obj' 'Release\\lmworld.obj' 'Release\\lmclip.obj' 'Release\\drawlightmaps.obj' 'Release\\modelanim.obj' 'Release\\tagnodes.obj' 'Release\\worldtree.obj' > /repo/out/release-tree/src/engine/d3d/Release/d3d.ren.rsp; } && WINEPREFIX=/repo/out/release-tree/out/wine-build ICLCFG='z:\\repo\\out\\release-tree\\build\\icl24.cfg' WINEPATH='t:\\icl-2.4\\BIN;t:\\msvc-5.00-7303\\BIN' INCLUDE='t:\\dxsdk-6.0\\include;t:\\icl-2.4\\INCLUDE;t:\\msvc-5.00-7303\\INCLUDE' LIB='t:\\dxsdk-6.0\\lib;t:\\icl-2.4\\LIB;t:\\msvc-5.00-7303\\LIB' WINEDLLOVERRIDES='mscoree,mshtml=;msvcrt=n' flock /repo/out/release-tree/out/wine-build/../link.lock wine /repo/out/release-tree/ext/toolchains/msvc-5.00-7303/BIN/link.exe '@s:\\engine\\d3d\\Release\\d3d.ren.rsp'",
-   "map": "fc0e681ac9be16fe5f61e9ca46cd97e2c9b5d3ebe2b9e097536363e1733b4971",
+   "map": "957b378af18396987e193033fd474f2b20d4842069629eaea83869a3bceee39a",
    "rsp": "ba125a92e58ceebcae6a52d1426c8bc388432273d114bfbd8be6b9ce04629c3a"
   },
   "ima.dll": {
    "cmd": "a34298f48dc635868a1c78d06356e59574a53721dcbc3dfe9c07be3fb9368afe",
-   "image": "cb1bcfe66fdac604d73a85e614115337cdf3ebf7d11649e5692e5edf6a13637b",
+   "image": "ef97e7d13e57521900e69cbbb0e2c3816c201538ea3a410b85e0d30e2f37c266",
    "link_command": "cd src/engine/ima && { printf '%s\\n' 'IMAMgr.lib' 'libs\\imusic25.lib' 'libs\\msynth25.lib' 'uuid.lib' '/nologo' '/subsystem:windows' '/dll' '/machine:I386' '/libpath:..\\lib\\IMAMgr\\Release' '/out:Release/ima.dll' '/map:s:\\engine\\ima\\Release\\ima.map' 'Release\\ima.obj' > /repo/out/release-tree/src/engine/ima/Release/ima.dll.rsp; } && WINEPREFIX=/repo/out/release-tree/out/wine-build WINEPATH='t:\\msvc-5.00-7303\\BIN' INCLUDE='t:\\dxsdk-6.0\\include;t:\\msvc-5.00-7303\\INCLUDE;t:\\msvc-5.00-7303\\MFC\\INCLUDE' LIB='t:\\dxsdk-6.0\\lib;t:\\msvc-5.00-7303\\LIB;t:\\msvc-5.00-7303\\MFC\\LIB' WINEDLLOVERRIDES='mscoree,mshtml=;msvcrt=n' flock /repo/out/release-tree/out/wine-build/../link.lock wine /repo/out/release-tree/ext/toolchains/msvc-5.00-7303/BIN/link.exe '@s:\\engine\\ima\\Release\\ima.dll.rsp'",
-   "map": "42964c0a0d2e63cd68c6a11106eda0ccdd927fa0496061191688cb0b50cf08a5",
+   "map": "cbec3a800ac9251b927c348079128b2ace0af96d0c1ccd7dd6c2cccc3932f161",
    "rsp": "1c85cc88c3ba106fc939fcf71b6ad8a23b801aeca7ef5109c639e23c288dbca5"
   },
   "server.dll": {
@@ -100,7 +100,7 @@
   }
  },
  "config": {
-  "progress/COMPILERS.md": "865eb7b07f0d9761fac04f7f4c51bb46a38001ecc0fecbf29d59d611c39e1534",
+  "progress/COMPILERS.md": "80534e09a5cb7e7d067517c1ec5ac97ff5724e7ac4b91118c583531709e0eb78",
   "progress/Client-screen-exclude.csv": "4809078119bd770b0ef63f0b76857fcf38d69f0210eed8c6ceb262c7f86ccfc7",
   "progress/d3d-screen-exclude.csv": "5909f5d791caf1406058401650aad1e145b5e4950fb052234cf9af0889efe6ae",
   "progress/data-known.txt": "da1a71d60465f55e0ae142ae9f431abb21d414aca0a09c7161a6edb648ea1698",
@@ -128,12 +128,12 @@
   "out/reference/soft.ren": "4a4d5c2bc070ea6cb38213c269c3a89d87a565bb1065229c3b09a81a49cf7e3e"
  },
  "result": {
-  "out/progress/functions.csv": "38aaa5e3692d8218eb5ac27e2372cdf917b800e41b8a98b70d56abd23b8dc270",
-  "out/progress/summary.json": "6d93a240bbf8dc8963a1e70e4dfba47008911d2e32fed32044865b3fceecf66f"
+  "out/progress/functions.csv": "5713d60d78861a36079ac83c357626634a7248191eca470b056f70fc058c48ec",
+  "out/progress/summary.json": "78fc07e55254f10bf9088381e02fef60c46fd7b4d0abd6e2365e98f51b8d75dc"
  },
  "source": {
-  "modified_files": 13,
-  "revision": "d8af74f485daf4517ce5dcaa83832609b51099ca",
+  "modified_files": 30,
+  "revision": "5c135dd7abbf3b0860a8b79543e28041fe8c3a5e",
   "submodule ext/ffmpeg": "1041abdc962f4cc4f394aa8de9dc5236c0c3b9e7",
   "submodule ext/openmiles": "377658e993cd0001eee8dfccbf101a1b5c830b0d",
   "submodule ext/toolchains": "26b63b9efd74fd0d329181e1a2c4538e902f1765",

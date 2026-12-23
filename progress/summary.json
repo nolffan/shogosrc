@@ -327,7 +327,7 @@
     },
     "d3d.ren": {
       "attempted": 0,
-      "bytes_identical": 51382,
+      "bytes_identical": 51446,
       "bytes_total": 207025,
       "crt": 219,
       "crt_bytes": 38134,
@@ -336,8 +336,8 @@
       "encrypted": 0,
       "encrypted_bytes": 0,
       "funcs": 311,
-      "identical": 220,
-      "identical_unproven": 96,
+      "identical": 221,
+      "identical_unproven": 97,
       "kind": "image",
       "middleware": 0,
       "middleware_bytes": 0,
@@ -345,15 +345,15 @@
       "near_contradicted": 0,
       "small": 0,
       "started": true,
-      "todo": 1,
+      "todo": 0,
       "unlinked": 45,
-      "unlinked_bytes": 8379,
+      "unlinked_bytes": 8363,
       "unplaced": 2,
       "unplaced_bytes": 192,
       "unreferenced": 0,
       "unreferenced_bytes": 0,
-      "unwritten": 1,
-      "unwritten_bytes": 64
+      "unwritten": 0,
+      "unwritten_bytes": 0
     },
     "ima.dll": {
       "attempted": 0,
@@ -448,16 +448,16 @@
   },
   "total": {
     "attempted": 0,
-    "bytes_identical": 1447324,
+    "bytes_identical": 1447388,
     "bytes_total": 1807235,
     "funcs": 9384,
-    "identical": 8997,
+    "identical": 8998,
     "near": 258,
     "small": 121,
-    "todo": 8,
+    "todo": 7,
     "unplaced": 19,
     "unplaced_bytes": 2824,
-    "unwritten": 8,
-    "unwritten_bytes": 3845
+    "unwritten": 7,
+    "unwritten_bytes": 3781
   }
 }

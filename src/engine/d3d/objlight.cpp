@@ -598,8 +598,74 @@ void d3d_GetDynamicLightColor(LTObject *pObj, DVector *pColor)
 //	NEAR:		784 vs 992 bytes. The x87 order and the stack slots are
 //				different. The retail code keeps the fractions as
 //				doubles.
+//
+//	Blood II (0x10012e60, 818 bytes): all the instructions are the same;
+//	9 stack addresses differ. It uses floats and the blend order of
+//	d3d_InitFrame (y, x, z).
 // ----------------------------------------------------------------------- //
 
+#ifdef BLOOD2
+// Without this function, icl does not store vInv as retail does.
+inline void d3d_InvVec(DVector *pInv, DVector *pV)
+{
+	pInv->x = 1.0f - pV->x;
+	pInv->y = 1.0f - pV->y;
+	pInv->z = 1.0f - pV->z;
+}
+
+void d3d_GetFogColor(DVector *pPos, unsigned char *pColor)
+{
+	RenderWorld *pTable;
+	DVector vLocal, vInv;
+	int iPos[3];
+	float c[8], cY[2], cX[2], val;
+	BYTE *pData;
+
+	if(g_CV_CoolFog)
+	{
+		pTable = g_pRenderWorld;
+
+		vLocal.x = pPos->x - pTable->m_Origin.x;
+		vLocal.y = pPos->y - pTable->m_Origin.y;
+		vLocal.z = pPos->z - pTable->m_Origin.z;
+		vLocal.x *= 0.0025f;
+		vLocal.y *= 0.0025f;
+		vLocal.z *= 0.0025f;
+		iPos[0] = (int)vLocal.x;
+		iPos[1] = (int)vLocal.y;
+		iPos[2] = (int)vLocal.z;
+		vLocal.x = vLocal.x - (float)floor(vLocal.x);
+		vLocal.y = vLocal.y - (float)floor(vLocal.y);
+		vLocal.z = vLocal.z - (float)floor(vLocal.z);
+		d3d_InvVec(&vInv, &vLocal);
+
+		pData = &pTable->m_pData[iPos[2]*pTable->m_ZStride + iPos[1]*pTable->m_YStride + iPos[0]];
+
+		c[0] = pData[pTable->m_YStride];
+		c[2] = pData[0];
+		c[3] = pData[1];
+		c[1] = pData[pTable->m_YStride + 1];
+		pData += pTable->m_ZStride;
+		c[4] = pData[pTable->m_YStride];
+		c[6] = pData[0];
+		c[7] = pData[1];
+		c[5] = pData[pTable->m_YStride + 1];
+
+		cY[0] = vLocal.y*c[0] + vInv.y*c[2];
+		cY[1] = vLocal.y*c[1] + vInv.y*c[3];
+		cX[0] = vLocal.x*cY[1] + vInv.x*cY[0];
+		cY[0] = vLocal.y*c[4] + vInv.y*c[6];
+		cY[1] = vLocal.y*c[5] + vInv.y*c[7];
+		cX[1] = vLocal.x*cY[1] + vInv.x*cY[0];
+		val = vLocal.z*cX[1] + vInv.z*cX[0];
+		pColor[3] = (unsigned char)(int)val;
+	}
+	else
+	{
+		pColor[3] = 0xff;
+	}
+}
+#else
 void d3d_GetFogColor(DVector *pPos, unsigned char *pColor)
 {
 	RenderWorld *pTable;
@@ -658,3 +724,4 @@ void d3d_GetFogColor(DVector *pPos, unsigned char *pColor)
 		pColor[3] = 0xff;
 	}
 }
+#endif // BLOOD2

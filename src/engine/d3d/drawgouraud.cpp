@@ -42,6 +42,11 @@
 
 // The vectors are the SDK's DVector (its assignment copies x, y, z).
 
+#ifdef BLOOD2
+// Blood II: the inline clippers and the types that they use.
+#define B2_LMCLIP_OWN_TEXTURE
+#include "../../engine-blood2/d3d/b2_lmclip.h"
+#else
 // The 32-byte TL vertex (D3DTLVERTEX, FVF 0x1c4) as the clippers see it.
 #include "clipvert.h"
 
@@ -65,6 +70,7 @@ struct ViewParams
 	float		m_fProjScaleZ;			// +0x22c
 	float		m_fProjOffsetZ;			// +0x230
 };
+#endif
 
 // The engine's world (src/engine/inc/de_world.h), as this file uses it.
 struct SPolyVertex
@@ -158,6 +164,7 @@ extern DWORD		g_bDrawGouraudFullbrites;	// 0x10045cac
 
 void	d3d_DrawPolyFlat(WorldPoly *pPoly);		// 0x10010e20 (d3d_draw.cpp)
 
+#ifndef BLOOD2
 // drawmodel_tri.cpp: the six clippers.
 int ClipNear(void *pUnused, ClipVert **ppVerts, int *pnVerts, ClipVert **ppOut);		// 0x10005f20
 int ClipLeft(void *pUnused, ClipVert **ppVerts, int *pnVerts, ClipVert **ppOut);		// 0x100061f0
@@ -165,6 +172,7 @@ int ClipTop(void *pUnused, ClipVert **ppVerts, int *pnVerts, ClipVert **ppOut);	
 int ClipRight(void *pUnused, ClipVert **ppVerts, int *pnVerts, ClipVert **ppOut);		// 0x10006780
 int ClipBottom(void *pUnused, ClipVert **ppVerts, int *pnVerts, ClipVert **ppOut);	// 0x10006a40
 int ClipFar(void *pUnused, ClipVert **ppVerts, int *pnVerts, ClipVert **ppOut);		// 0x10006d10
+#endif
 
 
 // Defines...
@@ -176,11 +184,28 @@ int ClipFar(void *pUnused, ClipVert **ppVerts, int *pnVerts, ClipVert **ppOut);	
 #define CPLANE_RIGHT	0x10
 #define CPLANE_BOTTOM	0x20
 
-#define MAX_GOURAUD_VERTS	40
+#ifdef BLOOD2
+#ifdef LITHTECH_MODERN
+	#define MAX_GOURAUD_VERTS	CLIP_MAXVERTS
+#endif
+#endif
+#ifndef MAX_GOURAUD_VERTS
+	#define MAX_GOURAUD_VERTS	40
+#endif
 
 
 // Inlines...
 
+#ifdef BLOOD2
+// Blood II calls the functions, and it has the inline clippers and the
+// inline texture bind of the other world drawers.
+#include "../../engine-blood2/d3d/b2_bindtexture.h"
+
+struct LMWorldPoly;
+struct GouraudVert;
+void	d3d_GetPolyVertices(WorldPoly *pPoly, SPolyVertex **ppVerts, DWORD *pnVerts);		// 0x10008f20 (drawworldmodel.cpp)
+void	d3d_LightGouraudPoly(LMWorldPoly *pPoly, GouraudVert *pVerts, int nVerts);			// 0x10009000 (drawgouraud_new.cpp)
+#else
 // Gives the vertices of a polygon to draw (as d3d_GetPolyVertices,
 // drawworldmodel 0x10027640).
 inline void d3d_GetGouraudPolyVertices(WorldPoly *pPoly, SPolyVertex **ppVerts, DWORD *pnVerts)
@@ -196,12 +221,9 @@ inline void d3d_GetGouraudPolyVertices(WorldPoly *pPoly, SPolyVertex **ppVerts, 
 		*pnVerts = pPoly->m_nVertices;
 	}
 }
-
-// Adds the dynamic lights that touch a polygon to the colors of its
-// vertices.
+// Adds the dynamic lights that touch a polygon to the colors of its vertices.
 //
-// RETAIL BUG: the loop uses m_nVertices, not the vertex count of
-// d3d_GetGouraudPolyVertices. With FixTJunc the two counts are different.
+// RETAIL BUG: the loop uses m_nVertices, not the vertex count of d3d_GetGouraudPolyVertices. With FixTJunc the two counts are different.
 inline void d3d_LightGouraudPoly(WorldPoly *pPoly, ClipVert *pVerts)
 {
 	ClipVert *pOut;
@@ -268,9 +290,7 @@ inline void d3d_LightGouraudPoly(WorldPoly *pPoly, ClipVert *pVerts)
 		}
 	}
 }
-
-// Clips a polygon against the planes in nClipFlags, into the clip scratch
-// buffer. FALSE when nothing is left.
+// Clips a polygon against the planes in nClipFlags, into the clip scratch buffer. FALSE when nothing is left.
 inline BOOL ClipPoly(DWORD nClipFlags, ClipVert **ppVerts, int *pnVerts)
 {
 	ClipVert *pOut;
@@ -452,6 +472,7 @@ Bind:
 	g_TextureScale[pData->m_Stage][1] = pData->m_fInvHeight;
 	return(TRUE);
 }
+#endif
 
 
 // Functions...
@@ -515,6 +536,109 @@ inline void d3d_CopyVec(DVector *pDest, DVector *pSrc)
 	pDest->z = pSrc->z;
 }
 
+#ifdef BLOOD2
+// Blood II 0x10022ae0 (5,632 bytes, identical): the same work as Shogo's
+// function, but the clippers and the texture bind are inline
+// (b2_lmclip.h, b2_bindtexture.h) and the light code is the function
+// d3d_LightGouraudPoly.
+
+// Sets the texture coordinates of a vertex.
+inline void d3d_SetGouraudUV(ClipVert *pVert, float u, float v)
+{
+	pVert->m_fU = u;
+	pVert->m_fV = v;
+}
+
+// Sets the scaled texture coordinates of a vertex.
+inline void d3d_ScaleGouraudUV(ClipVert *pVert, float v, float u)
+{
+	pVert->m_fV = v;
+	pVert->m_fU = u;
+}
+
+void d3d_DrawGouraudPoly(WorldPoly *pPoly)
+{
+	ClipVert verts[MAX_GOURAUD_VERTS], *pVerts, *pOut;
+	SPolyVertex *pSrc;
+	DVector *pVec;
+	float *pScale;
+	DWORD nVerts, i;
+
+	pOut = verts;
+	d3d_GetPolyVertices(pPoly, &pSrc, &nVerts);
+#ifdef LITHTECH_MODERN
+	// RETAIL BUG (common_draw.h, M-B10): no test of the vertex count.
+	if(nVerts > CLIP_MAXVERTS)
+		return;
+#endif
+
+	for(i=nVerts; i > 0; i--)
+	{
+		pVec = pSrc->m_pVert;
+		pOut->m_vPos.x = pVec->x;
+		pOut->m_vPos.y = pVec->y;
+		pOut->m_vPos.z = pVec->z;
+		pOut->m_Color[2] = g_LightTableR[pSrc->m_ColorR];
+		pOut->m_Color[1] = g_LightTableG[pSrc->m_ColorG];
+		pOut->m_Color[0] = g_LightTableB[pSrc->m_ColorB];
+		pOut->m_Color[3] = g_CurObjectAlpha;
+		d3d_SetGouraudUV(pOut, pSrc->m_U, pSrc->m_V);
+		pOut++;
+		pSrc++;
+	}
+
+	pVerts = verts;
+	d3d_LightGouraudPoly((LMWorldPoly*)pPoly, (GouraudVert*)pVerts, nVerts);
+	if(d3d_XFormClipTL(&pVerts, (int*)&nVerts))
+	{
+		if(!d3d_BindTexture(pPoly->m_pSurface->m_pTexture, g_CurTextureStage))
+		{
+			d3d_DrawPolyFlat(pPoly);
+			return;
+		}
+
+		pScale = g_TextureScale[0];
+		pOut = pVerts;
+		i = nVerts;
+		while(i--)
+		{
+			d3d_ScaleGouraudUV(pOut, pOut->m_fV * pScale[1], pScale[0] * pOut->m_fU);
+			pOut++;
+		}
+
+		if(g_pCurTexture[g_CurTextureStage]->m_pSelf->m_bFullbrite && g_bDrawGouraudFullbrites)
+		{
+			g_pD3DDevice->DrawPrimitive(D3DPT_TRIANGLEFAN, D3DFVF_TLVERTEX, pVerts, nVerts,
+				D3DDP_DONOTCLIP | D3DDP_DONOTUPDATEEXTENTS | D3DDP_DONOTLIGHT);
+
+			if(g_CV_FogEnable)
+				g_pD3DDevice->SetRenderState(D3DRENDERSTATE_FOGENABLE, FALSE);
+
+			pOut = pVerts;
+			for(i=nVerts; i; i--)
+			{
+				pOut->m_Diffuse = 0xFFFFFFFF;
+				pOut++;
+			}
+
+			g_pD3DDevice->SetRenderState(D3DRENDERSTATE_ALPHABLENDENABLE, TRUE);
+			g_pD3DDevice->DrawPrimitive(D3DPT_TRIANGLEFAN, D3DFVF_TLVERTEX, pVerts, nVerts,
+				D3DDP_DONOTCLIP | D3DDP_DONOTUPDATEEXTENTS | D3DDP_DONOTLIGHT);
+			g_pD3DDevice->SetRenderState(D3DRENDERSTATE_ALPHABLENDENABLE, FALSE);
+
+			if(g_CV_FogEnable)
+				g_pD3DDevice->SetRenderState(D3DRENDERSTATE_FOGENABLE, TRUE);
+		}
+		else
+		{
+			g_pD3DDevice->DrawPrimitive(D3DPT_TRIANGLEFAN, D3DFVF_TLVERTEX, pVerts, nVerts,
+				D3DDP_DONOTCLIP | D3DDP_DONOTUPDATEEXTENTS | D3DDP_DONOTLIGHT);
+		}
+
+		g_nWorldPoliesDrawn++;
+	}
+}
+#else
 void d3d_DrawGouraudPoly(WorldPoly *pPoly)
 {
 	ClipVert verts[MAX_GOURAUD_VERTS], *pVerts, *pOut;
@@ -594,6 +718,7 @@ void d3d_DrawGouraudPoly(WorldPoly *pPoly)
 
 	g_nWorldPoliesDrawn++;
 }
+#endif
 
 
 // ----------------------------------------------------------------------- //

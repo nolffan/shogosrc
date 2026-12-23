@@ -58,7 +58,11 @@ struct ViewParams
 	long		m_Top;						// +0x020
 	long		m_Right;					// +0x024
 	long		m_Bottom;					// +0x028
-	BYTE		m_Pad02C[0x11c - 0x2c];
+	BYTE		m_Pad02C[0x88 - 0x2c];
+	float		m_NearZ;					// +0x088
+	float		m_Unknown8C;				// +0x08c
+	float		m_FarZ;						// +0x090
+	BYTE		m_Pad094[0x11c - 0x94];
 	DMatrix		m_mWorldToCamera;			// +0x11c
 	DMatrix		m_DeviceTimesProjection;	// +0x15c
 	BYTE		m_Pad19C[0x3c0 - 0x19c];
@@ -139,6 +143,7 @@ inline void sb_Free(StructBank *pBank, void *pObj)
 // d3d_skyobjects.cpp
 void	d3d_DrawSkyObjects();					// 0x10012f00
 
+#ifndef BLOOD2
 // drawmodel_tri.cpp: the six clippers.
 int ClipNear(void *pUnused, ClipVert **ppVerts, int *pnVerts, ClipVert **ppOut);		// 0x10005f20
 int ClipLeft(void *pUnused, ClipVert **ppVerts, int *pnVerts, ClipVert **ppOut);		// 0x100061f0
@@ -146,6 +151,7 @@ int ClipTop(void *pUnused, ClipVert **ppVerts, int *pnVerts, ClipVert **ppOut);	
 int ClipRight(void *pUnused, ClipVert **ppVerts, int *pnVerts, ClipVert **ppOut);		// 0x10006780
 int ClipBottom(void *pUnused, ClipVert **ppVerts, int *pnVerts, ClipVert **ppOut);	// 0x10006a40
 int ClipFar(void *pUnused, ClipVert **ppVerts, int *pnVerts, ClipVert **ppOut);		// 0x10006d10
+#endif
 
 
 // Defines...
@@ -185,6 +191,13 @@ float			g_SkyPortalMaxY;				// 0x10046720
 
 
 // Inlines...
+
+#ifdef BLOOD2
+
+// Blood II: the clippers are inline functions.
+#include "clippoly.h"
+
+#else
 
 // Clips a polygon against the planes in nClipFlags, into the clip scratch
 // buffer. FALSE when nothing is left (d3d_draw.cpp).
@@ -234,6 +247,8 @@ inline BOOL ClipPoly(DWORD nClipFlags, ClipVert **ppVerts, int *pnVerts)
 
 	return(FALSE);
 }
+
+#endif
 
 
 // Functions...
@@ -285,7 +300,9 @@ void d3d_FreeSkyPortals()
 //	PURPOSE:	Finds the screen box of all the sky portals of the frame,
 //				and frees the list. FALSE when the box is too small.
 //
-//	NEAR:		1295 bytes, retail 1296. The compare of g_SkyPortalMaxX
+//	Blood II (0x1002ce30, 5200 bytes): identical.
+//
+//	NEAR (Shogo): 1295 bytes, retail 1296. The compare of g_SkyPortalMaxX
 //				is different: retail loads g_SkyPortalMaxX again and
 //				compares it with st(2); ours keeps vScreen.x on the FPU
 //				stack and compares it with the global.
@@ -300,8 +317,8 @@ BOOL d3d_GetSkyPortalBox()
 	WorldPoly *pPoly;
 	DVector vScreen;
 
-	g_SkyPortalMaxY = g_SkyPortalMaxX = -SKY_BOX_BIG;
-	g_SkyPortalMinY = g_SkyPortalMinX = SKY_BOX_BIG;
+	g_SkyPortalMinX = g_SkyPortalMinY = SKY_BOX_BIG;
+	g_SkyPortalMaxX = g_SkyPortalMaxY = -SKY_BOX_BIG;
 
 	pCur = g_SkyPortals.m_pNext;
 	while(pCur != &g_SkyPortals)
@@ -347,7 +364,9 @@ BOOL d3d_GetSkyPortalBox()
 //	PURPOSE:	Draws the sky objects in the screen box of the sky portals,
 //				with the sky view.
 //
-//	NEAR:		the same size (464 bytes). The FPU schedule of the box
+//	Blood II (0x1002e280): identical.
+//
+//	NEAR (Shogo): the same size (464 bytes). The FPU schedule of the box
 //				is different: retail loads g_SkyPortalMaxY first.
 // ----------------------------------------------------------------------- //
 
@@ -389,7 +408,7 @@ void d3d_DrawSky()
 	box.m_NearZ = SKY_NEARZ;
 	box.m_FarZ = g_pSceneDesc->m_FarZ;
 
-	vScale.x = vScale.y = vScale.z = g_CV_SkyScale;
+	VEC_SET(vScale, g_CV_SkyScale, g_CV_SkyScale, g_CV_SkyScale);
 
 	d3d_InitViewParams(&g_SkyViewParams, &box,
 		g_SkyPortalMinX, g_SkyPortalMinY, g_SkyPortalMaxX, g_SkyPortalMaxY,

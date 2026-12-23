@@ -74,6 +74,7 @@ struct IntersectStackEntry
 // ----------------------------------------------------------------------- //
 //	ROUTINE:	i_IntersectLine   [0x1002a0a0]
 //
+//	Blood II: identical (the forms under BLOOD2). The note is for Shogo.
 //	NEAR: 816, the same size. The FPU order of the two plane distances
 //		and the tests: retail starts with the x product, loads the test
 //		constants to the FPU stack and tests dot1 before dot2 is
@@ -93,6 +94,16 @@ struct IntersectStackEntry
 //				node that the walk goes through.
 // ----------------------------------------------------------------------- //
 
+#ifdef BLOOD2
+// Copies a vector. With it, icl gives the two points the slots of retail.
+inline void i_CopyVec(DVector *pDest, DVector *pSrc)
+{
+	pDest->x = pSrc->x;
+	pDest->y = pSrc->y;
+	pDest->z = pSrc->z;
+}
+
+#endif
 Node* i_IntersectLine(Node *pRoot, DVector *pPoint1, DVector *pPoint2,
 	DVector *pIPos, DPlane *pIPlane, void (*fn)(Node *pNode))
 {
@@ -105,12 +116,17 @@ Node* i_IntersectLine(Node *pRoot, DVector *pPoint1, DVector *pPoint2,
 	DPlane *pPlane;
 
 	pHit = NULL;
+#ifdef BLOOD2
+	i_CopyVec(&point1, pPoint1);
+	i_CopyVec(&point2, pPoint2);
+#else
 	point1.x = pPoint1->x;
 	point1.y = pPoint1->y;
 	point1.z = pPoint1->z;
 	point2.x = pPoint2->x;
 	point2.y = pPoint2->y;
 	point2.z = pPoint2->z;
+#endif
 	pStackPos = stack;
 
 	while (1)
@@ -175,13 +191,25 @@ Node* i_IntersectLine(Node *pRoot, DVector *pPoint1, DVector *pPoint2,
 		pIPos->z = point1.z;
 
 		pPlane = pHit->m_pPlane;
+#ifdef BLOOD2
+		if (pPlane->m_Normal.x*pPoint1->x + pPlane->m_Normal.y*pPoint1->y + pPlane->m_Normal.z*pPoint1->z - pPlane->m_Dist > 0.0f)
+		{
+			pIPlane->m_Normal.x = pHit->m_pPlane->m_Normal.x;
+			pIPlane->m_Normal.y = pHit->m_pPlane->m_Normal.y;
+			pIPlane->m_Normal.z = pHit->m_pPlane->m_Normal.z;
+			pIPlane->m_Dist = pHit->m_pPlane->m_Dist;
+		}
+		else
+#else
 		if (pPlane->m_Normal.x*pPoint1->x + pPlane->m_Normal.y*pPoint1->y + pPlane->m_Normal.z*pPoint1->z - pPlane->m_Dist <= 0.0f)
+#endif
 		{
 			pIPlane->m_Normal.x = -pHit->m_pPlane->m_Normal.x;
 			pIPlane->m_Normal.y = -pHit->m_pPlane->m_Normal.y;
 			pIPlane->m_Normal.z = -pHit->m_pPlane->m_Normal.z;
 			pIPlane->m_Dist = -pHit->m_pPlane->m_Dist;
 		}
+#ifndef BLOOD2
 		else
 		{
 			pIPlane->m_Normal.x = pHit->m_pPlane->m_Normal.x;
@@ -189,6 +217,7 @@ Node* i_IntersectLine(Node *pRoot, DVector *pPoint1, DVector *pPoint2,
 			pIPlane->m_Normal.z = pHit->m_pPlane->m_Normal.z;
 			pIPlane->m_Dist = pHit->m_pPlane->m_Dist;
 		}
+#endif
 	}
 
 	return(pHit);

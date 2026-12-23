@@ -43,6 +43,12 @@
 
 // The vectors are the SDK's DVector (its assignment copies x, y, z).
 
+#ifdef BLOOD2
+// Blood II: the inline clippers and the types that they use. The other
+// files with inline clippers have the same code.
+#define B2_LMCLIP_OWN_TEXTURE
+#include "../../engine-blood2/d3d/b2_lmclip.h"
+#else
 // The 32-byte TL vertex (D3DTLVERTEX, FVF 0x1c4) as the clippers see it.
 #include "clipvert.h"
 
@@ -66,6 +72,7 @@ struct ViewParams
 	float		m_fProjScaleZ;			// +0x22c
 	float		m_fProjOffsetZ;			// +0x230
 };
+#endif
 
 // The engine's world (src/engine/inc/de_world.h), as this file uses it.
 struct SPolyVertex
@@ -175,6 +182,7 @@ extern ClipVert		*g_TLVertPool;				// 0x10046018
 
 BOOL	d3d_GrowTLVertPool(DWORD nWanted);		// 0x10010890 (d3d_draw.cpp)
 
+#ifndef BLOOD2
 // drawmodel_tri.cpp: the six clippers.
 int ClipNear(void *pUnused, ClipVert **ppVerts, int *pnVerts, ClipVert **ppOut);		// 0x10005f20
 int ClipLeft(void *pUnused, ClipVert **ppVerts, int *pnVerts, ClipVert **ppOut);		// 0x100061f0
@@ -182,6 +190,7 @@ int ClipTop(void *pUnused, ClipVert **ppVerts, int *pnVerts, ClipVert **ppOut);	
 int ClipRight(void *pUnused, ClipVert **ppVerts, int *pnVerts, ClipVert **ppOut);		// 0x10006780
 int ClipBottom(void *pUnused, ClipVert **ppVerts, int *pnVerts, ClipVert **ppOut);	// 0x10006a40
 int ClipFar(void *pUnused, ClipVert **ppVerts, int *pnVerts, ClipVert **ppOut);		// 0x10006d10
+#endif
 
 
 // Defines...
@@ -193,7 +202,15 @@ int ClipFar(void *pUnused, ClipVert **ppVerts, int *pnVerts, ClipVert **ppOut);	
 #define CPLANE_RIGHT	0x10
 #define CPLANE_BOTTOM	0x20
 
-#define MAX_PANPOLY_VERTS	32
+#ifdef BLOOD2
+#ifdef LITHTECH_MODERN
+	#define MAX_PANPOLY_VERTS	CLIP_MAXVERTS
+#else
+	#define MAX_PANPOLY_VERTS	30		// 0x100095b7: the count of the array constructor
+#endif
+#else
+	#define MAX_PANPOLY_VERTS	32
+#endif
 #define TLPOOL_GROWBY		1500
 
 
@@ -201,7 +218,11 @@ int ClipFar(void *pUnused, ClipVert **ppVerts, int *pnVerts, ClipVert **ppOut);	
 
 // Puts a polygon on the texture group of its texture, for the texture
 // pass (as lmsurfaces.cpp).
+#ifdef BLOOD2
+inline PolyRef* d3d_QueueTexturePass(WorldPoly *pPoly)		// (the caller sets m_nVerts)
+#else
 inline PolyRef* d3d_QueueTexturePass(WorldPoly *pPoly, int nVerts)
+#endif
 {
 	SharedTexture *pTexture;
 	PolyGroup *pGroup;
@@ -224,10 +245,21 @@ inline PolyRef* d3d_QueueTexturePass(WorldPoly *pPoly, int nVerts)
 	pGroup->m_pPolies = pRef;
 	pRef->m_pPoly = pPoly;
 	pRef->m_iVert = g_nTLVertPool14;
+#ifndef BLOOD2
 	pRef->m_nVerts = nVerts;
+#endif
 	return(pRef);
 }
 
+#ifdef BLOOD2
+// Blood II calls the functions, and it has the inline clippers of
+// b2_lmclip.h (d3d_XFormClipTL).
+struct LMWorldPoly;
+struct GouraudVert;
+void	d3d_GetPolyVertices(WorldPoly *pPoly, SPolyVertex **ppVerts, DWORD *pnVerts);		// 0x10008f20 (drawworldmodel.cpp)
+void	d3d_LightGouraudPoly(LMWorldPoly *pPoly, GouraudVert *pVerts, int nVerts);			// 0x10009000 (drawgouraud_new.cpp)
+
+#else
 // Gives the vertices of a polygon to draw (as d3d_GetPolyVertices,
 // drawworldmodel 0x10027640).
 inline void d3d_GetPanPolyVertices(WorldPoly *pPoly, SPolyVertex **ppVerts, DWORD *pnVerts)
@@ -440,6 +472,7 @@ inline BOOL d3d_XFormClip(ClipVert **ppVerts, int *pnVerts)
 
 	return(TRUE);
 }
+#endif
 
 // Copies nCount DWORDs from pSrc to pDest with inline assembly, as
 // d3d_CopyDWords in lmsurfaces.cpp. Retail has the "repnz movsd" here
@@ -589,6 +622,78 @@ void d3d_DrawOverlays()
 //				d3d_DrawGouraudPoly).
 // ----------------------------------------------------------------------- //
 
+#ifdef BLOOD2
+// Blood II 0x100095a0 (5,456 bytes, identical): the same work as Shogo's
+// function, but the clippers, the bank code and the transform are inline,
+// the light code is the function d3d_LightGouraudPoly, and the array of
+// the vertices has 30 entries.
+
+// Sets the texture coordinates of a vertex.
+inline void d3d_SetPanUV(ClipVert *pVert, float u, float v)
+{
+	pVert->m_fU = u;
+	pVert->m_fV = v;
+}
+
+static void d3d_DrawPanPoly(WorldPoly *pPoly)
+{
+	ClipVert verts[MAX_PANPOLY_VERTS], *pVerts, *pOut;
+	SPolyVertex *pSrc;
+	DVector *pVec;
+	DWORD nVerts;
+	int i;
+	PolyRef *pRef;
+
+	pOut = verts;
+	d3d_GetPolyVertices(pPoly, &pSrc, &nVerts);
+#ifdef LITHTECH_MODERN
+	// RETAIL BUG (common_draw.h, M-B10): no test of the vertex count.
+	if(nVerts > CLIP_MAXVERTS)
+		return;
+#endif
+
+	for(i=nVerts; i > 0; i--)
+	{
+		pVec = pSrc->m_pVert;
+		pOut->m_vPos.x = pVec->x;
+		pOut->m_vPos.y = pVec->y;
+		pOut->m_vPos.z = pVec->z;
+		pOut->m_Color[2] = g_LightTableR[pSrc->m_ColorR];
+		pOut->m_Color[1] = g_LightTableG[pSrc->m_ColorG];
+		pOut->m_Color[0] = g_LightTableB[pSrc->m_ColorB];
+		pOut->m_Color[3] = g_CurObjectAlpha;
+		d3d_SetPanUV(pOut, (pVec->x + g_fPanOffsetX) * g_fPanScaleX, (pVec->z + g_fPanOffsetZ) * g_fPanScaleZ);
+		pOut++;
+		pSrc++;
+	}
+
+	pVerts = verts;
+	d3d_LightGouraudPoly((LMWorldPoly*)pPoly, (GouraudVert*)pVerts, nVerts);
+	if(d3d_XFormClipTL(&pVerts, (int*)&nVerts))
+	{
+		g_pD3DDevice->DrawPrimitive(D3DPT_TRIANGLEFAN, D3DFVF_TLVERTEX, pVerts, nVerts,
+			D3DDP_DONOTCLIP | D3DDP_DONOTUPDATEEXTENTS | D3DDP_DONOTLIGHT);
+
+		pRef = d3d_QueueTexturePass(pPoly);
+		pRef->m_nVerts = nVerts;
+		if(pVerts != verts)
+			pRef->m_bTransform = TRUE;
+		else
+			pRef->m_bTransform = FALSE;
+		pRef->m_ClipFlags = g_ClipFlags;
+
+		if(g_nTLVertPool14 + nVerts > g_nTLVertPool)
+		{
+			if(!d3d_GrowTLVertPool(g_nTLVertPool + nVerts + TLPOOL_GROWBY))
+				return;
+		}
+
+		d3d_CopyDWords(&g_TLVertPool[g_nTLVertPool14], pVerts, nVerts * (sizeof(ClipVert) / 4));
+		g_nTLVertPool14 += nVerts;
+		g_nWorldPoliesDrawn += 1;
+	}
+}
+#else
 static void d3d_DrawPanPoly(WorldPoly *pPoly)
 {
 	ClipVert verts[MAX_PANPOLY_VERTS], *pVerts, *pOut, *pStart;
@@ -646,7 +751,7 @@ static void d3d_DrawPanPoly(WorldPoly *pPoly)
 	g_nTLVertPool14 += nVerts;
 	g_nWorldPoliesDrawn += 1;
 }
-
+#endif
 
 // ----------------------------------------------------------------------- //
 //	ROUTINE:	d3d_QueueTexturedPoly   [0x100217b0]
