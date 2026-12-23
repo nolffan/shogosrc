@@ -561,8 +561,19 @@
 
 
 
+	// DYNARRAY_RENDERER_FORM: the form of these two helpers that Blood II's
+	// D3D.REN compiles (drawparticles.cpp, tagnodes.cpp): both inline, and
+	// no test of m_pArray before the delete. The callers (SetSize and the
+	// others) test it. The atexit destructors 0x1002a150 and 0x100407b0
+	// have one test of m_pArray, then the delete.
+#ifdef DYNARRAY_RENDERER_FORM
+	#define DYNA_HELPER inline
+#else
+	#define DYNA_HELPER
+#endif
+
 	DYNA_TEMPLATE
-	T *CMoArray<T, C>::_AllocateTArray( DWORD nElements )
+	DYNA_HELPER T *CMoArray<T, C>::_AllocateTArray( DWORD nElements )
 	{
 		T *tPtr = new T[nElements];
 
@@ -572,8 +583,12 @@
 
 
 	DYNA_TEMPLATE
-	void CMoArray<T, C>::_DeleteAndDestroyArray()
+	DYNA_HELPER void CMoArray<T, C>::_DeleteAndDestroyArray()
 	{
+#ifdef DYNARRAY_RENDERER_FORM
+		delete [] m_pArray;
+		m_pArray = NULL;
+#else
 		// Client.exe 0x43edf0 (CMoArray<BYTE>, CMoArray<DWORD>) tests
 		// m_pArray before the delete.
 		if( m_pArray )
@@ -581,6 +596,7 @@
 			delete [] m_pArray;
 			m_pArray = NULL;
 		}
+#endif
 
 		m_Cache.SetCacheSize(0);
 	}

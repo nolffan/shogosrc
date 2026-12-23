@@ -33,6 +33,13 @@
 
 // Includes...
 
+// Blood II's D3D.REN: the renderer form of Dynarray.h's array helpers
+// (inline, no test of m_pArray in the delete helper). The atexit
+// destructor 0x1002a150 has one test of m_pArray.
+#ifdef BLOOD2
+	#define DYNARRAY_RENDERER_FORM
+#endif
+
 #include "d3d_state.h"
 
 #ifndef ASSERT
