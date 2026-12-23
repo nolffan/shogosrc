@@ -196,6 +196,9 @@ public:
 	// utility functions
 
 	void		SetLowDetail();
+#ifdef SHOGOSRC_MODERN
+	void		SetDefaultDetail();		// M-24
+#endif
 	void		SetMedDetail();
 	void		SetHiDetail();
 

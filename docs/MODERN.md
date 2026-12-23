@@ -123,6 +123,7 @@ Found in the first step (M-1..M-4), for the items above:
 | M-21 | `d3d9.ren`: a Direct3D 9 renderer, the default. It is `d3d.ren`'s drawing code on Direct3D 9: the same source, compiled again with `LITHTECH_D3D9`, over our own DirectDraw 6 and Direct3D 6 objects. Multisample antialiasing (`Antialiasing` 0, 2, 4, 8, on the options page), the present through the Direct3D 9 swap chain (the Steam overlay under Proton), `VSync`, all the M-5..M-9, M-20 and M-22 features. `d3d.ren` ships as `d3d6.ren`; the name `d3d.ren` is read as `d3d9.ren` | `src/engine/d3d9/` (`ddemu.cpp`, `ddemu.h`, `d9_device.cpp`, `d9.h`, `d3d9.rc`, `d3d9.def`); `src/engine/d3d/d3d_state.h`, `gdenum.cpp`, `d3d_modern.cpp` (`LITHTECH_D3D9`); `src/engine/client/render.cpp`; `src/Shogo/Launcher/dlgdisplay.cpp`; `src/modern/cshell/m9_displaymenu_impl.h`; `build/build.mk`, `build/mkd3d9.py`, `build/all.sh`, `build/test-renderers.sh`, `Makefile` | `make test-renderers` (menu, movie, four levels, 640x480 to 3840x2160, against `d3d6.ren`), `make test`, a 4x antialiasing run, frame times (below); on a real computer through Steam (Proton): the Steam overlay shows, about 240 frames a second |
 | M-22 | The HUD and the menus are scaled to the screen. The game draws them on a smaller "space" that the engine scales up onto the screen. `HUDScale` and `MenuScale`: 0 (default) is automatic, the height of the screen / 480 (2.25 at 1080 lines, 4.5 at 2160); 1 is the retail size; another value is the factor. Never less than 1, never a space smaller than 640x480. The HUD keeps its corners and edges; the menus stay centred, not stretched. The modern options page has "HUD scale" and "menu scale" | `src/engine/client/m22_uiscale.h` (`LITHTECH_MODERN`, game-side; no engine binary change); `src/Shogo/ClientShellDLL/RiotClientShell.cpp`, `RiotMenu.cpp`; `src/modern/cshell/m9_displaymenu.h`, `m9_displaymenu_impl.h`; `build/playtest.sh` (`down`, `up`), `build/playtest-hud.txt` | screenshots at 640x480, 1280x720, 1920x1080 and 3840x2160 (below) |
 | M-23 | Space (or A on a pad) skips a cutscene and each intro movie. The scene is not cut: the local server runs it fast behind a black screen until its last camera goes off, so all its events occur. Single player only | `RiotClientShell.cpp`, `PlayerObj.cpp`, `BaseCharacter.cpp`, `RiotServerShell.cpp`, `RiotMsgIDs.h`, `src/modern/cshell/m17_pad.h`; `clientshell.cpp`, `servermgr.cpp`, `engine_vars.cpp` (`LITHTECH_MODERN`) | played under Wine (below); the legacy build stays identical |
+| M-24 | High detail by default. In retail the launcher asks for the detail level at the first start; the modern `Shogo.exe` does not (M-1), and the game then took "low". The game directory now also has the retail `Detail*.cfg` files, without which the three levels were the same | `src/Shogo/ClientShellDLL/RiotSettings.cpp`, `src/Shogo/Launcher/launcher.cpp`, `build/retail.py` | played under Wine (below) |
 | M-B01 | `RangeScale` needs the six arguments that it reads (`RETAIL_BUGS.md`) | `src/engine/client/consolecommands.cpp` | compiled; the legacy function stays identical |
 | M-B02 | `LeakFile` needs a file name: retail tests `argc < 0` (`RETAIL_BUGS.md`) | `src/Shogo/ClientShellDLL/RiotClientShell.cpp` | compiled; the legacy function stays identical |
 | M-B03 | The client reads `PanSkyOffsetZ` for the Z speed of the sky shadows, not `PanSkyOffsetX` (`RETAIL_BUGS.md`). It changes 04_SHUTTLEBAY (Z 10, retail 100) and 29_AIRSHIP (Z 128, retail 0) | `src/Shogo/ClientShellDLL/RiotClientShell.cpp` | compiled; the legacy function stays identical |
@@ -1506,6 +1507,42 @@ to use it.
   shows.
 
 Not checked: all the other scenes, and a real pad.
+
+### M-24: high detail by default
+
+The game reads the detail level from `GlobalDetail`: 0 low, 1 medium,
+2 high, 3 the values of the Advanced Display menu. The shipped
+`autoexec.cfg` does not have it, and a variable that does not exist reads
+as 0. In retail the launcher shows its Detail Settings dialog at the first
+start and gives the level. The modern `Shogo.exe` starts the game
+directly, with no dialog. Thus each new game directory had low detail.
+
+`CRiotSettings::SetDefaultDetail` now sets `GlobalDetail 2` when the
+variable does not exist or is 0. It does this one time, and saves
+`DetailLayout 1`. After that, the level that the player sets stays, also
+low. Medium, high and the Advanced values do not change.
+
+Earlier modern builds saved the value 0. The game cannot know if the
+player selected it, so it changes to high one time. A player who wants low
+detail must set it again.
+
+The launcher's dialog still operates. The launcher gives `DetailLayout 1`
+with the selected level, so the game keeps it.
+
+**The files of the levels.** The values of a level are in `DetailLo.cfg`,
+`DetailMd.cfg` and `DetailHi.cfg`. The game reads them from its directory
+when it starts. The build did not copy them, thus all the levels had the
+same values, and the detail setting did nothing. `build/retail.py`
+(`RETAIL_COPIES`) now names them, with `defaults.cfg` (the launcher's
+"restore defaults") and `defkeybd.cfg` (the retail keys). The legacy game
+directory gets them too, and so do the install scripts.
+
+**Checked** (01_Ambush, Xvfb and Wine, `d3d9.ren`; the saved
+`autoexec.cfg` and a screenshot): a new game directory, and one with a
+saved `GlobalDetail 0`, get all the values of `DetailHi.cfg`. With
+`DetailLayout 1` and `GlobalDetail 0` the values are low. The launcher's
+arguments for low also stay low. The frame rate with high detail was not
+measured on real hardware.
 
 ### soft.ren
 

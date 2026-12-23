@@ -1183,6 +1183,10 @@ BOOL LaunchGame(char* sCmdLine, BOOL bMultiplayer)
 			csPerf = " ++Sound16Bit 1";
 		}
 		csCmd += csPerf;
+#ifdef SHOGOSRC_MODERN
+		// M-24: the game keeps this level, also low.
+		csCmd += " ++DetailLayout 1";
+#endif
 	}
 
 	csCmd += " ";

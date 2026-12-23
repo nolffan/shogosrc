@@ -114,6 +114,10 @@ DBOOL CRiotSettings::Init (CClientDE* pClientDE, CRiotClientShell* pClientShell)
 	SAFE_STRCPY(SubDetail[RS_SUBDET_POLYGRIDS].strVarName, "PolyGrids");
 	SubDetail[RS_SUBDET_POLYGRIDS].hVar = m_pClientDE->GetConsoleVar (SubDetail[RS_SUBDET_POLYGRIDS].strVarName);
 
+#ifdef SHOGOSRC_MODERN
+	SetDefaultDetail();		// M-24
+
+#endif
 	// read the current settings
 	
 	ReadSettings();
@@ -576,6 +580,31 @@ void CRiotSettings::WriteDisplayModeSettings()
 //
 //////////////////////////////////////////////////////////////////
 
+#ifdef SHOGOSRC_MODERN
+// M-24: high detail by default. In retail the launcher asks for the detail
+// level at the first start; the modern Shogo.exe does not (M-1), and with no
+// GlobalDetail the game takes 0, low. This is done one time (DetailLayout),
+// thus a level that the player sets after that stays. The launcher gives
+// DetailLayout 1 with the level that the player selects in its dialog.
+void CRiotSettings::SetDefaultDetail()
+{
+	HCONSOLEVAR hVar = m_pClientDE->GetConsoleVar ("DetailLayout");
+
+	if (!hVar || m_pClientDE->GetVarValueFloat (hVar) != 1.0f)
+	{
+		// 0 is also the value that earlier modern builds saved.
+		hVar = m_pClientDE->GetConsoleVar ("GlobalDetail");
+		if (!hVar || m_pClientDE->GetVarValueFloat (hVar) == 0.0f)
+		{
+			m_pClientDE->RunConsoleString ("+GlobalDetail 2");
+		}
+	}
+
+	// "+": the engine writes the variable to autoexec.cfg.
+	m_pClientDE->RunConsoleString ("+DetailLayout 1");
+}
+
+#endif
 void CRiotSettings::SetLowDetail()
 {
 	memcpy (SubDetail, DefLow, sizeof(SubDetail));

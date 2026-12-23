@@ -474,6 +474,7 @@ complete yet: [`MODERN.md`](MODERN.md) gives each item's variables.
 | `MasterServer` (game) | (empty: `master.333networks.com`) | The master servers that the TCP/IP join dialog asks for the list of Internet servers: one host or more (`host` or `host:port`, port 28900 if none), separated by spaces or commas. `none`: no request. MODERN.md M-18. |
 | `MasterServer` (dedicated server, configuration file) | `master.333networks.com` | The master servers that get the heartbeat (`host` or `host:port`, port 27900 if none). `none`: no heartbeat; the server still answers queries. `-MasterServer <hosts>` on the server's command line comes first, and the server saves the value in its configuration file. Only with `UseGameSpy 1`. MODERN.md M-18. |
 | `FramerateLimit` | 240 | The most frames a second; 0: no limit. MODERN.md M-10. |
+| `DetailLayout` | (none) | 1: the game has set its default detail level (`GlobalDetail 2`, high). `DetailLayout 0` in `autoexec.cfg` lets the game change a low level to high again at the next start. MODERN.md M-24. |
 | `FastForward` | 0 | The extra game ticks (0.03 s each, 50 at most) of the local server in the next frame. The game sets it while it skips a cutscene. MODERN.md M-23. |
 | `VSync` | 0 | 1: in full screen the flip waits for the vertical blank (retail). 0: it does not, and `FramerateLimit` sets the frame rate. MODERN.md M-20. |
 | `HUDScale` | 0 | The scale of the HUD. 0: automatic (the height of the screen / 480). 1: the retail size. More than 1: that factor. Held to 1 .. min(width / 640, height / 480). MODERN.md M-22. |

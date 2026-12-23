@@ -19,7 +19,16 @@ REZ = ["SHOGO.REZ", "SOUND.REZ", "ShogoP.rez", "SHOGOP2.REZ", "SHOGOP3.REZ", "SH
 # directory when they are there. The files the game rewrites are kept as
 # the retail copies (<name>.retail). Package 3 (the build) settles these.
 DATA_DIRS = ["Music", "Joystick", "Custom", "Save"]
-RETAIL_COPIES = [("autoexec.cfg", "autoexec.cfg.retail")]
+# The other .cfg files keep their names: the game only reads them. The three
+# Detail files are the values of the low, medium and high detail levels
+# (without them the three levels are the same); defaults.cfg is the
+# launcher's "restore defaults", and defkeybd.cfg the default keys.
+RETAIL_COPIES = [("autoexec.cfg", "autoexec.cfg.retail"),
+                 ("DetailHi.cfg", "DetailHi.cfg"),
+                 ("DetailMd.cfg", "DetailMd.cfg"),
+                 ("DetailLo.cfg", "DetailLo.cfg"),
+                 ("defaults.cfg", "defaults.cfg"),
+                 ("defkeybd.cfg", "defkeybd.cfg")]
 
 # THIRD-PARTY RUNTIME: RAD's Smacker (the movies), Miles (the 2.2 engine's
 # 3D sound: mss32.dll, mss16.dll, mssb16.tsk and the *.m3d providers), and

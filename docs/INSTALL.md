@@ -338,6 +338,11 @@ The files of the game, from the directory of the installed game:
 |---|---|---|
 | `autoexec.cfg` | `autoexec.cfg.retail` | `--prepare` makes `autoexec.cfg` from it |
 | `Custom/custom.txt` | `Custom/custom.txt` |  |
+| `defaults.cfg` | `defaults.cfg` |  |
+| `defkeybd.cfg` | `defkeybd.cfg` |  |
+| `DetailHi.cfg` | `DetailHi.cfg` |  |
+| `DetailLo.cfg` | `DetailLo.cfg` |  |
+| `DetailMd.cfg` | `DetailMd.cfg` |  |
 | `Music/Akuma/a1.sec` | `Music/Akuma/a1.sec` |  |
 | `Music/Akuma/a2.sec` | `Music/Akuma/a2.sec` |  |
 | `Music/Akuma/a3.sec` | `Music/Akuma/a3.sec` |  |

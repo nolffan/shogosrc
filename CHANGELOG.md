@@ -68,6 +68,14 @@ pre-release "nightly" at each change of `master`
   HUD is the same part of the height as at 480 lines, the menus fill the
   height and stay centred. `HUDScale` and `MenuScale` (0 automatic, 1 the
   retail size, or a factor) are on the modern options page (M-22).
+- High detail by default. The game started with low detail, because it no
+  longer goes through the launcher, which asked for the level. A saved low
+  level changes to high one time; set it to low again in OPTIONS, display,
+  if you want it (M-24).
+- The detail setting works: the game directory now has the files with the
+  values of low, medium and high (`DetailLo.cfg`, `DetailMd.cfg`,
+  `DetailHi.cfg`). It also has `defaults.cfg`, for the launcher's "restore
+  defaults", and `defkeybd.cfg` (M-24).
 - An option to show the cinematics at 4:3 (M-12).
 - OPTIONS has a new "modern" page for these settings (M-9).
 
