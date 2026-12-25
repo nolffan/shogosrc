@@ -14,7 +14,7 @@ nothing.
 | `src/modern/smackw32/` | The `smackw32.dll` of the modern build, a Smacker player on FFmpeg (M-13). It follows the Bink player of the reference projects (avp2src, tron20src) | Written for this project. No licence is declared |
 | `src/modern/dslite/` | The `dslite.dll` of the modern build (M-15): one export, `DirectSoundCreate`, which the loader forwards to the system's `dsound.dll`, for Microsoft's Interactive Music Architecture runtime | Written for this project. No licence is declared |
 | `build/`, `docker/`, `progress/` (except the path above), `Makefile`, the documentation | Written for this project | No licence is declared |
-| `ext/openmiles` (submodule) | **OpenMiles**, a clean-room reimplementation of the Miles Sound System. Upstream is at github.com/maci0/openmiles. The submodule is the fork of these projects, github.com/nolffan/openmiles (branch `miles6-fixes`). That branch is upstream's `main` with fixes on top; this project added the `-Dmss-version=5.0f` export table and the Miles 5/6 3D provider fix to it. The fixes are GPL-3.0-only, the same as the code that they change. OpenMiles vendors miniaudio and TinySoundFont | GPL-3.0-only (its vendored libraries: MIT, MIT-0, zlib). See its `LICENSE` and `deps/README.md` |
+| `ext/openmiles` (submodule) | **OpenMiles**, a clean-room reimplementation of the Miles Sound System. Upstream is at github.com/maci0/openmiles. The submodule is the fork of these projects, github.com/nolffan/openmiles (branch `miles6-fixes`). That branch is upstream's `main` with fixes on top; this project added the `-Dmss-version=5.0f` export table and the Miles 5/6 3D provider fix to it. The fixes are GPL-2.0-or-later, the same as the code that they change. OpenMiles vendors miniaudio and TinySoundFont | GPL-2.0-or-later (its vendored libraries: MIT, MIT-0, zlib). See its `LICENSE` and `deps/README.md` |
 | `ext/ffmpeg` (submodule) | **FFmpeg**. Upstream is at github.com/FFmpeg/FFmpeg | LGPL-2.1-or-later, as the modern build configures it (it enables no GPL or non-free parts). See its `LICENSE.md` |
 | `ext/tools`, `ext/toolchains` (submodules) | The reconstruction tools of these projects, and the compilers | See their own `README.md` files. The compilers are under their own licences |
 
@@ -62,7 +62,7 @@ The modern game directories (`out/shogo-modern-release/`,
 `out/shogo-modern-debug/`) have no RAD binaries. In their place, they
 have these files:
 
-- `mss32.dll`, built from OpenMiles (GPL-3.0-only).
+- `mss32.dll`, built from OpenMiles (GPL-2.0-or-later).
 - `smackw32.dll`, our player (`src/modern/smackw32/`), statically linked
   with FFmpeg (LGPL-2.1-or-later).
 - `dslite.dll`, our forwarder of `DirectSoundCreate` to `dsound.dll`
