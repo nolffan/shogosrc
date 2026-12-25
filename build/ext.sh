@@ -78,7 +78,7 @@ stamp()  { local s="$OUT/.$1.stamp"; shift; inputs "$@" | sha256sum > "$s"; }
 
 # --- OpenMiles -> out/ext/mss32.dll ------------------------------------------
 # Built from a copy (out/ext/openmiles-src/). ext/openmiles is the fork's
-# miles6-fixes-rebased branch (upstream's main with fixes as commits, as the
+# miles6-fixes branch (upstream's main with fixes as commits, as the
 # references'); ext/patches/openmiles/*.patch would be applied to the copy,
 # in order (none today).
 # -Dmss-version=5.0f: the export table of Miles 5.0f..5.0h. Shogo ships

@@ -142,7 +142,7 @@ jobs:
       # .gitmodules names the submodules by SSH; all of them are public, so
       # fetch them over HTTPS instead, at the commit this one records. Only
       # that commit (--depth 1): FFmpeg's history is large. (The commit of
-      # ext/openmiles, on the fork's branch miles6-fixes-rebased, must be pushed.)
+      # ext/openmiles, on the fork's branch miles6-fixes, must be pushed.)
       - name: Submodules
         run: |
           git config --global url."https://github.com/".insteadOf "git@github.com:"

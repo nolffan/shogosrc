@@ -113,7 +113,7 @@ Found in the first step (M-1..M-4), for the items above:
 | M-11 | Field of view: `FieldOfView` 75..120 (90 is retail), the player's view at 4:3 | `src/modern/cshell/m9_widescreen.h`; `RiotClientShell.cpp` | the options page; a level at 110 (1280x720) |
 | M-12 | 4:3 cinematics: with `RestrictCinematicsTo4x3 1`, black bars fill the screen beside the 4:3 area while a cinematic camera is active | `src/modern/cshell/m9_widescreen.h`; `RiotClientShell.cpp` | compiled; see M-12 |
 | M-13 | The movies play with our `smackw32.dll`, a Smacker player on FFmpeg, in place of RAD's Smacker. The movies (`intro.smk`, `logo.smk`) are in the game directory | `src/modern/smackw32/`, `build/ext.sh`, `build/all.sh`, `build/retail.py`, `ext/ffmpeg` | the movies play in the game (below) |
-| M-14 | The sound plays with OpenMiles (`mss32.dll`, the Miles 5.0f export table) in place of RAD's Miles 5.0h. No Miles 3D provider (`.m3d`) and no 16-bit Miles in the game directory | `ext/openmiles` (fork commits cc5f175, 377658e), `build/ext.sh`, `build/all.sh`, `build/retail.py` | `make test`; the sound of a level, with and without the OpenMiles 3D provider (below) |
+| M-14 | The sound plays with OpenMiles (`mss32.dll`, the Miles 5.0f export table) in place of RAD's Miles 5.0h. No Miles 3D provider (`.m3d`) and no 16-bit Miles in the game directory | `ext/openmiles` (fork commits ee86946, 508d9f3), `build/ext.sh`, `build/all.sh`, `build/retail.py` | `make test`; the sound of a level, with and without the OpenMiles 3D provider (below) |
 | M-15 | The music plays on Windows NT and later and under Wine and Proton: the game directory has our `dslite.dll`, which forwards `DirectSoundCreate` to `dsound.dll`. Microsoft's IMA runtime loads it on an NT system, where retail has no such file and the music is silent. No registry, no engine or `ima.dll` change | `src/modern/dslite/`, `build/ext.sh`, `build/retail.py`; `build/playtest.sh` (`PLAYTEST_AUDIO`) | the music of level 1, recorded with the sound effects off (below) |
 | M-16 | Raw mouse input: the engine reads the mouse's motion from `WM_INPUT` (raw input), not from DirectInput, and gives all of the frame's motion to the mouse's axes in that frame. `OldMouseLook 1` gives the retail mouse | `src/engine/client/input.cpp`, `m16_rawmouse.h` | `make test` (the level script turns with the mouse); `build/playtest-mouse.txt` with raw input and with `OldMouseLook 1` (below) |
 | M-17 | Controllers through XInput: the engine gives an XInput pad as the device `##gamepad`, in place of the DirectInput joysticks. Default bindings for movement, look, fire, jump, weapon change and the menu; the Joystick menu changes them (16 buttons). The pad also operates the menus | `src/engine/client/input.cpp`, `m17_gamepad.h`, `m17_padread.h`; `src/modern/cshell/m17_pad.h`; `RiotClientShell.cpp`, `RiotMenu.cpp`, `RiotSettings.cpp`, `JoystickMenu.cpp`/`.h`, `BaseMenu.h`; `build/playtest.sh` | the test pad (`LITHTECH_PADTEST`): `build/playtest-pad.txt`, `build/playtest-pad-menus.txt` (below); no real pad |
@@ -269,15 +269,15 @@ none. Blood II's engine and launcher (Miles 5.0f) import the same 59.
 Shogo's `mss32.dll` is Miles 5.0h. OpenMiles' `-Dmss-version=5` table is
 that of 5.0m, which has no `AIL_set_sample_reverb`: 5.0m dropped the
 reverb group that 5.0f..5.0h export. Thus, in `~/src/openmiles` (the fork,
-branch `miles6-fixes-rebased`, upstream's `main` of 2026-12 and our
+branch `miles6-fixes`, upstream's `main` (0.15.0) and our
 commits on top), this step added:
 
-* `-Dmss-version=5.0f` (commit cc5f175; first 6b811e9): the 5.0 table with the reverb
+* `-Dmss-version=5.0f` (commit ee86946): the 5.0 table with the reverb
   group and `AIL_primary_digital_driver`. Against Blood II's 5.0f
   `mss32.dll`, the export table is the same (only the linker's
   `_DllMainCRTStartup@12` is extra). All the imports of the two games
   resolve. `build/ext.sh` builds it.
-* A fix of the Miles 5/6 3D provider path (commit 377658e; first aba37a4).
+* A fix of the Miles 5/6 3D provider path (commit 508d9f3).
   `AIL_allocate_3D_sample_handle` gets the provider handle, not a driver,
   in Miles 5 and 6; `AIL_open_3D_listener` gave the provider handle back
   as the listener, and the 3D setters wrote it as a sample. With the 3D
