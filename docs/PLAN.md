@@ -363,8 +363,8 @@ What the modern build is to have, besides the fixes in `RETAIL_BUGS.md`
 - raw mouse input;
 - XInput for controllers, in place of DirectInput joysticks;
 - 32-bit colour in place of the 16-bit defaults;
-- multiplayer again, through services such as OpenSpy (GameSpy's master
-  servers are gone);
+- multiplayer again, through 333networks (GameSpy's master servers are
+  gone);
 - open-source replacements for the proprietary libraries: Smacker (the
   movies), Miles (3D sound), and Microsoft's Interactive Music
   Architecture (the music);
