@@ -149,7 +149,8 @@ pre-release "nightly" at each change of `master`
   without the CD (M-13).
 - The sound plays with OpenMiles (`mss32.dll`), in place of RAD's Miles
   Sound System. OpenMiles has its own 3D provider, "OpenMiles Software
-  3D" (M-14).
+  3D". It ignores the Miles plugins (`MSS*.M3D`) of a retail install
+  (M-14).
 - The music plays under Wine and Proton, and on Windows NT, 2000 and
   later: the game directory has our `dslite.dll`, which gives Microsoft's
   Interactive Music Architecture the DirectSound that it looks for on
