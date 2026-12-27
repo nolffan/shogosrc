@@ -262,7 +262,11 @@ extern "C" __declspec(dllexport) BOOL GetLithTechCommandLine(int argc, char** ar
 					{
 						if (nArgs < nMaxArgs)
 						{
+#ifdef LITHTECH_MODERN
+							strncpy(pArgs[nArgs], "+DisableFog", nMaxArgLen);	// M-B22
+#else
 							strncpy(pArgs[nArgs], "+DisableFox", nMaxArgLen);
+#endif
 							nArgs++;
 						}
 						if (nArgs < nMaxArgs)
@@ -377,6 +381,16 @@ extern "C" __declspec(dllexport) BOOL GetLithTechCommandLine(int argc, char** ar
 				}
 
 
+#ifdef LITHTECH_MODERN
+				// M-B22: strncpy writes no terminator when an argument
+				// has nMaxArgLen characters or more.
+				for (int j = 0; j < nArgs; j++)
+				{
+					pArgs[j][nMaxArgLen - 1] = '\0';
+				}
+
+
+#endif
 				// All done...
 
 				*pnArgs = nArgs;
