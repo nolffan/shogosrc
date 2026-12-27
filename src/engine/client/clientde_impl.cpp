@@ -2487,7 +2487,16 @@ void ci_SetListener(DBOOL bListenerInClient, DVector *pPos, DRotation *pRot)
 		// listener (soundmgr.cpp, CSoundMgr::SetListener). Retail gives
 		// the forward vector (column 2) first, then the up vector
 		// (column 1) (Client 0x4086df).
+#ifdef LITHTECH_MODERN
+		// M-B88: the right vector is column 0.
+		DVector vRight;
+		vRight.x = mat.m[0][0];
+		vRight.y = mat.m[1][0];
+		vRight.z = mat.m[2][0];
+		GetSoundMgr()->SetListener(FALSE, pPos, &vForward, &vRight, bTeleport);
+#else
 		GetSoundMgr()->SetListener(FALSE, pPos, &vForward, &vUp, bTeleport);
+#endif
 	}
 	else
 	{
