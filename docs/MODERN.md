@@ -1019,18 +1019,21 @@ The public master (`master.333networks.com`, 2026-12-27, with
 `shogo` and checks the key `MQMhRK`. With them it gives an empty list and
 `\final\`; with a different key it closes the connection.
 
-Not tested: the heartbeat of a server to the public master (the master
-then lists the address of the server for all to see). What the
-server would send to it: `\heartbeat\27888\gamename\shogo` (UDP, to port
-27900, each minute, from the game port); after the master's
-`\secure\<challenge>`, `\validate\<answer>\final\\queryid\<n>.1` and the
-answers to the master's `\status\`; `\heartbeat\27888\gamename\shogo\statechanged\2`
-when the server stops. What the client would send (TCP, port 28900):
+The heartbeat to the public master (2026-12-27): `ShogoSrv.exe` ran for
+four minutes in the build container, behind a router (NAT), with
+`-MasterServer master.333networks.com`. The master listed it, with its game
+port 27888, at the first check (30 seconds), and at each check after that.
+The server sends `\heartbeat\27888\gamename\shogo\statechanged\2` when it
+stops, but the master continued to list it for more than 20 minutes. Thus a
+player can see a server that stopped a short time ago.
+
+Not tested: a client that joins such a server through the Internet. What the client would send (TCP, port 28900):
 `\gamename\shogo\gamever\2.2\location\0\validate\<answer>\final\\queryid\1.1\`
 and `\list\cmp\gamename\shogo\final\`.
 Also not tested:
-two computers (all the tests ran on one), and a game behind a router
-(NAT): the master lists the address that the heartbeat comes from.
+two computers (all the tests ran on one). The master lists the address that
+the heartbeat comes from: behind a router, players can join only if the
+router sends the game port to the server.
 
 ### M-19: the default keys (W, A, S, D)
 

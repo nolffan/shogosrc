@@ -31,8 +31,8 @@
 #     join dialog, which gets the server from the master (MasterServer
 #     127.0.0.1). Next joins the first server of the list. The client
 #     ("mplister") must come into the server's player list.
-#  6. The server stops (Escape, then Yes, through xdotool), and the
-#     master must get \statechanged\2.
+#  6. The server stops (Escape, then Yes, through xdotool). The master
+#     must get \statechanged\2, and the server must not crash.
 #
 # Written in out/play/<name>-server/: stub.log, server.log (wine),
 # queries.txt (the answers of step 3 and 4), shot.png (the server's
@@ -179,6 +179,8 @@ elif ! grep -q 'player_[0-9]*\\mplister\\' queries.txt; then
     fail "the client (join dialog) is not in the server's player list"
 elif ! grep -q 'statechanged' stub.log; then
     fail "no statechanged at the master when the server stopped"
+elif grep -q 'Unhandled' server.log; then
+    fail "the server crashed: $(grep -m1 'Unhandled' server.log)"
 else
     echo "PASS" > result.txt
 fi

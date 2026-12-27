@@ -466,3 +466,8 @@ ifneq ($(DEPS_OK),ok)
 $(error ext/tools/mkdeps.py failed)
 endif
 include $(DEPDIR)/deps.mk
+
+# mkdeps.py looks in one project directory of INCLUDE (AppHeaders). The
+# dedicated server also uses src/Shogo/Misc (ENV_CoolServ): without this, a
+# change of GameSpyMgr.h left CoolServ.obj with the old size of a class.
+$(filter src/Shogo/ShogoServ/%.obj,$(OBJECTS)): $(wildcard $(ROOT)/src/Shogo/Misc/*.h)
