@@ -265,6 +265,22 @@ slot.
 Fixed in the modern build: `src/engine/lib/IMAMgr/imamgr.cpp`,
 MODERN.md M-B80.
 
+### IMA music: a long music directory from the server overflows a buffer
+
+`ima.dll` 0x10002000 (`CIMAMgr::SetDataDirectory`,
+`src/engine/lib/IMAMgr/imamgr.cpp`). The function copies the name of the
+directory into `m_szDataDir[256]` with `strcpy`. `CreateSong`, `GetSong`
+and `InitInstruments` then join the directory and a file name into
+`szPath[256]` on the stack with `sprintf`. No length is tested. The names
+come from the server variables `MusicDirectory`, `InstrumentFiles` and the
+play lists (`CMusic::InitPlayLists`), thus a server can write past the
+buffers of a player who joins it. Also, `CMusic::HandleMusicMessage`
+(`src/Shogo/ClientShellDLL/Music.cpp`) copies a string of the server into
+`msg[51]` with `strncpy` and does not end a string of 50 characters or more.
+
+Fixed in the modern build: the same files, MODERN.md M-B90. A name that is
+too long is an error, and there is no music.
+
 ### IMA music: a motif never loops
 
 `ima.dll` 0x100028d0 (`CIMAMgr::PlayMotif`, `src/engine/lib/IMAMgr/imamgr.cpp`).

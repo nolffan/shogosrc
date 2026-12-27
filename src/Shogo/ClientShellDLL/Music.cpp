@@ -228,6 +228,11 @@ DBOOL CMusic::HandleMusicMessage( HMESSAGEREAD hMessage )
 
 	DBYTE nCommand = m_pClientDE->ReadFromMessageByte( hMessage );
 
+#ifdef SHOGOSRC_MODERN
+	// M-B90: strncpy does not write the end of a long string.
+	msg[50] = 0;
+#endif
+
 	switch( nCommand )
 	{
 		// Handle music level change...
