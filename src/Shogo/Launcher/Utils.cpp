@@ -115,7 +115,15 @@ BOOL ExistProcess(const char* sExe, int thresh, HANDLE* phProcess)
 						// RETAIL BUG: this return does not close the
 						// snapshot handle.
 
+#ifdef SHOGOSRC_MODERN
+						if (count >= thresh)
+						{
+							CloseHandle(hSnapshot);	// M-B21
+							return(TRUE);
+						}
+#else
 						if (count >= thresh) return(TRUE);
+#endif
 					}
 				}
 				else
@@ -129,7 +137,15 @@ BOOL ExistProcess(const char* sExe, int thresh, HANDLE* phProcess)
 							*phProcess = OpenProcess(PROCESS_QUERY_INFORMATION, FALSE, me32.th32ProcessID);
 						}
 
+#ifdef SHOGOSRC_MODERN
+						if (count >= thresh)
+						{
+							CloseHandle(hSnapshot);	// M-B21
+							return(TRUE);
+						}
+#else
 						if (count >= thresh) return(TRUE);
+#endif
 					}
 				}
 			}

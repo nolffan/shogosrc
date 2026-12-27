@@ -426,6 +426,11 @@ void SaveRezFiles(HWND hWnd)
 			// names, write past the end of sRezFiles (2048 bytes, on the
 			// stack).
 
+#ifdef SHOGOSRC_MODERN
+			// M-B20: LoadRezFiles reads at most 2045 characters. The
+			// archives that do not fit are not saved.
+			if (strlen(sRezFiles) + 1 + csRez.GetLength() > 2045) break;
+#endif
 			if (sRezFiles[0]) strcat(sRezFiles, "|");
 			strcat(sRezFiles, csRez);
 		}
@@ -461,7 +466,11 @@ void LoadRezFiles()
 	g_bSaveRezFiles = 1;
 
 	UINT nSize = 2046;
+#ifdef SHOGOSRC_MODERN
+	char sRez[2048];		// M-B20: room for all of sRezFiles
+#else
 	char sRez[128];
+#endif
 	char sRezFiles[2048];
 	sRezFiles[0] = '\0';
 
@@ -482,7 +491,12 @@ void LoadRezFiles()
 			{
 				sRez[nIndex] = '\0';
 
+#ifdef SHOGOSRC_MODERN
+				// a longer name is not a file name, and the lists have 256 bytes
+				if (strlen(sRez) > 0 && strlen(sRez) < 256)
+#else
 				if (strlen(sRez) > 0)
+#endif
 				{
 					g_lstRezFiles.AddTail(sRez);
 					sRez[0] = '\0';
@@ -507,7 +521,12 @@ void LoadRezFiles()
 
 	sRez[nIndex] = '\0';
 
+#ifdef SHOGOSRC_MODERN
+	// a longer name is not a file name, and the lists have 256 bytes
+	if (strlen(sRez) > 0 && strlen(sRez) < 256)
+#else
 	if (strlen(sRez) > 0)
+#endif
 	{
 		g_lstRezFiles.AddTail(sRez);
 		sRez[0] = '\0';
