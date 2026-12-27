@@ -185,6 +185,7 @@ BOOL	d9_ReadScreen(const RECT *pRect, DWORD *pDest, long destPitch);
 // shape kept (black bars), and with the vertical sync of the settings.
 void	d9_Present();
 void	d9_SetVSync(DWORD vsync);	// from the next present on
+void	d9_SetGamma(float exponent);	// color ^ exponent in the present (1: no change)
 DWORD	d9_Generation();			// changes when the screen loses its picture (a reset)
 
 #endif  // __D9_H__
