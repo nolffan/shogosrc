@@ -22,9 +22,9 @@
 //             half at the dead zone (retail's menu: 32 percent).
 //           * PadMoveDeadZone (default 0.2, 0 to 0.9) is a radial dead
 //             zone. The speed starts at 0 there.
-//           * In the modern engine, IsCommandOn gives two bits: a key or
-//             a button has the command on (M25_CMD_KEY), or an axis of
-//             the pad has it on (M25_CMD_STICK) (input.cpp). Thus a key
+//           * In the modern engine, IsCommandOn(command + M25_ONLY_STICK)
+//             tells if only an axis of the pad has the command on, and
+//             no key or button (clientde_impl.cpp, input.cpp). Thus a key
 //             always has its full effect.
 //
 //           With the environment variable LITHTECH_MOVELOG set (any
@@ -46,9 +46,8 @@
 // The console variable.
 #define M25_VAR_MOVEDEADZONE	"PadMoveDeadZone"	// default 0.2 (0..0.9)
 
-// The bits of IsCommandOn in the modern engine (input.cpp).
-#define M25_CMD_KEY				1
-#define M25_CMD_STICK			2
+// Added to a command for IsCommandOn (clientde_impl.cpp).
+#define M25_ONLY_STICK			0x10000
 
 // Below this part of the speed the player walks (the animation), above
 // the second one it runs. The walk of the keys is about half of the run.
@@ -221,7 +220,7 @@ DDWORD M25_StickMove(CClientDE* pClientDE, float* pfForward, float* pfRight)
 			continue;
 		}
 
-		if (pClientDE->IsCommandOn(nCommand) == M25_CMD_STICK)
+		if (pClientDE->IsCommandOn(nCommand + M25_ONLY_STICK))
 			dwCommands |= 1 << nCommand;
 	}
 

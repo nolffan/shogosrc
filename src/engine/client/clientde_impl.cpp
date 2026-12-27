@@ -2991,16 +2991,18 @@ void ci_CPrint(char *pMsg, ...)
 // Client 0x409070.
 DBOOL ci_IsCommandOn(int commandNum)
 {
+#ifdef LITHTECH_MODERN
+	// M-25: with 0x10000 added to the command, the result is TRUE only if
+	// nothing but an axis of the pad has it on (2, input.cpp). All other
+	// calls give TRUE or FALSE, as in retail.
+	if (commandNum >= 0x10000 && commandNum < 0x10000 + MAX_CLIENT_COMMANDS)
+		return g_pClientMgr->m_Commands[g_pClientMgr->m_iCurInputSlot][commandNum - 0x10000] == 2;
+#endif
+
 	if (commandNum >= MAX_CLIENT_COMMANDS)
 		return FALSE;
 
-#ifdef LITHTECH_MODERN
-	// M-25: the bits tell what has the command on: 1 a key or a button, 2
-	// an axis of the pad (input.cpp).
-	return g_pClientMgr->m_Commands[g_pClientMgr->m_iCurInputSlot][commandNum];
-#else
 	return g_pClientMgr->m_Commands[g_pClientMgr->m_iCurInputSlot][commandNum] != 0;
-#endif
 }
 
 
