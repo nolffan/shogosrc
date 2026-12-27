@@ -124,7 +124,11 @@ DRESULT bm_GetInstanceHandle(void *hModule, void **pHandle)
 		// RETAIL BUG: the error message gives the name
 		// bm_SetInstanceHandle, not bm_GetInstanceHandle (the same
 		// string, Client 0x480114).
+#ifdef LITHTECH_MODERN
+		RETURN_ERROR(1, bm_GetInstanceHandle, DE_INVALIDPARAMS);	// M-B51
+#else
 		RETURN_ERROR(1, bm_SetInstanceHandle, DE_INVALIDPARAMS);
+#endif
 	}
 
 	*pHandle = (void*)pBind->m_hInstance;

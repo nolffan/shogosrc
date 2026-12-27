@@ -301,10 +301,19 @@ static int lasm_Error(LasmMachine *pMachine, char *pMsg, ...)
 	if(pMachine->PrintStringColor)
 	{
 		va_start(marker, pMsg);
+#ifdef LITHTECH_MODERN
+		_vsnprintf(msg, sizeof(msg) - 1, pMsg, marker);	// M-B52
+		msg[sizeof(msg) - 1] = 0;
+#else
 		vsprintf(msg, pMsg, marker);
+#endif
 		va_end(marker);
 
+#ifdef LITHTECH_MODERN
+		pMachine->PrintStringColor(255, 0, 0, "%s", msg);	// M-B52
+#else
 		pMachine->PrintStringColor(255, 0, 0, msg);
+#endif
 	}
 
 	return 0;
@@ -423,8 +432,16 @@ static void fn_Jle(LasmMachine *pMachine)
 // formatting with no arguments.
 static void fn_Printf(LasmMachine *pMachine)
 {
+#ifdef LITHTECH_MODERN
+	// M-B52: a token has less than LASM_MAX_TOKEN characters. Thus the
+	// format has less than LASM_MAX_TOKEN / 2 values, and each value is a
+	// number or a token.
+	char msg[LASM_MAX_TOKEN * LASM_MAX_TOKEN];
+	char *pOut, *pIn;
+#else
 	char msg[256];
 	char *pOut, *pIn;
+#endif
 	DDWORD nArgs, iArg;
 	LasmValue *pFormat;
 	float val;
@@ -493,7 +510,11 @@ static void fn_Printf(LasmMachine *pMachine)
 		*pOut = 0;
 
 		if(pMachine->ConsolePrint)
+#ifdef LITHTECH_MODERN
+			pMachine->ConsolePrint("%s", msg);	// M-B52
+#else
 			pMachine->ConsolePrint(msg);
+#endif
 	}
 	else
 	{
@@ -570,8 +591,16 @@ static int lasm_RunFunction(LasmFunction *pFunc)
 
 			// RETAIL BUG: this return does not restore the state of the
 			// caller.
+#ifdef LITHTECH_MODERN
+			if(op >= LASMOP_COUNT)
+			{
+				g_LasmState = saveState;	// M-B52
+				return 1;
+			}
+#else
 			if(op >= LASMOP_COUNT)
 				return 1;
+#endif
 
 			g_LasmOpFns[op]();
 		}
@@ -919,8 +948,14 @@ static int lasm_ClearFunction(LasmMachine *pMachine, LasmFunction *pFunc)
 
 	hs_RemoveElement(pMachine->m_hFunctions, pFunc->m_hElement);
 
+#ifdef LITHTECH_MODERN
+	// M-B52: the parameters are the first of the variables.
+	for(i=0; i < pFunc->m_nVars; i++)
+		dfree(pFunc->m_pVarNames[i]);
+#else
 	for(i=0; i < pFunc->m_nParams; i++)
 		dfree(pFunc->m_pVarNames[i]);
+#endif
 
 	dfree(pFunc->m_pVarNames);
 	dfree(pFunc->m_pCode);
@@ -1060,10 +1095,21 @@ static DRESULT lasm_GetToken(LasmMachine *pMachine, char **ppLine, char *pToken,
 				break;
 			}
 
+#ifdef LITHTECH_MODERN
+			// M-B52: the end of a string that is too long goes away.
+			if((pOut - pToken) < LASM_MAX_TOKEN-1)
+				*pOut++ = *pCur;
+
+			pCur++;
+		}
+
+		*ppLine = pCur;
+#else
 			*pOut++ = *pCur++;
 		}
 
 		*ppLine = pCur;
+#endif
 		*pOut = 0;
 		*pType = LASMTOKEN_STRING;
 		return DE_OK;
@@ -1182,6 +1228,15 @@ static void lasm_DestroyMachine(LasmMachine *pMachine)
 	HHashIterator *pIterator;
 	HHashElement *hElement;
 
+#ifdef LITHTECH_MODERN
+	// M-B52.
+	if(pMachine && !pMachine->m_hFunctions)
+	{
+		dfree(pMachine);
+		return;
+	}
+
+#endif
 	if(pMachine)
 	{
 		pIterator = hs_GetFirstElement(pMachine->m_hFunctions);
@@ -1190,6 +1245,15 @@ static void lasm_DestroyMachine(LasmMachine *pMachine)
 			hElement = hs_GetNextElement(pIterator);
 			lasm_FreeFunction(pMachine, (LasmFunction*)hs_GetElementUserData(hElement));
 		}
+#ifdef LITHTECH_MODERN
+
+		// M-B52.
+		hs_DestroyHashTable(pMachine->m_hFunctions);
+		if(pMachine->m_pStack)
+			dfree(pMachine->m_pStack);
+
+		dfree(pMachine);
+#endif
 	}
 }
 

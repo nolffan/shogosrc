@@ -230,7 +230,11 @@ static DRESULT InitExtraClassData(CClassMgr *pClassMgr)
 
 	// RETAIL BUG: the success return is DE_ERROR (1), the same as the
 	// errors. LoadServerBinaries does not look at it.
+#ifdef LITHTECH_MODERN
+	return DE_OK;	// M-B51
+#else
 	return DE_ERROR;
+#endif
 }
 
 

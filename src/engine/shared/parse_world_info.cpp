@@ -185,8 +185,14 @@ void r_RemovePalette(void *pTableIn, void *pPalette)
 	pEntry = (PaletteEntry*)pPalette;
 	if (pTableIn && pEntry)
 	{
+#ifdef LITHTECH_MODERN
 		dl_Remove(&pEntry->m_Link);
 		dfree(pEntry);
+		((PaletteTable*)pTableIn)->m_nPalettes--;	// M-B50
+#else
+		dl_Remove(&pEntry->m_Link);
+		dfree(pEntry);
+#endif
 	}
 }
 

@@ -227,7 +227,11 @@ DRESULT PhysicsLT::GetForceIgnoreLimit(HOBJECT hObj, float &limit)
 DRESULT PhysicsLT::SetForceIgnoreLimit(HOBJECT hObj, float limit)
 {
 	// RETAIL BUG: the error names GetForceIgnoreLimit.
+#ifdef LITHTECH_MODERN
+	CHECK_PARAMS(hObj, PhysicsLT::SetForceIgnoreLimit);	// M-B48
+#else
 	CHECK_PARAMS(hObj, PhysicsLT::GetForceIgnoreLimit);
+#endif
 
 	hObj->m_ForceIgnoreLimitSqr = limit * limit;
 	return DE_OK;
@@ -274,7 +278,11 @@ DRESULT PhysicsLT::GetObjectMass(HOBJECT hObj, float &mass)
 DRESULT PhysicsLT::SetObjectMass(HOBJECT hObj, float mass)
 {
 	// RETAIL BUG: the error names GetObjectMass.
+#ifdef LITHTECH_MODERN
+	CHECK_PARAMS(hObj, CommonLT::SetObjectMass);	// M-B48
+#else
 	CHECK_PARAMS(hObj, CommonLT::GetObjectMass);
+#endif
 
 	hObj->m_Mass = mass;
 	return DE_OK;
@@ -974,12 +982,20 @@ void ic_ReadCompVector(CPacket *pPacket, DVector *pVal)
 	// RETAIL BUG: the encoder scales by 2^18 - 1, but this divides by
 	// 2^18. Thus B and C come back small by 1 part in 262144.
 	dwTemp = ((order >> 3) & 0x03) << 16;
+#ifdef LITHTECH_MODERN
+	fB = (fA * (dwB + dwTemp)) / (float)((1 << 18) - 1);	// M-B48
+#else
 	fB = (fA * (dwB + dwTemp)) / (float)(1 << 18);
+#endif
 	if (order & (1 << 5))
 		fB *= -1.0f;
 
 	dwTemp = (order & 0x03) << 16;
+#ifdef LITHTECH_MODERN
+	fC = (fA * (dwC + dwTemp)) / (float)((1 << 18) - 1);	// M-B48
+#else
 	fC = (fA * (dwC + dwTemp)) / (float)(1 << 18);
+#endif
 	if (order & (1 << 2))
 		fC *= -1.0f;
 
@@ -1020,6 +1036,25 @@ void ic_CompressPos(CompPos *pOut, DVector *pPos, MainWorld *pWorld)
 	yVal = (DDWORD)((pPos->y - pWorld->m_MinBox.y) * WORLD_INVEXTENTS(pWorld).y * 65536.0f);
 	zVal = (DDWORD)((pPos->z - pWorld->m_MinBox.z) * WORLD_INVEXTENTS(pWorld).z * 65536.0f);
 
+#ifdef LITHTECH_MODERN
+	// M-B48: a position on the side of the world box, or past it, stays on
+	// that side.
+	if ((int)xVal < 0)
+		xVal = 0;
+	else if (xVal > 0xFFFF)
+		xVal = 0xFFFF;
+
+	if ((int)yVal < 0)
+		yVal = 0;
+	else if (yVal > 0xFFFF)
+		yVal = 0xFFFF;
+
+	if ((int)zVal < 0)
+		zVal = 0;
+	else if (zVal > 0xFFFF)
+		zVal = 0xFFFF;
+
+#endif
 	pOut->m_Pos[0] = (D_WORD)xVal;
 	pOut->m_Pos[1] = (D_WORD)yVal;
 	pOut->m_Pos[2] = (D_WORD)zVal;
@@ -1334,6 +1369,18 @@ DRESULT ci_GetModelNodeName(HOBJECT hObject, HMODELNODE hNode, char *pName, DDWO
 
 	// RETAIL BUG: this tests hNode and not pName, thus node 0 has no
 	// name. The error message has the name GetNextModelNode.
+#ifdef LITHTECH_MODERN
+	// M-B48.
+	if (!pName || !maxLen || !hObject || hObject->m_ObjectType != OT_MODEL)
+		RETURN_ERROR(1, GetModelNodeName, DE_INVALIDPARAMS);
+
+	pModel = OBJ_MODEL(hObject);
+	if (hNode >= pModel->m_nNodes)
+		RETURN_ERROR(1, GetModelNodeName, DE_INVALIDPARAMS);
+
+	strncpy(pName, pModel->m_FlatNodeList[hNode]->m_pName, maxLen-1);
+	pName[maxLen-1] = 0;
+#else
 	if (!hNode || !maxLen || !hObject || hObject->m_ObjectType != OT_MODEL)
 		RETURN_ERROR(1, GetNextModelNode, DE_INVALIDPARAMS);
 
@@ -1342,6 +1389,7 @@ DRESULT ci_GetModelNodeName(HOBJECT hObject, HMODELNODE hNode, char *pName, DDWO
 		RETURN_ERROR(1, GetNextModelNode, DE_INVALIDPARAMS);
 
 	strncpy(pName, pModel->m_FlatNodeList[hNode]->m_pName, maxLen-1);
+#endif
 	return DE_OK;
 }
 

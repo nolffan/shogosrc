@@ -430,6 +430,9 @@ void model_LoadGeometry(Model *pModel, DStream *pStream)
 	// RETAIL BUG: m_GeometryMemory does not include the size of
 	// m_TriUVs. The memory statistics of the model are too small.
 	pModel->m_TriUVs = (ModelTriUVs*)dalloc(pModel->m_nTris * sizeof(ModelTriUVs));
+#ifdef LITHTECH_MODERN
+	pModel->m_GeometryMemory += pModel->m_nTris * sizeof(ModelTriUVs);	// M-B50
+#endif
 
 	pTri = pModel->m_Tris;
 	pUV = (UVPair*)pModel->m_TriUVs;
@@ -503,6 +506,9 @@ void model_LoadNode(Model *pModel, ModelNode *pNode, DStream *pStream)
 	// m_DefVertices. The memory statistics of the model are too small.
 	pStream->Read(&pNode->m_nDefVertices, 4);
 	pNode->m_DefVertices = (D_WORD*)dalloc(pNode->m_nDefVertices * sizeof(D_WORD));
+#ifdef LITHTECH_MODERN
+	pModel->m_GeometryMemory += pNode->m_nDefVertices * sizeof(D_WORD);	// M-B50
+#endif
 	pStream->Read(pNode->m_DefVertices, pNode->m_nDefVertices * sizeof(D_WORD));
 
 	pStream->Read(&pNode->m_nChildren, 4);

@@ -184,7 +184,11 @@ inline DRESULT RezFileStream::Read(void *pData, unsigned long size)
 	// not given. dsi_PrintToConsole reads a random value for %u.
 	if(g_CV_ShowFileAccess >= 4)
 	{
+#ifdef LITHTECH_MODERN
+		dsi_ConsolePrint("read from stream %p size %u", this, size);	// M-B51
+#else
 		dsi_ConsolePrint("read from stream %p size %u", this);
+#endif
 	}
 
 	if(size != 0)
