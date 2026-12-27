@@ -50,9 +50,10 @@ avp2src); the items are Shogo's own.
 To bring in next (each checked against Shogo's code first;
 `docs/PLAN.md`, package 9):
 
-* gamma in `d3d9.ren` (M-21: not done yet; `d3d6.ren` under Wine has
-  none either);
-* the fixes of the other entries of `RETAIL_BUGS.md`.
+* an open replacement for Microsoft's music runtime (M-X1).
+
+The other entries of `RETAIL_BUGS.md` are done: each one is fixed, or its
+entry gives the reason why it is not.
 
 ## What the later steps start from
 
@@ -124,6 +125,10 @@ Found in the first step (M-1..M-4), for the items above:
 | M-22 | The HUD and the menus are scaled to the screen. The game draws them on a smaller "space" that the engine scales up onto the screen. `HUDScale` and `MenuScale`: 0 (default) is automatic, the height of the screen / 480 (2.25 at 1080 lines, 4.5 at 2160); 1 is the retail size; another value is the factor. Never less than 1, never a space smaller than 640x480. The HUD keeps its corners and edges; the menus stay centred, not stretched. The modern options page has "HUD scale" and "menu scale" | `src/engine/client/m22_uiscale.h` (`LITHTECH_MODERN`, game-side; no engine binary change); `src/Shogo/ClientShellDLL/RiotClientShell.cpp`, `RiotMenu.cpp`; `src/modern/cshell/m9_displaymenu.h`, `m9_displaymenu_impl.h`; `build/playtest.sh` (`down`, `up`), `build/playtest-hud.txt` | screenshots at 640x480, 1280x720, 1920x1080 and 3840x2160 (below) |
 | M-23 | Space (or A on a pad) skips a cutscene and each intro movie. The scene is not cut: the local server runs it fast behind a black screen until its last camera goes off, so all its events occur. Single player only | `RiotClientShell.cpp`, `PlayerObj.cpp`, `BaseCharacter.cpp`, `RiotServerShell.cpp`, `RiotMsgIDs.h`, `src/modern/cshell/m17_pad.h`; `clientshell.cpp`, `servermgr.cpp`, `engine_vars.cpp` (`LITHTECH_MODERN`) | played under Wine (below); the legacy build stays identical |
 | M-24 | High detail by default. In retail the launcher asks for the detail level at the first start; the modern `Shogo.exe` does not (M-1), and the game then took "low". The game directory now also has the retail `Detail*.cfg` files, without which the three levels were the same | `src/Shogo/ClientShellDLL/RiotSettings.cpp`, `src/Shogo/Launcher/launcher.cpp`, `build/retail.py` | played under Wine (below) |
+| M-25 | Analog movement: the left stick moves the player with the speed of the keys times the travel of the stick (radial dead zone `PadMoveDeadZone`, default 0.2), in the mech, in vehicle mode and on foot. | `src/modern/cshell/m25_move.h`, `m17_pad.h`, `CMoveMgr.cpp/.h`, `RiotClientShell.cpp`, `RiotSettings.cpp`, `src/engine/client/input.cpp`, `clientde_impl.cpp`, `demomgr.cpp` | Measured with the test pad (`build/playtest-pad-move.txt`, `build/playtest-pad-bind.txt`, `build/movelog.py`), and against the retail 2.2 `ShogoSrv.exe`. Not tested with a real controller. |
+| M-26 | Gamma in `d3d9.ren`: `Gamma` (default 100, no change) sets the brightness in each window mode. A larger value is brighter, a smaller one is darker (40 to 250); the retail value 1.0 is 100. The options page "modern" has a "gamma" line. A pixel shader does it in the present; the gamma ramp of the desktop does not change | `src/engine/d3d9/d9_device.cpp`, `d9.h`, `ddemu.cpp`; `src/modern/cshell/m9_displaymenu.h`, `m9_displaymenu_impl.h` | screenshots at 60, 100 and 160; with 4x antialiasing in a window and in a borderless window; the intro movie; the options line. 100 and 1.0 give the same mean color as the build before. Not tested with the Steam overlay |
+| M-27 | A controller page in OPTIONS: look speed, look curve, look and move dead zones, invert look, restore defaults. | `src/modern/cshell/m27_padmenu.h`, `m27_padmenu_impl.h`, `m9_displaymenu.h`, `m9_displaymenu_impl.h`, `OptionsMenu.cpp/.h`, `JoystickMenu.cpp/.h` | Used with the test pad and the keyboard at 640x480 and 1280x720 (`build/playtest-pad-options.txt`); the values were in `autoexec.cfg` after the game stopped. |
+| M-28 | `Client.exe` and `Shogo.exe` tell Windows that they are aware of the DPI. `ShogoLauncher.exe` does not. | `src/engine/inc/m28_dpi.h`, `src/engine/client/client.cpp`, `src/modern/launcher/m1_entry.cpp`, `src/engine/d3d/d3d_modern.cpp` | `Client.exe` tested in Wine with a scale of 200 percent, against the build before the change. Not tested on Windows. |
 | M-B01 | `RangeScale` needs the six arguments that it reads (`RETAIL_BUGS.md`) | `src/engine/client/consolecommands.cpp` | compiled; the legacy function stays identical |
 | M-B02 | `LeakFile` needs a file name: retail tests `argc < 0` (`RETAIL_BUGS.md`) | `src/Shogo/ClientShellDLL/RiotClientShell.cpp` | compiled; the legacy function stays identical |
 | M-B03 | The client reads `PanSkyOffsetZ` for the Z speed of the sky shadows, not `PanSkyOffsetX` (`RETAIL_BUGS.md`). It changes 04_SHUTTLEBAY (Z 10, retail 100) and 29_AIRSHIP (Z 128, retail 0) | `src/Shogo/ClientShellDLL/RiotClientShell.cpp` | compiled; the legacy function stays identical |
@@ -135,6 +140,75 @@ Found in the first step (M-1..M-4), for the items above:
 | M-B09 | A warp (`WarpSurfaceToSurface`) on a screen higher than 1000 lines does not write past its edge tables: the tables have room for 8192 lines, and the warp is clipped to them (`RETAIL_BUGS.md`; found by blood2src) | `src/engine/client/clientde_impl.cpp` (`LITHTECH_MODERN`) | a level at 3840x2160 is ALIVE (`PLAYTEST_RES=3840x2160`, with the `code=c0000005` crash check); blood2src: the same in Blood II |
 | M-B10 | `d3d6.ren` and `d3d9.ren` skip a polygon of more than 64 vertices, and the clippers' arrays have room for one: retail does not test the vertex count against `inside[50]`, `verts[64]`, `clipBuffer[512]` and the clip scratch buffer of the frame (`g_pClipScratch`, 300 vertices) (`RETAIL_BUGS.md`) | `src/engine/d3d/common_draw.h`, `lmclip.cpp`, `drawmodel_tri.cpp`, `lmworld.cpp`, `drawlightmaps.cpp`, `d3d_draw.cpp` (`LITHTECH_MODERN`) | `make test-renderers`: 36 runs ALIVE; the legacy functions stay identical |
 | M-B11 | The player cannot turn or fire in a cutscene: the end of a pause does not turn the input on while a camera locks it (`RETAIL_BUGS.md`) | `src/Shogo/ClientShellDLL/RiotClientShell.cpp` | played: `build/playtest-cutscene.txt` in the modern build, the same steps in the legacy build (M-23, below); the legacy functions stay identical |
+| M-B20 | Long values in `autoexec.cfg` (`CardDesc`, `NumRuns` and others), long lists of custom archives and long command lines do not write past the stack buffers of the launcher. | `src/Shogo/Launcher/Utils.h`, `dlgdisplay.cpp`, `dlgcustom.cpp`, `launcher.cpp` (`SHOGOSRC_MODERN`) | Under Wine: `Shogo.exe` with 100 custom archives stops with access violations before the fix, and comes to the main menu after it (this needs M-B23 also). The launcher opens with values of 450 to 900 characters, but it also opens without the fix: these overflows did not show. |
+| M-B21 | The launcher closes its snapshot handle on all paths. | `src/Shogo/Launcher/Utils.cpp` (`SHOGOSRC_MODERN`) | Compiled; the launcher starts. The leak is not measured. |
+| M-B22 | `Launch.dll` gives `+DisableFog`, not `+DisableFox`, and terminates each argument. | `src/engine/launch/launch.cpp` (`LITHTECH_MODERN`) | A test program under Wine, old and new DLL: `+DisableFox` and 1 to 3 arguments with no terminator before, `+DisableFog` and none after. |
+| M-B23 | More than 150 arguments, or a long `+name value` pair, do not write past the stack buffers of `Client.exe`. | `src/engine/client/client.cpp`, `clientmgr.cpp` (`LITHTECH_MODERN`) | Under Wine: more than 400 arguments stop the old `Client.exe` with access violations; the new one comes to the main menu. A value of 300 characters stops a build without the `clientmgr.cpp` part; the new one comes to the main menu. |
+| M-B24 | The client compares the correct list of commands before it sends an update. | `src/engine/client/c_net.cpp` (`LITHTECH_MODERN`) | Compiled; a level runs. The late command itself is not tested. The packet does not change. |
+| M-B25 | Client: NULL tests of the shared texture and of the font memory, no disconnect bit in `OnEvent`, a name on all paths of `cfm_GetFileIdentifier`, the file ID information goes back to its struct bank, a font that fails releases its GDI object. | `src/engine/client/c_util.cpp`, `client_filemgr.cpp`, `clientshell.cpp`, `text_mgr.cpp` (`LITHTECH_MODERN`) | Compiled; the menu and a level run. The failures are not tested. |
+| M-B26 | ClientDE: a zero offset from `UpdateMovement` without physics, `GetObjectColor` in 0..1, NULL and clip tests, correct names in the error messages. | `src/engine/client/clientde_impl.cpp` (`LITHTECH_MODERN`) | Compiled; the menu and a level run. The color: arithmetic only, all 256 values come back as the same byte. The other parts are not tested. |
+| M-B27 | Smacker: a bad `smackw32.dll` is not freed twice, a video that does not open frees the library, a video larger than the screen has the correct offset. | `src/engine/client/de_smacker.cpp` (`LITHTECH_MODERN`) | Compiled, not tested. |
+| M-B28 | Demo playback: a failed read does not release the stream twice. | `src/engine/client/demomgr.cpp` (`LITHTECH_MODERN`) | Compiled, not tested. |
+| M-B29 | A sprite with a frame rate of 0, a short sprite file, or an impossible number of frames does not stop the game. | `src/engine/client/sprite.cpp`, `setupobject.cpp` (`LITHTECH_MODERN`) | Test program under Wine with the real `sprite.cpp`: the retail code crashes in the three cases, the modern code does not, and leaks nothing. `setupobject.cpp`: compiled, not tested. |
+| M-B30 | Input: NULL tests, and no leak of DirectInput interfaces, bindings and object lists. | `src/engine/client/input.cpp` (`LITHTECH_MODERN`) | Compiled; the menu answers to the keyboard and a level runs. The leaks and the failures are not measured. |
+| M-B31 | An input axis does not jump at a high frame rate: the time that the code divides by is always 1 ms or more. | `src/engine/client/input.cpp` (`LITHTECH_MODERN`) | The division is confirmed in the retail machine code. Compiled; not tested with a pad or a mouse. |
+| M-B32 | A bad PCX file does not write past its bitmap. | `src/engine/client/load_pcx.cpp` (`LITHTECH_MODERN`) | Test program under Wine with the real `load_pcx.cpp`: the retail code writes 197 bytes (long line) and 37 bytes (bad size) past the end, the modern code 0. |
+| M-B33 | The palette count decreases when a palette goes. | `src/engine/shared/parse_world_info.cpp` (`LITHTECH_MODERN`) | Compiled. No code reads the count. |
+| M-B34 | A long key binding, or a '%' in one, does not crash the game or damage `autoexec.cfg` when the game saves it. | `src/engine/client/input.cpp` (`LITHTECH_MODERN`) | Under Wine, a binding with `%d`, `%%` and `%s`, then quit: the old build saves other memory in its place, the new build saves the binding with no change. A `bind` line that is 1031 characters when saved: the old build crashes when it saves, the new build saves it. |
+| M-B35 | A short or damaged network packet gives zeros and stops at its end: `ReadType`, `ReadRaw`, the strings and the messages in a message. Retail gives random values, and a loop that reads up to the end can run without end: one message of a client stops the server (`RETAIL_BUGS.md`) | `src/engine/inc/packet.h`; `src/engine/shared/packet.cpp`, `lmessage.cpp`, `netmgr.cpp`, `tcpdriver.cpp` (`LITHTECH_MODERN`) | bad messages to `ShogoSrv.exe` (below): the legacy server hangs, the modern server answers |
+| M-B36 | The net manager and the Huffman decoder refuse damaged messages, and do not use a connection that a message in a packet group deleted (`RETAIL_BUGS.md`) | `src/engine/shared/netmgr.cpp`, `packet.cpp`, `huffman.cpp` (`LITHTECH_MODERN`) | bad messages (below); the Huffman tests are compiled only |
+| M-B37 | TCP/IP driver: the host accepts a disconnect message, a bad datagram does not stop the reads after it, the socket closes after a time-out, a host name has a length limit (`RETAIL_BUGS.md`) | `src/engine/shared/tcpdriver.cpp` (`LITHTECH_MODERN`) | bad messages (below): empty and too large datagrams, disconnect; the rest is compiled only |
+| M-B38 | File transfer: files of more than 984 bytes finish, and the clock of the transfers moves while a level runs (`RETAIL_BUGS.md`) | `src/engine/shared/ftserv.cpp`, `servermgr.cpp` (`LITHTECH_MODERN`) | a script asked `ShogoSrv.exe` for three files of 5036 to 5105 bytes: all the bytes (15245) came in 0.34 s; the legacy server sent none (below). The client of the engine says that it has each file, thus the game itself does not start a transfer |
+| M-B39 | A server message that is too large for a packet group goes with its own id (`RETAIL_BUGS.md`) | `src/engine/shared/s_net.cpp` (`LITHTECH_MODERN`) | compiled |
+| M-B40 | The server tests what a client sends: the command 255, messages before the hello, the length in the hello (`RETAIL_BUGS.md`) | `src/engine/shared/s_net.cpp` (`LITHTECH_MODERN`) | bad messages (below) |
+| M-B41 | `DetachClient` with an object does not crash; the file info goes back to its struct bank (`RETAIL_BUGS.md`) | `src/engine/shared/s_client.cpp` (`LITHTECH_MODERN`) | compiled |
+| M-B42 | A message of `BPrint` and `CPrint` is not a format string, and the print functions do not write past their buffers (`RETAIL_BUGS.md`) | `src/engine/shared/serverde_impl.cpp`, `servermgr.cpp`, `dsys_interface.cpp`, `concommand.cpp`, `debugging.cpp` (`LITHTECH_MODERN`) | compiled |
+| M-B43 | DirectPlay driver: the receive size, a message that is too large, the results of the join functions (`RETAIL_BUGS.md`) | `src/engine/shared/dplaydriver.cpp` (`LITHTECH_MODERN`) | compiled |
+| M-B44 | Limits for loops and arrays: the clip of a polygon, the standing objects, the object lists of a visit, the push loop of a world model, `RemoveAllObjectsFromWorld` (`RETAIL_BUGS.md`) | `src/engine/shared/collision.cpp`, `moveobject.cpp`, `visit_pvs.cpp`, `servermgr.cpp`, `s_client.cpp`; `src/engine/inc/visit_pvs.h` (`LITHTECH_MODERN`) | compiled; a level plays (`make test`) |
+| M-B45 | NULL tests in ServerDE and in the server interface; `GetModelCommandString` ends its string (`RETAIL_BUGS.md`) | `src/engine/shared/serverde_impl.cpp`; `src/engine/server/server_interface.cpp` (`LITHTECH_MODERN`) | compiled |
+| M-B46 | A changed console variable calls `VarChange` (`RETAIL_BUGS.md`) | `src/engine/shared/concommand.cpp` (`LITHTECH_MODERN`) | compiled |
+| M-B47 | The box intersection gives the plane of the face that the line hits; `GetForceIgnoreLimit`, the cone search and `SetupRotationAroundPoint` give correct results (`RETAIL_BUGS.md`) | `src/engine/shared/fullintersectline.cpp`, `serverde_impl.cpp` (`LITHTECH_MODERN`) | compiled; a level plays (`make test`) |
+| M-B48 | Common interface: the name of model node 0, the scale of the compressed vectors, positions on the side of the world box, error names (`RETAIL_BUGS.md`) | `src/engine/shared/impl_common.cpp` (`LITHTECH_MODERN`) | compiled |
+| M-B49 | A saved game gives the animations of the models their time again; the file format does not change (`RETAIL_BUGS.md`) | `src/engine/shared/game_serialize.cpp` (`LITHTECH_MODERN`) | a quick save and a quick load in a level (`make test`); not looked at the time of one animation |
+| M-B50 | World and model memory statistics, the alpha of the light table, the light maps of the world models, a light property that is too long (`RETAIL_BUGS.md`) | `src/engine/shared/de_mainworld.cpp`, `model.cpp`, `parse_world_info.cpp` (`LITHTECH_MODERN`) | compiled; a level plays (`make test`) |
+| M-B51 | Small errors: wrong names in error messages, leaks of a file handle, a find handle and a Huffman tree, a failed allocation (`RETAIL_BUGS.md`) | `src/engine/shared/classmgr.cpp`, `bindmgr.cpp`, `csbase.cpp`, `de_file.cpp`, `dsys_interface.cpp`, `streamsim.cpp`, `huffman.cpp` (`LITHTECH_MODERN`) | compiled |
+| M-B52 | LASM: leaks, the state after a bad opcode, `printf` with a '%' in a value, tokens that are too long (`RETAIL_BUGS.md`) | `src/engine/shared/lasm.cpp` (`LITHTECH_MODERN`) | compiled |
+| M-B53 | The free list of the net manager stays in order (`RETAIL_BUGS.md`) | `src/engine/shared/netmgr.cpp` (`LITHTECH_MODERN`) | compiled |
+| M-B54 | A demo file can not make the server use a pointer from the file (`RETAIL_BUGS.md`) | `src/engine/shared/server_demo.cpp` (`LITHTECH_MODERN`) | compiled |
+| M-B55 | A debug message longer than 255 characters is cut; retail writes past a stack buffer (`RETAIL_BUGS.md`) | `src/engine/d3d/common_stuff.cpp`, `src/engine/soft/common_stuff.cpp` | compiled |
+| M-B56 | The projection of the sky view uses its own far Z | `src/engine/d3d/common_draw.cpp`, `src/engine/soft/common_draw.cpp` | screenshots of four levels: no difference seen |
+| M-B57 | The warble table uses one clamped scale | `src/engine/d3d/drawmodel.cpp`, `src/engine/soft/soft_model.cpp` | compiled; the default scale gives the same table |
+| M-B58 | With `FixTJunc`, dynamic lights light all the vertices of a polygon | `src/engine/d3d/drawgouraud.cpp`, `drawoverlays.cpp`, `d3d_skyobjects.cpp`, `drawworldmodel.cpp` | played with `FixTJunc 1` in 16_SLUMS: no fault; the repaired vertices were not singled out |
+| M-B59 | Model shadows use the light that they belong to, and blend between two animations as the model does | `src/engine/d3d/drawmodelshadows.cpp` | 04_SHUTTLEBAY with `MaxModelShadows 3`: shadows are drawn; the difference itself was not seen |
+| M-B60 | Poly grids: the old index buffer is freed, and a grid in the sky is clipped and projected with the sky view | `src/engine/d3d/drawpolygrid.cpp` | compiled |
+| M-B61 | `GetTileSize` gives a tile of the same size, not the next larger one | `src/engine/d3d/d3d_optimizedsurface.cpp` | compiled; menus and HUD drawn |
+| M-B62 | Textures: the palette count, the light map system textures that leaked, the size table that wrote past its end, and the tiling of 8-bit textures | `src/engine/d3d/d3d_texture.cpp` | the object code of the size table sets its destination on each pass; levels drawn |
+| M-B63 | The screen tint polygon has a Z and an RHW; the debug polygon functions and the deferred polygon test their limits | `src/engine/d3d/d3d_draw.cpp` | compiled |
+| M-B64 | A dynamic light does not make the light map one step darker | `src/engine/d3d/lightmap.cpp` | screenshots of gunfire in 16_SLUMS before and after: the same look |
+| M-B65 | A light map can use the free space of each page | `src/engine/d3d/lmpaging.cpp` | 16_SLUMS drawn |
+| M-B66 | The polygon functions test the vertex count (64) and the result of `sb_Allocate` | `src/engine/d3d/drawgouraud.cpp`, `drawlightmaps.cpp`, `drawoverlays.cpp`, `drawsky.cpp`, `drawworldmodel.cpp`, `d3d_skyobjects.cpp`, `lmsurfaces.cpp`, `lmworld.cpp` | levels drawn; the limits themselves were not reached |
+| M-B67 | The visible object list stops at its 5000 entries | `src/engine/d3d/worldtree.cpp`, `tagnodes.cpp`; `src/engine/soft/worldtree.cpp`, `soft_display.cpp` | levels drawn; the limit itself was not reached |
+| M-B68 | `soft.ren`: the dither of particles uses the screen X; no NULL surface | `src/engine/soft/drawparticles.cpp`, `tagnodes.cpp` | screenshots of gunfire in 16_SLUMS |
+| M-B69 | `soft.ren`: `BrightRamps` green, small mipmaps, a NULL test, the vertex count of world models, the clip scratch pointer, the poly grid index buffer and the planes of the sky box | `src/engine/soft/soft_texture.cpp`, `drawworldmodel.cpp`, `tagnodes.cpp`, `drawpolygrid.cpp`, `drawskyobjects.cpp` | 01_Ambush, 03_MCA_DOCK and 16_SLUMS drawn before and after |
+| M-B70 | Device names end with a zero, the message of `soft.ren` has its name, and node frame codes are reset one time | `src/engine/soft/common_stuff.cpp`, `common_draw.cpp`, `common_init.cpp`, `gdenum.cpp`; `src/engine/d3d/common_draw.cpp`, `common_init.cpp`, `gdenum.cpp` | compiled; both renderers start |
+| M-B75 | `RemoveList` of the play list that plays also clears the current list. Retail reads the deleted list at the end of the song. | `src/engine/cdaudio/cdaudio.cpp`, `src/engine/ima/ima.cpp` | `ima.dll` in a test program under Wine: the list is removed while it plays, then 25 s with no crash. `cdaudio.dll`: compiled, not tested. |
+| M-B76 | `GetSongFromList` gives the song. In retail it is always NULL. Nothing in the game calls it. | the same two files | `ima.dll` in the test program: retail NULL, modern the correct song. `cdaudio.dll`: compiled, not tested. |
+| M-B77 | CD audio: a "superseded" or "aborted" MCI notification does not count as the end of the track. | `src/engine/cdaudio/cdaudio.cpp` | Compiled, not tested (the disc of Shogo has no audio tracks). |
+| M-B78 | IMA music: `Init` fails if it gets no memory for the notify sink. | `src/engine/lib/IMAMgr/imamgr.cpp` | Compiled; the failure itself is not tested. |
+| M-B79 | IMA music: a style with eight or more personalities does not write over the song-end callback. | the same | Compiled; music plays in `01_Ambush` (`PLAYTEST_AUDIO=1`). A style with eight personalities is not tested. |
+| M-B80 | IMA music: `GetMotif` gives NULL when it finds no motif. | the same | Test program: `PlayMotif` and `StopMotif` with an unknown name return 0 and do not crash. Retail is not compared: the test of the retail code crashes before this step. |
+| M-B81 | The WAVE parsers skip each unused chunk ("fact", "LIST") and stay in the file. A streaming sound that cannot be read does not release its file twice (a crash in retail). | `src/engine/client/soundbuffer.cpp`, `src/engine/shared/sounddata.cpp`, `src/engine/softsnd/softsnd.cpp` | In the game, `01_Ambush`, all sounds of `SOUND.REZ` in `Custom` with a "fact" chunk: retail code crashes, modern plays them. The same with no "data" chunk: crash without the fix, alive with it. `SoftSnd.dll`: nine chunk orders in the test program. |
+| M-B82 | SoftSnd: `sd_LoadSound` checks its three allocations. | `src/engine/softsnd/softsnd.cpp` | Compiled; the failures are not tested. The game does not load `SoftSnd.dll`. |
+| M-B83 | SoftSnd: the typed-channel search takes the farthest channel. | the same | Compiled, not tested. |
+| M-B84 | DSndMgr: `hr` gets the DirectSound error code. | `src/lithshared/DSndMgr/dsndmgr.cpp` | Compiled; `SoftSnd.dll` starts and loads sounds in the test program. No DirectSound error is tested. |
+| M-B85 | DSndMgr: no leak in `CreateDuplicate`, the correct second part in `Fill`, no old primary buffer after `Term`, no endless loop in `RemoveNotifies`. | the same | `Term` and `Init` four times in the test program: the retail code crashes, modern does not. The other three: compiled, not tested. |
+| M-B86 | DSndMgr: the errors of the stream thread; SoftSnd does not keep a buffer that a failed `Init` destroyed. | the same, `src/engine/softsnd/softsnd.cpp` | Compiled, not tested. |
+| M-B87 | `CSoundMgr::Term` cannot loop without end on an empty entry. | `src/engine/client/soundmgr.cpp` | Compiled; the game runs. No empty entry is tested (the engine makes none). |
+| M-B88 | When a camera is the listener, sounds pan to their side. Retail pans them by their height. | `src/engine/client/clientde_impl.cpp`, `src/engine/client/soundmgr.cpp` | Sound of the first scene of `01_Ambush` captured twice with each build, before the player gets control: retail balance at most 0.08 from the centre, modern moves from 0.2 left to 0.25 right. Not tested with a 3D provider. |
+| M-B89 | `GetReverbProperties` gives the damping for the damping flag. | `src/engine/client/soundmgr.cpp` | Compiled. Nothing in the game asks for the damping: no change in the sound. |
+| M-B90 | A server cannot overflow the music buffers of a player with a long directory or file name (`MusicDirectory`, `InstrumentFiles`, the play lists), and a long motif name has an end. | `src/engine/lib/IMAMgr/imamgr.cpp`, `src/Shogo/ClientShellDLL/Music.cpp` | Music plays in `01_Ambush`; the long names themselves: compiled, not tested. |
+| M-B91 | The client stops at the end of a damaged object update from a server, and does not use a length or a file name that is too long. | `src/engine/client/shellnet.cpp` | Multiplayer and level runs; the damaged messages themselves: compiled, not tested. |
+| M-B92 | The game does not crash when it stops while the music system runs: `MSYNTH25.DLL` and `AM18.DLL` stay in memory (`RETAIL_BUGS.md`) | `src/engine/lib/IMAMgr/imamgr.cpp` | 40 quits from the menu with a limited CPU: 5 crashes before the fix. 80 quits after it: none. |
 
 ### M-1: the launchers
 
@@ -498,7 +572,7 @@ starts, at `Start3D` when a value changed, and after the optimized 2D
 Both need `Bilinear 1` (the retail default). Direct3D 6 has these states
 (DirectX 6.0 SDK); Wine gives them to the card.
 
-Antialiasing is not done. Direct3D 6 has only `D3DRENDERSTATE_ANTIALIAS`
+`d3d6.ren` has no antialiasing. Direct3D 6 has only `D3DRENDERSTATE_ANTIALIAS`
 (edge antialiasing, `D3DANTIALIAS_SORTINDEPENDENT`); Wine does not do it
 (it writes a FIXME), and cards since about 2002 do not do it. There is no
 multisample back buffer in DirectDraw 6. nolfsrc and avp2src get
@@ -802,9 +876,6 @@ Checked with the test pad (Wine 9.0, Xvfb):
 Not done:
 
 * No check with a real XInput pad (no hardware here).
-* The left stick moves with the speed of the keys (the retail bindings
-  give a command when the stick is past 32 percent). There is no analog
-  movement.
 * No rumble.
 * Only one pad (the first connected one).
 * No look with a DirectInput joystick: the modern build has no
@@ -1342,10 +1413,10 @@ does FVF 0x1c4 and 0x244, `D3DPT_TRIANGLEFAN`, the two-pass light maps
 operation), table fog, and real values from `GetRenderState` and
 `GetTextureStageState`.
 
-**Not done.** Gamma: there is no `IDirectDrawColorControl` and no gamma
-ramp (as Wine's DirectDraw, under which `d3d6.ren` has no gamma either).
-Device loss in full screen is handled with a `Reset` (managed textures
-stay); it was not tested on Windows.
+**Gamma.** See M-26.
+
+**Not tested.** Device loss in full screen is handled with a `Reset`
+(managed textures stay); it was not tested on Windows.
 
 **Checked** under Xvfb and Wine 9.0 (the container's Wine: Direct3D
 9 through wined3d on OpenGL, llvmpipe; no DXVK):
@@ -1566,6 +1637,85 @@ saved `GlobalDetail 0`, get all the values of `DetailHi.cfg`. With
 arguments for low also stay low. The frame rate with high detail was not
 measured on real hardware.
 
+### M-25: analog movement
+
+Speeds in units a second, `Worlds\01_Ambush`, always run on, forward. The
+stick is the travel after the dead zone.
+
+| | keys | full | half | quarter |
+|---|---|---|---|---|
+| mech, 60 fps | 383 | 383 | 188 | 91 |
+| mech, limit 240 | 381 | 381 | 189 | 93 |
+| vehicle mode, 60 fps | 485 | 484 | 243 | - |
+| vehicle mode, limit 240 | 470 | 464 | 230 | - |
+| on foot, 60 fps | 401 | 402 | 196 | 93 |
+| on foot, limit 240 | 399 | 399 | 197 | 95 |
+| mech, always run off, 60 fps | 145 | 145 | 73 | - |
+
+With the limit of 240, the test machine gave only 117 to 191 frames a second.
+
+- The commands of the axes continue to go to the server. The bindings say
+  which side of an axis is which movement command. A side with a different
+  command (Joystick menu, joylook) is not analog and operates as before.
+- The game sets the start of the range of each movement side in the binding
+  to the dead zone (retail's menu: 32 percent). It does not do this if
+  `JoystickMenuDisabled` is 1.
+- With always run on, a travel below 50 percent gives the walk animation, and
+  above 60 percent the run animation. The client sends the retail message
+  `MID_PLAYER_INITVARS` for this, not more than 4 times a second.
+- A movement key together with the stick gives the full speed of the key.
+- `LITHTECH_MOVELOG` (environment) writes `move.log`.
+- `IsCommandOn` gives TRUE or FALSE, as in retail. With 0x10000 added to the
+  command, the modern engine tells if only an axis of the pad has it on.
+- Limits: a binding that is changed in the console applies after the next
+  menu. If the stick goes across the walk/run limit at the moment of a click
+  for always run, that click can have no effect. The playback of a demo was
+  not tested.
+
+### M-26: gamma
+
+The only gamma control of retail is the console variable `Gamma`. The
+menus of the game have none. `d3d.ren` gives the value (40 to 100) to
+`IDirectDrawColorControl`; a driver without it shows no gamma, and
+`ddemu.cpp` has none.
+
+`ddemu_Present` reads `Gamma` at each present, so a change has an effect
+at once. The color of the picture is `color ^ (100 / Gamma)`. A value
+below 10 is a factor (1.0 is 100): the retail `autoexec.cfg` has 1.0.
+
+`d9_Present` copies the screen to a texture (this also resolves a
+multisampled screen) and draws it to the back buffer with a `ps_2_0`
+shader, in the rectangle that the copy uses. The black bars stay black.
+The present still goes through the swap chain. At 100 the pass does not
+run: the present is the same as before. If the device has no `ps_2_0`,
+gamma has no effect. A read of the screen gives colors without gamma.
+
+Frame time in 03_MCA_DOCK at 1280x720 with no frame rate limit, in the
+build container (a software Direct3D, with other work on the machine):
+before 12.8 to 17.4 ms, after 10.4 to 15.2 ms, with gamma 160 8.7 to
+12.7 ms. The spread is the load of the machine: no cost can be seen. It
+was not measured on a graphics card.
+
+### M-27: the controller page
+
+- The menus of the game take no mouse input, thus this page does not.
+- "invert look" is the same setting as "invert y axis" of the Joystick menu.
+- "restore defaults" sets only the lines of this page, not the buttons.
+- The console variables are saved as for M-9. "invert look" is written when
+  the game stops, as for the Joystick menu.
+
+### M-28: DPI awareness
+
+- The order is: per-monitor version 2, per-monitor, system. The functions are
+  looked up at run time.
+- `ShogoLauncher.exe` stays unaware. Its dialogs are bitmaps of a fixed size
+  in pixels. If it were aware, it would be very small on a display with a high
+  DPI, or its controls would not be on the bitmaps. Windows makes it the right
+  size, but blurred. Its mode list is not changed by this:
+  `EnumDisplaySettings` gave the real modes to an unaware program (Wine).
+- Windowed mode: the size of the frame can be different on each monitor. The
+  game corrects the window so that its inner part has the size of the mode.
+
 ### soft.ren
 
 `soft.ren` lists all the 16-bit modes of the card, the wide modes too,
@@ -1594,3 +1744,64 @@ corners).
 
 M-3 also fixes "The settings are lost for a user without administrator
 rights" and "CRegMgr::Init leaks registry keys when it fails partway".
+
+The table above ("Done") has the rows of M-B20 to M-B92. "Before the fix",
+"old" and "retail" in their last column are the modern build before the fix,
+or the `#else` code, not the original 1998 programs.
+
+#### M-B35 to M-B40: bad network messages
+
+The wire format does not change. The test: `ShogoSrv.exe` runs a level in
+the build container without a network. A script on the same computer sends
+24 kinds of bad messages to it: datagrams that are empty, short or too
+large, messages with a wrong length, a disconnect in a packet group, and
+3000 random messages. After each kind, the script asks the server for its
+session.
+
+- Modern build: the server answers after all of them.
+- Legacy build: the server hangs after a `CMSG_SOUNDUPDATE` of an odd
+  length, after a `CTS_FILESTATUS` of an odd length, and in the random
+  messages. (After the first hang the script stops; not all the other
+  kinds were run against the legacy build.)
+
+The wire format: the legacy client joined the modern server with
+`+Connect` and played (it moved, took a weapon and fell to its death, the
+same as with the modern server before these changes). A modern client
+with a legacy server was not tested.
+
+#### M-B38: file transfer
+
+The clock of the transfers was a second retail bug, which the test found:
+the server sets the frame time to 0 at each step, before the transfers
+use it. The legacy server sent no block in 25 seconds.
+
+#### Not fixed
+
+- The flags of the file transfer server (`fts_Init`): `FTSFLAG_LOCAL`
+  would tell the local client about each file two times.
+- `m_RadiusSqr` in `ChangeObjectDimensions`: it is the exact square of the
+  radius of the box. A change makes explosions larger.
+- The `break` in the tree searches of ServerDE is correct: the server
+  objects are first in each list.
+- The record of demos: no code starts a record.
+- dprintf (`dslist.cpp`): its output function is empty.
+
+#### M-B88: the listener
+
+OpenMiles, like Miles, is left-handed: +Z is forward, +Y is up, and
+right = up x forward. `AIL_set_3D_orientation` must get the true up vector.
+`CSoundMgr::SetListener` made up = right x forward, which points down with
+the correct right vector. Thus the correct right vector alone would turn the
+3D sound upside down; the modern build also changes the product to
+forward x right.
+
+#### Other notes (M-B26, M-B34)
+
+- "Cancel in the DETAIL dialog" is not fixed: the retail dialog has no
+  Cancel button and no close box, and it ignores Escape. RETAIL_BUGS.md
+  gives the reason.
+- M-B26: `clientde_impl.cpp` is LithTech 1 code. If a different game uses
+  this file, examine how that game uses `GetObjectColor`.
+- M-B34: the engine reads a maximum of 499 characters of a line of
+  `autoexec.cfg`. A binding that is longer in the file is cut into two
+  lines at the next start. This is not changed.

@@ -38,7 +38,8 @@ LeakFile with no file name (M-B02); the Z speed of the sky shadows
 position of the renderers (M-6, M-B07); the times of the screen tint
 (M-B08); the two GameSpy bugs of the dedicated server (M-18); a warp
 on a screen higher than 1000 lines (M-B09); the input in a cutscene
-(M-B11).
+(M-B11); and all the other entries (M-B20 to M-B92), except those whose
+entry gives the reason why they are not fixed.
 
 The engine and Monolith's libraries (`src/engine/`, `src/lithshared/`)
 are shared with blood2src. Their fixes go behind `#ifdef

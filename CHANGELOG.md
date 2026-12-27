@@ -76,6 +76,12 @@ pre-release "nightly" at each change of `master`
   `DetailHi.cfg`). It also has `defaults.cfg`, for the launcher's "restore
   defaults", and `defkeybd.cfg` (M-24).
 - An option to show the cinematics at 4:3 (M-12).
+- `d3d9.ren`, a Direct3D 9 renderer, is the default. It has antialiasing
+  up to 8x (`Antialiasing`, on the modern options page) (M-21).
+- Gamma works in this renderer, in full screen and in both window modes:
+  "gamma" on the modern options page (M-26).
+- On a display with a scale of more than 100 percent, Windows does not
+  make the game small or blurred (M-28).
 - OPTIONS has a new "modern" page for these settings (M-9).
 
 ### Frame rate
@@ -111,6 +117,10 @@ pre-release "nightly" at each change of `master`
   opens the menu. The Joystick menu changes them and shows all 16
   buttons. The d-pad or the left stick, A and B operate the menus. No
   real pad was used to check it (M-17).
+- The left stick moves you slowly or quickly, in proportion to how far you
+  push it (M-25).
+- New page OPTIONS, CONTROLLER: look speed, look curve, dead zones, invert
+  look and restore defaults (M-27).
 - Space, or A on a pad, skips a cutscene and each intro movie. Escape
   still stops a movie, and opens the menu in a cutscene (M-23).
 - Modern default controls: W, S, A and D move (the arrow keys Left and
@@ -139,6 +149,14 @@ pre-release "nightly" at each change of `master`
 - The dedicated server does not register with the Shogo web site, which
   is gone. The registration stopped the server's update while it waited
   for the site (M-18).
+
+- The dedicated server accepts damaged network messages. In retail, one
+  short message from a client could stop it (M-B35 to M-B40).
+- A server cannot crash a player's game with a long music directory name,
+  or with a damaged object update (M-B90, M-B91).
+- A '%' in a server message does not crash the server (M-B42).
+- The server sends files to a player while a level runs. In retail no data
+  went out (M-B38).
 
 ### Movies, sound and music
 
@@ -186,3 +204,21 @@ pre-release "nightly" at each change of `master`
 - The game does not stop at 3840x2160 (4K) when it warps a picture, for
   example on the loading screen (M-B09).
 - The player cannot turn or fire in a cutscene (M-B11).
+- The game starts with many custom archives selected. Before,
+  approximately 60 or more stopped it at the start (M-B20, M-B23).
+- A damaged picture, sprite or sound file does not crash the game, and
+  sound files with extra data chunks load. This helps mods in `Custom`
+  (M-B29, M-B32, M-B75 and later).
+- Very long key bindings, and bindings that contain a '%', are saved
+  correctly (M-B34).
+- An analog axis cannot jump at a high frame rate (M-B31).
+- In cutscenes, sounds come from the correct side, left or right (M-B88).
+- The game does not crash when it stops while the music system runs
+  (M-B92).
+- A saved game loads the animations at the time at which they were saved
+  (M-B49).
+- The effects of a shot on a character or an object point away from the
+  side that it hit. In retail they always used the X axis (M-B47).
+- Renderer repairs: possible crashes with very large polygons and very
+  many visible objects, memory leaks, and small errors in the shadows, the
+  dynamic lights and the software renderer (M-B55 to M-B70).
