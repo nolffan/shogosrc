@@ -289,6 +289,13 @@
 			else
 			{
 				m_Flags |= PACKETFLAG_READOVERFLOW;
+#ifdef LITHTECH_MODERN
+				// M-B35: 0, not a random value. The position goes to the
+				// end, thus a loop that reads up to the end stops.
+				val = 0;
+				if (m_Pos < m_DataLen)
+					m_Pos = m_DataLen;
+#endif
 				GENERATE_ERROR(1, CPacket::ReadType, LT_ERROR, "ERROR: Packet read overrun!");
 			}
 
