@@ -720,6 +720,13 @@ Fixed in the modern build: `src/engine/shared/s_client.cpp`, MODERN.md M-B41 (`L
 
 Fixed in the modern build: `src/engine/shared/s_net.cpp`, MODERN.md M-B40, and `src/engine/shared/netmgr.cpp`, MODERN.md M-B36 (`LITHTECH_MODERN`).
 
+### Client: a damaged object update from a server is not tested
+
+`Client.exe` (`src/engine/client/shellnet.cpp`, `UnpackObjectChange` and `ReadNewObjectInfo`).
+The list of the attachments stops only at its end mark: if the message ends before the mark, the loop does not stop correctly. The length of the special effect data comes from the message (a maximum of 65535), but the packet for it has 1024 bytes. A file name of 100 characters or more has no terminator.
+
+Fixed in the modern build: `src/engine/client/shellnet.cpp`, MODERN.md M-B91 (`LITHTECH_MODERN`).
+
 ### Server: a large packet is sent with the packet-group ID
 
 `server.dll` and `Client.exe` (`sm_SendPacketToClient`, `src/engine/shared/s_net.cpp`).

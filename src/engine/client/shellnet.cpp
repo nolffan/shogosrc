@@ -731,6 +731,16 @@ static DRESULT UnpackObjectChange(CClientShell *pShell, D_WORD changeFlags, LTOb
 
 		while ((childID = pPacket->ReadType((D_WORD)0)) != 0xFFFF)
 		{
+#ifdef LITHTECH_MODERN
+			// M-B91 (docs/MODERN.md): the message ends before the end mark.
+			// Without this test the loop does not stop.
+			if (pPacket->BytesLeft() <= 0)
+			{
+				cm_SetupError(pShell->m_pClientMgr, DE_INVALIDSERVERPACKET);
+				RETURN_ERROR(1, UnpackObjectChange, DE_INVALIDSERVERPACKET);
+			}
+
+#endif
 			nodeIndex = pPacket->ReadType((DDWORD)0);
 			offset.x = pPacket->ReadType(0.0f);
 			offset.y = pPacket->ReadType(0.0f);
@@ -878,6 +888,13 @@ static DRESULT ReadNewObjectInfo(CPacket *pPacket, InternalObjectSetup *pStruct,
 		pSFXData->m_DataLen = 0;
 	}
 
+#ifdef LITHTECH_MODERN
+	// M-B91: not more than the message has. pSFXData has the size of one
+	// packet.
+	if ((int)pSFXData->m_DataLen > (int)pPacket->BytesLeft())
+		pSFXData->m_DataLen = ((int)pPacket->BytesLeft() > 0) ? (D_WORD)pPacket->BytesLeft() : 0;
+
+#endif
 	if (pSFXData->m_DataLen)
 	{
 		pPacket->ReadRaw(&pSFXData->m_Data.GetArray()[1], pSFXData->m_DataLen);
@@ -888,10 +905,16 @@ static DRESULT ReadNewObjectInfo(CPacket *pPacket, InternalObjectSetup *pStruct,
 	if (objectType == OT_WORLDMODEL)
 	{
 		strncpy(pStruct->m_pSetup->m_Filename, pPacket->ReadStringPtr(), MAX_CS_FILENAME_LEN);
+#ifdef LITHTECH_MODERN
+		pStruct->m_pSetup->m_Filename[MAX_CS_FILENAME_LEN] = 0;	// M-B91
+#endif
 	}
 	else if (objectType == OT_CONTAINER)
 	{
 		strncpy(pStruct->m_pSetup->m_Filename, pPacket->ReadStringPtr(), MAX_CS_FILENAME_LEN);
+#ifdef LITHTECH_MODERN
+		pStruct->m_pSetup->m_Filename[MAX_CS_FILENAME_LEN] = 0;	// M-B91
+#endif
 		pStruct->m_pSetup->m_ContainerCode = pPacket->ReadType((D_WORD)0);
 	}
 	else if (objectType == OT_MODEL)
