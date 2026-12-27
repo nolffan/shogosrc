@@ -1538,6 +1538,13 @@ void cm_RunCommandLine(CClientMgr *pClientMgr, DDWORD flags)
 	{
 		if (__argv[i][0] == '+')
 		{
+#ifdef LITHTECH_MODERN
+			// M-B23 (docs/MODERN.md): a pair that is longer than the
+			// buffer is not used.
+			if (strlen(&__argv[i][1]) + strlen(__argv[i+1]) + 6 > sizeof(tempStr))
+				continue;
+
+#endif
 			sprintf(tempStr, "\"%s\" \"%s\"", &__argv[i][1], __argv[i+1]);
 			cc_HandleCommand2(&g_ClientConsoleState, tempStr, flags);
 		}

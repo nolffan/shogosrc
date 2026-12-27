@@ -634,6 +634,16 @@ static BOOL BuildCommandLine(CommandLineArgs *pArgs)
 	}
 	else
 	{
+#ifdef LITHTECH_MODERN
+		// M-B23 (docs/MODERN.md): retail does not test the number of
+		// arguments. More than MAX_ARGS write past the arrays.
+		nArgs = MIN(__argc, MAX_ARGS);
+		for (i=0; i < nArgs; i++)
+		{
+			strncpy(args[i], __argv[i], MAX_ARG_LEN);
+			args[i][MAX_ARG_LEN-1] = 0;
+		}
+#else
 		for (i=0; i < __argc; i++)
 		{
 			strncpy(args[i], __argv[i], MAX_ARG_LEN);
@@ -641,6 +651,7 @@ static BOOL BuildCommandLine(CommandLineArgs *pArgs)
 		}
 
 		nArgs = __argc;
+#endif
 	}
 
 	// Put all the strings in one block.
