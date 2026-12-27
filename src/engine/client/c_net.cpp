@@ -117,6 +117,12 @@ void CClientMgr::SendUpdate(CNetMgr *pNetMgr, CBaseConn *pConn, int *pCommandsOn
 	// array), not commandBytes. Thus only the first bytes of the first
 	// ints are compared, and the client sends an update when nothing
 	// changed (or misses a change of the command list).
+#ifdef LITHTECH_MODERN
+	// M-B24 (docs/MODERN.md): the bytes of the packet. Retail finds a
+	// change of the second command or a later one only at the next
+	// heartbeat (0.2 s).
+	pCommandsOn = (int*)commandBytes;
+#endif
 	if (bChanged || nCommandsOn > MAX_UPDATE_COMMANDS || m_nLastCommands != nToCompare ||
 		CM_SOUNDUPDATEPACKET(this).m_DataLen - 1 > 0 ||
 		memcmp(m_LastCommands, pCommandsOn, nToCompare) != 0 ||

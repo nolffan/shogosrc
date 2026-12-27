@@ -301,9 +301,17 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine
 
 	// Check the command line...
 
+#ifdef SHOGOSRC_MODERN
+	// M-B20: retail copies the command line into 256 bytes with no test
+	// of its length.
+	CString csCmdLine = lpCmdLine;
+	csCmdLine.MakeUpper();
+	const char* sCmdLine = csCmdLine;
+#else
 	char sCmdLine[256];
 	strcpy(sCmdLine, lpCmdLine);
 	strupr(sCmdLine);							// OLDNAMES: see dlgcustom.cpp
+#endif
 
 	BOOL bGoMulti = FALSE;
 	BOOL bGoGame  = FALSE;
@@ -1211,8 +1219,14 @@ BOOL LaunchGame(char* sCmdLine, BOOL bMultiplayer)
 	STARTUPINFO si;
 	GetStartupInfo(&si);
 
+#ifdef SHOGOSRC_MODERN
+	// M-B20: retail copies the command line into 1024 bytes with no test
+	// of its length. Many custom archives make it longer.
+	char* sCmds = csCmd.GetBuffer(0);
+#else
 	char sCmds[1024];
 	strcpy(sCmds, csCmd);
+#endif
 
 	PROCESS_INFORMATION pi;
 
@@ -1617,6 +1631,9 @@ BOOL ParseAutoexec(const char* sFile)
 				pPos++;
 			}
 
+#ifdef SHOGOSRC_MODERN
+			CopyConfigValue(sDx6, sizeof(sDx6), pPos);	// M-B20
+#else
 			strcpy(sDx6, pPos);
 
 			char* pEnd = &sDx6[strlen(sDx6) - 1];
@@ -1626,6 +1643,7 @@ BOOL ParseAutoexec(const char* sFile)
 			}
 
 			pEnd[1] = '\0';
+#endif
 
 			bDx6 = TRUE;
 		}
@@ -1637,6 +1655,9 @@ BOOL ParseAutoexec(const char* sFile)
 				pPos++;
 			}
 
+#ifdef SHOGOSRC_MODERN
+			CopyConfigValue(sNumRuns, sizeof(sNumRuns), pPos);	// M-B20
+#else
 			strcpy(sNumRuns, pPos);
 
 			char* pEnd = &sNumRuns[strlen(sNumRuns) - 1];
@@ -1646,6 +1667,7 @@ BOOL ParseAutoexec(const char* sFile)
 			}
 
 			pEnd[1] = '\0';
+#endif
 
 			bNumRuns = TRUE;
 		}

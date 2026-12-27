@@ -425,6 +425,10 @@ void* cfm_GetFileIdentifier(ClientFileMgr *pMgr, FileRef *pFileRef, int typeCode
 		if (!pIdent)
 			return DNULL;
 
+#ifdef LITHTECH_MODERN
+		// M-B25 (docs/MODERN.md): the name is set on all the paths.
+		pFilename = pIdent->m_Filename;
+#endif
 		if (pIdent->m_hFileTree == pMgr->m_hCacheTree)
 		{
 			// RETAIL BUG: when the cached file has no record of this type,

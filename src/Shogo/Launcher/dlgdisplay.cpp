@@ -24,6 +24,9 @@
 #include "Stdio.h"
 #include "dlgdisplay.h"
 #include "preview.h"
+#ifdef SHOGOSRC_MODERN
+#include "Utils.h"
+#endif
 
 
 // Functions...
@@ -875,11 +878,15 @@ BOOL CDisplayModes::ReadDisplayConfig(const char* sFile)
 			pPos += 9;
 			while (*pPos == '"' || *pPos == ' ') pPos++;
 
+#ifdef SHOGOSRC_MODERN
+			CopyConfigValue(sRenderDll, sizeof(sRenderDll), pPos);	// M-B20
+#else
 			strcpy(sRenderDll, pPos);
 
 			char* pEnd = &sRenderDll[strlen(sRenderDll) - 1];
 			while ((*pEnd == '"' || *pEnd == '\n') && pEnd > sRenderDll) pEnd--;
 			pEnd[1] = '\0';
+#endif
 
 			bRenderDll = TRUE;
 		}
@@ -888,11 +895,15 @@ BOOL CDisplayModes::ReadDisplayConfig(const char* sFile)
 			pPos += 8;
 			while (*pPos == '"' || *pPos == ' ') pPos++;
 
+#ifdef SHOGOSRC_MODERN
+			CopyConfigValue(sRenderer, sizeof(sRenderer), pPos);	// M-B20
+#else
 			strcpy(sRenderer, pPos);
 
 			char* pEnd = &sRenderer[strlen(sRenderer) - 1];
 			while ((*pEnd == '"' || *pEnd == '\n') && pEnd > sRenderer) pEnd--;
 			pEnd[1] = '\0';
+#endif
 
 			bRenderer = TRUE;
 		}
@@ -901,11 +912,15 @@ BOOL CDisplayModes::ReadDisplayConfig(const char* sFile)
 			pPos += 8;
 			while (*pPos == '"' || *pPos == ' ') pPos++;
 
+#ifdef SHOGOSRC_MODERN
+			CopyConfigValue(sCardDesc, sizeof(sCardDesc), pPos);	// M-B20
+#else
 			strcpy(sCardDesc, pPos);
 
 			char* pEnd = &sCardDesc[strlen(sCardDesc) - 1];
 			while ((*pEnd == '"' || *pEnd == '\n') && pEnd > sCardDesc) pEnd--;
 			pEnd[1] = '\0';
+#endif
 
 			bCardDesc = TRUE;
 		}
@@ -914,11 +929,15 @@ BOOL CDisplayModes::ReadDisplayConfig(const char* sFile)
 			pPos += 11;
 			while (*pPos == '"' || *pPos == ' ') pPos++;
 
+#ifdef SHOGOSRC_MODERN
+			CopyConfigValue(sWidth, sizeof(sWidth), pPos);	// M-B20
+#else
 			strcpy(sWidth, pPos);
 
 			char* pEnd = &sWidth[strlen(sWidth) - 1];
 			while ((*pEnd == '"' || *pEnd == '\n') && pEnd > sWidth) pEnd--;
 			pEnd[1] = '\0';
+#endif
 
 			bWidth = TRUE;
 		}
@@ -927,11 +946,15 @@ BOOL CDisplayModes::ReadDisplayConfig(const char* sFile)
 			pPos += 12;
 			while (*pPos == '"' || *pPos == ' ') pPos++;
 
+#ifdef SHOGOSRC_MODERN
+			CopyConfigValue(sHeight, sizeof(sHeight), pPos);	// M-B20
+#else
 			strcpy(sHeight, pPos);
 
 			char* pEnd = &sHeight[strlen(sHeight) - 1];
 			while ((*pEnd == '"' || *pEnd == '\n') && pEnd > sHeight) pEnd--;
 			pEnd[1] = '\0';
+#endif
 
 			bHeight = TRUE;
 		}
@@ -940,11 +963,15 @@ BOOL CDisplayModes::ReadDisplayConfig(const char* sFile)
 			pPos += 11;
 			while (*pPos == '"' || *pPos == ' ') pPos++;
 
+#ifdef SHOGOSRC_MODERN
+			CopyConfigValue(sDepth, sizeof(sDepth), pPos);	// M-B20
+#else
 			strcpy(sDepth, pPos);
 
 			char* pEnd = &sDepth[strlen(sDepth) - 1];
 			while ((*pEnd == '"' || *pEnd == '\n') && pEnd > sDepth) pEnd--;
 			pEnd[1] = '\0';
+#endif
 
 			bDepth = TRUE;
 		}

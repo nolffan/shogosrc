@@ -66,7 +66,9 @@ stack. The index has no limit. A name of more than 127 characters
 writes past the end of the buffer. The code must stop at the size of
 the buffer.
 
-Fixed in the modern build: not yet (package 9).
+Fixed in the modern build: `dlgcustom.cpp`, MODERN.md M-B20. The
+buffer has room for the full value. A name of more than 255 characters
+is not used.
 
 ### Many custom archives overflow a stack buffer when the launcher saves them
 
@@ -76,16 +78,22 @@ The launcher joins the names of the selected archives into
 length. Many archives, or long names, write past the end of the buffer.
 The code must check the length before each `strcat`.
 
-Fixed in the modern build: not yet (package 9).
+Fixed in the modern build: `dlgcustom.cpp`, MODERN.md M-B20. The
+launcher saves the archives that fit in the 2045 characters that
+`LoadRezFiles` reads.
 
 ### Cancel in the DETAIL dialog does not stop the game from starting
 
 `Shogo.exe` 0x406160 (`LaunchGame`, `src/Shogo/Launcher/launcher.cpp`).
 On the first run, the launcher shows the DETAIL dialog. It does not
-look at the result of `DoDetailDialog`. When the player clicks Cancel,
-the game starts all the same. NOLF's launcher returns FALSE here.
+look at the result of `DoDetailDialog`. If the dialog could be
+cancelled, the game would start all the same. NOLF's launcher returns
+FALSE here.
 
-Fixed in the modern build: not yet (package 9).
+Not fixed, because the player cannot cancel the dialog. The retail
+dialog has only the buttons "Low", "Medium" and "High", and no close
+box. `DetailDlgProc` (0x4073e0) does not close the dialog for `IDCANCEL`
+(the Escape key). Thus the dialog always gives a detail level.
 
 ### PlayMusic plays "SHOGO", whatever its argument is
 
@@ -107,7 +115,23 @@ with `strcpy`. A longer value writes past the end of the buffer, on the
 stack. When a value is empty, the code that removes the trailing
 characters starts one byte before the buffer.
 
-Fixed in the modern build: not yet (package 9).
+`ParseAutoexec` (0x406f70, `launcher.cpp`) does the same with the values
+of UseDx6Commands and NumRuns, in 64-byte buffers.
+
+Fixed in the modern build: `Utils.h` (`CopyConfigValue`),
+`dlgdisplay.cpp`, `launcher.cpp`, MODERN.md M-B20. A value that is too
+long is cut.
+
+### A long command line overflows two stack buffers in the launcher
+
+`Shogo.exe` 0x404a90 (`WinMain`) and 0x406160 (`LaunchGame`,
+`src/Shogo/Launcher/launcher.cpp`). `WinMain` copies the arguments of
+the launcher into `sCmdLine[256]` with `strcpy`. `LaunchGame` copies the
+command line of `CLIENT.EXE` into `sCmds[1024]` with `strcpy`. Long
+arguments, or many custom archives (each adds " -rez custom\<name>"),
+write past the end of the buffers.
+
+Fixed in the modern build: `launcher.cpp`, MODERN.md M-B20.
 
 ### The launcher leaks a snapshot handle when it finds the game running
 
@@ -117,7 +141,7 @@ the given name. When the count reaches the limit, it returns TRUE and
 does not close the snapshot handle. The handle leaks once for each
 call. The function must close the handle on every return.
 
-Fixed in the modern build: not yet (package 9).
+Fixed in the modern build: `Utils.cpp`, MODERN.md M-B21.
 
 ### UseDx6Commands in autoexec.cfg is read and then ignored
 
@@ -168,13 +192,13 @@ Not fixed: it has no effect on the game.
 For the registry option "Disable Fog", the DLL adds `+DisableFox 1` to
 the engine's command line, not `+DisableFog 1`. The engine does not
 know the variable, so the option has no effect. Client.exe loads
-Launch.dll ("Unable to load launch.dll.") only when it starts with no
-command line. The launcher Shogo.exe writes its own command line, with
-`+DisableFog 1` correctly. So the bug shows only when Client.exe starts
-without arguments. Blood II's LAUNCH.DLL has the same typo and the same
+Launch.dll ("Unable to load launch.dll.") only when it starts with the
+argument `launch` or `-launch`. The launcher Shogo.exe writes its own
+command line, with `+DisableFog 1` correctly. So the bug shows only when
+Client.exe starts with that argument. Blood II's LAUNCH.DLL has the same typo and the same
 behaviour (blood2src, docs/RETAIL_BUGS.md).
 
-Fixed in the modern build: not yet (package 9).
+Fixed in the modern build: `launch.cpp`, MODERN.md M-B22 (`LITHTECH_MODERN`).
 
 ### Launch.dll can leave a long argument without its terminator
 
@@ -182,7 +206,30 @@ Fixed in the modern build: not yet (package 9).
 Each argument is copied with `strncpy(pArgs[n], s, nMaxArgLen)`. An
 argument of `nMaxArgLen` characters or more has no terminating zero.
 
-Fixed in the modern build: not yet (package 9).
+Fixed in the modern build: `launch.cpp`, MODERN.md M-B22 (`LITHTECH_MODERN`).
+
+### More than 150 arguments overflow a stack buffer in Client.exe
+
+`Client.exe` 0x403bf0 (`BuildCommandLine`, `src/engine/client/client.cpp`).
+The function copies each argument of the command line into
+`args[150][200]` on the stack, and does not test the number of
+arguments. The code after it reads the same number of pointers from
+`pArgPtrs[150]`. The launcher gives two arguments for each custom
+archive, so approximately 60 archives are sufficient.
+
+Fixed in the modern build: `client.cpp`, MODERN.md M-B23
+(`LITHTECH_MODERN`). The arguments after the first 150 are not used.
+
+### A long "+name value" argument overflows a stack buffer in Client.exe
+
+`Client.exe` 0x40f340 (`cm_RunCommandLine`,
+`src/engine/client/clientmgr.cpp`; the name is ours). The function joins
+the name and the value of each `+name value` pair of the command line in
+`tempStr[256]` on the stack with `sprintf`, and does not test the length.
+A value of approximately 300 characters stops the game at the start.
+
+Fixed in the modern build: `clientmgr.cpp`, MODERN.md M-B23
+(`LITHTECH_MODERN`). A pair that is too long is not used.
 
 ### A long debug message overflows a stack buffer in the Direct3D renderer
 
@@ -541,30 +588,43 @@ Fixed in the modern build: not yet (package 9).
 ### ClientDE: UpdateMovement does not set the offset without physics
 
 `Client.exe` 0x404d00 (`CLTPhysicsClient::UpdateMovement`), `src/engine/client/clientde_impl.cpp`.
-When the object has no physics, the function returns without a value in `m_Offset`.
+When the object has no physics, the function returns without a value in
+`m_Offset`. The callers (`CMoveMgr::MoveLocalSolidObject`,
+`CProjectileFX::Update`) do not set it before the call. Thus they can move
+the object by a random value.
 
-Fixed in the modern build: not yet (package 9).
+Fixed in the modern build: `clientde_impl.cpp`, MODERN.md M-B26
+(`LITHTECH_MODERN`).
+The offset is zero.
 
 ### ClientDE: GetObjectColor returns values up to 65025
 
 `Client.exe` (`GetObjectColor`), `src/engine/client/clientde_impl.cpp`.
-The function multiplies the color by 255 and does not divide, so the results are in 0..65025, not 0..255.
+The function multiplies the color by 255 and does not divide, so the results
+are in 0..65025, not 0..1 (the range in `client_de.h`). The game does not show this: it only gives the
+values back to `SetObjectColor`, which multiplies by 255 again and keeps the
+low byte. This is the initial byte, because 255 * 255 = 1 (modulo 256).
 
-Fixed in the modern build: not yet (package 9).
+Fixed in the modern build: `clientde_impl.cpp`, MODERN.md M-B26
+(`LITHTECH_MODERN`).
+The results are 0..1. All 256 values come back as the same byte from
+`SetObjectColor`, so the picture does not change.
 
 ### ClientDE: missing NULL checks
 
 `Client.exe` (`SetLightRadius`; `cis_DrawBitmapToSurface` 0x40adc0; `GetSurfaceDims`), `src/engine/client/clientde_impl.cpp`.
 `SetLightRadius` does not test `hObj`. `cis_DrawBitmapToSurface` does not test the result of `cr_ClipRect`. `GetSurfaceDims` writes through `pWidth` and `pHeight` when the surface is NULL.
 
-Fixed in the modern build: not yet (package 9).
+Fixed in the modern build: `clientde_impl.cpp`, MODERN.md M-B26
+(`LITHTECH_MODERN`).
 
 ### ClientDE: wrong function names in error messages
 
 `Client.exe` (SetObjectDims, RotatePushObjects, GetPointShade, FreeServiceList, RenderObjects, SetPixel, WarpSurfaceToSurface), `src/engine/client/clientde_impl.cpp`.
 The error messages name another function, for example "ClientDE::OpenFile" in GetPointShade.
 
-Fixed in the modern build: not yet (package 9).
+Fixed in the modern build: `clientde_impl.cpp`, MODERN.md M-B26
+(`LITHTECH_MODERN`).
 
 ### Direct3D: lightmap clamp off by one
 
@@ -656,36 +716,46 @@ MODERN.md M-B87.
 
 `Client.exe` 0x401610 (`CClientMgr::SendUpdate`, `src/engine/client/c_net.cpp`).
 The `memcmp` and `memcpy` use the wrong buffer, so the change test does not work as intended.
+The two buffers are arrays of `int` and of bytes. With two or more
+commands on, a change of a command that does not change their number (one
+command goes off and a different one comes on in the same frame) can be
+missed. It then goes to the server only with the next heartbeat, 0.2
+seconds later.
 
-Fixed in the modern build: not yet (package 9).
+Fixed in the modern build: `c_net.cpp`, MODERN.md M-B24 (`LITHTECH_MODERN`).
+The packet does not change.
 
 ### Client: GetSharedTexture does not test its allocation
 
 `Client.exe` 0x401fa0 (`cm_GetSharedTexture`).
 The function does a `memset` on the `sb_Allocate` result without a NULL test.
 
-Fixed in the modern build: not yet (package 9).
+Fixed in the modern build: `c_util.cpp`, MODERN.md M-B25 (`LITHTECH_MODERN`).
 
 ### Client: c_ProcessError gives OnEvent the disconnect bit
 
 `Client.exe` (`c_ProcessError`).
 The error code goes to the shell's `OnEvent` with the disconnect bit still set.
+Shogo's `CRiotClientShell::OnEvent` removes the bit itself, so the player
+sees no difference.
 
-Fixed in the modern build: not yet (package 9).
+Fixed in the modern build: `c_util.cpp`, MODERN.md M-B25 (`LITHTECH_MODERN`).
 
 ### Client: cfm_GetFileIdentifier can read an uninitialized name
 
 `Client.exe` 0x4044e0 (`cfm_GetFileIdentifier`, `src/engine/client/client_filemgr.cpp`).
 On one path `pFilename` is used without a value.
 
-Fixed in the modern build: not yet (package 9).
+Fixed in the modern build: `client_filemgr.cpp`, MODERN.md M-B25
+(`LITHTECH_MODERN`).
 
 ### Client: GetClientFileIDInfo frees struct-bank memory with dfree
 
 `Client.exe` (`GetClientFileIDInfo`).
 The memory comes from a struct bank but is freed with `dfree`.
 
-Fixed in the modern build: not yet (package 9).
+Fixed in the modern build: `clientshell.cpp`, MODERN.md M-B25
+(`LITHTECH_MODERN`).
 
 ### Engine: InitExtraClassData returns an error on success
 
@@ -706,14 +776,16 @@ Fixed in the modern build: not yet (package 9).
 `Client.exe` and `server.dll` (`smk_StartVideo`, `src/engine/client/de_smacker.cpp`).
 It frees an invalid smackw32.dll but keeps the handle, so `StopVideo` frees it again. For a video larger than the screen, an unsigned subtraction gives a very large offset, so the clipping never runs.
 
-Fixed in the modern build: not yet (package 9).
+Fixed in the modern build: `de_smacker.cpp`, MODERN.md M-B27
+(`LITHTECH_MODERN`). When a video does not open, the library is also
+freed.
 
 ### Demo playback: a failed read leaves a released stream
 
 `Client.exe` and `server.dll` (`CDemoMgr::StartPlayback`, `src/engine/client/demomgr.cpp`).
 After a failed read it releases the stream but keeps the pointer, so `Term` releases it again.
 
-Fixed in the modern build: not yet (package 9).
+Fixed in the modern build: `demomgr.cpp`, MODERN.md M-B28 (`LITHTECH_MODERN`).
 
 ### DirectPlay driver errors
 
@@ -796,15 +868,20 @@ Fixed in the modern build: not yet (package 9).
 
 `Client.exe` and `server.dll` (`spr_Create`, `src/engine/client/sprite.cpp`).
 A short or empty sprite file gives a frame rate of 0, and the function divides by it.
+When `spr_Create` fails, `spr_Load` (`setupobject.cpp`, 0x4554c0) does not
+release the stream.
 
-Fixed in the modern build: not yet (package 9).
+Fixed in the modern build: `sprite.cpp`, `setupobject.cpp`, MODERN.md M-B29
+(`LITHTECH_MODERN`). A frame rate of 0 becomes 1. A short file, or a
+number of frames that the file cannot have, is not a sprite.
 
 ### Stream and font allocation is not tested
 
 `Client.exe` and `server.dll` (`streamsim_Open`, `streamsim_OpenFile`, `src/engine/shared/streamsim.cpp`; `cf_CreateFont`, `src/engine/client/text_mgr.cpp`).
 `streamsim_Open` leaves the file open when `new` fails. `streamsim_OpenFile` does not test the result of `new`, and `cf_CreateFont` does not test the result of `malloc`.
 
-Fixed in the modern build: not yet (package 9).
+Fixed in the modern build: the font half in `text_mgr.cpp`, MODERN.md
+M-B25 (`LITHTECH_MODERN`). The stream half: not yet (package 9).
 
 ### PVS visit can write past its 5000 entries
 
@@ -823,9 +900,56 @@ Fixed in the modern build: not yet (package 9).
 ### Input: memset after new, device leaks, NULL use
 
 `Client.exe` and `server.dll` (`src/engine/client/input.cpp`).
-`DeviceEnumCallback` and `input_AddTrigger` run `memset` after `new`: this clears what the constructor set, and writes through NULL if `new` fails. `input_EnableDevice` leaks one DirectInput device for each device. `input_ListDevices` uses a NULL `g_pDirectInput` after it prints "Input not initialized". `input_AddBinding` can write through NULL and discards a `stricmp` result. `input_ReadInput` divides with `fidiv` on an unsigned time. `input_GetDeviceBindings` and `input_ShowDeviceObjects` leak.
+`DeviceEnumCallback` and `input_AddTrigger` run `memset` after `new`: this
+clears what the constructor set, and writes through NULL if `new` fails.
+`input_EnableDevice` leaks one DirectInput device for each device.
+`input_ListDevices` uses a NULL `g_pDirectInput` after it prints "Input not
+initialized". `input_AddBinding` can write through NULL and discards a
+`stricmp` result. `input_GetDeviceBindings` and `input_ShowDeviceObjects`
+leak. `input_EndDeviceTrack` (0x42dc10) frees the object list only of a device that was off before the track.
 
-Fixed in the modern build: not yet (package 9).
+Fixed in the modern build: `input.cpp`, MODERN.md M-B30 (`LITHTECH_MODERN`).
+The `memset` of the triggers stays: the constructor sets
+`m_bJustWentDown`, and a new binding would run its console command at
+once. The `stricmp` result has no use, and stays.
+
+### Input: an axis can jump at a high frame rate
+
+`Client.exe` 0x42b380 (`input_ReadInput`, `src/engine/client/input.cpp`).
+The function spreads each axis event over a time, and divides the change
+by it. The time is a minimum of `InputRate` only when the time left is
+less than two times the frame time (`jae` at 0x42b615). `GetTickCount`
+changes only each 10 to 16 ms, so above approximately 60 to 100 frames a
+second the frame time is 0 in many frames. Then the minimum does not
+apply. When the event has the same time stamp as the last read, the time
+is 0, and the function divides by 0 (`fidiv` at 0x42b672 and 0x42b6b3).
+The state of the axis then gets a value that is not correct. Also, the time is
+unsigned but `fidiv` reads it as signed: an event with a time stamp
+before the last read moves the axis in the opposite direction.
+
+In the modern build this applies to the pad, to `OldMouseLook 1`, and to
+the wheel when raw input does not give it (raw input does not use this
+code).
+
+Fixed in the modern build: `input.cpp`, MODERN.md M-B31
+(`LITHTECH_MODERN`). The time is always 1 ms or more.
+
+### Input: a long binding or a '%' in a binding breaks the saved configuration
+
+`Client.exe` 0x42cfa0 (`input_SaveBindings`, `src/engine/client/input.cpp`).
+The function joins all the actions of a trigger in `str[1024]` on the
+stack with `sprintf` and `strcat`, and does not test the length. Then it
+gives `str` to `fprintf` as the format string. A '%' in a console command
+that is bound to a key reads arguments that are not there: `%s` writes
+other memory into `autoexec.cfg`, and can stop the game.
+
+The engine reads at most 499 characters of a line of `autoexec.cfg`, but
+the saved line is longer: each action gets two numbers. One `bind` line
+with 27 short console commands gives 1031 characters. The game then
+stops when it saves the file, and the rest of the configuration is lost.
+
+Fixed in the modern build: `input.cpp`, MODERN.md M-B34
+(`LITHTECH_MODERN`). The function writes each part to the file.
 
 ### LASM: leaks, and a value used as a format string
 
@@ -844,9 +968,13 @@ Fixed in the modern build: not yet (package 9).
 ### PCX loading: tests that cannot work
 
 `Client.exe` and `server.dll` Client 0x433640 (`pcx_Create`, `src/engine/client/load_pcx.cpp`).
-Its NULL test of `&pBitmap->m_Data` is always false, it does not test `dalloc`, and it leaks the bitmap when the header is bad.
+Its NULL test of `&pBitmap->m_Data` is always false, and it does not test
+`dalloc`. (The header test is before the allocation, so a bad header leaks nothing.)
+The function also does not test the size of the picture, or a line in the
+file that is longer than its width. A bad file writes past the bitmap, on
+the heap.
 
-Fixed in the modern build: not yet (package 9).
+Fixed in the modern build: `load_pcx.cpp`, MODERN.md M-B32 (`LITHTECH_MODERN`).
 
 ### Huffman: SaveTree never frees the tree nodes
 
@@ -871,10 +999,13 @@ Fixed in the modern build: not yet (package 9).
 
 ### Render: the palette count does not decrease
 
-`Client.exe` and `server.dll` (`r_RemovePalette`, `src/engine/client/render.cpp`).
+`Client.exe` and `server.dll` (`r_RemovePalette`,
+`src/engine/shared/parse_world_info.cpp`).
 The palette count at +0x168 is not decremented.
+No code reads the count, so this has no effect.
 
-Fixed in the modern build: not yet (package 9).
+Fixed in the modern build: `parse_world_info.cpp`, MODERN.md M-B33
+(`LITHTECH_MODERN`).
 
 ### Movement: standing-object overflow and a wrong radius
 

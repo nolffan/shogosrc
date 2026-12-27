@@ -472,7 +472,12 @@ DRESULT c_ProcessError(CClientMgr *pClientMgr, DRESULT theError)
 		// RETAIL BUG: unlike the ERROR_SHUTDOWN case, the client shell
 		// gets the code with the ERROR_DISCONNECT bit (3.x removes it).
 		if (pClientMgr->m_pClientShell)
+#ifdef LITHTECH_MODERN
+			// M-B25 (docs/MODERN.md)
+			pClientMgr->m_pClientShell->OnEvent(pClientMgr->m_pClientShell, LTEVENT_DISCONNECT, theError & ~(ERROR_DISCONNECT | ERROR_SHUTDOWN));
+#else
 			pClientMgr->m_pClientShell->OnEvent(pClientMgr->m_pClientShell, LTEVENT_DISCONNECT, theError);
+#endif
 
 		if (pClientMgr->m_pCurShell)
 		{
@@ -576,6 +581,11 @@ SharedTexture* cm_GetSharedTexture(CClientMgr *pClientMgr, FileRef *pRef)
 
 		// RETAIL BUG: no test for a failed allocation (memset on NULL).
 		pTexture = (SharedTexture*)sb_Allocate(&CM_SHAREDTEXTUREBANK(pClientMgr));
+#ifdef LITHTECH_MODERN
+		if (!pTexture)
+			return DNULL;	// M-B25
+
+#endif
 		memset(pTexture, 0, sizeof(*pTexture));
 		dl_AddHead(&CM_SHAREDTEXTURES(pClientMgr), &pTexture->m_Link, pTexture);
 		pTexture->m_pFile = pData;

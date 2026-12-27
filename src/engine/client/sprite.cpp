@@ -56,6 +56,26 @@ Sprite* spr_Create(CClientMgr *pClientMgr, DStream *pStream)
 		STREAM_READ(bTranslucent);
 		STREAM_READ(colourKey);
 
+#ifdef LITHTECH_MODERN
+		// M-B29 (docs/MODERN.md): a short file is not a sprite. A frame
+		// has 2 bytes or more in the file, so a number of frames that is
+		// larger than the file is not correct either. A frame rate of 0
+		// becomes 1 (retail divides by it).
+		{
+			unsigned long fileLen = 0;
+
+			pStream->GetLen(&fileLen);
+			if (pStream->ErrorStatus() != DE_OK || nFrames > fileLen / 2)
+			{
+				spr_Destroy(pSprite);
+				return DNULL;
+			}
+
+			if (nFrameRate == 0)
+				nFrameRate = 1;
+		}
+
+#endif
 		// Allocate array for resource ID's
 		pAnim->m_Frames = (SpriteEntry*)dalloc(sizeof(SpriteEntry) * nFrames);
 
