@@ -934,8 +934,14 @@ float CLTServer::GetForceIgnoreLimit(HOBJECT hObj, float &limit)
 {
 	float ret = 0.0f;
 
+#ifdef LITHTECH_MODERN
+	m_pPhysicsLT->GetForceIgnoreLimit(hObj, ret);
+	limit = ret;	// M-B47
+	return ret;
+#else
 	m_pPhysicsLT->GetForceIgnoreLimit(hObj, ret);
 	return ret;
+#endif
 }
 
 
@@ -1367,6 +1373,12 @@ ObjectList* si_CreateObjectList()
 	// RETAIL BUG: no test for a failed allocation. The next line
 	// writes through a NULL pointer.
 	pList = (ObjectList*)sb_Allocate(&g_pServerMgr->m_ObjectListBank);
+#ifdef LITHTECH_MODERN
+	// M-B45.
+	if (!pList)
+		return DNULL;
+
+#endif
 	pList->m_pFirstLink = DNULL;
 	pList->m_nInList = 0;
 	return pList;
@@ -1380,6 +1392,12 @@ ObjectLink* si_AddObjectToList(ObjectList *pList, HOBJECT hObj)
 
 	// RETAIL BUG: no test for a failed allocation.
 	pLink = (ObjectLink*)sb_Allocate(&g_pServerMgr->m_ObjectLinkBank);
+#ifdef LITHTECH_MODERN
+	// M-B45.
+	if (!pLink)
+		return DNULL;
+
+#endif
 	pLink->m_pNext = pList->m_pFirstLink;
 	pList->m_pFirstLink = pLink;
 	pLink->m_hObject = hObj;
@@ -2105,7 +2123,11 @@ ObjectList* si_FindObjectsTouchingCone(DVector *pPos, DVector *pDir, float angle
 	// and not vRight. Thus two corners are in front of the end point,
 	// two corners are behind it, and the points are on a line.
 	t = (float)tan(angle) * dist;
+#ifdef LITHTECH_MODERN
+	VEC_MULSCALAR(vSide1, vRight, t);	// M-B47
+#else
 	VEC_MULSCALAR(vSide1, vForward, t);
+#endif
 	VEC_MULSCALAR(vSide2, vNewUp, t);
 	VEC_MULSCALAR(vEnd, g_ConeDir, dist);
 	VEC_ADD(vEnd, vEnd, *pPos);
@@ -2176,7 +2198,11 @@ static void si_ConeFindRecurse(ObjectTreeNode *pNode)
 
 			// RETAIL BUG: the test adds g_ConeRadius, not its square.
 			VEC_SUB(vTo, pObj->m_Pos, g_ConeCenter);
+#ifdef LITHTECH_MODERN
+			if (VEC_MAGSQR(vTo) < g_ConeRadius2*pObj->m_Radius + pObj->m_RadiusSqr + g_ConeRadius*g_ConeRadius)	// M-B47
+#else
 			if (VEC_MAGSQR(vTo) < g_ConeRadius2*pObj->m_Radius + pObj->m_RadiusSqr + g_ConeRadius)
+#endif
 			{
 				pLink = (ObjectLink*)sb_Allocate(&g_pServerMgr->m_ObjectLinkBank);
 				pLink->m_hObject = pObj;
@@ -2738,13 +2764,23 @@ void si_BPrint(char *pMsg, ...)
 	va_list marker;
 
 	va_start(marker, pMsg);
+#ifdef LITHTECH_MODERN
+	// M-B42.
+	_vsnprintf(msg, sizeof(msg) - 1, pMsg, marker);
+	msg[sizeof(msg) - 1] = 0;
+#else
 	vsprintf(msg, pMsg, marker);
+#endif
 	va_end(marker);
 
 	// RETAIL BUG: the formatted message goes to sm_BroadcastPrint as
 	// its format string. A '%' in the message reads arguments that
 	// are not there.
+#ifdef LITHTECH_MODERN
+	sm_BroadcastPrint("%s", msg);	// M-B42
+#else
 	sm_BroadcastPrint(msg);
+#endif
 }
 
 
@@ -2755,10 +2791,19 @@ void si_CPrint(char *pMsg, ...)
 	va_list marker;
 
 	va_start(marker, pMsg);
+#ifdef LITHTECH_MODERN
+	// M-B42.
+	_vsnprintf(msg, sizeof(msg) - 1, pMsg, marker);
+	msg[sizeof(msg) - 1] = 0;
+	va_end(marker);
+
+	dsi_PrintToConsole("%s", msg);
+#else
 	vsprintf(msg, pMsg, marker);
 	va_end(marker);
 
 	dsi_PrintToConsole(msg);
+#endif
 }
 
 
@@ -3168,6 +3213,13 @@ void si_SetupRotationAroundPoint(DMatrix *pMat, DRotation *pRot, DVector *pPoint
 	MatMul(&mTemp, &mTranslate, &mRotate);
 	// RETAIL BUG: nothing sets mBackTranslate (the translation back by
 	// -pPoint). The result uses the stack data that is in it.
+#ifdef LITHTECH_MODERN
+	// M-B47.
+	DVector vBack;
+
+	VEC_NEGATE(vBack, *pPoint);
+	ci_SetupTranslationMatrix(&mBackTranslate, &vBack);
+#endif
 	MatMul(pMat, &mTemp, &mBackTranslate);
 }
 
@@ -3220,7 +3272,11 @@ DRESULT si_IsSoundDone(HSOUNDDE hSound, DBOOL *bDone)
 	pSound = (SoundInstance*)hSound;
 	// RETAIL BUG: the error names GetSoundDuration.
 	if (!pSound)
+#ifdef LITHTECH_MODERN
+		RETURN_ERROR(1, ServerDE::IsSoundDone, DE_INVALIDPARAMS);	// M-B45
+#else
 		RETURN_ERROR(1, ServerDE::GetSoundDuration, DE_INVALIDPARAMS);
+#endif
 
 	*bDone = si_IsSoundInstanceDone(pSound);
 	return DE_OK;
@@ -3775,6 +3831,12 @@ DRESULT si_RotateObject(HOBJECT hObj, DRotation *pRotation)
 // RETAIL BUG: there is no test for a NULL object.
 void si_ScaleObject(HOBJECT hObj, DVector *pNewScale)
 {
+#ifdef LITHTECH_MODERN
+	// M-B45.
+	if (!hObj)
+		return;
+
+#endif
 	VEC_COPY(hObj->m_Scale, *pNewScale);
 	sm_SetObjectChangeFlags(g_pServerMgr, hObj, OCF_SCALE);
 }
@@ -3892,6 +3954,12 @@ void si_SetLightColor(HOBJECT hObj, float r, float g, float b)
 // GetModelPlaybackState, SetModelLooping and GetModelLooping).
 float si_GetLightRadius(HOBJECT hObj)
 {
+#ifdef LITHTECH_MODERN
+	// M-B45.
+	if (!hObj)
+		return 1.0f;
+
+#endif
 	if (hObj->m_ObjectType == OT_LIGHT)
 		return ((DynamicLight*)hObj)->m_LightRadius;
 
@@ -3902,6 +3970,12 @@ float si_GetLightRadius(HOBJECT hObj)
 // Server 0x100252e8, Client 0x450fd0.
 void si_SetLightRadius(HOBJECT hObj, float radius)
 {
+#ifdef LITHTECH_MODERN
+	// M-B45.
+	if (!hObj)
+		return;
+
+#endif
 	if (hObj->m_ObjectType == OT_LIGHT)
 	{
 		((DynamicLight*)hObj)->m_LightRadius = radius;
@@ -3924,8 +3998,18 @@ DRESULT si_GetModelCommandString(HOBJECT hObj, char *pStr, DDWORD maxLen)
 
 	// RETAIL BUG: strncpy with the full length does not write the
 	// terminator when the string is maxLen characters or more.
+#ifdef LITHTECH_MODERN
+	// M-B45.
+	if (maxLen)
+	{
+		strncpy(pStr, pModel->m_CommandString, maxLen);
+		pStr[maxLen - 1] = 0;
+	}
+	return DE_OK;
+#else
 	strncpy(pStr, pModel->m_CommandString, maxLen);
 	return DE_OK;
+#endif
 }
 
 
@@ -3945,6 +4029,12 @@ DRESULT si_SetModelNodeHideStatus(HOBJECT hObj, char *pNodeName, DBOOL bHidden)
 // Server 0x100253e1, Client 0x451290.
 void si_SetModelAnimation(HOBJECT hObj, HMODELANIM hAnim)
 {
+#ifdef LITHTECH_MODERN
+	// M-B45.
+	if (!hObj)
+		return;
+
+#endif
 	ModelInstance *pInst;
 	LTAnimTracker *pTracker;
 
@@ -3964,6 +4054,12 @@ void si_SetModelAnimation(HOBJECT hObj, HMODELANIM hAnim)
 // Server 0x10025438, Client 0x4513c0.
 HMODELANIM si_GetModelAnimation(HOBJECT hObj)
 {
+#ifdef LITHTECH_MODERN
+	// M-B45.
+	if (!hObj)
+		return (HMODELANIM)-1;
+
+#endif
 	if (hObj->m_ObjectType == OT_MODEL)
 		return trk_GetCurAnimIndex(&((ModelInstance*)hObj)->m_AnimTracker);
 
@@ -3988,6 +4084,12 @@ DRESULT si_ResetModelAnimation(HOBJECT hObj)
 // Server 0x100254c2, Client 0x451550.
 DDWORD si_GetModelPlaybackState(HOBJECT hObj)
 {
+#ifdef LITHTECH_MODERN
+	// M-B45.
+	if (!hObj)
+		return 0;
+
+#endif
 	if (hObj->m_ObjectType == OT_MODEL && trk_IsStopped(&((ModelInstance*)hObj)->m_AnimTracker))
 		return MS_PLAYDONE;
 
@@ -3998,6 +4100,12 @@ DDWORD si_GetModelPlaybackState(HOBJECT hObj)
 // Server 0x100254e3, Client 0x451580.
 void si_SetModelLooping(HOBJECT hObj, DBOOL bLoop)
 {
+#ifdef LITHTECH_MODERN
+	// M-B45.
+	if (!hObj)
+		return;
+
+#endif
 	ModelInstance *pInst;
 	LTAnimTracker *pTracker;
 
@@ -4021,6 +4129,12 @@ void si_SetModelLooping(HOBJECT hObj, DBOOL bLoop)
 // Server 0x10025532, Client 0x4516a0.
 DBOOL si_GetModelLooping(HOBJECT hObj)
 {
+#ifdef LITHTECH_MODERN
+	// M-B45.
+	if (!hObj)
+		return FALSE;
+
+#endif
 	if (hObj->m_ObjectType == OT_MODEL)
 		return (DBOOL)((((ModelInstance*)hObj)->m_AnimTracker.m_wFlags >> 1) & 1);
 

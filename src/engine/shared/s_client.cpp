@@ -810,6 +810,9 @@ DRESULT sm_DetachClient(CServerMgr *pServerMgr, Client *pClient)
 			// has packet = packet_Get()). The writes go to address
 			// 0x34..0x3a and the game crashes when a client that has an
 			// object is detached.
+#ifdef LITHTECH_MODERN
+			packet = packet_Get();	// M-B41
+#endif
 			packet->Reset();
 			packet->WriteType((D_WORD)pClient->m_pObject->m_ObjectID);
 			sm_SendToClient(pServerMgr, pClient, SMSG_CLIENTOBJECTID, packet, TRUE, MESSAGE_GUARANTEED);
@@ -1681,6 +1684,11 @@ inline void sm_VisListFn(DLink *pListHead, LTObject ***pppList, DDWORD *pCount)
 		if (!pObject->sd)
 			return;
 
+#ifdef LITHTECH_MODERN
+		if (vis_IsListFull(&(*pppList)[*pCount]))	// M-B44
+			return;
+
+#endif
 		if (ShouldSendToClient(pObject))
 		{
 			(*pppList)[*pCount] = pObject;
@@ -1890,8 +1898,13 @@ FileIDInfo* sm_GetClientFileIDInfo(Client *pClient, D_WORD wFileID)
 	{
 		// RETAIL BUG: the struct comes from a struct bank, but dfree
 		// frees it. It must be sb_Free.
+#ifdef LITHTECH_MODERN
+		sb_Free(&g_pServerMgr->m_FileIDInfoBank, pInfo);	// M-B41
+		return DNULL;
+#else
 		dfree(pInfo);
 		return DNULL;
+#endif
 	}
 
 	hs_SetElementUserData(hElement, pInfo);

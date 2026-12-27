@@ -581,7 +581,13 @@ RMode* dsi_GetRenderModes()
 			{
 				dsi_GetDLLModes(fileInfo.name, &pList);
 			}
+#ifdef LITHTECH_MODERN
 		} while(_findnext(handle, &fileInfo) != -1);
+
+		_findclose(handle);	// M-B51
+#else
+		} while(_findnext(handle, &fileInfo) != -1);
+#endif
 	}
 
 	return pList;
@@ -955,7 +961,13 @@ void dsi_PrintToConsole(char *pMsg, ...)
 	char msg[500];
 
 	va_start(marker, pMsg);
+#ifdef LITHTECH_MODERN
+	// M-B42.
+	_vsnprintf(msg, sizeof(msg) - 1, pMsg, marker);
+	msg[sizeof(msg) - 1] = 0;
+#else
 	vsprintf(msg, pMsg, marker);
+#endif
 	va_end(marker);
 
 	con_PrintString(0xFFFF, 0, msg);
@@ -1012,7 +1024,13 @@ void dsi_PrintToConsole(char *pMsg, ...)
 	if (g_pServerMgr && g_pServerMgr->m_pServerAppHandler)
 	{
 		va_start(marker, pMsg);
+#ifdef LITHTECH_MODERN
+		// M-B42.
+		_vsnprintf(msg, sizeof(msg) - 1, pMsg, marker);
+		msg[sizeof(msg) - 1] = 0;
+#else
 		vsprintf(msg, pMsg, marker);
+#endif
 		va_end(marker);
 
 		g_pServerMgr->m_pServerAppHandler->ConsoleOutputFn(msg);
