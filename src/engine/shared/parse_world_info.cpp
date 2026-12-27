@@ -187,6 +187,9 @@ void r_RemovePalette(void *pTableIn, void *pPalette)
 	{
 		dl_Remove(&pEntry->m_Link);
 		dfree(pEntry);
+#ifdef LITHTECH_MODERN
+		((PaletteTable*)pTableIn)->m_nPalettes--;	// M-B33 (docs/MODERN.md)
+#endif
 	}
 }
 
