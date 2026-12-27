@@ -281,6 +281,11 @@ void* ima_GetSongFromList(void *pPlayList, DDWORD dwIndex)
 {
 	if (!pPlayList || !g_pMusicMgr) return(NULL);
 
+#ifdef LITHTECH_MODERN
+	// M-B76
+	CPlayList *pList = (CPlayList*)pPlayList;
+	if (dwIndex < pList->m_Songs.GetSize()) return(pList->m_Songs[dwIndex]);
+#endif
 	return(NULL);
 }
 
@@ -296,6 +301,10 @@ void ima_RemoveList(void *pPlayList)
 	if (!g_pMusicMgr) return;
 
 	CPlayList *pList = (CPlayList*)pPlayList;
+#ifdef LITHTECH_MODERN
+	// M-B75
+	if (g_PlayLists.m_pCurPlayList == pList) g_PlayLists.m_pCurPlayList = NULL;
+#endif
 	dl_Remove(&pList->m_Link);
 	delete pList;
 }

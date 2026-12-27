@@ -1088,11 +1088,18 @@ void CSoundMgr::Term(BOOL bRemoveSounds)
 		{
 			pBuffer = (CSoundBuffer*)pCur->m_pData;
 			pNext = pCur->m_pNext;
+#ifdef LITHTECH_MODERN
+			// M-B87
+			if (pBuffer)
+				FreeSoundBuffer(pBuffer);
+			pCur = pNext;
+#else
 			if (pBuffer)
 			{
 				FreeSoundBuffer(pBuffer);
 				pCur = pNext;
 			}
+#endif
 		}
 		dl_InitList(&m_SoundBufferList);
 
@@ -1597,9 +1604,17 @@ DRESULT CSoundMgr::SetListener(BOOL bListenerInClient, DVector *pPos, DVector *p
 		// The up vector is the cross product of the right and forward vectors.
 		if (pForward && pRight)
 		{
+#ifdef LITHTECH_MODERN
+			// M-B88: forward x right. Retail's right x forward points down
+			// when pRight is the right vector.
+			m_vListenerUp.x = pForward->y * pRight->z - pForward->z * pRight->y;
+			m_vListenerUp.y = pForward->z * pRight->x - pForward->x * pRight->z;
+			m_vListenerUp.z = pForward->x * pRight->y - pForward->y * pRight->x;
+#else
 			m_vListenerUp.x = pForward->z * (pRight->y) - pForward->y * pRight->z;
 			m_vListenerUp.y = pRight->z * pForward->x - pForward->z * (pRight->x);
 			m_vListenerUp.z = pForward->y * pRight->x - pForward->x * (pRight->y);
+#endif
 		}
 	}
 
@@ -1802,7 +1817,11 @@ DRESULT CSoundMgr::GetReverbProperties(ReverbProperties *pReverbProperties)
 	// (the retail code tests the masked flag again). The caller gets
 	// the damping only with REVERBPARAM_DECAYTIME, and gets it then
 	// also without REVERBPARAM_DAMPING.
+#ifdef LITHTECH_MODERN
+	if (pReverbProperties->m_dwParams & REVERBPARAM_DAMPING)	// M-B89
+#else
 	if (pReverbProperties->m_dwParams & REVERBPARAM_DECAYTIME)
+#endif
 		pReverbProperties->m_fDamping = m_fReverbDamping;
 
 	return DE_OK;

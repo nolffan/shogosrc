@@ -121,6 +121,14 @@ BOOL CIMAMgr::Init(HWND hWnd, BOOL bInitSynth, IMACallbackFn pfnSongEnd, IMACall
 	for (int i = 0; i < 8; i++) m_pPersonalities[i] = NULL;
 
 	m_pNotifySink = new CNotifySink(this);
+#ifdef LITHTECH_MODERN
+	// M-B78: without the sink, no song could follow another.
+	if (!m_pNotifySink)
+	{
+		Term();
+		return(FALSE);
+	}
+#endif
 	m_pNotifySink->QueryInterface(IID_IMA_45, (void**)&pSink);
 	if (pSink)
 	{
@@ -136,12 +144,27 @@ BOOL CIMAMgr::Init(HWND hWnd, BOOL bInitSynth, IMACallbackFn pfnSongEnd, IMACall
 }
 
 
+#ifdef LITHTECH_MODERN
+// M-B90: do the directory and the file name fit in a path buffer (256)?
+static BOOL PathFits(const char *szDir, const char *szFile)
+{
+	return(szFile && strlen(szDir) + strlen(szFile) < 256);
+}
+#endif
+
+
 // ----------------------------------------------------------------------- //
 // 0x10002000. The loader of the engine finds the files in this directory.
 
 BOOL CIMAMgr::SetDataDirectory(char *szDir)
 {
 	if (!g_pEngine) return(FALSE);
+
+#ifdef LITHTECH_MODERN
+	// M-B90: the name comes from the server (its variable MusicDirectory).
+	// It must have room for a backslash.
+	if (szDir && strlen(szDir) + 2 > sizeof(m_szDataDir)) return(FALSE);
+#endif
 
 	if (szDir)
 	{
@@ -270,6 +293,9 @@ CSong* CIMAMgr::CreateSong(char *szFile)
 	char szPath[256];
 
 	if (!szFile) return(NULL);
+#ifdef LITHTECH_MODERN
+	if (!PathFits(m_szDataDir, szFile)) return(NULL);	// M-B90
+#endif
 
 	sprintf(szPath, "%s%s", m_szDataDir, szFile);
 
@@ -311,6 +337,9 @@ CSong* CIMAMgr::GetSong(char *szFile)
 	char szPath[256];
 
 	if (!szFile) return(NULL);
+#ifdef LITHTECH_MODERN
+	if (!PathFits(m_szDataDir, szFile)) return(NULL);	// M-B90
+#endif
 
 	sprintf(szPath, "%s%s", m_szDataDir, szFile);
 
@@ -388,6 +417,9 @@ BOOL CIMAMgr::InitInstruments(char *szDLSFile, char *szStyleFile)
 		m_hInstruments = 0;
 	}
 
+#ifdef LITHTECH_MODERN
+	if (!PathFits(m_szDataDir, szDLSFile) || !PathFits(m_szDataDir, szStyleFile)) return(FALSE);	// M-B90
+#endif
 	sprintf(szPath, "%s%s", m_szDataDir, szDLSFile);
 	if (FAILED(g_pSynth->LoadInstruments(szPath, &m_hInstruments))) return(FALSE);
 
@@ -413,6 +445,11 @@ BOOL CIMAMgr::InitInstruments(char *szDLSFile, char *szStyleFile)
 		{
 			IAAPersonality *pPrev = m_pPersonalities[iPersonality];
 			iPersonality++;
+#ifdef LITHTECH_MODERN
+			// M-B79: the array is full. (Retail writes one entry more,
+			// NULL or a ninth personality, into m_pfnSongEnd.)
+			if (iPersonality >= 8) break;
+#endif
 			m_pPersonalities[iPersonality] = pStyle->GetNextPersonality(pPrev);
 		}
 	}
@@ -528,7 +565,11 @@ CMotif* CIMAMgr::GetMotif(char *szName)
 
 	IAAMotif *pAAMotif = pStyle->FindMotif(szName);
 	pStyle->Release();
+#ifdef LITHTECH_MODERN
+	if (!pAAMotif) return(NULL);	// M-B80
+#else
 	if (!pAAMotif) return(pMotif);
+#endif
 
 	CMotif *pNew = new CMotif;
 	if (pNew && pNew->Init(pAAMotif))
