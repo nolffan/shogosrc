@@ -734,6 +734,12 @@ static TriggerObject* input_AddTrigger(DeviceDef *pDevice, char *pTriggerName)
 	// RETAIL BUG: the memset clears the values that the constructor
 	// set (m_bJustWentDown is FALSE, not TRUE).
 	pTrigger = new TriggerObject;
+#ifdef LITHTECH_MODERN
+	// M-B30 (docs/MODERN.md). The memset stays: m_bJustWentDown must be
+	// FALSE, or a new binding runs its console command at once.
+	if( !pTrigger )
+		return NULL;
+#endif
 	memset( pTrigger, 0, sizeof(TriggerObject) );
 
 	pDevice->m_Triggers.AddHead(pTrigger);
@@ -941,7 +947,14 @@ static BOOL CALLBACK DeviceEnumCallback( LPCDIDEVICEINSTANCE pDevice, LPVOID pvR
 	// RETAIL BUG: the memset clears the values that the constructor
 	// set (m_dwLastTime is 0, not the time).
 	pDef = new DeviceDef;
+#ifdef LITHTECH_MODERN
+	if( !pDef )
+		return DIENUM_STOP;		// M-B30 (docs/MODERN.md)
+#endif
 	memset( pDef, 0, sizeof(DeviceDef) );
+#ifdef LITHTECH_MODERN
+	pDef->m_dwLastTime = GetTickCount();	// M-B30
+#endif
 	strncpy( pDef->m_InstanceName, pDevice->tszInstanceName, INPUTNAME_LEN );
 	memcpy( &pDef->m_InstanceGuid, &pDevice->guidInstance, sizeof(GUID) );
 	pDef->m_DeviceType = pDevice->dwDevType;
@@ -1187,6 +1200,9 @@ static void input_ListDevices(InputMgr *pMgr)
 	if(!g_pDirectInput)
 	{
 		dsi_ConsolePrint("Input not initialized");
+#ifdef LITHTECH_MODERN
+		return;		// M-B30
+#endif
 	}
 
 	dsi_ConsolePrint("------------ Input devices ------------");
@@ -1257,6 +1273,9 @@ static BOOL input_EnableDevice( InputMgr *pMgr, char *pDeviceName )
 			pDIDevice->Release();
 			return FALSE;
 		}
+#ifdef LITHTECH_MODERN
+		pDIDevice->Release();		// M-B30: m_pDevice has its own reference
+#endif
 
 		// Set cooperative level.
 		if(pDevice->IsJoystick())
@@ -1489,6 +1508,22 @@ static void input_ReadInput( InputMgr *pMgr, DBYTE *pActionsOn, float axisOffset
 					pTrigger->m_fRate = pTrigger->m_dwTimeLeft * pTrigger->m_fRate;
 				}
 
+#ifdef LITHTECH_MODERN
+				// M-B31 (docs/MODERN.md): the time stamp can be before the
+				// last time of the device. At a high frame rate the time
+				// of the frame can be 0, and retail then divides by a time
+				// of 0.
+				dwTime = data[i].dwTimeStamp - pTrigger->m_dwLastTimeStamp;
+				if((long)dwTime < 0)
+					dwTime = 0;
+				if(pTrigger->m_dwTimeLeft < dwFrameTime*2 || pTrigger->m_dwTimeLeft + dwTime == 0)
+				{
+					if(dwTime <= (DWORD)g_CV_InputRate)
+						dwTime = g_CV_InputRate;
+					if(pTrigger->m_dwTimeLeft + dwTime == 0)
+						dwTime = 1;
+				}
+#else
 				if(pTrigger->m_dwTimeLeft < dwFrameTime*2)
 				{
 					dwTime = data[i].dwTimeStamp - pTrigger->m_dwLastTimeStamp;
@@ -1499,6 +1534,7 @@ static void input_ReadInput( InputMgr *pMgr, DBYTE *pActionsOn, float axisOffset
 				{
 					dwTime = data[i].dwTimeStamp - pTrigger->m_dwLastTimeStamp;
 				}
+#endif
 
 				pTrigger->m_dwTimeLeft += dwTime;
 				pTrigger->m_dwLastTimeStamp = data[i].dwTimeStamp;
@@ -1925,6 +1961,10 @@ static BOOL input_AddBinding(InputMgr *pMgr,
 		{
 			// make a new console var
 			pConVar = new CTriggerActionConsoleVar;
+#ifdef LITHTECH_MODERN
+			if( !pConVar )
+				return FALSE;		// M-B30
+#endif
 
 			// add to list of console vars for trigger actions
 			pConVar->m_pNext = g_lstTriggerActionConsoleVariables;
@@ -1934,6 +1974,13 @@ static BOOL input_AddBinding(InputMgr *pMgr,
 
 	// Add the action.
 	pAction = new TriggerAction;
+#ifdef LITHTECH_MODERN
+	if( !pAction )
+	{
+		delete pConVar;		// M-B30
+		return FALSE;
+	}
+#endif
 	pAction->m_pNext = pTrigger->m_pActionHead;
 	pAction->m_RangeLow = rangeLow;
 	pAction->m_RangeHigh = rangeHigh;
@@ -2073,6 +2120,22 @@ void input_SaveBindings( FILE *fp )
 			{
 				pTrigger = pDevice->m_Triggers.GetNext(triggerPos);
 
+#ifdef LITHTECH_MODERN
+				// M-B34 (docs/MODERN.md): write the parts to the file.
+				// Retail joins them in str (1024 bytes) with no test of
+				// the length, and then uses str as a format string.
+				fprintf(fp, "rangebind \"%s\" \"%s\" ", pDeviceName, pTrigger->m_RealName);
+
+				for( pAction = pTrigger->m_pActionHead; pAction; pAction = pAction->m_pNext )
+				{
+					if(pAction->m_pAction)
+						fprintf( fp, "%f %f \"%s\" ", pAction->m_RangeLow, pAction->m_RangeHigh, pAction->m_pAction->m_ActionName );
+					else if(pAction->m_pConsoleString)
+						fprintf( fp, "%f %f \"*%s\" ", pAction->m_RangeLow, pAction->m_RangeHigh, pAction->m_pConsoleString );
+				}
+
+				fprintf( fp, "\n" );
+#else
 				sprintf(str, "rangebind \"%s\" \"%s\" ", pDeviceName, pTrigger->m_RealName);
 
 				pAction = pTrigger->m_pActionHead;
@@ -2091,6 +2154,7 @@ void input_SaveBindings( FILE *fp )
 
 				strcat( str, "\n" );
 				fprintf( fp, str );
+#endif
 
 				if( (pTrigger->m_fRangeScaleMin != 0.0f) || (pTrigger->m_fRangeScaleMax != 0.0f)  || (pTrigger->m_fRangeScalePreCenterOffset != 0.0f))
 					fprintf( fp, "rangescale \"%s\" \"%s\" %f %f %f %f\n", pDeviceName, pTrigger->m_RealName, pTrigger->m_Scale, pTrigger->m_fRangeScaleMin, pTrigger->m_fRangeScaleMax, pTrigger->m_fRangeScalePreCenterOffset );
@@ -2201,6 +2265,11 @@ static DeviceBinding* input_GetDeviceBindings ( DDWORD nDevice )
 				{
 					// RETAIL BUG: pBinding is not in the list yet, so
 					// it is not freed.
+#ifdef LITHTECH_MODERN
+					pBinding->pActionHead = pActionHead;	// M-B30
+					pBinding->pNext = pBindingsHead;
+					pBindingsHead = pBinding;
+#endif
 					input_FreeDeviceBindings(pBindingsHead);
 					return NULL;
 				}
@@ -2524,6 +2593,16 @@ static BOOL input_EndDeviceTrack()
 			}
 			else
 			{
+#ifdef LITHTECH_MODERN
+				// M-B30: retail keeps the list of a device that was on
+				// before, and the next track loses it.
+				if( pDef->m_pTrackObjects )
+				{
+					delete [] pDef->m_pTrackObjects;
+					pDef->m_pTrackObjects = NULL;
+				}
+
+#endif
 				// re-setup the device
 				input_SetupDeviceFormats( pDef );
 			}
@@ -2741,7 +2820,16 @@ static BOOL input_ShowDeviceObjects(char* sDeviceName)
 	g_pCurrentEnumDevice = pDevice;
 	DeviceObject** ppList = &pList;
 	hResult = pDevice->m_pDevice->EnumObjects( DeviceObjectListProc, &ppList, DIDFT_ALL );
+#ifdef LITHTECH_MODERN
+	if (hResult != DI_OK)
+	{
+		g_pCurrentEnumDevice = NULL;	// M-B30
+		input_FreeDeviceObjects( pList );
+		return FALSE;
+	}
+#else
 	if (hResult != DI_OK) return FALSE;
+#endif
 	g_pCurrentEnumDevice = NULL;
 
 	// print out device information for each object
