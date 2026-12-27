@@ -314,7 +314,12 @@ DRESULT CDemoMgr::ProcessInput(DDWORD *pChanged, DDWORD *pnChanged, DDWORD *pOn,
 			++(*pnOn);
 		}
 
+#ifdef LITHTECH_MODERN
+		// M-25: the value is 1, 2 or 3 (input.cpp). Only on and off count.
+		if (!pNew[i] != !pOld[i])
+#else
 		if (pNew[i] != pOld[i])
+#endif
 		{
 			pChanged[*pnChanged] = i;
 			++(*pnChanged);

@@ -79,13 +79,14 @@ struct M17PadKey
 #define M17_MAX_KEYS			16
 
 void M17Pad_DefaultBindings(CClientDE* pClientDE, const char* pDeviceName);
-int  M17Pad_Update(int nMode, int nYesKey, int nNoKey, M17PadKey* pKeys);	// a maximum of M17_MAX_KEYS
+int  M17Pad_Update(CClientDE* pClientDE, int nMode, int nYesKey, int nNoKey, M17PadKey* pKeys);	// a maximum of M17_MAX_KEYS
 void M17Pad_AddLook(CClientDE* pClientDE, float* pOffsets, DBOOL bMouseInvertY, DBOOL bJoyInvertY);
 
 #ifdef M17_PAD_IMPLEMENTATION
 
 #include <math.h>
 #include "..\..\engine\client\m17_padread.h"
+void M25_Refresh(CClientDE* pClientDE);		// m25_move.h
 
 namespace
 {
@@ -213,6 +214,8 @@ namespace
 		(*pnKeys)++;
 	}
 
+	int g_nM17Mode = -1;	// the mode of the last update
+
 	// Only the arrow keys repeat.
 	bool M17Repeats(int nKey)
 	{
@@ -239,12 +242,18 @@ void M17Pad_DefaultBindings(CClientDE* pClientDE, const char* pDeviceName)
 	pClientDE->RunConsoleString(szCmd);
 }
 
-int M17Pad_Update(int nMode, int nYesKey, int nNoKey, M17PadKey* pKeys)
+int M17Pad_Update(CClientDE* pClientDE, int nMode, int nYesKey, int nNoKey, M17PadKey* pKeys)
 {
 	DWORD dwHeld, dwNow;
 	int   i, nCode, nKeys = 0;
 
 	g_bM17Pad = M17PadRead_State(&g_M17Pad);
+
+	// M-25: the play starts, or continues after a menu, where the bindings
+	// and the dead zone can change.
+	if (nMode == M17PAD_MODE_PLAY && g_nM17Mode != M17PAD_MODE_PLAY)
+		M25_Refresh(pClientDE);
+	g_nM17Mode = nMode;
 
 	dwHeld = M17HeldKeys();
 	dwNow  = GetTickCount();

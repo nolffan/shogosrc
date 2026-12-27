@@ -1094,6 +1094,7 @@ void CRiotSettings::ImplementBitDepth()
 // includes windows.h).
 #define M17_PAD_IMPLEMENTATION
 #include "..\..\modern\cshell\m17_pad.h"
+#include "..\..\modern\cshell\m25_move.h"
 
 // M-19: the default keys (W, A, S, D) and mouse buttons.
 #define M19_KEYS_IMPLEMENTATION

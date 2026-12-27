@@ -2994,7 +2994,13 @@ DBOOL ci_IsCommandOn(int commandNum)
 	if (commandNum >= MAX_CLIENT_COMMANDS)
 		return FALSE;
 
+#ifdef LITHTECH_MODERN
+	// M-25: the bits tell what has the command on: 1 a key or a button, 2
+	// an axis of the pad (input.cpp).
+	return g_pClientMgr->m_Commands[g_pClientMgr->m_iCurInputSlot][commandNum];
+#else
 	return g_pClientMgr->m_Commands[g_pClientMgr->m_iCurInputSlot][commandNum] != 0;
+#endif
 }
 
 

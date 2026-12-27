@@ -1,0 +1,139 @@
+# The analog movement of the left stick (docs/MODERN.md, M-25), with the
+# test pad: the keys and the stick at full, half (60 percent: half of the
+# way from the dead zone of 20 percent) and a quarter (40 percent), forward
+# and back, then to the side, in the mech, in vehicle mode and on foot.
+# With LITHTECH_MOVELOG=1 the game writes move.log; build/movelog.py gives
+# the speeds:
+#   LITHTECH_MOVELOG=1 PLAYTEST_NAME=padmove PLAYTEST_SCRIPT=build/playtest-pad-move.txt \
+#     PLAYTEST_ARGS="+FramerateLimit 60" build/playtest.sh out/shogo-modern-release
+#   python3 build/movelog.py out/play/padmove/move.log
+window
+wait 20
+pad
+wait 1
+# the mech: keys, full, half, quarter
+hold w 1.5
+wait 1
+hold s 1.5
+wait 1
+pad ly=100
+wait 1.5
+pad
+wait 1
+pad ly=-100
+wait 1.5
+pad
+wait 1
+pad ly=60
+wait 1.5
+pad
+wait 1
+pad ly=-60
+wait 1.5
+pad
+wait 1
+pad ly=40
+wait 1.5
+shot 1-mech-quarter
+pad
+wait 1
+pad ly=-40
+wait 1.5
+pad
+wait 1
+# inside the dead zone: no movement
+pad ly=18 lx=5
+wait 1
+pad
+wait 1
+# diagonal, full
+pad lx=71 ly=71
+wait 1
+pad
+wait 1
+pad lx=-71 ly=-71
+wait 1
+pad
+wait 1
+# a key with the stick at a quarter: the speed of the key
+pad ly=40
+wait 0.5
+hold w 1
+pad
+wait 1
+pad ly=-100
+wait 1.2
+pad
+wait 1
+# always run (the left stick click) while the stick walks: off, then on
+pad ly=40
+wait 0.7
+pad ly=40 ls
+wait 0.2
+pad ly=100
+wait 1.2
+pad
+wait 0.7
+tap ls
+wait 1
+pad ly=-100
+wait 1.5
+pad
+wait 2
+# vehicle mode
+key v
+wait 3
+shot 2-vehicle
+hold w 1.5
+wait 2
+hold s 1.5
+wait 2
+pad ly=100
+wait 1.5
+pad
+wait 2
+pad ly=-100
+wait 1.5
+pad
+wait 2
+pad ly=60
+wait 1.5
+pad
+wait 2
+pad ly=-60
+wait 1.5
+pad
+wait 2
+key v
+wait 3
+# on foot (the cheat)
+key t
+wait 1
+key m p o n f o o t Return
+wait 4
+shot 3-on-foot
+hold w 1.5
+wait 1
+hold s 1.5
+wait 1
+pad ly=100
+wait 1.5
+pad
+wait 1
+pad ly=-100
+wait 1.5
+pad
+wait 1
+pad ly=60
+wait 1.5
+pad
+wait 1
+pad ly=-60
+wait 1.5
+pad
+wait 1
+pad ly=40
+wait 1.5
+shot 4-foot-quarter
+pad
+wait 1
