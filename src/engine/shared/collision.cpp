@@ -167,6 +167,13 @@ float g_BoxPlaneSigns[6] = {1.0f, -1.0f, 1.0f, -1.0f, 1.0f, -1.0f};	// server 0x
 // Functions.
 // ------------------------------------------------------------------ //
 
+#ifdef LITHTECH_MODERN
+// M-B44: the sizes of the lists in ClipPolyIntoBox.
+#define CPIB_MAX_NEWPOINTS	512
+#define CPIB_MAX_LIST		2048
+#define CPIB_MAX_POLYPOINTS	256
+
+#endif
 // Clips the polygon with the box (g_BoxPlanes). TRUE if some of it is
 // in the box. Client 0x4111f0, server 0x10001a2f.
 // NEAR: register and frame allocation (server same size, 24 blocks;
@@ -176,9 +183,17 @@ float g_BoxPlaneSigns[6] = {1.0f, -1.0f, 1.0f, -1.0f, 1.0f, -1.0f};	// server 0x
 // bytes, one epilogue, but the tests are inverted).
 int ClipPolyIntoBox(WorldPoly *pPoly)
 {
+#ifdef LITHTECH_MODERN
+	// M-B44: room for the largest polygon of a world file, and for the
+	// lists of the six planes.
+	DVector newPoints[CPIB_MAX_NEWPOINTS];
+	DVector *pointList[CPIB_MAX_LIST];
+	DVector *polyPoints[CPIB_MAX_POLYPOINTS];
+#else
 	DVector newPoints[200];
 	DVector *pointList[200];
 	DVector *polyPoints[40];
+#endif
 	DVector **pIn, **pOut, **pOutStart;
 	DVector *pCur, *pNew;
 	float sign, prevDot, curDot, t, radius;
@@ -199,6 +214,13 @@ int ClipPolyIntoBox(WorldPoly *pPoly)
 	nNewPoints = 0;
 	pOut = pOutStart = pointList;
 	pIn = polyPoints;
+#ifdef LITHTECH_MODERN
+	// M-B44: a polygon that does not fit. The sphere test found it, thus
+	// it counts as in the box.
+	if(nPoints > CPIB_MAX_POLYPOINTS)
+		return TRUE;
+
+#endif
 	// RETAIL BUG: no limit test. A polygon with more than 40 vertices
 	// writes past polyPoints, and many cut points can write past
 	// newPoints and pointList (200 entries each).
@@ -221,6 +243,12 @@ int ClipPolyIntoBox(WorldPoly *pPoly)
 		pNew = &newPoints[nNewPoints];
 		for(j=0; j < nPoints; j++)
 		{
+#ifdef LITHTECH_MODERN
+			// M-B44.
+			if(nNewPoints >= CPIB_MAX_NEWPOINTS || (pOut - pointList) >= CPIB_MAX_LIST - 2)
+				return TRUE;
+
+#endif
 			pCur = pIn[j];
 			curDot = sign * VEC_INDEX(*pCur, axis) - g_BoxPlanes[i].m_Dist;
 			if(curDot > 0.001f)

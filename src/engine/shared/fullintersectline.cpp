@@ -82,6 +82,27 @@ inline BOOL IsServerObject(LTObject *pObj)
 // RETAIL BUG: the macro sets the plane normal on the X axis and the
 // plane distance from min.x for all six faces. For a Y or Z face of the
 // box, the plane of the intersection is wrong.
+#ifdef LITHTECH_MODERN
+// M-B47: the normal is on the axis of the face (coord0).
+#define DO_PLANE_TEST(planeCoord, coord0, coord1, coord2, normalDirection) \
+	t = (planeCoord - pPoint1->coord0) / (pPoint2->coord0 - pPoint1->coord0);\
+	testCoords[0] = pPoint1->coord1 + ((pPoint2->coord1 - pPoint1->coord1) * t);\
+	if (testCoords[0] > pObj->m_MinBox.coord1 && testCoords[0] < pObj->m_MaxBox.coord1)\
+	{\
+		testCoords[1] = pPoint1->coord2 + ((pPoint2->coord2 - pPoint1->coord2) * t);\
+		if (testCoords[1] > pObj->m_MinBox.coord2 && testCoords[1] < pObj->m_MaxBox.coord2)\
+		{\
+			pIntersectPt->coord0 = planeCoord;\
+			pIntersectPt->coord1 = testCoords[0];\
+			pIntersectPt->coord2 = testCoords[1];\
+			pIntersectPlane->m_Normal.coord0 = normalDirection;\
+			pIntersectPlane->m_Normal.coord1 = 0.0f;\
+			pIntersectPlane->m_Normal.coord2 = 0.0f;\
+			pIntersectPlane->m_Dist = planeCoord * normalDirection;\
+			return TRUE;\
+		}\
+	}
+#else
 #define DO_PLANE_TEST(planeCoord, coord0, coord1, coord2, normalDirection) \
 	t = (planeCoord - pPoint1->coord0) / (pPoint2->coord0 - pPoint1->coord0);\
 	testCoords[0] = pPoint1->coord1 + ((pPoint2->coord1 - pPoint1->coord1) * t);\
@@ -100,6 +121,7 @@ inline BOOL IsServerObject(LTObject *pObj)
 			return TRUE;\
 		}\
 	}
+#endif
 
 
 // Just sets up the current 'closest object'.

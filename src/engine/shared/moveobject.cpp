@@ -1417,7 +1417,11 @@ void MoveObject(MoveState *pState, DVector P1, DDWORD flags)
 			// RETAIL BUG: the test lets nNumObjectsStanding reach
 			// MAX_CARRIED_OBJECTS, so the 33rd object is written past
 			// the end of startPosInfo.
+#ifdef LITHTECH_MODERN
+			if (!(pObjOn->m_Flags & FLAG_DONTFOLLOWSTANDING) && nNumObjectsStanding < MAX_CARRIED_OBJECTS - 1)	// M-B44
+#else
 			if (!(pObjOn->m_Flags & FLAG_DONTFOLLOWSTANDING) && nNumObjectsStanding < MAX_CARRIED_OBJECTS)
+#endif
 			{
 				nNumObjectsStanding++;
 				startPosInfo[nNumObjectsStanding].m_pObj = pObjOn;
@@ -1678,6 +1682,9 @@ static void MaybeCollideWorldModel(MoveState *pState, LTObject *pTestObj)
 	BOOL bRet;
 	MoveState moveState;
 	WorldData *pWorldData;
+#ifdef LITHTECH_MODERN
+	int nPushes;
+#endif
 
 	// Only the objects of the server.
 	if (!pTestObj->sd)
@@ -1706,11 +1713,31 @@ static void MaybeCollideWorldModel(MoveState *pState, LTObject *pTestObj)
 			return;
 
 		// The start position must not intersect the world model.
+#ifdef LITHTECH_MODERN
+		VEC_SUB(vTemp, pTestObj->m_Pos, pState->m_pObj->m_Pos);
+
+		// M-B44: the same position gives no direction. Go up.
+		if (VEC_MAGSQR(vTemp) < 0.000001f)
+		{
+			VEC_SET(vTemp, 0.0f, 1.0f, 0.0f);
+		}
+		VEC_NORM(vTemp);
+
+		nPushes = 0;
+		do
+		{
+			// M-B44: each push is one unit. This is more than the size
+			// of a world, thus the object can not come out.
+			if (++nPushes > 20000)
+				return;
+
+#else
 		VEC_SUB(vTemp, pTestObj->m_Pos, pState->m_pObj->m_Pos);
 		VEC_NORM(vTemp);
 
 		do
 		{
+#endif
 			VEC_SUB(min, pos1, pTestObj->m_Dims);
 			VEC_ADD(max, pos1, pTestObj->m_Dims);
 
@@ -1889,7 +1916,11 @@ void RotateWorldModel(MoveState *pState, DRotation *pNewRot)
 
 		// RETAIL BUG: as in MoveObject, the 33rd object is written past
 		// the end of startPosInfo.
+#ifdef LITHTECH_MODERN
+		if (!(pObjOn->m_Flags & FLAG_DONTFOLLOWSTANDING) && nNumObjectsStanding < MAX_CARRIED_OBJECTS - 1)	// M-B44
+#else
 		if (!(pObjOn->m_Flags & FLAG_DONTFOLLOWSTANDING) && nNumObjectsStanding < MAX_CARRIED_OBJECTS)
+#endif
 		{
 			nNumObjectsStanding++;
 			startPosInfo[nNumObjectsStanding].m_pObj = pObjOn;
