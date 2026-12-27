@@ -60,7 +60,6 @@ pre-release "nightly" at each change of `master`
 - Window modes: full screen, a window, or a borderless window on all of
   the desktop (M-6).
 - Anisotropic filtering up to 16x and trilinear filtering (M-8).
-  Antialiasing is not done: Direct3D 6 cannot do it (M-8).
 - Widescreen: the view gets wider on a wide screen (Hor+); the menus,
   the HUD, the splash screen and the movies are not stretched (M-9).
 - A field-of-view setting, 75 to 120 degrees (M-11).

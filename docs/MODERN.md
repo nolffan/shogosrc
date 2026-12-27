@@ -111,7 +111,7 @@ Found in the first step (M-1..M-4), for the items above:
 | M-9 | Widescreen: the view is wider on a wide screen, not cut at the top and bottom (Hor+; the engine's `HorPlus`); the menus and the HUD are not stretched; the splash screen and the movies keep their shape; the modern options page | `src/engine/client/m9_horplus.h`, `clientmgr.cpp`, `clientde_impl.cpp`; `src/engine/d3d/d3d_modern.cpp`; `src/modern/cshell/`; `src/Shogo/ClientShellDLL/RiotClientShell.cpp`, `OptionsMenu.cpp`, `.h` | 1280x720 runs (below) |
 | M-10 | Unlocked frame rate: `FramerateLimit` (60, 120, 144, 240 by default, or 0 for no limit), a precise frame limiter, and no change of the game speed, the physics or the animations at any frame rate, multiplayer included | `src/engine/client/clientmgr.cpp`, `c_util.cpp`; `src/engine/shared/servermgr.cpp`, `s_object.cpp`, `timemgr.cpp`, `engine_vars.cpp`; `src/engine/inc/engine_vars.h`, `lt_frametime.h`; `src/modern/cshell/m10_frametime.h`; `RiotClientShell.cpp`, `CMoveMgr.cpp`, `BulletTrailFX.cpp`/`.h`, `MissionObjectives.cpp` | partial, see below |
 | M-11 | Field of view: `FieldOfView` 75..120 (90 is retail), the player's view at 4:3 | `src/modern/cshell/m9_widescreen.h`; `RiotClientShell.cpp` | the options page; a level at 110 (1280x720) |
-| M-12 | 4:3 cinematics: with `RestrictCinematicsTo4x3 1`, black bars fill the screen beside the 4:3 area while a cinematic camera is active | `src/modern/cshell/m9_widescreen.h`; `RiotClientShell.cpp` | compiled; see M-12 |
+| M-12 | 4:3 cinematics: with `RestrictCinematicsTo4x3 1`, black bars fill the screen beside the 4:3 area while a cinematic camera is active | `src/modern/cshell/m9_widescreen.h`; `RiotClientShell.cpp` | the first scene of the game (below) |
 | M-13 | The movies play with our `smackw32.dll`, a Smacker player on FFmpeg, in place of RAD's Smacker. The movies (`intro.smk`, `logo.smk`) are in the game directory | `src/modern/smackw32/`, `build/ext.sh`, `build/all.sh`, `build/retail.py`, `ext/ffmpeg` | the movies play in the game (below) |
 | M-14 | The sound plays with OpenMiles (`mss32.dll`, the Miles 5.0f export table) in place of RAD's Miles 5.0h. No Miles 3D provider (`.m3d`) and no 16-bit Miles in the game directory | `ext/openmiles` (fork commits ee86946, 508d9f3, a262c6b, 6b6aa38, 4145226), `build/ext.sh`, `build/all.sh`, `build/retail.py` | `make test`; the sound of a level, with and without the OpenMiles 3D provider (below) |
 | M-15 | The music plays on Windows NT and later and under Wine and Proton: the game directory has our `dslite.dll`, which forwards `DirectSoundCreate` to `dsound.dll`. Microsoft's IMA runtime loads it on an NT system, where retail has no such file and the music is silent. No registry, no engine or `ima.dll` change | `src/modern/dslite/`, `build/ext.sh`, `build/retail.py`; `build/playtest.sh` (`PLAYTEST_AUDIO`) | the music of level 1, recorded with the sound effects off (below) |
@@ -658,8 +658,12 @@ the options page applies when the menu closes (not while zoomed).
 (`m_bUsingExternalCamera`) is active on a screen wider than 4:3,
 `CRiotClientShell::RenderCamera` fills the screen beside the 4:3 area in
 the middle with black. With Hor+ that area shows the 4:3 view of the
-camera. Not checked in a cinematic yet: the test scripts do not start
-one.
+camera.
+
+Checked with `build/playtest-cinematic.txt` in the scene at the start of
+the first level (`d3d9.ren`, 1280x720): with 1, the picture is 960 pixels
+wide between two bars of 160, at the same scale as with 0; after the
+scene, the level has no bars.
 
 ### M-16: raw mouse input
 
@@ -939,17 +943,21 @@ mptest`, a container with `--network none`):
   byte-identical still is (`ShogoSrv.exe` 191 of 191, `CShell.dll` 1232
   of 1232).
 
-Not tested: the public master (no traffic to `master.333networks.com`
-without approval; blood2src's test of it with Blood II passed). What the
+The public master (`master.333networks.com`, 2026-12-27, with
+`build/gamespy.py list`, which only reads the list): it knows the game name
+`shogo` and checks the key `MQMhRK`. With them it gives an empty list and
+`\final\`; with a different key it closes the connection.
+
+Not tested: the heartbeat of a server to the public master (the master
+then lists the address of the server for all to see). What the
 server would send to it: `\heartbeat\27888\gamename\shogo` (UDP, to port
 27900, each minute, from the game port); after the master's
 `\secure\<challenge>`, `\validate\<answer>\final\\queryid\<n>.1` and the
 answers to the master's `\status\`; `\heartbeat\27888\gamename\shogo\statechanged\2`
 when the server stops. What the client would send (TCP, port 28900):
 `\gamename\shogo\gamever\2.2\location\0\validate\<answer>\final\\queryid\1.1\`
-and `\list\cmp\gamename\shogo\final\`. Whether 333networks knows the game
-name `shogo` with the key `MQMhRK` is thus not known yet
-(`build/gamespy.py list` checks it in one command). Also not tested:
+and `\list\cmp\gamename\shogo\final\`.
+Also not tested:
 two computers (all the tests ran on one), and a game behind a router
 (NAT): the master lists the address that the heartbeat comes from.
 

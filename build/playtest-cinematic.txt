@@ -1,0 +1,13 @@
+# The cutscene at the start of the first level, for the 4:3 bars of
+# docs/MODERN.md, M-12. With RestrictCinematicsTo4x3 1 the scene is between
+# black bars (at 1280x720: 160 pixels on each side); after Space, the level
+# has no bars.
+#   PLAYTEST_SCRIPT=build/playtest-cinematic.txt PLAYTEST_NAME=cinematic PLAYTEST_RES=1280x720 PLAYTEST_RENDERER=d3d9.ren PLAYTEST_ARGS="+RestrictCinematicsTo4x3 1" build/playtest.sh out/shogo-modern-release
+window
+wait 6
+shot 1-scene
+wait 3
+shot 2-scene
+key space
+wait 3
+shot 3-play
