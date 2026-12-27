@@ -55,7 +55,13 @@ CM9DisplayMenu::CM9DisplayMenu() : CBaseMenu()
 DBOOL CM9DisplayMenu::Init (CClientDE* pClientDE, CRiotMenu* pRiotMenu, CBaseMenu* pParent, int nScreenWidth, int nScreenHeight)
 {
 	m_nSecondColumn = 190;
+	MakeSettings();
 
+	return CBaseMenu::Init (pClientDE, pRiotMenu, pParent, nScreenWidth, nScreenHeight);
+}
+
+void CM9DisplayMenu::MakeSettings()
+{
 	M9_SETTING* pSetting;
 
 	// M-6: the kind of window.
@@ -150,8 +156,6 @@ DBOOL CM9DisplayMenu::Init (CClientDE* pClientDE, CRiotMenu* pRiotMenu, CBaseMen
 	M9_AddValue (pSetting, 8, "8x");
 
 	m_nSettings = 10;
-
-	return CBaseMenu::Init (pClientDE, pRiotMenu, pParent, nScreenWidth, nScreenHeight);
 }
 
 int CM9DisplayMenu::GetValueIndex (int nSetting)
@@ -159,7 +163,7 @@ int CM9DisplayMenu::GetValueIndex (int nSetting)
 	M9_SETTING* pSetting = &m_Settings[nSetting];
 	int nValue = pSetting->nDefault;
 
-	if (nSetting == M9_SETTING_WINDOW)
+	if (!pSetting->pVar)	// M9_SETTING_WINDOW
 	{
 		nValue = 0;
 		if ((int)M9_GetConsoleFloat (m_pClientDE, "windowed", 0.0f) == 1)
@@ -193,7 +197,7 @@ void CM9DisplayMenu::SetValueIndex (int nSetting, int nIndex)
 	int nValue = pSetting->aValues[nIndex];
 	char str[128];
 
-	if (nSetting == M9_SETTING_WINDOW)
+	if (!pSetting->pVar)	// M9_SETTING_WINDOW
 	{
 		sprintf (str, "+windowed %d", nValue ? 1 : 0);
 		m_pClientDE->RunConsoleString (str);
@@ -236,6 +240,7 @@ void CM9DisplayMenu::MakeValueSurfaces (int nSetting)
 	if (pItem->hMenuItemSelected) m_pClientDE->DeleteSurface (pItem->hMenuItemSelected);
 	pItem->hMenuItem = DNULL;
 	pItem->hMenuItemSelected = DNULL;
+	if (!m_Settings[nSetting].nValues) return;
 
 	CBitmapFont* pFontNormal = m_pRiotMenu->GetFont12n();
 	CBitmapFont* pFontSelected = m_pRiotMenu->GetFont12s();
@@ -255,6 +260,8 @@ void CM9DisplayMenu::Change (int nDelta)
 	if (!m_pClientDE || m_nSelection < 0 || m_nSelection >= m_nSettings) return;
 
 	M9_SETTING* pSetting = &m_Settings[m_nSelection];
+	if (!pSetting->nValues) return;
+
 	int nIndex = GetValueIndex (m_nSelection) + nDelta;
 	if (nIndex < 0) nIndex = pSetting->nValues - 1;
 	if (nIndex >= pSetting->nValues) nIndex = 0;
@@ -286,7 +293,10 @@ void CM9DisplayMenu::Return()
 		return;
 	}
 
-	Change (1);
+	if (m_nSelection >= 0 && m_nSelection < m_nSettings && !m_Settings[m_nSelection].nValues)
+		Action (m_nSelection);
+	else
+		Change (1);
 	CBaseMenu::Return();
 }
 
@@ -331,13 +341,13 @@ DBOOL CM9DisplayMenu::LoadSurfaces()
 	m_GenericItem[m_nSettings].hMenuItem = CTextHelper::CreateSurfaceFromString (m_pClientDE, pFontNormal, IDS_BACK);
 	m_GenericItem[m_nSettings].hMenuItemSelected = CTextHelper::CreateSurfaceFromString (m_pClientDE, pFontSelected, IDS_BACK);
 
-	m_hMenuTitle = CTextHelper::CreateSurfaceFromString (m_pClientDE, m_pRiotMenu->GetFont12n(), "MODERN OPTIONS");
+	m_hMenuTitle = CTextHelper::CreateSurfaceFromString (m_pClientDE, m_pRiotMenu->GetFont12n(), GetTitle());
 	if (m_hMenuTitle) m_pClientDE->GetSurfaceDims (m_hMenuTitle, &m_szMenuTitle.cx, &m_szMenuTitle.cy);
 
 	for (i = 0; i <= m_nSettings; i++)
 	{
 		if (!m_GenericItem[i].hMenuItem || !m_GenericItem[i].hMenuItemSelected ||
-			(i < m_nSettings && (!m_Values[i].hMenuItem || !m_Values[i].hMenuItemSelected)))
+			(i < m_nSettings && m_Settings[i].nValues && (!m_Values[i].hMenuItem || !m_Values[i].hMenuItemSelected)))
 		{
 			UnloadSurfaces();
 			return DFALSE;

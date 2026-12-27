@@ -8,6 +8,9 @@
 //           settings are console variables that the engine saves in
 //           autoexec.cfg ("+name value").
 //
+//           M-27: CM27PadMenu (m27_padmenu.h) is a second page of this
+//           kind. It gives its own title and lines (MakeSettings).
+//
 //           The class is declared here and defined in
 //           m9_displaymenu_impl.h, which OptionsMenu.cpp includes one time.
 //
@@ -27,7 +30,7 @@ struct M9_SETTING
 {
 	char*		pLabel;							// the text in the first column
 	char*		pVar;							// the console variable (NULL: special)
-	int			nValues;						// the number of values
+	int			nValues;						// the number of values (0: an action, for Return)
 	int			aValues[M9_MAX_VALUES];			// the values of the variable
 	char*		aNames[M9_MAX_VALUES];			// the text of each value
 	int			nDefault;						// the value if the variable is not set
@@ -59,9 +62,13 @@ protected:
 	virtual void		UnloadSurfaces();
 	virtual void		PostCalculateMenuDims();
 
-	int					GetValueIndex (int nSetting);
-	void				SetValueIndex (int nSetting, int nIndex);
+	virtual int			GetValueIndex (int nSetting);
+	virtual void		SetValueIndex (int nSetting, int nIndex);
 	void				Change (int nDelta);
+
+	virtual void		MakeSettings();
+	virtual char*		GetTitle()				{ return "MODERN OPTIONS"; }
+	virtual void		Action (int nSetting)	{}
 	void				MakeValueSurfaces (int nSetting);
 
 protected:
