@@ -203,7 +203,7 @@ not have enough data left, the function does not set its result and
 returns the uninitialized local variable. A short or damaged network
 packet thus gives random values to the caller, not zero.
 
-Fixed in the modern build: not yet (package 9).
+Fixed in the modern build: `src/engine/inc/packet.h`, `src/engine/shared/packet.cpp`, `src/engine/shared/lmessage.cpp`, MODERN.md M-B35 (`LITHTECH_MODERN`). The result is 0, and the position goes to the end of the packet. The strings and the messages in a message stop at the end of the packet too. In retail, a loop that reads "while there is data left" never ends when one byte is left: a client can stop a server with a `CTS_FILESTATUS` packet of an odd length.
 
 ### CD audio: each MCI notification counts as the end of the track
 
@@ -330,7 +330,7 @@ Fixed in the modern build: not yet (package 9).
 `SoftSnd.dll` (`CDPrintfFilter::AddRange`, `CDPrintfInit`, `src/lithshared/Lith/dslist.cpp`).
 The test `m_nRanges + 1 < 16` keeps one range unused. "LPT2" selects the LPT1 mode, and at the end the mode is always set to MONO, which overwrites the DPRINTF setting.
 
-Fixed in the modern build: not yet (package 9).
+Not fixed, because it has no effect: the output function (`DPrintfOutput`) of the shipped library is empty. If DPRINTF could select a file, the destructor would also close a file that nothing opened.
 
 ### A changed console variable never calls VarChange
 
@@ -339,7 +339,7 @@ Fixed in the modern build: not yet (package 9).
 function never sets `bChanged` when the value changes, so the
 `VarChange` callback is never called.
 
-Fixed in the modern build: not yet (package 9).
+Fixed in the modern build: `src/engine/shared/concommand.cpp`, MODERN.md M-B46 (`LITHTECH_MODERN`). The server then sends `SMSG_CONSOLEVAR` for a variable that changed, as the code intended. A retail client accepts this message.
 
 ### RangeScale reads an argument that it did not check
 
@@ -359,7 +359,7 @@ MODERN.md M-B01 (`LITHTECH_MODERN`). The command needs 6 arguments.
 vertices, or with many cut points, writes past the 40- and 200-entry
 arrays on the stack.
 
-Fixed in the modern build: not yet (package 9).
+Fixed in the modern build: `src/engine/shared/collision.cpp`, MODERN.md M-B44 (`LITHTECH_MODERN`). The arrays are larger and have limit tests. A polygon that is still too large counts as in the box. For all polygons that fitted in the retail arrays, the result is the same.
 
 ### Direct3D: the projection uses the old far Z
 
@@ -455,42 +455,42 @@ Fixed in the modern build: not yet (package 9).
 `server.dll` and `Client.exe` (`CLTServer::GetForceIgnoreLimit`), `src/engine/shared/serverde_impl.cpp`.
 The function does not write its `limit` out-parameter.
 
-Fixed in the modern build: not yet (package 9).
+Fixed in the modern build: `src/engine/shared/serverde_impl.cpp`, MODERN.md M-B47 (`LITHTECH_MODERN`).
 
 ### ServerDE: the cone search finds the wrong objects
 
 `server.dll` and `Client.exe` server 0x10023030, Client 0x44d9b0 (`si_FindObjectsTouchingCone`), `src/engine/shared/serverde_impl.cpp`.
 The end square of the cone uses `vForward` where `vRight` is necessary, so its corners lie on a line. The object test adds `g_ConeRadius`, not its square.
 
-Fixed in the modern build: not yet (package 9).
+Fixed in the modern build: `src/engine/shared/serverde_impl.cpp`, MODERN.md M-B47 (`LITHTECH_MODERN`). The game code does not use this search.
 
 ### ServerDE: the tree searches stop at the first object without server data
 
 `server.dll` and `Client.exe` (the sphere and cone walks, `sm_GetPointContainers` 0x10025943), `src/engine/shared/serverde_impl.cpp`.
 The loops `break` at an object with no `sd`; a `continue` was probably intended. The other objects in the node are not tested.
 
-Fixed in the modern build: not yet (package 9).
+Not fixed, because it is not a bug. `obj_LinkIntoWorld` puts the server objects at the head of the list of a node and the client objects at its tail. Thus there is no server object after the first object without `sd`.
 
 ### ServerDE: SetupRotationAroundPoint uses a matrix that is not set
 
 `server.dll` and `Client.exe` (`si_SetupRotationAroundPoint`), `src/engine/shared/serverde_impl.cpp`.
 The function multiplies by a local matrix that it never initializes.
 
-Fixed in the modern build: not yet (package 9).
+Fixed in the modern build: `src/engine/shared/serverde_impl.cpp`, MODERN.md M-B47 (`LITHTECH_MODERN`). The game code does not use this function.
 
 ### ServerDE: no NULL checks on object functions
 
 `server.dll` and `Client.exe` (ScaleObject, GetLightRadius, SetLightRadius, SetModelAnimation, GetModelAnimation, GetModelPlaybackState, SetModelLooping, GetModelLooping; also `si_CreateObjectList` and `si_AddObjectToList` on a failed allocation), `src/engine/shared/serverde_impl.cpp`.
 These functions do not test their object (or allocation) for NULL.
 
-Fixed in the modern build: not yet (package 9).
+Fixed in the modern build: `src/engine/shared/serverde_impl.cpp`, MODERN.md M-B45 (`LITHTECH_MODERN`).
 
 ### ServerDE: GetModelCommandString can leave a string without its terminator
 
 `server.dll` and `Client.exe` (`si_GetModelCommandString`), `src/engine/shared/serverde_impl.cpp`.
 It calls `strncpy` with the full buffer length. `si_IsSoundDone`'s error message also names the wrong function ("ServerDE::GetSoundDuration").
 
-Fixed in the modern build: not yet (package 9).
+Fixed in the modern build: `src/engine/shared/serverde_impl.cpp`, MODERN.md M-B45 (`LITHTECH_MODERN`).
 
 ### ClientDE: UpdateMovement does not set the offset without physics
 
@@ -564,21 +564,21 @@ Fixed in the modern build: not yet (package 9).
 `server.dll` and `Client.exe` (`sm_RemoveAllObjectsFromWorld`, `src/engine/shared/servermgr.cpp`).
 The loop does not stop if the first object is CF_STATIC and `bRemoveStatic` is FALSE.
 
-Fixed in the modern build: not yet (package 9).
+Fixed in the modern build: `src/engine/shared/servermgr.cpp`, MODERN.md M-B44 (`LITHTECH_MODERN`).
 
 ### Server: AddClientObjects does not test for the end of the list
 
 `server.dll` and `Client.exe` (`sm_AddClientObjects`, `src/engine/shared/servermgr.cpp`).
 The loop does not test for the end of the list.
 
-Fixed in the modern build: not yet (package 9).
+Fixed in the modern build: `src/engine/shared/servermgr.cpp`, `src/engine/shared/s_client.cpp`, `src/engine/shared/visit_pvs.cpp`, MODERN.md M-B44 (`LITHTECH_MODERN`). The missing test is the one for the end of the buffer of the visit (5000 entries). `sm_VisListFn` did not have it either.
 
 ### Server: BPrint uses the message as a format string
 
 `server.dll` and `Client.exe` (`si_BPrint`, `sm_BroadcastPrint` server 0x10027cb2, `src/engine/shared/servermgr.cpp`).
 The formatted text is given to `sm_BroadcastPrint` as a format string again. A '%' in a message reads arguments that are not there.
 
-Fixed in the modern build: not yet (package 9).
+Fixed in the modern build: `src/engine/shared/serverde_impl.cpp`, `src/engine/shared/servermgr.cpp`, MODERN.md M-B42 (`LITHTECH_MODERN`). `si_CPrint` had the same bug. The print functions of the console (`dsys_interface.cpp`, `concommand.cpp`, `debugging.cpp`) also do not write past their buffers now.
 
 ### Sound: the wave parsers skip only the fmt chunk correctly
 
@@ -634,14 +634,14 @@ Fixed in the modern build: not yet (package 9).
 `Client.exe` (`InitExtraClassData`, `src/engine/shared/classmgr.cpp`).
 The function returns DE_ERROR on success too. The caller ignores the result. `bm_GetInstanceHandle` also prints the name "bm_SetInstanceHandle" in its error message.
 
-Fixed in the modern build: not yet (package 9).
+Fixed in the modern build: `src/engine/shared/classmgr.cpp`, `src/engine/shared/bindmgr.cpp`, MODERN.md M-B51 (`LITHTECH_MODERN`).
 
 ### World loading: light table and memory accounting errors
 
 `Client.exe` and `server.dll` (`src/engine/shared/de_mainworld.cpp`).
 `w_InitLightTable` does not set the alpha byte, and adds a sample count to `g_WorldMemory` where `DeleteWorldBsp` subtracts bytes. `w_LoadStaticLights` continues with stale data after a property that is too long. The client loads the light maps into +4 but frees the ones at +0. The memory total leaves out the portal array.
 
-Fixed in the modern build: not yet (package 9).
+Fixed in the modern build: `src/engine/shared/de_mainworld.cpp`, MODERN.md M-B50 (`LITHTECH_MODERN`). The size of the light maps also goes into `g_WorldMemory`.
 
 ### Smacker video: double free and no clipping of large videos
 
@@ -662,77 +662,84 @@ Fixed in the modern build: not yet (package 9).
 `Client.exe` and `server.dll` (`src/engine/shared/dplaydriver.cpp`).
 `HostGetPacket` and `ClientGetPacket` set the receive size only once, so a later large message can fail, and after that error the size can be more than the 1024-byte buffer. `ClientGetPacket` prints "DPSYS_DESTROYPLAYERORGROUP" for every system message. `HostLobbyLaunchSession` returns LT_OK when `QueryInterface` fails. `ConnectTCP` tests a DRESULT as a BOOL, so a successful join gives LT_CANTBINDTOPORT and a failed join gives LT_OK.
 
-Fixed in the modern build: not yet (package 9).
+Fixed in the modern build: `src/engine/shared/dplaydriver.cpp`, MODERN.md M-B43 (`LITHTECH_MODERN`).
 
 ### File and message errors
 
 `Client.exe` and `server.dll` (`src/engine/shared/csbase.cpp`, `de_file.cpp`).
 `CSBase::ReadFromMessageString`'s error message names "CSBase::ReadFromMessageWord". `RezFileStream::Read` prints "%u" with no argument.
 
-Fixed in the modern build: not yet (package 9).
+Fixed in the modern build: `src/engine/shared/csbase.cpp`, `src/engine/shared/de_file.cpp`, MODERN.md M-B51 (`LITHTECH_MODERN`).
 
 ### File transfer: files larger than 984 bytes never finish
 
 `Client.exe` and `server.dll` (`fts_MaybeSendDataBlock`, `src/engine/shared/ftserv.cpp`).
 The function never decreases `m_nBytesLeft`. Also `fts_Init` sets `m_ServerFlags` to 0 after it stores the caller's flags, so the flags have no effect, and `fts_Update` with TODO_REMOVEFILE does not decrement `m_nTotalFiles` and `m_nNeededFiles`.
 
-Fixed in the modern build: not yet (package 9).
+Fixed in the modern build: `src/engine/shared/ftserv.cpp`, MODERN.md M-B38 (`LITHTECH_MODERN`). The flags are not fixed, because `FTSFLAG_LOCAL` would start a second notification of each file (`clienthack_OnNewFile`) for the local client, which already gets the file descriptions, and no caller gives the other flags. A client that says "I have it" about the file that is in transfer does not free this file now (in retail the transfer then uses freed memory).
 
 ### Intersection: the bounding box test uses the X axis for every face
 
 `Client.exe` and `server.dll` (`i_BoundingBoxTest`, `src/engine/shared/fullintersectline.cpp`).
 Every face plane normal is set to the X axis.
 
-Fixed in the modern build: not yet (package 9).
+Fixed in the modern build: `src/engine/shared/fullintersectline.cpp`, MODERN.md M-B47 (`LITHTECH_MODERN`). Only the plane changes, not the hit and not its point. The game uses this plane for the effects of an impact, the sprites on a surface, the bounce of debris and the position of the camera. The physics of the players and the AI do not use it.
 
 ### Save games: the animation time is written where it must be read
 
 `Client.exe` and `server.dll` (`sm_CreateNextObject`, `src/engine/shared/game_serialize.cpp`).
 On restore the function writes the uninitialized animation time to the stream instead of reading it. The time is never set, and the stream data after it is read from the wrong place.
 
-Fixed in the modern build: not yet (package 9).
+Fixed in the modern build: `src/engine/shared/game_serialize.cpp`, MODERN.md M-B49 (`LITHTECH_MODERN`). The format of the file does not change: the save already has these 4 bytes.
 
 ### Common interface: model node 0 cannot be named; compression scale errors
 
 `Client.exe` and `server.dll` (`src/engine/shared/impl_common.cpp`).
 `ci_GetModelNodeName` tests `hNode`, not `pName`, so node 0 can never be named; its error message says "GetNextModelNode". `ic_ReadCompVector` divides by 2^18, but the writer scales by 2^18-1. `ic_CompressPos` scales by 65536, so a position on the maximum side of the world box becomes 0; the overflow bit is only in `m_Extra`, which is never sent. `SetForceIgnoreLimit` and `SetObjectMass` report their errors with the Get names.
 
-Fixed in the modern build: not yet (package 9).
+Fixed in the modern build: `src/engine/shared/impl_common.cpp`, MODERN.md M-B48 (`LITHTECH_MODERN`). The wire format does not change: the decoder uses the scale of the encoder, and a position on the maximum side (or past a side) of the world box gets the nearest value in the box.
 
 ### Render modes: _findclose is never called
 
 `Client.exe` and `server.dll` (`dsi_GetRenderModes`, `src/engine/shared/dsys_interface.cpp`).
 The function never calls `_findclose` after `_findfirst("*.ren")`.
 
-Fixed in the modern build: not yet (package 9).
+Fixed in the modern build: `src/engine/shared/dsys_interface.cpp`, MODERN.md M-B51 (`LITHTECH_MODERN`).
 
 ### Server: DetachClient writes through a NULL packet
 
 `server.dll` and `Client.exe` Client 0x443f20, server 0x1001bf32 (`sm_DetachClient`, `src/engine/shared/s_client.cpp`).
 A detach crashes when the client has an object. `sm_GetClientFileIDInfo` (server 0x1001d2ec) also frees a struct-bank item with `dfree` on its error path.
 
-Fixed in the modern build: not yet (package 9).
+Fixed in the modern build: `src/engine/shared/s_client.cpp`, MODERN.md M-B41 (`LITHTECH_MODERN`).
+
+### Server: network messages that a client can use to stop the server
+
+`server.dll` and `Client.exe` (`src/engine/shared/s_net.cpp`, `netmgr.cpp`).
+`OnClientUpdatePacket` uses the command 255, which is past the end of its array of 255 commands. `OnCommandStringPacket`, `OnConnectStagePacket` and `OnHelloPacket` do not test for a NULL client. `OnHelloPacket` leaks the data of the hello before it, and it uses the length in the packet without a test. `CNetMgr::GetPacket` uses a connection that a disconnect message in a packet group deleted. A message that has only its header gives a length of 0 to its handler.
+
+Fixed in the modern build: `src/engine/shared/s_net.cpp`, MODERN.md M-B40, and `src/engine/shared/netmgr.cpp`, MODERN.md M-B36 (`LITHTECH_MODERN`).
 
 ### Server: a large packet is sent with the packet-group ID
 
 `server.dll` and `Client.exe` (`sm_SendPacketToClient`, `src/engine/shared/s_net.cpp`).
 A packet that is too large for a packet group is sent with the ID `SMSG_PACKETGROUP`, not with its own ID.
 
-Fixed in the modern build: not yet (package 9).
+Fixed in the modern build: `src/engine/shared/s_net.cpp`, MODERN.md M-B39 (`LITHTECH_MODERN`). A retail client already knows the packet with its own ID.
 
 ### Demos with packets cannot be recorded or played
 
 `server.dll` and `Client.exe` (`sm_DemoRecordPacket`, `sm_ReadDemoRecord`, `sm_ReadDemoFrame`, `src/engine/shared/server_demo.cpp`).
 `sm_DemoRecordPacket` writes the 8-byte local record with the length `m_DataLen - 0x3f8`, so it writes stack memory and never the packet data. `sm_ReadDemoRecord` refuses records longer than 8 bytes. `sm_ReadDemoFrame` uses 4 bytes from the file as a `CPacket*` and releases it.
 
-Fixed in the modern build: not yet (package 9).
+Not fixed, because nothing in the engine can start a record (no code opens `m_pDemoStream`), thus there are no demos to play. The memory errors are fixed: `src/engine/shared/server_demo.cpp`, MODERN.md M-B54 (`LITHTECH_MODERN`). The record function writes no packet record, and the playback refuses such a record, a negative length and a client that does not exist.
 
 ### ServerInterface: no check of the server manager
 
 `server.dll` and `Client.exe` (`src/engine/server/server_interface.cpp`).
 `GetServiceList`, `FreeServiceList`, `SelectService`, `UpdateSessionName` and `SendTo` do not check `m_pServerMgr`.
 
-Fixed in the modern build: not yet (package 9).
+Fixed in the modern build: `src/engine/server/server_interface.cpp`, MODERN.md M-B45 (`LITHTECH_MODERN`).
 
 ### Sprites: a division by the frame rate without a test
 
@@ -746,21 +753,22 @@ Fixed in the modern build: not yet (package 9).
 `Client.exe` and `server.dll` (`streamsim_Open`, `streamsim_OpenFile`, `src/engine/shared/streamsim.cpp`; `cf_CreateFont`, `src/engine/client/text_mgr.cpp`).
 `streamsim_Open` leaves the file open when `new` fails. `streamsim_OpenFile` does not test the result of `new`, and `cf_CreateFont` does not test the result of `malloc`.
 
-Fixed in the modern build: not yet (package 9).
+`streamsim.cpp`: fixed in the modern build: `src/engine/shared/streamsim.cpp`, MODERN.md M-B51 (`LITHTECH_MODERN`).
+`text_mgr.cpp`: fixed in the modern build: not yet (package 9).
 
 ### PVS visit can write past its 5000 entries
 
 `Client.exe` and `server.dll` (`vis_AddObjects`, `vis_AddServerObjects`, `src/engine/shared/visit_pvs.cpp`).
 The test compares the start of the list with the end of the buffer, not the current position.
 
-Fixed in the modern build: not yet (package 9).
+Fixed in the modern build: `src/engine/shared/visit_pvs.cpp`, MODERN.md M-B44 (`LITHTECH_MODERN`).
 
 ### TCP/IP driver errors
 
 `Client.exe` and `server.dll` (`src/engine/shared/tcpdriver.cpp`).
 `SendDisconnect` sends 3 bytes but sets only 2. `JoinSession` prints a format with 6 numbers but gives 5 values, and leaves the socket open when it times out. A host ignores every driver message from an address that is already connected, the disconnect message too.
 
-Fixed in the modern build: not yet (package 9).
+Fixed in the modern build: `src/engine/shared/tcpdriver.cpp`, MODERN.md M-B37 (`LITHTECH_MODERN`). Also: `tcp_BuildSockaddrFromString` tests the length of the host name, and an empty or too large datagram does not stop the reads of the datagrams after it.
 
 ### Input: memset after new, device leaks, NULL use
 
@@ -774,14 +782,14 @@ Fixed in the modern build: not yet (package 9).
 `Client.exe` and `server.dll` (`src/engine/shared/lasm.cpp`).
 `lasm_ClearFunction` leaks the names of the local variables. `lasm_DestroyMachine` does not free the hash table, the stack or the machine, so the error paths of `lasm_CreateMachine` leak too. `lasm_RunFunction` does not restore the caller's state on a bad opcode. `fn_Printf` gives its output to ConsolePrint as the format string, so a '%' in a value is formatted again.
 
-Fixed in the modern build: not yet (package 9).
+Fixed in the modern build: `src/engine/shared/lasm.cpp`, MODERN.md M-B52 (`LITHTECH_MODERN`). Also: a string token has a length limit now (retail writes past its 100 characters), and the buffer of `printf` is large enough for all its values.
 
 ### Models: memory statistics leave out two arrays
 
 `Client.exe` and `server.dll` (`model_LoadGeometry`, `model_LoadNode`, `src/engine/shared/model.cpp`).
 The statistics do not count `m_TriUVs` and `m_DefVertices`.
 
-Fixed in the modern build: not yet (package 9).
+Fixed in the modern build: `src/engine/shared/model.cpp`, MODERN.md M-B50 (`LITHTECH_MODERN`).
 
 ### PCX loading: tests that cannot work
 
@@ -795,35 +803,35 @@ Fixed in the modern build: not yet (package 9).
 `Client.exe` 0x4266a0 and `server.dll` 0x1000e65d (`CHuffCounter::SaveTree`, `src/engine/shared/huffman.cpp`).
 Each table that the function saves leaks its tree.
 
-Fixed in the modern build: not yet (package 9).
+Fixed in the modern build: `src/engine/shared/huffman.cpp`, MODERN.md M-B51 (`LITHTECH_MODERN`).
 
 ### Net manager: freed small nodes break the free list order
 
 `Client.exe` and `server.dll` (`FreeQueueNode`, `src/engine/shared/netmgr.cpp`).
 A small node goes to the tail of the free list, so the list loses its size order.
 
-Fixed in the modern build: not yet (package 9).
+Fixed in the modern build: `src/engine/shared/netmgr.cpp`, MODERN.md M-B53 (`LITHTECH_MODERN`).
 
 ### Packets: ReadRaw can read data that nobody wrote
 
 `Client.exe` and `server.dll` (`CPacket::ReadRaw`, `src/engine/shared/packet.cpp`).
 The read is clipped at `m_MaxDataLen`, not `m_DataLen`. Also `ct_UncompressPacket` ignores the result of `Uncompress`.
 
-Fixed in the modern build: not yet (package 9).
+Fixed in the modern build: `src/engine/shared/packet.cpp`, `src/engine/shared/huffman.cpp`, MODERN.md M-B35 and M-B36 (`LITHTECH_MODERN`). `Uncompress` also tests the end of its output and a damaged tree.
 
 ### Render: the palette count does not decrease
 
-`Client.exe` and `server.dll` (`r_RemovePalette`, `src/engine/client/render.cpp`).
+`Client.exe` and `server.dll` (`r_RemovePalette`, `src/engine/shared/parse_world_info.cpp`).
 The palette count at +0x168 is not decremented.
 
-Fixed in the modern build: not yet (package 9).
+Fixed in the modern build: `src/engine/shared/parse_world_info.cpp`, MODERN.md M-B50 (`LITHTECH_MODERN`).
 
 ### Movement: standing-object overflow and a wrong radius
 
 `Client.exe` and `server.dll` (`src/engine/shared/moveobject.cpp`).
 `MoveObject` and `RotateWorldModel` write a 33rd standing object past the end of `StartPosInfo[32]`. `ChangeObjectDimensions` sets `m_RadiusSqr` to `Dims·Dims`, not to the square of `m_Radius`. The push loop of `MaybeCollideWorldModel` has no upper limit.
 
-Fixed in the modern build: not yet (package 9).
+Fixed in the modern build: `src/engine/shared/moveobject.cpp`, MODERN.md M-B44 (`LITHTECH_MODERN`). `m_RadiusSqr` is not fixed, because `Dims·Dims` is the exact square of the radius of the box; `m_Radius` has a margin of 0.5 in addition. The sphere search (the range of explosions) uses `m_RadiusSqr`, thus a change would make the explosions larger. The push loop stops after 20000 units, which is more than the size of a world.
 
 ### Software renderer: particle dither and surface allocation errors
 
