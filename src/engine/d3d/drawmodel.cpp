@@ -1633,6 +1633,12 @@ void d3d_RebuildWarbleTable()
 	{
 		fSin = (float)sin((float)i * (1.0f / 32.0f) * 6.2831855f);
 		fScale = g_CV_WarbleScale;
+#ifdef LITHTECH_MODERN
+		if (fScale < 0.0f)
+			fScale = 0.0f;
+		else if (fScale > 1.0f)
+			fScale = 1.0f;
+#endif
 
 		// RETAIL BUG: the clamped scale sets the wave size, but the
 		// unclamped scale is added as the base.

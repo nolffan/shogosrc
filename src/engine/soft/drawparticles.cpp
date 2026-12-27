@@ -346,6 +346,9 @@ static PSParticle* soft_DrawParticleBatch(LTParticleSystem *pSystem, PSParticle 
 					while(row--)
 					{
 						g_DitherRow = g_pDitherMask[ditherY & 7];
+#ifdef LITHTECH_MODERN
+						ditherX = left + x0;		// the screen X
+#endif
 						n = x1 - x0;
 						pZPixel = &pZ[x0];
 						pPixel = &pScreen[x0];
@@ -375,6 +378,9 @@ static PSParticle* soft_DrawParticleBatch(LTParticleSystem *pSystem, PSParticle 
 						g_DitherRow = g_pDitherMask[ditherY & 7];
 						x1--;
 						x0++;
+#ifdef LITHTECH_MODERN
+						ditherX = left + x0;		// the screen X
+#endif
 						n = x1 - x0;
 						pZPixel = &pZ[x0];
 						pPixel = &pScreen[x0];

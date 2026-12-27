@@ -231,7 +231,11 @@ void soft_DrawSkyBox()
 
 		// RETAIL BUG: the plane distance always uses x of the position,
 		// not the axis of the face.
+#ifdef LITHTECH_MODERN
+		pBox->m_Planes[i].m_Dist = (&vPos.x)[iAxis] - fSign * SKYBOX_SIZE;
+#else
 		pBox->m_Planes[i].m_Dist = vPos.x - fSign * SKYBOX_SIZE;
+#endif
 
 		pPoly = pBox->m_Polies[i];
 		fOffset = fSign * -SKYBOX_SIZE;

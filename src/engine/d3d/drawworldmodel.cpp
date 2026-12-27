@@ -269,7 +269,11 @@ int		ClipFar(void *pUnused, ClipVert **ppVerts, int *pnVerts, ClipVert **ppOut);
 #define CLIP_ALL			0x3f
 
 #define NODESTACK_SIZE		1000
+#ifdef LITHTECH_MODERN
+#define MAX_WMPOLY_VERTS	CLIP_MAXVERTS
+#else
 #define MAX_WMPOLY_VERTS	40
+#endif
 
 
 // Globals... (static: .bss is in the order of definition)
@@ -496,7 +500,11 @@ inline BOOL d3d_SetPolyTexture(SharedTexture *pTexture)
 		if (g_pCurTexture[g_CurTextureStage])
 		{
 			// RETAIL BUG: this clears stage 0, not g_CurTextureStage.
+#ifdef LITHTECH_MODERN
+			g_pD3DDevice->SetTexture(g_CurTextureStage, NULL);
+#else
 			g_pD3DDevice->SetTexture(0, NULL);
+#endif
 			g_pCurTexture[g_CurTextureStage] = NULL;
 		}
 
@@ -703,7 +711,11 @@ inline void d3d_LightWMPoly(WorldPoly *pPoly, ClipVert *pVerts)
 			oneOverRadius = 1.0f / radius;
 
 			pOut = pVerts;
+#ifdef LITHTECH_MODERN
+			for (i=g_CV_FixTJunc ? pPoly->m_nExtraVertices : pPoly->m_nVertices; i > 0; i--)
+#else
 			for (i=pPoly->m_nVertices; i > 0; i--)
+#endif
 			{
 				vDelta.x = pOut->m_vPos.x - vLightPos.x;
 				vDelta.y = pOut->m_vPos.y - vLightPos.y;
@@ -749,6 +761,11 @@ inline void d3d_DrawGouraudWMPoly(WorldPoly *pPoly)
 
 	pOut = verts;
 	d3d_GetWMPolyVertices(pPoly, &pSrc, &nVerts);
+#ifdef LITHTECH_MODERN
+	// RETAIL BUG (common_draw.h, M-B10): no test of the vertex count.
+	if(nVerts > CLIP_MAXVERTS)
+		return;
+#endif
 	for (i=nVerts; i > 0; i--)
 	{
 		pOut->m_vPos = pSrc->m_Vertex->m_Vec;
@@ -893,6 +910,11 @@ static void d3d_DrawGouraudWMTree(Node *pRoot, DWORD clipFlags)
 			// The vertices.
 			pOut = verts;
 			d3d_GetPolyVertices(pPoly, &pSrc, &nVerts);
+#ifdef LITHTECH_MODERN
+			// RETAIL BUG (common_draw.h, M-B10): no test of the vertex count.
+			if (nVerts > CLIP_MAXVERTS)
+				goto NextNode;
+#endif
 			for (i=nVerts; i > 0; i--)
 			{
 				pOut->sx = pSrc->m_Vertex->m_Vec.x;
@@ -940,7 +962,11 @@ static void d3d_DrawGouraudWMTree(Node *pRoot, DWORD clipFlags)
 					// count that d3d_GetPolyVertices gave. With FixTJunc the
 					// two counts are different.
 					pOut = verts;
+#ifdef LITHTECH_MODERN
+					for (i=nVerts; i; i--)
+#else
 					for (i=pPoly->m_nVertices; i; i--)
+#endif
 					{
 						dx = pOut->sx - lx;
 						dy = pOut->sy - ly;

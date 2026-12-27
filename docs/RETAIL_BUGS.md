@@ -240,7 +240,9 @@ the buffer.
 
 The software renderer has the same bug: `soft.ren` 0x10004be0 (`src/engine/soft/common_stuff.cpp`).
 
-Fixed in the modern build: not yet (package 9).
+Fixed in the modern build: `src/engine/d3d/common_stuff.cpp` and
+`src/engine/soft/common_stuff.cpp`, MODERN.md M-B55. A message longer
+than 255 characters is cut.
 
 ### A packet read past the end gives a random value
 
@@ -461,42 +463,63 @@ The projection uses `g_ViewParams.m_FarZ`, the value of the last frame, not the 
 
 The software renderer has the same bug (`soft_InitViewParams`, `src/engine/soft/common_draw.cpp`).
 
-Fixed in the modern build: not yet (package 9).
+The main view sets `g_ViewParams.m_FarZ` immediately before, so it is
+correct. Only the sky view (`g_SkyViewParams`) can get a different value.
+
+Fixed in the modern build: `src/engine/d3d/common_draw.cpp` and
+`src/engine/soft/common_draw.cpp`, MODERN.md M-B56.
 
 ### Direct3D: the particle shadow pass draws nothing
 
 `d3d.ren` 0x10008ce0 (`d3d_DrawParticleBatch`, `src/engine/d3d/drawpsys_tri.cpp`).
 The function returns at once when `drawMode` is not 1, but the shadow pass gives mode 2. Particle systems thus have no shadows.
 
-Fixed in the modern build: not yet (package 9).
+Not fixed, because the game never asks for a particle shadow. The game
+code does not use the flag `PS_SHADOWS`, and no `ParticleFlags` value in
+`SHOGO.REZ` contains it (64 values: 63 are 0, one is 1). A repair could
+not be compared with a level.
 
 ### Direct3D: the warble table mixes clamped and unclamped scales
 
 `d3d.ren` 0x1000c610 (`d3d_InitWarbleTable`, `src/engine/d3d/drawmodel.cpp`).
 The wave size uses the clamped warble scale, but the base value uses the unclamped scale.
 
-Fixed in the modern build: not yet (package 9).
+Fixed in the modern build: `src/engine/d3d/drawmodel.cpp` and
+`src/engine/soft/soft_model.cpp`, MODERN.md M-B57. The default scale
+(0.92) gives the same table as before.
 
 ### Direct3D: the light loop of Gouraud and overlay polygons uses the wrong count
 
 `d3d.ren` (`d3d_DrawGouraudPoly` 0x1001a180, `d3d_DrawOverlays` 0x10020d10; `src/engine/d3d/drawgouraud.cpp`, `drawoverlays.cpp`).
 The light loop uses `m_nVertices`, not the vertex count after `FixTJunc`. The sky objects code has the same error.
 
-Fixed in the modern build: not yet (package 9).
+The two counts are different only when `FixTJunc` is on (the launcher
+option for T-junctions, off by default).
+
+Fixed in the modern build: `src/engine/d3d/drawgouraud.cpp`,
+`drawoverlays.cpp`, MODERN.md M-B58.
 
 ### Direct3D: light indices mixed up in the model shadows
 
 `d3d.ren` 0x1001f130 (`d3d_DrawModelShadows`, `src/engine/d3d/drawmodelshadows.cpp`).
 The function uses the wrong light index in two places.
 
-Fixed in the modern build: not yet (package 9).
+The error has an effect only when `MaxModelShadows` is 2 or 3. The menus
+of the game set 0 or 1.
+
+Fixed in the modern build: `src/engine/d3d/drawmodelshadows.cpp`,
+MODERN.md M-B59.
 
 ### Direct3D: poly grid errors
 
 `d3d.ren` 0x10021d50 (`d3d_DrawPolyGrid`, `src/engine/d3d/drawpolygrid.cpp`).
 The index buffer leaks when it grows. The environment-map coordinates use sums where differences are necessary. The clip path possibly uses `g_ViewParams` where it must use `pParams`.
 
-Fixed in the modern build: not yet (package 9).
+Fixed in the modern build: `src/engine/d3d/drawpolygrid.cpp`, MODERN.md
+M-B60, for the index buffer and for the clip path (it projects with
+`pParams`; a poly grid in the sky is the only different case). The
+environment-map coordinates are not fixed, because the game never calls
+`SetPolyGridEnvMap`: no level can show the result.
 
 ### Direct3D: the window rectangle uses the desktop width for its top
 
@@ -520,28 +543,43 @@ The top uses the heights.
 `d3d.ren` 0x100126a0 (`d3d_DrawSkyPoly`, `src/engine/d3d/d3d_skyobjects.cpp`).
 The loop uses `m_nVertices`, not the vertex count after clipping.
 
-Fixed in the modern build: not yet (package 9).
+The correct count is the count of `d3d_GetSkyPolyVertices` (before the
+clip). It is different only when `FixTJunc` is on.
+
+Fixed in the modern build: `src/engine/d3d/d3d_skyobjects.cpp`, MODERN.md
+M-B58.
 
 ### Direct3D: GetTileSize uses < where <= is necessary
 
 `d3d.ren` (`GetTileSize`, `src/engine/d3d/d3d_optimizedsurface.cpp`).
 A size that is equal to the tile size gets the next larger tile.
 
-Fixed in the modern build: not yet (package 9).
+Fixed in the modern build: `src/engine/d3d/d3d_optimizedsurface.cpp`,
+MODERN.md M-B61.
 
 ### Direct3D: texture management errors
 
 `d3d.ren` (`src/engine/d3d/d3d_texture.cpp`).
 `FreePaletteData` does not decrement `g_PaletteList.m_nElements`. `GetPaletteData` leaks the data when `CreatePalette` fails. `CreateLMTextures` leaks, and sets `g_LMCounts` in its loop. `SelectTextureFormats` writes past the end of `g_SizeIndex`. `UploadTexture` uses 16-bit pixels for 8-bit formats.
 
-Fixed in the modern build: not yet (package 9).
+Two parts are different from the text above. `GetPaletteData` does not
+leak: the data stays in the list and the next call uses it again. The
+error in `SelectTextureFormats` comes from the compiler: it does not set
+the destination of the `memset` again on each pass.
+
+Fixed in the modern build: `src/engine/d3d/d3d_texture.cpp`, MODERN.md
+M-B62 (all but `GetPaletteData`, which needs no change).
 
 ### Direct3D: drawing errors
 
 `d3d.ren` (`src/engine/d3d/d3d_draw.cpp`).
 `DrawLightAddPoly` does not set z and rhw. `DeferPoly` can write through NULL. `RenderScene` sets the table sizes when the table is NULL.
 
-Fixed in the modern build: not yet (package 9).
+The table sizes of `RenderScene` have no effect: the reader tests the
+table pointer first.
+
+Fixed in the modern build: `src/engine/d3d/d3d_draw.cpp`, MODERN.md M-B63
+(all but `RenderScene`, which needs no change).
 
 ### ServerDE: GetForceIgnoreLimit does not set its result
 
@@ -631,14 +669,16 @@ Fixed in the modern build: `clientde_impl.cpp`, MODERN.md M-B26
 `d3d.ren` 0x1002a3d0 (`lm_AddDynamicLights`, `src/engine/d3d/lightmap.cpp`).
 It reads `g_ClampTable[out + 255]`, so each clamped value is 1 too low.
 
-Fixed in the modern build: not yet (package 9).
+Fixed in the modern build: `src/engine/d3d/lightmap.cpp`, MODERN.md
+M-B64.
 
 ### Direct3D: a new lightmap page is never used
 
 `d3d.ren` 0x1002b280 (`d3d_PageInPolyLM`, `src/engine/d3d/lmpaging.cpp`).
 The function compares the lightmap size with the page's used count, not with its free space.
 
-Fixed in the modern build: not yet (package 9).
+Fixed in the modern build: `src/engine/d3d/lmpaging.cpp`, MODERN.md
+M-B65.
 
 ### Direct3D: lightmap polygon overflows
 
@@ -647,14 +687,22 @@ Fixed in the modern build: not yet (package 9).
 
 The same overflow is in `src/engine/d3d/drawlightmaps.cpp`: `d3d_DrawLMOnlyPoly` (0x1002f3c0) and `d3d_DrawPanLMPoly` (0x1002f7b0) copy vertices into a 64-entry local array and do not check the count.
 
-Fixed in the modern build: not yet (package 9).
+Fixed in the modern build: the vertex arrays of `lmworld.cpp` and
+`drawlightmaps.cpp` by MODERN.md M-B10; the `sb_Allocate` tests in
+`src/engine/d3d/drawlightmaps.cpp`, `drawgouraud.cpp`, `drawoverlays.cpp`
+and `lmsurfaces.cpp`, and the same vertex count test in the other
+functions that draw polygons, by M-B66.
 
 ### Direct3D: world model light loop and texture state
 
 `d3d.ren` 0x100282f0 (`src/engine/d3d/drawworldmodel.cpp`).
 The dynamic-light loop uses `m_nVertices`, not the count from `d3d_GetPolyVertices` (they differ when FixTJunc is on). The inline texture bind clears stage 0 for a NULL texture, but marks `g_pCurTexture[g_CurTextureStage]` as NULL.
 
-Fixed in the modern build: not yet (package 9).
+`g_CurTextureStage` is always 0, so the texture state error has no
+effect.
+
+Fixed in the modern build: `src/engine/d3d/drawworldmodel.cpp`, MODERN.md
+M-B58.
 
 ### Direct3D: the world tree list test
 
@@ -663,7 +711,12 @@ The end-of-list test uses only `*pppList`, not the next free entry.
 
 The software renderer has the same bug: `soft.ren` 0x10027b90 (`src/engine/soft/worldtree.cpp`).
 
-Fixed in the modern build: not yet (package 9).
+The list functions `d3d_AddNodeObjects` (`src/engine/d3d/tagnodes.cpp`)
+and `soft_AddNodeObjects` (`src/engine/soft/soft_display.cpp`) have no
+test.
+
+Fixed in the modern build: the two `worldtree.cpp` files, `tagnodes.cpp`
+and `soft_display.cpp`, MODERN.md M-B67.
 
 ### Server: RemoveAllObjectsFromWorld can loop without end
 
@@ -1043,7 +1096,9 @@ pattern moves on each line. `AddPoly` (0x100114a0) gives a NULL surface
 to `soft_InitSurf` when `sb_Allocate` fails. `SetupSurf` calculates a
 normal that it never uses.
 
-Fixed in the modern build: not yet (package 9).
+Fixed in the modern build: `src/engine/soft/drawparticles.cpp` and
+`tagnodes.cpp`, MODERN.md M-B68. The unused normal has no effect and
+stays.
 
 ### Software renderer: texture, world model, sky and sprite errors
 
@@ -1058,7 +1113,12 @@ always uses the view position's x as the plane distance, and the
 fallback path of `DrawSkyObjects` draws nothing. `g_bChromakeySprites`
 is written but never read.
 
-Fixed in the modern build: not yet (package 9).
+Fixed in the modern build: `src/engine/soft/soft_texture.cpp`,
+`drawworldmodel.cpp`, `tagnodes.cpp`, `drawpolygrid.cpp` and
+`drawskyobjects.cpp`, MODERN.md M-B69. Not fixed: the fallback of
+`DrawSkyObjects`, because the software renderer has no code to draw sky
+world models (a missing feature), and `g_bChromakeySprites`, because it
+has no effect.
 
 ### Software renderer: small errors in the rasterizer and the setup
 
@@ -1070,7 +1130,10 @@ so this has no effect. The out-of-memory message names
 `strncpy` into a 100-byte name, so there can be no terminating zero.
 `soft_InitFrame` resets the node frame codes twice (as `d3d.ren` does).
 
-Fixed in the modern build: not yet (package 9).
+Fixed in the modern build: `src/engine/soft/common_stuff.cpp`,
+`common_draw.cpp`, `common_init.cpp` and `gdenum.cpp`, and the same files
+of `src/engine/d3d`, MODERN.md M-B70. `DrawPerspTriangle` is not fixed,
+because nothing calls it.
 
 ### Direct3D: model shadows use the wrong animation
 
@@ -1078,7 +1141,8 @@ Fixed in the modern build: not yet (package 9).
 The function gives the from-animation (tracker +0x20) as the
 to-animation too, so shadows do not blend between animations.
 
-Fixed in the modern build: not yet (package 9).
+Fixed in the modern build: `src/engine/d3d/drawmodelshadows.cpp`,
+MODERN.md M-B59.
 
 ### Sound: the listener's up vector goes in as the right vector
 

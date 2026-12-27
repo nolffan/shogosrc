@@ -474,7 +474,11 @@ void soft_LightWMPoly(WorldPoly *pPoly, ClipVert *pVerts, DWORD nVerts)
 			oneOverRadius = 1.0f / radius;
 
 			pVert = pVerts;
+#ifdef LITHTECH_MODERN
+			for(i=nVerts; i > 0; i--)
+#else
 			for(i=pPoly->m_nVertices; i > 0; i--)
+#endif
 			{
 				delta.x = pVert->x - lightPos.x;
 				delta.y = pVert->y - lightPos.y;
@@ -584,6 +588,14 @@ inline float ClipEdgeFar(ClipVert *pPrev, ClipVert *pCur, ClipVert *pScratch)
 // A clipper: clips the polygon *ppVerts (*pnVerts vertices) against one
 // plane into *ppOut. FALSE when nothing is left (the form of d3d.ren's
 // clippers).
+#ifdef LITHTECH_MODERN
+	// The new vertices moved the pointer already. RETAIL BUG: retail moves
+	// it past them one time more.
+	#define CLIP_ADVANCE(pOut, n)
+#else
+	#define CLIP_ADVANCE(pOut, n)	pOut += n;
+#endif
+
 #define CLIP_PLANE(NAME, INSIDE, EDGE) \
 inline BOOL NAME(ClipVert **ppVerts, DWORD *pnVerts, ClipVert **ppOut) \
 { \
@@ -638,7 +650,7 @@ inline BOOL NAME(ClipVert **ppVerts, DWORD *pnVerts, ClipVert **ppOut) \
  \
 		*pnVerts = *ppOut - pOutStart; \
 		*ppVerts = pOutStart; \
-		*ppOut += *pnVerts; \
+		CLIP_ADVANCE(*ppOut, *pnVerts) \
 	} \
  \
 	return TRUE; \
@@ -780,6 +792,12 @@ void soft_DrawWMPoly(WorldPoly *pPoly, ViewParams *pParams, BOOL bTranslucent, B
 	SPolyVertex *pSrc;
 	DWORD nVerts, i, iMipmap, id;
 	int dir;
+
+#ifdef LITHTECH_MODERN
+	// RETAIL BUG: no test of the vertex count against verts.
+	if(pPoly->m_nVertices > MAX_WMPOLY_VERTS)
+		return;
+#endif
 
 	// The vertices.
 	pOut = verts;

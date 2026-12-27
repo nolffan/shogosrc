@@ -493,6 +493,9 @@ int soft_Init(RenderStructInit *pInit)
 	{
 		pFound = NULL;
 		strncpy(deviceName, pModeDevice, sizeof(deviceName));
+#ifdef LITHTECH_MODERN
+		deviceName[sizeof(deviceName)-1] = 0;
+#endif
 		MyStrUpr(deviceName);
 
 		for(pCur=g_Devices.m_pNext; pCur != &g_Devices; pCur=pCur->m_pNext)

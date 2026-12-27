@@ -85,6 +85,10 @@ static BOOL WINAPI soft_EnumDDrawCallback(GUID *pGUID, LPSTR pDesc, LPSTR pName,
 
 		strncpy(pDevice->m_Name, pName, sizeof(pDevice->m_Name));
 		strncpy(pDevice->m_Desc, pDesc, sizeof(pDevice->m_Desc));
+#ifdef LITHTECH_MODERN
+		pDevice->m_Name[sizeof(pDevice->m_Name)-1] = 0;
+		pDevice->m_Desc[sizeof(pDevice->m_Desc)-1] = 0;
+#endif
 
 		pDevice->m_pPrev = &g_DeviceHead;
 		pDevice->m_pNext = g_DeviceHead.m_pNext;

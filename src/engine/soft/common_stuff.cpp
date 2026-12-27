@@ -331,7 +331,11 @@ void* dalloc(unsigned long size)
 
 	ret = malloc(size);
 	if(!ret && g_pStruct)
+#ifdef LITHTECH_MODERN
+		g_pStruct->ConsolePrint("soft.ren: out of memory");
+#else
 		g_pStruct->ConsolePrint("d3drender.dll: out of memory");
+#endif
 
 	return(ret);
 }
@@ -349,7 +353,11 @@ void* dalloc_z(unsigned long size)
 	if(!ret)
 	{
 		if(g_pStruct)
+#ifdef LITHTECH_MODERN
+			g_pStruct->ConsolePrint("soft.ren: out of memory");
+#else
 			g_pStruct->ConsolePrint("d3drender.dll: out of memory");
+#endif
 	}
 	else
 	{
@@ -387,7 +395,12 @@ void AddDebugMessage(int debugLevel, char *pMsg, ...)
 		// RETAIL BUG: vsprintf has no limit. A message of more than 255
 		// characters writes past str.
 		va_start(marker, pMsg);
+#ifdef LITHTECH_MODERN
+		_vsnprintf(str, sizeof(str)-1, pMsg, marker);
+		str[sizeof(str)-1] = 0;
+#else
 		vsprintf(str, pMsg, marker);
+#endif
 		va_end(marker);
 
 		g_pStruct->ConsolePrint(str);

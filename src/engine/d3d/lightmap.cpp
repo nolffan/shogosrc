@@ -313,9 +313,15 @@ BOOL lm_AddDynamicLights(LMPoly *pPoly, WORD *pSrc, long srcPitch,
 
 						// RETAIL BUG: the clamp table gives 0..255 at
 						// [256..511], thus [value + 255] is (value - 1).
+#ifdef LITHTECH_MODERN
+						*pDestPixel = ((g_ClampTable[outColor[0] + 256] << 8) & 0xF800) |
+							((g_ClampTable[outColor[1] + 256] << 3) & 0x7E0) |
+							(g_ClampTable[outColor[2] + 256] >> 3);
+#else
 						*pDestPixel = ((g_ClampTable[outColor[0] + 255] << 8) & 0xF800) |
 							((g_ClampTable[outColor[1] + 255] << 3) & 0x7E0) |
 							(g_ClampTable[outColor[2] + 255] >> 3);
+#endif
 						bChanged = TRUE;
 					}
 					else

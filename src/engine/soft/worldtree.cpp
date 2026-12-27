@@ -163,7 +163,11 @@ struct FindObjInfo
 static BYTE			*g_pVisBits;		// 0x10060f9c
 static DWORD		g_iVisBit;			// 0x10060f98
 FindObjInfo			*g_pFindInfo;		// 0x10060f94 (soft_display.cpp uses it)
+#ifdef LITHTECH_MODERN
+LTObject		**g_pObjListEnd;			// soft_display.cpp uses it too
+#else
 static LTObject		**g_pObjListEnd;	// 0x10060f90
+#endif
 
 LTObject			**g_pNewObjList;	// 0x10061564
 LTObject			**g_pCurObj;		// 0x10061568
@@ -193,7 +197,11 @@ void wt_AddNodeObjects(ObjectTreeNode *pNode, LTObject ***pppList, int *pnObject
 		if (pObject->sd)
 			return;
 
+#ifdef LITHTECH_MODERN
+		if (*pppList + *pnObjects < g_pObjListEnd && pObject->m_FrameCode != g_pFindInfo->m_FrameCode)
+#else
 		if (*pppList < g_pObjListEnd && pObject->m_FrameCode != g_pFindInfo->m_FrameCode)
+#endif
 		{
 			(*pppList)[(*pnObjects)++] = pObject;
 		}

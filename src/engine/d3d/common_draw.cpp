@@ -916,10 +916,12 @@ __inline void d3d_ResetBspFrameCodes(WorldBsp *pBsp)
 	for(i=0; i < pBsp->m_nPolies; i++)
 		pBsp->m_Polies[i]->m_FrameCode = 0;
 
+#ifndef LITHTECH_MODERN
 	// RETAIL BUG: This sets the node frame codes a second time. It
 	// is not necessary.
 	for(i=0; i < pBsp->m_nNodes; i++)
 		pBsp->m_Nodes[i].m_FrameCode = 0;
+#endif
 }
 
 
@@ -1296,7 +1298,11 @@ int d3d_InitViewParams(ViewParams *pParams, ViewBox *pViewBox,
 	MatMul(&mProjection, &mFOVScale, &mShear);
 	MatMul(&pParams->m_mWorldToCamera, &mProjection, &pParams->m_mView);
 
+#ifdef LITHTECH_MODERN
+	d3d_SetupPerspectiveMatrix(&pParams->m_mProjection, pViewBox->m_NearZ, pParams->m_FarZ);
+#else
 	d3d_SetupPerspectiveMatrix(&pParams->m_mProjection, pViewBox->m_NearZ, g_ViewParams.m_FarZ);
+#endif
 
 	// Projection space to the screen.
 	pParams->m_fScreenWidth = screenMaxX - screenMinX;

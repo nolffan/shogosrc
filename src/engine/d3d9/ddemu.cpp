@@ -2702,12 +2702,30 @@ HRESULT WINAPI ddemu_DirectDrawEnumerateA(LPDDENUMCALLBACKA pCallback, LPVOID pC
 	return(DD_OK);
 }
 
+// The "Gamma" console variable (M-26) as the exponent of the present. 100
+// is no change, as in retail; a larger value is brighter, a smaller one
+// is darker. A value below 10 is a factor: retail's autoexec.cfg has 1.0,
+// and d3d_SetGamma reads it as 100.
+static float emu_GammaExponent(float gamma)
+{
+	if(gamma <= 0.0f)
+		return(1.0f);
+	if(gamma < 10.0f)
+		gamma *= 100.0f;
+	if(gamma < 40.0f)
+		gamma = 40.0f;
+	else if(gamma > 250.0f)
+		gamma = 250.0f;
+	return(gamma == 100.0f ? 1.0f : 100.0f / gamma);
+}
+
 void ddemu_Present()
 {
 	if(!g_pEmuScreen)
 		return;
 
 	static HRENDERVAR hVSync = NULL;
+	static HRENDERVAR hGamma = NULL;
 
 	EMU_TRACE("PRESENT");
 	emu_FlushOverlay();
@@ -2717,6 +2735,11 @@ void ddemu_Present()
 		hVSync = g_pStruct->GetParameter("VSync");
 	if(hVSync)
 		d9_SetVSync(g_pStruct->GetParameterValueFloat(hVSync) != 0.0f);
+
+	if(!hGamma && g_pStruct)
+		hGamma = g_pStruct->GetParameter("Gamma");
+	if(hGamma)
+		d9_SetGamma(emu_GammaExponent(g_pStruct->GetParameterValueFloat(hGamma)));
 
 	d9_Present();
 }

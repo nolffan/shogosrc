@@ -303,8 +303,13 @@ void soft_BindTexture(void *pTexture)
 						for(y=0; y < pMip->m_Height; y++)
 						{
 							memcpy(pDestLine, pSrcLine, pMip->m_Width);
+#ifdef LITHTECH_MODERN
+							pDestLine += pMip->m_Width;
+							pSrcLine += pMip->m_Pitch;
+#else
 							pDestLine += pMip->m_Pitch;
 							pSrcLine += pMip->m_Width;
+#endif
 						}
 					}
 					else
@@ -432,9 +437,15 @@ BOOL soft_SetSurfTexture(SSurf *pSurf, void *pTexture, DWORD flags, int iMip)
 	if(pSurf && pTexture)
 	{
 		pSurf->m_pRTexture = ((SharedTexture*)pTexture)->m_pRTexture;
+#ifdef LITHTECH_MODERN
+		if(pSurf->m_pRTexture)
+		{
+			mip = DMIN(iMip, pSurf->m_pRTexture->m_nMips - 1);
+#else
 		mip = DMIN(iMip, pSurf->m_pRTexture->m_nMips - 1);
 		if(pSurf->m_pRTexture)
 		{
+#endif
 			g_CurTexture.m_ScaleU = g_CurTexture.m_ScaleV = g_MipScales[mip];
 			pSurf->m_iMip = mip;
 			return(TRUE);
@@ -532,7 +543,11 @@ static void soft_MakePaletteLookup(PaletteLookup *pLookup, PalColor *pColors)
 			for(i=0; i < 256; i++)
 			{
 				pOut[i] = (WORD)(((pColors[i].m_R << rShift) & rMask) |
+#ifdef LITHTECH_MODERN
+					((pColors[i].m_G << gShift) & gMask) |
+#else
 					((pColors[i].m_B << gShift) & gMask) |
+#endif
 					(pColors[i].m_B >> 3));
 			}
 		}

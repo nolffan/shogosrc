@@ -791,6 +791,9 @@ void soft_DrawPolyGrid(LTObject *pObject, ViewParams *pParams, DWORD bForceClip)
 		// RETAIL BUG: the old index buffer is not freed.
 		if(pGrid->m_nIndices > g_nPolyGridIndices)
 		{
+#ifdef LITHTECH_MODERN
+			dfree(g_pPolyGridIndices);
+#endif
 			g_pPolyGridIndices = (WORD*)dalloc(pGrid->m_nIndices * sizeof(WORD));
 			if(!g_pPolyGridIndices)
 			{

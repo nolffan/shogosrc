@@ -429,6 +429,18 @@ inline BOOL ClipPoly(DWORD nClipFlags, ClipVert **ppVerts, int *pnVerts)
 #endif
 
 // A camera-space vertex to the screen.
+#ifdef LITHTECH_MODERN
+inline void d3d_ProjectVert(ClipVert *pVert, ViewParams *pParams)
+{
+	float rhw;
+
+	rhw = 1.0f / pVert->m_vPos.z;
+	pVert->m_fRHW = rhw;
+	pVert->m_vPos.x = (pVert->m_vPos.x*pParams->m_ProjX + pVert->m_vPos.z*pParams->m_ProjXZ) * rhw;
+	pVert->m_vPos.y = (pVert->m_vPos.y*pParams->m_ProjY + pVert->m_vPos.z*pParams->m_ProjYZ) * rhw;
+	pVert->m_vPos.z = rhw * (pVert->m_vPos.z*pParams->m_ProjZZ + pParams->m_ProjZ);
+}
+#else
 inline void d3d_ProjectVert(ClipVert *pVert)
 {
 	float rhw;
@@ -439,6 +451,7 @@ inline void d3d_ProjectVert(ClipVert *pVert)
 	pVert->m_vPos.y = (pVert->m_vPos.y*g_ViewParams.m_ProjY + pVert->m_vPos.z*g_ViewParams.m_ProjYZ) * rhw;
 	pVert->m_vPos.z = rhw * (pVert->m_vPos.z*g_ViewParams.m_ProjZZ + g_ViewParams.m_ProjZ);
 }
+#endif
 
 // Transforms the positions of the vertices in place.
 inline void d3d_TransformVerts(ClipVert *pVerts, DWORD nVerts, DMatrix *pMat)
@@ -694,6 +707,9 @@ void d3d_DrawPolyGrid(LTObject *pObject, ViewParams *pParams, DWORD bForceClip)
 				// RETAIL BUG: the old index buffer is not freed.
 				if(pGrid->m_nIndices > g_nPolyGridIndices)
 				{
+#ifdef LITHTECH_MODERN
+					dfree(g_pPolyGridIndices);
+#endif
 					g_pPolyGridIndices = (WORD*)dalloc(pGrid->m_nIndices * sizeof(WORD));
 					if(!g_pPolyGridIndices)
 					{
@@ -742,7 +758,11 @@ void d3d_DrawPolyGrid(LTObject *pObject, ViewParams *pParams, DWORD bForceClip)
 								while(x)
 								{
 									x--;
+#ifdef LITHTECH_MODERN
+									d3d_ProjectVert(pVert, pParams);
+#else
 									d3d_ProjectVert(pVert);
+#endif
 									pVert++;
 								}
 
@@ -766,7 +786,11 @@ void d3d_DrawPolyGrid(LTObject *pObject, ViewParams *pParams, DWORD bForceClip)
 					pVert = pVerts;
 					for(i=nVerts; i; i--)
 					{
+#ifdef LITHTECH_MODERN
+						pVert->m_fRHW = MatVMul_InPlace_H(&pParams->m_mProjection, &pVert->m_vPos);
+#else
 						pVert->m_fRHW = MatVMul_InPlace_H(&g_ViewParams.m_mProjection, &pVert->m_vPos);
+#endif
 						pVert++;
 					}
 

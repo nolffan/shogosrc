@@ -55,6 +55,10 @@ static IDirect3DSurface9		*g_pResolve = NULL;		// the resolved screen (antialias
 static IDirect3DSurface9		*g_pReadRT = NULL;		// a rectangle of the screen to read
 static IDirect3DSurface9		*g_pReadback = NULL;	// its system memory copy
 static DWORD					g_ReadWidth = 0, g_ReadHeight = 0;
+static IDirect3DTexture9		*g_pGammaTex = NULL;	// the screen as a texture (the gamma pass, M-26)
+static IDirect3DPixelShader9	*g_pGammaShader = NULL;
+static BOOL						g_bGammaFailed = FALSE;	// the device cannot do the gamma pass
+static float					g_GammaExponent = 1.0f;	// d9_SetGamma
 static BOOL						g_bInScene = FALSE;
 static D9Caps					g_Caps;
 static char						g_Desc[600];
@@ -511,6 +515,7 @@ static void d9_ReleaseTargets()
 	if(g_pResolve) { g_pResolve->Release(); g_pResolve = NULL; }
 	if(g_pReadRT) { g_pReadRT->Release(); g_pReadRT = NULL; }
 	if(g_pReadback) { g_pReadback->Release(); g_pReadback = NULL; }
+	if(g_pGammaTex) { g_pGammaTex->Release(); g_pGammaTex = NULL; }
 	g_ReadWidth = g_ReadHeight = 0;
 }
 
@@ -730,6 +735,13 @@ void d9_Destroy()
 		g_pFogTex = NULL;
 	}
 	g_FogStage = -1;
+
+	if(g_pGammaShader)
+	{
+		g_pGammaShader->Release();
+		g_pGammaShader = NULL;
+	}
+	g_bGammaFailed = FALSE;
 
 	// A texture that the drawing code still has stays as an empty
 	// texture until it frees it.
@@ -1282,6 +1294,104 @@ void d9_SetVSync(DWORD vsync)
 	}
 }
 
+// The gamma pass (M-26): each color of the screen to the power of
+// g_GammaExponent. The assembly of the shader:
+//
+//   ps_2_0
+//   dcl t0.xy
+//   dcl_2d s0
+//   texld r0, t0, s0
+//   max r0, r0, c0.z			(no logarithm of 0)
+//   pow r1.x, r0.x, c0.x
+//   pow r1.y, r0.y, c0.x
+//   pow r1.z, r0.z, c0.x
+//   mov r1.w, c0.y
+//   mov oC0, r1
+static const DWORD g_GammaShaderCode[] =
+{
+	0xFFFF0200,
+	0x0200001F, 0x80000000, 0xB0030000,
+	0x0200001F, 0x90000000, 0xA00F0800,
+	0x03000042, 0x800F0000, 0xB0E40000, 0xA0E40800,
+	0x0300000B, 0x800F0000, 0x80E40000, 0xA0AA0000,
+	0x03000020, 0x80010001, 0x80000000, 0xA0000000,
+	0x03000020, 0x80020001, 0x80550000, 0xA0000000,
+	0x03000020, 0x80040001, 0x80AA0000, 0xA0000000,
+	0x02000001, 0x80080001, 0xA0550000,
+	0x02000001, 0x800F0800, 0x80E40001,
+	0x0000FFFF
+};
+
+void d9_SetGamma(float exponent)
+{
+	g_GammaExponent = exponent;
+}
+
+// Draws the screen to the rectangle pFit of the back buffer with the
+// gamma. FALSE: nothing was drawn (the present then copies the screen).
+// The desktop's gamma ramp is not used: it has no effect in a window.
+static BOOL d9_GammaPass(IDirect3DSurface9 *pBack, const RECT *pFit)
+{
+	IDirect3DSurface9 *pSurf;
+	RECT src;
+	D9Tex tex;
+	float c[4];
+	BOOL bSameSize;
+	HRESULT hResult;
+
+	if(g_bGammaFailed)
+		return(FALSE);
+
+	if(!g_pGammaShader && FAILED(g_pDev->CreatePixelShader(g_GammaShaderCode, &g_pGammaShader)))
+	{
+		g_pGammaShader = NULL;
+		g_bGammaFailed = TRUE;
+		return(FALSE);
+	}
+
+	if(!g_pGammaTex && FAILED(g_pDev->CreateTexture(g_Settings.m_Width, g_Settings.m_Height, 1,
+		D3DUSAGE_RENDERTARGET, D3DFMT_X8R8G8B8, D3DPOOL_DEFAULT, &g_pGammaTex, NULL)))
+	{
+		g_pGammaTex = NULL;
+		g_bGammaFailed = TRUE;
+		return(FALSE);
+	}
+
+	// The copy also resolves a multisampled screen.
+	if(FAILED(g_pGammaTex->GetSurfaceLevel(0, &pSurf)))
+		return(FALSE);
+	hResult = g_pDev->StretchRect(g_pScreen, NULL, pSurf, NULL, D3DTEXF_NONE);
+	pSurf->Release();
+	if(FAILED(hResult))
+		return(FALSE);
+
+	g_pDev->SetDepthStencilSurface(NULL);
+	g_pDev->SetRenderTarget(0, pBack);
+	g_pDev->SetPixelShader(g_pGammaShader);
+	c[0] = g_GammaExponent;
+	c[1] = 1.0f;
+	c[2] = 1.0e-10f;
+	c[3] = 0.0f;
+	g_pDev->SetPixelShaderConstantF(0, c, 1);
+
+	// d9_Blit sets all the other states, and draws.
+	memset(&tex, 0, sizeof(tex));
+	tex.m_pTex = g_pGammaTex;
+	src.left = src.top = 0;
+	src.right = (long)g_Settings.m_Width;
+	src.bottom = (long)g_Settings.m_Height;
+	bSameSize = pFit->right - pFit->left == src.right && pFit->bottom - pFit->top == src.bottom;
+	d9_Blit(&tex, g_Settings.m_Width, g_Settings.m_Height, &src, pFit, FALSE, !bSameSize);
+	d9_EndScene();
+
+	g_pDev->SetPixelShader(NULL);
+	g_pDev->SetTexture(0, NULL);
+	g_pDev->SetRenderTarget(0, g_pScreen);
+	g_pDev->SetDepthStencilSurface(g_pDepth);
+	d9_ForgetDeviceState();
+	return(TRUE);
+}
+
 void d9_Present()
 {
 	IDirect3DSurface9 *pBack, *pSrc;
@@ -1305,7 +1415,6 @@ void d9_Present()
 			return;
 	}
 
-	pSrc = d9_ResolvedScreen();
 	pBack = NULL;
 	if(FAILED(g_pDev->GetBackBuffer(0, 0, D3DBACKBUFFER_TYPE_MONO, &pBack)))
 		return;
@@ -1339,8 +1448,13 @@ void d9_Present()
 		d9_ForgetDeviceState();
 	}
 
-	g_pDev->StretchRect(pSrc, NULL, pBack, &fit,
-		(destW == sw && destH == sh) ? D3DTEXF_NONE : D3DTEXF_LINEAR);
+	// Without gamma (the default), only a copy.
+	if(g_GammaExponent == 1.0f || !d9_GammaPass(pBack, &fit))
+	{
+		pSrc = d9_ResolvedScreen();
+		g_pDev->StretchRect(pSrc, NULL, pBack, &fit,
+			(destW == sw && destH == sh) ? D3DTEXF_NONE : D3DTEXF_LINEAR);
+	}
 	pBack->Release();
 
 	hResult = g_pDev->Present(NULL, NULL, NULL, NULL);

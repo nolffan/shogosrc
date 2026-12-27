@@ -458,7 +458,11 @@ __inline BOOL d3d_FindLMSpace(LMPage **ppPages, DWORD width, DWORD height,
 		// RETAIL BUG: this skips a page when its USED pixel count is
 		// less than the size of the lightmap. Thus it does not look at a
 		// new page until something else is on it.
+#ifdef LITHTECH_MODERN
+		if (size > LMPAGE_SIZE*LMPAGE_SIZE - pPage->m_nUsed)
+#else
 		if (size > pPage->m_nUsed)
+#endif
 			continue;
 
 		for (y=0; y < (LMPAGE_SIZE+1) - height; y += 4)

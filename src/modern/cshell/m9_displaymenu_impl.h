@@ -25,6 +25,7 @@
 // The value index of the window mode: 0 full screen, 1 window,
 // 2 borderless window ("windowed" and "WindowMode", M-6).
 #define M9_SETTING_WINDOW		0
+#define M9_SETTING_GAMMA		10
 
 static void M9_AddSetting (M9_SETTING* pSetting, char* pLabel, char* pVar, int nDefault, DBOOL bResetRenderer)
 {
@@ -155,7 +156,23 @@ void CM9DisplayMenu::MakeSettings()
 	M9_AddValue (pSetting, 4, "4x");
 	M9_AddValue (pSetting, 8, "8x");
 
-	m_nSettings = 10;
+	// M-26: the gamma of d3d9.ren. 100 is no change (retail).
+	pSetting = &m_Settings[M9_SETTING_GAMMA];
+	M9_AddSetting (pSetting, "gamma", "Gamma", 100, DFALSE);
+	M9_AddValue (pSetting, 60, "60");
+	M9_AddValue (pSetting, 80, "80");
+	M9_AddValue (pSetting, 90, "90");
+	M9_AddValue (pSetting, 100, "100 (normal)");
+	M9_AddValue (pSetting, 110, "110");
+	M9_AddValue (pSetting, 120, "120");
+	M9_AddValue (pSetting, 130, "130");
+	M9_AddValue (pSetting, 140, "140");
+	M9_AddValue (pSetting, 160, "160");
+	M9_AddValue (pSetting, 180, "180");
+	M9_AddValue (pSetting, 200, "200");
+	M9_AddValue (pSetting, 250, "250");
+
+	m_nSettings = 11;
 }
 
 int CM9DisplayMenu::GetValueIndex (int nSetting)
@@ -178,7 +195,11 @@ int CM9DisplayMenu::GetValueIndex (int nSetting)
 	}
 	else
 	{
-		nValue = (int)M9_GetConsoleFloat (m_pClientDE, pSetting->pVar, (float)pSetting->nDefault);
+		float fValue = M9_GetConsoleFloat (m_pClientDE, pSetting->pVar, (float)pSetting->nDefault);
+		// The renderer reads a gamma below 10 as a factor (retail's
+		// autoexec.cfg has 1.0).
+		if (nSetting == M9_SETTING_GAMMA && fValue < 10.0f) fValue = fValue > 0.0f ? fValue * 100.0f : 100.0f;
+		nValue = (int)fValue;
 	}
 
 	// The value in the list, or the nearest one below it.

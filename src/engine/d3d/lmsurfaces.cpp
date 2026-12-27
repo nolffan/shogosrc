@@ -395,6 +395,10 @@ inline DeferredPoly* d3d_QueueTexturePass(WorldPoly *pPoly)
 	if (!pGroup)
 	{
 		pGroup = (PolyGroup*)sb_Allocate(&g_PolyGroupBank);
+#ifdef LITHTECH_MODERN
+		if (!pGroup)
+			return(NULL);
+#endif
 		pGroup->m_pTexture = pTexture;
 		pTexture->m_pGroup = pGroup;
 		pGroup->m_pPolies = NULL;
@@ -403,6 +407,10 @@ inline DeferredPoly* d3d_QueueTexturePass(WorldPoly *pPoly)
 	}
 
 	pRef = (DeferredPoly*)sb_Allocate(&g_DeferredPolyBank);
+#ifdef LITHTECH_MODERN
+	if (!pRef)
+		return(NULL);
+#endif
 	pRef->m_pNext = pGroup->m_pPolies;
 	pGroup->m_pPolies = pRef;
 	pRef->m_pPoly = pPoly;
@@ -487,6 +495,11 @@ void d3d_QueueLightmapPoly(WorldPoly *pPoly)
 
 	d3d_GetPolyVertices(pPoly, &pPolyVerts, &nPolyVerts);
 	nVerts = nPolyVerts;
+#ifdef LITHTECH_MODERN
+	// RETAIL BUG (common_draw.h, M-B10): no test of the vertex count.
+	if(nVerts > CLIP_MAXVERTS)
+		return;
+#endif
 
 	if (g_ClipFlags)
 	{
@@ -567,6 +580,10 @@ void d3d_QueueLightmapPoly(WorldPoly *pPoly)
 			D3DDP_DONOTCLIP|D3DDP_DONOTUPDATEEXTENTS|D3DDP_DONOTLIGHT);
 
 		pRef = d3d_QueueTexturePass(pPoly);
+#ifdef LITHTECH_MODERN
+		if (!pRef)
+			return;
+#endif
 		pRef->m_nVerts = nVerts;
 		if (pVerts == pBase)
 			pRef->m_bTransform = FALSE;
@@ -642,6 +659,10 @@ void d3d_QueueLightmapPoly(WorldPoly *pPoly)
 			D3DDP_DONOTCLIP|D3DDP_DONOTUPDATEEXTENTS|D3DDP_DONOTLIGHT);
 
 		pRef = d3d_QueueTexturePass(pPoly);
+#ifdef LITHTECH_MODERN
+		if (!pRef)
+			return;
+#endif
 		pRef->m_nVerts = nVerts;
 		pRef->m_bTransform = FALSE;
 		pRef->m_ClipFlags = g_ClipFlags;
