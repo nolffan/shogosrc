@@ -206,6 +206,11 @@ LRESULT CALLBACK cdaudio_WndProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lPa
 {
 	if (uMsg == MM_MCINOTIFY && g_RedMgr.IsValid())
 	{
+#ifdef LITHTECH_MODERN
+		// M-B77: a play that a new play supersedes, or that stops, is not
+		// the end of the track.
+		if (wParam == MCI_NOTIFY_SUPERSEDED || wParam == MCI_NOTIFY_ABORTED) return(0);
+#endif
 		cdaudio_OnMCINotify();
 		return(0);
 	}
@@ -307,6 +312,11 @@ void* cdaudio_GetSongFromList(void *pPlayList, DDWORD dwIndex)
 {
 	if (!pPlayList || !g_pMusicMgr) return(NULL);
 
+#ifdef LITHTECH_MODERN
+	// M-B76
+	CPlayList *pList = (CPlayList*)pPlayList;
+	if (dwIndex < pList->m_Songs.GetSize()) return((void*)pList->m_Songs[dwIndex]);
+#endif
 	return(NULL);
 }
 
@@ -322,6 +332,10 @@ void cdaudio_RemoveList(void *pPlayList)
 	if (!g_pMusicMgr) return;
 
 	CPlayList *pList = (CPlayList*)pPlayList;
+#ifdef LITHTECH_MODERN
+	// M-B75
+	if (g_PlayLists.m_pCurPlayList == pList) g_PlayLists.m_pCurPlayList = NULL;
+#endif
 	dl_Remove(&pList->m_Link);
 	delete pList;
 }

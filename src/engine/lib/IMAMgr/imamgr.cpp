@@ -121,6 +121,14 @@ BOOL CIMAMgr::Init(HWND hWnd, BOOL bInitSynth, IMACallbackFn pfnSongEnd, IMACall
 	for (int i = 0; i < 8; i++) m_pPersonalities[i] = NULL;
 
 	m_pNotifySink = new CNotifySink(this);
+#ifdef LITHTECH_MODERN
+	// M-B78: without the sink, no song could follow another.
+	if (!m_pNotifySink)
+	{
+		Term();
+		return(FALSE);
+	}
+#endif
 	m_pNotifySink->QueryInterface(IID_IMA_45, (void**)&pSink);
 	if (pSink)
 	{
@@ -413,6 +421,11 @@ BOOL CIMAMgr::InitInstruments(char *szDLSFile, char *szStyleFile)
 		{
 			IAAPersonality *pPrev = m_pPersonalities[iPersonality];
 			iPersonality++;
+#ifdef LITHTECH_MODERN
+			// M-B79: the array is full. (Retail writes one entry more,
+			// NULL or a ninth personality, into m_pfnSongEnd.)
+			if (iPersonality >= 8) break;
+#endif
 			m_pPersonalities[iPersonality] = pStyle->GetNextPersonality(pPrev);
 		}
 	}
@@ -528,7 +541,11 @@ CMotif* CIMAMgr::GetMotif(char *szName)
 
 	IAAMotif *pAAMotif = pStyle->FindMotif(szName);
 	pStyle->Release();
+#ifdef LITHTECH_MODERN
+	if (!pAAMotif) return(NULL);	// M-B80
+#else
 	if (!pAAMotif) return(pMotif);
+#endif
 
 	CMotif *pNew = new CMotif;
 	if (pNew && pNew->Init(pAAMotif))
