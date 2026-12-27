@@ -5,6 +5,19 @@ preservation. Shogo is the first LithTech game (LithTech 1.0). The legacy
 build is to compile to exactly the machine code of the retail game; the
 modern build (`SHOGOSRC_MODERN`) is to make it playable on modern machines.
 
+<p align="center">
+  <img src="screenshots/00-main-menu.jpg" alt="The main menu" width="49%">
+  <img src="screenshots/01-intro-cutscene.jpg" alt="The opening cut-scene: two mechs and a missile truck in the snow, and a message from Lt. Dussault" width="49%">
+  <img src="screenshots/02-dual-guns.jpg" alt="On foot, with two pistols, in a control room: &quot;Hey, sweetie, you're wanted at MCA Dock S.&quot;" width="49%">
+  <img src="screenshots/03-tanks.jpg" alt="In a mech: a battle with tanks and mechs in a desert canyon" width="49%">
+  <img src="screenshots/04-blood.jpg" alt="In a mech: an explosion and blood in an industrial hall: &quot;I'm gonna kick your ass, scumbag.&quot;" width="49%">
+  <img src="screenshots/05-tanks.jpg" alt="In a mech: two tanks in a city street, and an explosion" width="49%">
+  <img src="screenshots/06-spider.jpg" alt="In a mech: a spider-like machine in a road tunnel" width="49%">
+  <img src="screenshots/07-mecca.jpg" alt="On foot, with two pistols: an alley at night in front of The Mecca" width="49%">
+</p>
+
+<p align="center"><sub>The modern build at 3840x2160.</sub></p>
+
 Monolith released Shogo's game code in 1999 -- the client and server
 game DLLs, their resource DLLs and the dedicated server, at 2.2, the last
 patch -- but never the engine. No LithTech 1.x engine source is known, so
@@ -31,7 +44,7 @@ In short: the four game DLLs (`CShell.dll`, `Object.lto`, `CRes.dll`,
 byte-identical in all their functions. The engine (`Client.exe`,
 `server.dll`, the two renderers, the sound and music drivers) is written,
 it links, and the game plays on it; most of its functions are identical.
-Over all scored binaries, 78.8% of the code is byte-identical.
+Over all scored binaries, 80.0% of the code is byte-identical.
 `docs/PLAN.md` gives the state of each package.
 
 ## Build
