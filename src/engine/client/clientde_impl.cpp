@@ -475,6 +475,9 @@ DRESULT CLTPhysicsClient::UpdateMovement(MoveInfo *pInfo)
 		// RETAIL BUG: pInfo->m_Offset is not set here. The caller
 		// keeps its own old value.
 		MOTION_OFFSET(pMotion).Init();
+#ifdef LITHTECH_MODERN
+		pInfo->m_Offset.Init();		// M-B26 (docs/MODERN.md)
+#endif
 		return DE_OK;
 	}
 
@@ -492,7 +495,11 @@ DRESULT CLTPhysicsClient::SetObjectDims(HOBJECT hObj, DVector *pNewDims, DDWORD 
 	CClientShell *pShell;
 
 	// RETAIL BUG: the error names "SPhysicsLT" (a copy of the server's code).
+#ifdef LITHTECH_MODERN
+	CHECK_PARAMS(hObj && pNewDims, CPhysicsLT::SetObjectDims);
+#else
 	CHECK_PARAMS(hObj && pNewDims, SPhysicsLT::SetObjectDims);
+#endif
 
 	pShell = m_pClientMgr->m_pCurShell;
 	if (!pShell || !pShell->m_pWorld)
@@ -578,7 +585,11 @@ DRESULT CLTPhysicsClient::RotatePushObjects(HOBJECT hToMove, DRotation &newRot,
 	CClientShell *pShell;
 
 	// RETAIL BUG: the error names MovePushObjects (a copy of the code above).
+#ifdef LITHTECH_MODERN
+	CHECK_PARAMS(hToMove && hPushObjects, CPhysicsLT::RotatePushObjects);
+#else
 	CHECK_PARAMS(hToMove && hPushObjects, CPhysicsLT::MovePushObjects);
+#endif
 
 	pShell = m_pClientMgr->m_pCurShell;
 	if (!pShell || !pShell->m_pWorld)
@@ -682,7 +693,11 @@ DRESULT CLTCommonClient::GetPointShade(DVector *pPoint, DVector *pColor)
 	CClientShell *pShell;
 
 	if (!pPoint || !pColor)
+#ifdef LITHTECH_MODERN
+		RETURN_ERROR(1, ClientDE::GetPointShade, DE_INVALIDPARAMS);
+#else
 		RETURN_ERROR(1, ClientDE::OpenFile, DE_INVALIDPARAMS);
+#endif
 
 	pShell = m_pClientMgr->m_pCurShell;
 	if (!pShell || !pShell->m_pWorld)
@@ -1310,7 +1325,11 @@ DRESULT ci_GetServiceList(NetService* &pListHead)
 DRESULT ci_FreeServiceList(NetService *pListHead)
 {
 	// RETAIL BUG: the error names GetServiceList.
+#ifdef LITHTECH_MODERN
+	CHECK_PARAMS(pListHead, ClientDE::FreeServiceList);
+#else
 	CHECK_PARAMS(pListHead, ClientDE::GetServiceList);
+#endif
 
 	return CLIENT_NETMGR(g_pClientMgr)->FreeServiceList(pListHead);
 }
@@ -1906,6 +1925,16 @@ DRESULT ci_RenderCamera(HLOCALOBJ hCamera)
 DRESULT ci_RenderObjects(HLOCALOBJ hCamera, HLOCALOBJ *pObjects, int nObjects)
 {
 	// RETAIL BUG: the checks name RenderCamera.
+#ifdef LITHTECH_MODERN
+	if (!g_RenderStruct.m_Data3C)
+		RETURN_ERROR(1, RenderObjects, LT_NOTINITIALIZED);
+
+	if (!RENDER_ISIN3D())
+		RETURN_ERROR(1, RenderObjects, LT_NOTIN3D);
+
+	if (!hCamera || hCamera->m_ObjectType != OT_CAMERA)
+		RETURN_ERROR(1, RenderObjects, DE_INVALIDPARAMS);
+#else
 	if (!g_RenderStruct.m_Data3C)
 		RETURN_ERROR(1, RenderCamera, LT_NOTINITIALIZED);
 
@@ -1914,6 +1943,7 @@ DRESULT ci_RenderObjects(HLOCALOBJ hCamera, HLOCALOBJ *pObjects, int nObjects)
 
 	if (!hCamera || hCamera->m_ObjectType != OT_CAMERA)
 		RETURN_ERROR(1, RenderCamera, DE_INVALIDPARAMS);
+#endif
 
 	if (!pObjects || nObjects <= 0)
 		return DE_OK;
@@ -3149,6 +3179,21 @@ void ci_GetObjectColor(HLOCALOBJ hObject, float *r, float *g, float *b, float *a
 {
 	if (hObject)
 	{
+#ifdef LITHTECH_MODERN
+		// M-B26. SetObjectColor gives back the same byte for each of
+		// the 256 values.
+		if (r)
+			*r = (float)hObject->m_ColorR / 255.0f;
+
+		if (g)
+			*g = (float)hObject->m_ColorG / 255.0f;
+
+		if (b)
+			*b = (float)hObject->m_ColorB / 255.0f;
+
+		if (a)
+			*a = (float)hObject->m_ColorA / 255.0f;
+#else
 		if (r)
 			*r = (float)hObject->m_ColorR * 255.0f;
 
@@ -3160,6 +3205,7 @@ void ci_GetObjectColor(HLOCALOBJ hObject, float *r, float *g, float *b, float *a
 
 		if (a)
 			*a = (float)hObject->m_ColorA * 255.0f;
+#endif
 	}
 }
 
@@ -3769,7 +3815,11 @@ void ci_SetLightRadius(HLOCALOBJ hObj, float radius)
 {
 	DynamicLight *pLight;
 
+#ifdef LITHTECH_MODERN
+	if (hObj && hObj->m_ObjectType == OT_LIGHT)	// M-B26
+#else
 	if (hObj->m_ObjectType == OT_LIGHT)
+#endif
 	{
 		pLight = (DynamicLight*)hObj;
 		if (radius > pLight->m_LightRadius)
@@ -4198,15 +4248,29 @@ void cis_DrawBitmapToSurface(CisSurface *pDest, LoadedBitmap *pBitmap, DRect *pS
 
 	if (pSrcRect)
 	{
+#ifdef LITHTECH_MODERN
+		if (!cr_ClipRect(pBitmap->m_Width, pBitmap->m_Height,
+			pSrcRect->left, pSrcRect->top, pSrcRect->right, pSrcRect->bottom,
+			pDest->m_Width, pDest->m_Height, destX, destY, &srcRect, (CisPoint*)&destRect))
+			return;	// M-B26
+#else
 		cr_ClipRect(pBitmap->m_Width, pBitmap->m_Height,
 			pSrcRect->left, pSrcRect->top, pSrcRect->right, pSrcRect->bottom,
 			pDest->m_Width, pDest->m_Height, destX, destY, &srcRect, (CisPoint*)&destRect);
+#endif
 	}
 	else
 	{
+#ifdef LITHTECH_MODERN
+		if (!cr_ClipRect(pBitmap->m_Width, pBitmap->m_Height,
+			0, 0, pBitmap->m_Width, pBitmap->m_Height,
+			pDest->m_Width, pDest->m_Height, destX, destY, &srcRect, (CisPoint*)&destRect))
+			return;	// M-B26
+#else
 		cr_ClipRect(pBitmap->m_Width, pBitmap->m_Height,
 			0, 0, pBitmap->m_Width, pBitmap->m_Height,
 			pDest->m_Width, pDest->m_Height, destX, destY, &srcRect, (CisPoint*)&destRect);
+#endif
 	}
 
 	pDestData = cis_Lock(pDest, &destPitch);
@@ -4334,6 +4398,15 @@ DRESULT ci_SetPixel(HSURFACE hSurface, DDWORD x, DDWORD y, HDECOLOR color)
 	CisSurface *pSurface;
 	D_WORD *pData;
 
+#ifdef LITHTECH_MODERN
+	pSurface = (CisSurface*)hSurface;
+	if (!pSurface || x >= pSurface->m_Width || y >= pSurface->m_Height)
+		RETURN_ERROR(1, ClientDE::SetPixel, DE_INVALIDPARAMS);
+
+	pData = (D_WORD*)g_pCisRender->LockSurface(pSurface->m_hBuffer);
+	if (!pData)
+		RETURN_ERROR(1, ClientDE::SetPixel, DE_ERROR);
+#else
 	pSurface = (CisSurface*)hSurface;
 	if (!pSurface || x >= pSurface->m_Width || y >= pSurface->m_Height)
 		RETURN_ERROR(1, ClientDE::GetPixel, DE_INVALIDPARAMS);
@@ -4341,6 +4414,7 @@ DRESULT ci_SetPixel(HSURFACE hSurface, DDWORD x, DDWORD y, HDECOLOR color)
 	pData = (D_WORD*)g_pCisRender->LockSurface(pSurface->m_hBuffer);
 	if (!pData)
 		RETURN_ERROR(1, ClientDE::GetPixel, DE_ERROR);
+#endif
 
 	pData[y * pSurface->m_Pitch + x] = CIS_TO16(color);
 	g_pCisRender->UnlockSurface(pSurface->m_hBuffer);
@@ -4685,8 +4759,16 @@ void ci_GetSurfaceDims(HSURFACE hSurf, DDWORD *pWidth, DDWORD *pHeight)
 	}
 	else
 	{
+#ifdef LITHTECH_MODERN
+		// M-B26
+		if (pHeight)
+			*pHeight = 0;
+		if (pWidth)
+			*pWidth = 0;
+#else
 		*pHeight = 0;
 		*pWidth = 0;
+#endif
 	}
 }
 
@@ -5092,7 +5174,11 @@ DRESULT ci_ScaleSurfaceToSurfaceSolidColor(HSURFACE hDest, HSURFACE hSrc, DRect 
 DRESULT ci_WarpSurfaceToSurface(HSURFACE hDest, HSURFACE hSrc, DWarpPt *pCoords, int nCoords)
 {
 	if (!g_pCisRender)
+#ifdef LITHTECH_MODERN
+		RETURN_ERROR(1, WarpSurfaceToSurface, LT_NOTINITIALIZED);
+#else
 		RETURN_ERROR(1, WarpSurfaceToSurfaceTransparent, LT_NOTINITIALIZED);
+#endif
 
 	return cis_WarpSurfaceToSurface((CisSurface*)hDest, (CisSurface*)hSrc, pCoords, nCoords, cr_WarpNormal);
 }

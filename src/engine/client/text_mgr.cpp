@@ -119,6 +119,15 @@ HDEFONT cf_CreateFont(char *pFontName, int width, int height, DBOOL bItalic, DBO
 
 	// RETAIL BUG: the code does not test the malloc result.
 	pFont = (FontNode*)malloc(sizeof(FontNode));
+#ifdef LITHTECH_MODERN
+	// M-B25 (docs/MODERN.md)
+	if (!pFont)
+	{
+		DeleteObject(hFont);
+		return DNULL;
+	}
+
+#endif
 	pFont->m_hFont = hFont;
 	g_FontList.AddHead(pFont);
 	return (HDEFONT)pFont;
