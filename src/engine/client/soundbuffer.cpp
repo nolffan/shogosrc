@@ -66,6 +66,42 @@ static BOOL GetWaveInfo(DStream *pStream, WAVEFORMATEX *pWaveFormat, DDWORD *pDa
 	if (dwEnd > GetStreamLen(pStream))
 		dwEnd = GetStreamLen(pStream);
 
+#ifdef LITHTECH_MODERN
+	// M-B81: skip the data of each chunk that is not used, and stay in the
+	// stream.
+	dwNext = GetStreamPos(pStream);
+	while (dwNext < dwEnd && GetStreamLen(pStream) - dwNext >= 8)
+	{
+		pStream->SeekTo(dwNext);
+		pStream->Read(&dwTag, 4);
+		pStream->Read(&dwLen, 4);
+		dwNext += 8;
+
+		if (dwTag == mmioFOURCC('f', 'm', 't', ' '))
+		{
+			dwSize = sizeof(WAVEFORMATEX);
+			if (dwLen < dwSize)
+				dwSize = dwLen;
+			pStream->Read(pWaveFormat, dwSize);
+			bFormat = TRUE;
+		}
+		else if (dwTag == mmioFOURCC('d', 'a', 't', 'a'))
+		{
+			*pDataPos = dwNext;
+			*pDataSize = dwLen;
+			bData = TRUE;
+		}
+
+		if (bFormat && bData)
+			return TRUE;
+
+		if (dwLen >= GetStreamLen(pStream) - dwNext)
+			break;
+
+		// Chunks start on an even byte.
+		dwNext += dwLen + (dwLen & 1);
+	}
+#else
 	while (GetStreamPos(pStream) < dwEnd)
 	{
 		pStream->Read(&dwTag, 4);
@@ -99,6 +135,7 @@ static BOOL GetWaveInfo(DStream *pStream, WAVEFORMATEX *pWaveFormat, DDWORD *pDa
 		if ((GetStreamPos(pStream) & 1) == 1)
 			pStream->SeekTo(GetStreamPos(pStream) + 1);
 	}
+#endif
 
 	return FALSE;
 }
@@ -419,6 +456,9 @@ DRESULT CStreamingSoundBuffer::Init(ClientFileIdent *pFileIdent, DDWORD dwFlags)
 	if (!GetWaveInfo(m_pStream, &m_WaveFormat, &m_dwDataStart, &m_dwDataSize))
 	{
 		m_pStream->Release();
+#ifdef LITHTECH_MODERN
+		m_pStream = DNULL;	// M-B81: Term must not release it again
+#endif
 		if (g_DebugLevel >= 2)
 			dsi_ConsolePrint("Corrupt sound file %s", m_pFileIdent->m_Filename);
 		return 1;
@@ -441,6 +481,9 @@ DRESULT CStreamingSoundBuffer::Init(ClientFileIdent *pFileIdent, DDWORD dwFlags)
 	if (!m_dwBufferSize)
 	{
 		m_pStream->Release();
+#ifdef LITHTECH_MODERN
+		m_pStream = DNULL;	// M-B81: Term must not release it again
+#endif
 		if (g_DebugLevel >= 2)
 			dsi_ConsolePrint("Corrupt sound file %s", m_pFileIdent->m_Filename);
 		return 1;
@@ -522,6 +565,9 @@ DRESULT CStreamingSoundBuffer::Reload()
 	if (!GetWaveInfo(m_pStream, &m_WaveFormat, &m_dwDataStart, &m_dwDataSize))
 	{
 		m_pStream->Release();
+#ifdef LITHTECH_MODERN
+		m_pStream = DNULL;	// M-B81: Term must not release it again
+#endif
 		if (g_DebugLevel >= 2)
 			dsi_ConsolePrint("Corrupt sound file %s", m_pFileIdent->m_Filename);
 		return 1;
@@ -544,6 +590,9 @@ DRESULT CStreamingSoundBuffer::Reload()
 	if (!m_dwBufferSize)
 	{
 		m_pStream->Release();
+#ifdef LITHTECH_MODERN
+		m_pStream = DNULL;	// M-B81: Term must not release it again
+#endif
 		if (g_DebugLevel >= 2)
 			dsi_ConsolePrint("Corrupt sound file %s", m_pFileIdent->m_Filename);
 		return 1;
