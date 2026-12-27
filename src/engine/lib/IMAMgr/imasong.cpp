@@ -37,6 +37,9 @@ BOOL CSong::Load(char *szFile)
 
 void CSong::Term()
 {
+#ifdef LITHTECH_MODERN
+	CEngineLock lock;	// M-B92
+#endif
 	Stop(IMA_IMMEDIATE);
 
 	if (m_pSection)
@@ -54,6 +57,9 @@ void CSong::Term()
 
 BOOL CSong::Play(BOOL bLoop, DWORD dwBoundary)
 {
+#ifdef LITHTECH_MODERN
+	CEngineLock lock;	// M-B92
+#endif
 	DWORD dwFlags;
 
 	if (!m_pSection) return(FALSE);
@@ -78,6 +84,9 @@ BOOL CSong::Play(BOOL bLoop, DWORD dwBoundary)
 
 BOOL CSong::Stop(DWORD dwBoundary)
 {
+#ifdef LITHTECH_MODERN
+	CEngineLock lock;	// M-B92
+#endif
 	DWORD dwFlags;
 
 	if (!m_pSection) return(FALSE);

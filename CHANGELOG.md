@@ -213,8 +213,8 @@ pre-release "nightly" at each change of `master`
   correctly (M-B34).
 - An analog axis cannot jump at a high frame rate (M-B31).
 - In cutscenes, sounds come from the correct side, left or right (M-B88).
-- The game does not crash when it stops while the music system runs
-  (M-B92).
+- The game does not crash or hang when it stops while the music system
+  runs, or when the music changes (M-B92).
 - A saved game loads the animations at the time at which they were saved
   (M-B49).
 - The effects of a shot on a character or an object point away from the

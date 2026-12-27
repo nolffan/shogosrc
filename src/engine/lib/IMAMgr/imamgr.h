@@ -25,6 +25,21 @@
 #define IMA_QUEUE			3
 
 
+#ifdef LITHTECH_MODERN
+// M-B92 (docs/MODERN.md): keeps the scheduler thread of the music runtime
+// out of its event lists while an object of this class exists.
+class CEngineLock
+{
+public:
+	CEngineLock();
+	~CEngineLock();
+
+private:
+	CRITICAL_SECTION	*m_pLock;
+};
+#endif
+
+
 // ----------------------------------------------------------------------- //
 //  A circular list, doubly linked, of objects that derive from CIMALink.
 // ----------------------------------------------------------------------- //

@@ -909,6 +909,8 @@ Fixed in the modern build: `src/engine/shared/s_net.cpp`, MODERN.md M-B40, and `
 `ima.dll` and `AM18.DLL` (`music_TermDriver`, `src/engine/client/musicdriver.cpp`).
 The engine frees `ima.dll` when the game stops. This also takes `MSYNTH25.DLL` and `AM18.DLL` out of memory. A timer thread of `AM18.DLL` can still be in its callback, and then it uses code that is not there. The settings are already saved.
 
+`IMUSIC25.DLL` has a second bug, which is in Microsoft's runtime. Its scheduler thread (0x35442c72) plays and releases the events of a section, and `Stop` (0x354439e5) releases the same events in the thread of the game. There is no lock for these lists (0x35457c46). A list can break when the music stops or changes: the game crashes, or it hangs in a list that has no end.
+
 Fixed in the modern build: `src/engine/lib/IMAMgr/imamgr.cpp`, MODERN.md M-B92 (`LITHTECH_MODERN`).
 
 ### Client: a damaged object update from a server is not tested

@@ -30,6 +30,72 @@ IAASynth		*g_pSynth = NULL;			// 0x100106fc
 
 static HINSTANCE s_hIMRT = NULL;			// 0x10010700: IMRT25.DLL, loaded once
 
+#ifdef LITHTECH_MODERN
+// M-B92 (docs/MODERN.md): the timer thread of the music runtime can be in
+// the engine object when Term releases it. There is no call that waits for
+// the thread. Thus Term does not release the engine and the synthesizer:
+// they stay here, and the next Init uses them again.
+static IAAEngine	*s_pKeptEngine = NULL;
+static IAASynth		*s_pKeptSynth = NULL;
+
+// The code of the runtime must stay in memory too. This DLL imports
+// IMUSIC25.DLL and MSYNTH25.DLL (which loads AM18.DLL), so it is sufficient
+// to keep this DLL.
+static void ima_KeepLoaded()
+{
+	MEMORY_BASIC_INFORMATION info;
+	char szPath[MAX_PATH];
+
+	if (!VirtualQuery(&s_pKeptEngine, &info, sizeof(info))) return;
+	if (!GetModuleFileName((HINSTANCE)info.AllocationBase, szPath, sizeof(szPath))) return;
+	LoadLibrary(szPath);
+}
+
+
+// M-B92: the scheduler thread of IMUSIC25.DLL plays and releases the events
+// of a section. Play, Stop and Release change the same lists in the thread
+// of the caller, and the runtime has no lock for this: a list can break,
+// and the game crashes or hangs. But the scheduler thread keeps a critical
+// section of the engine object (0x35442c99..0x35442efb) from the time when
+// it wakes to the time when it waits again. Thus we enter it too. The
+// position in the object is that of the version of 1997-05-08, which is the
+// one of the game. With a different version, there is no lock.
+#define IMUSIC_TIMESTAMP	0x3371340c
+#define IMUSIC_SIZEOFIMAGE	0x25000
+#define IMUSIC_LOCK			0xdc
+
+static BOOL ima_IsKnownRuntime()
+{
+	static int s_nKnown = -1;
+
+	if (s_nKnown < 0)
+	{
+		BYTE *pBase = (BYTE*)GetModuleHandle("IMUSIC25");
+		if (!pBase) return(FALSE);
+
+		IMAGE_NT_HEADERS *pNT = (IMAGE_NT_HEADERS*)(pBase + ((IMAGE_DOS_HEADER*)pBase)->e_lfanew);
+		s_nKnown = (pNT->FileHeader.TimeDateStamp == IMUSIC_TIMESTAMP &&
+			pNT->OptionalHeader.SizeOfImage == IMUSIC_SIZEOFIMAGE);
+	}
+
+	return(s_nKnown);
+}
+
+CEngineLock::CEngineLock()
+{
+	m_pLock = NULL;
+	if (!s_pKeptEngine || !ima_IsKnownRuntime()) return;
+
+	m_pLock = (CRITICAL_SECTION*)((BYTE*)s_pKeptEngine + IMUSIC_LOCK);
+	EnterCriticalSection(m_pLock);
+}
+
+CEngineLock::~CEngineLock()
+{
+	if (m_pLock) LeaveCriticalSection(m_pLock);
+}
+#endif
+
 
 // ----------------------------------------------------------------------- //
 // 0x10001d50. Make the engine (when *ppEngine is NULL) and attach the
@@ -56,10 +122,7 @@ static HRESULT __stdcall ima_CreateEngine(IAAEngine **ppEngine, IAANotifySink *p
 		if (!g_hIMRT) return(E_FAIL);
 
 #ifdef LITHTECH_MODERN
-		// M-B92 (docs/MODERN.md): a timer thread of AM18.DLL can be in
-		// its callback when the engine frees this DLL. MSYNTH25.DLL and
-		// AM18.DLL (which it loads) thus stay in memory.
-		LoadLibrary("MSYNTH25");
+		ima_KeepLoaded();	// M-B92
 #endif
 	}
 
@@ -121,9 +184,26 @@ BOOL CIMAMgr::Init(HWND hWnd, BOOL bInitSynth, IMACallbackFn pfnSongEnd, IMACall
 
 	Term();
 
+#ifdef LITHTECH_MODERN
+	// M-B92: the engine of the Init before, if there was one.
+	if (!s_pKeptEngine)
+	{
+		if (FAILED(ima_CreateEngine(&g_pEngine, NULL, 0)))
+		{
+			g_pEngine = NULL;
+			return(FALSE);
+		}
+		s_pKeptEngine = g_pEngine;
+	}
+	g_pEngine = s_pKeptEngine;
+
+	if (bInitSynth && !s_pKeptSynth) SynthesizerSimpleInit(g_pEngine, &s_pKeptSynth, hWnd);
+	g_pSynth = s_pKeptSynth;
+#else
 	if (FAILED(ima_CreateEngine(&g_pEngine, NULL, 0))) return(FALSE);
 
 	if (bInitSynth) SynthesizerSimpleInit(g_pEngine, &g_pSynth, hWnd);
+#endif
 
 	for (int i = 0; i < 8; i++) m_pPersonalities[i] = NULL;
 
@@ -233,6 +313,11 @@ void CIMAMgr::Term()
 		m_pNotifySink = NULL;
 	}
 
+#ifdef LITHTECH_MODERN
+	// M-B92: s_pKeptSynth and s_pKeptEngine keep them.
+	g_pSynth = NULL;
+	g_pEngine = NULL;
+#else
 	if (g_pSynth)
 	{
 		g_pSynth->Release();
@@ -244,6 +329,7 @@ void CIMAMgr::Term()
 		g_pEngine->Release();
 		g_pEngine = NULL;
 	}
+#endif
 
 	m_hWnd = NULL;
 	m_pCurSong = NULL;
@@ -255,6 +341,9 @@ void CIMAMgr::Term()
 
 void CIMAMgr::DestroyAllSongs()
 {
+#ifdef LITHTECH_MODERN
+	CEngineLock lock;	// M-B92
+#endif
 	g_pEngine->Stop(3);
 
 	CIMALink *pCur = m_Songs.m_pHead;
@@ -276,6 +365,9 @@ void CIMAMgr::DestroyAllSongs()
 
 void CIMAMgr::DestroyAllMotifs()
 {
+#ifdef LITHTECH_MODERN
+	CEngineLock lock;	// M-B92
+#endif
 	g_pEngine->Stop(3);
 
 	CIMALink *pCur = m_Motifs.m_pHead;
@@ -381,6 +473,9 @@ BOOL CIMAMgr::PlaySong(char *szFile, BOOL bLoop, DWORD dwBoundary)
 
 BOOL CIMAMgr::Stop(DWORD dwBoundary)
 {
+#ifdef LITHTECH_MODERN
+	CEngineLock lock;	// M-B92
+#endif
 	DWORD dwFlags;
 
 	if (!m_pCurSong) return(FALSE);
@@ -600,6 +695,9 @@ CMotif* CIMAMgr::GetMotif(char *szName)
 
 BOOL CIMAMgr::PlayMotif(char *szName, BOOL bLoop)
 {
+#ifdef LITHTECH_MODERN
+	CEngineLock lock;	// M-B92
+#endif
 	if (!g_pEngine) return(FALSE);
 	if (!m_pCurSong) return(FALSE);
 	if (!m_pCurSong->IsPlaying()) return(FALSE);
@@ -617,6 +715,9 @@ BOOL CIMAMgr::PlayMotif(char *szName, BOOL bLoop)
 
 BOOL CIMAMgr::StopMotif(char *szName)
 {
+#ifdef LITHTECH_MODERN
+	CEngineLock lock;	// M-B92
+#endif
 	if (!g_pEngine) return(FALSE);
 
 	CMotif *pMotif;
