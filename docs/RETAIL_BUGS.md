@@ -212,7 +212,8 @@ The function treats every `MM_MCINOTIFY` as "the track is done", also
 `MCI_NOTIFY_SUPERSEDED` and `MCI_NOTIFY_ABORTED`. A stop or a new play
 command can thus start the next track.
 
-Fixed in the modern build: not yet (package 9).
+Fixed in the modern build: `src/engine/cdaudio/cdaudio.cpp`,
+MODERN.md M-B77. `MCI_NOTIFY_FAILURE` still starts the next track, as in retail.
 
 ### Music: GetSongFromList always returns NULL
 
@@ -220,7 +221,9 @@ Fixed in the modern build: not yet (package 9).
 `src/engine/ima/ima.cpp`). The function never returns the song that it
 finds.
 
-Fixed in the modern build: not yet (package 9).
+Fixed in the modern build: `src/engine/cdaudio/cdaudio.cpp`,
+`src/engine/ima/ima.cpp`, MODERN.md M-B76. The engine and the game do not
+call this function.
 
 ### Music: RemoveList keeps the address of the deleted list
 
@@ -228,7 +231,8 @@ Fixed in the modern build: not yet (package 9).
 is removed, `m_pCurPlayList` keeps its address. A later use reads freed
 memory.
 
-Fixed in the modern build: not yet (package 9).
+Fixed in the modern build: `src/engine/cdaudio/cdaudio.cpp`,
+`src/engine/ima/ima.cpp`, MODERN.md M-B75.
 
 ### IMA music: no null check after new CNotifySink
 
@@ -236,7 +240,8 @@ Fixed in the modern build: not yet (package 9).
 function calls `QueryInterface` on the result of `new CNotifySink`
 without a check for NULL.
 
-Fixed in the modern build: not yet (package 9).
+Fixed in the modern build: `src/engine/lib/IMAMgr/imamgr.cpp`,
+MODERN.md M-B78.
 
 ### IMA music: a ninth personality overwrites the song-end callback
 
@@ -244,7 +249,11 @@ Fixed in the modern build: not yet (package 9).
 personality array has eight entries. A ninth writes over
 `m_pfnSongEnd`.
 
-Fixed in the modern build: not yet (package 9).
+A style with exactly eight is sufficient: the loop then writes the NULL
+that ends the list into `m_pfnSongEnd`, and no song follows another.
+
+Fixed in the modern build: `src/engine/lib/IMAMgr/imamgr.cpp`,
+MODERN.md M-B79.
 
 ### IMA music: GetMotif returns a wrong motif when it finds none
 
@@ -253,77 +262,98 @@ When `FindMotif` fails, the function returns the last motif in the
 list, or, when the list is empty, the value in the `szName` argument
 slot.
 
-Fixed in the modern build: not yet (package 9).
+Fixed in the modern build: `src/engine/lib/IMAMgr/imamgr.cpp`,
+MODERN.md M-B80.
 
 ### IMA music: a motif never loops
 
 `ima.dll` 0x100028d0 (`CIMAMgr::PlayMotif`, `src/engine/lib/IMAMgr/imamgr.cpp`).
 The function does not use `bLoop`, and nothing sets `m_bLoop`.
 
-Fixed in the modern build: not yet (package 9).
+Not fixed, because no path in the game plays a motif: `CMusic::PlayMotif` of
+the client (`src/Shogo/ClientShellDLL/Music.cpp`) does nothing (Blood II has
+the same code). Thus no data shows how a loop must sound. A loop that only
+sets `m_bLoop` is also wrong: `OnMotifEnd` plays the motif again also after
+`StopMotif` or the stop of the music, if the runtime reports the end then.
 
 ### SoftSnd: the WAVE parser does not skip other chunks
 
 `SoftSnd.dll` 0x10001350.. (`sd_ParseWave`, `src/engine/softsnd/softsnd.cpp`).
 The parser knows only the "fmt " and "data" chunks. It does not skip other chunks, so a WAVE file with a LIST or fact chunk does not load correctly.
 
-Fixed in the modern build: not yet (package 9).
+Fixed in the modern build: `src/engine/softsnd/softsnd.cpp`,
+MODERN.md M-B81. The game does not load `SoftSnd.dll`: `Client.exe` 2.2 uses
+Miles.
 
 ### SoftSnd: sd_LoadSound does not check for NULL
 
 `SoftSnd.dll` (`sd_LoadSound`, `src/engine/softsnd/softsnd.cpp`).
 The function does not check the stream and the memory allocations for NULL.
 
-Fixed in the modern build: not yet (package 9).
+Fixed in the modern build: `src/engine/softsnd/softsnd.cpp`,
+MODERN.md M-B82.
 
 ### SoftSnd: the typed-channel search sets the wrong pointer
 
 `SoftSnd.dll` 0x10003790 (`CSoundMgr::Update`, `src/engine/softsnd/softsnd.cpp`).
 When it searches a channel of a type, the loop sets `pLowest`, not `pFound`.
 
-Fixed in the modern build: not yet (package 9).
+Fixed in the modern build: `src/engine/softsnd/softsnd.cpp`,
+MODERN.md M-B83.
 
 ### DSndMgr: every error code becomes 1
 
 `SoftSnd.dll` (`src/lithshared/DSndMgr/dsndmgr.cpp`, all error checks).
 The checks are written `if(hr = X() != DS_OK)`. This puts 0 or 1 in `hr`, so `DSMgrError` gets 1, not the error code. In `Play` and `Lock`, `hr` is thus never `DSERR_BUFFERLOST`, and a lost buffer is never restored.
 
-Fixed in the modern build: not yet (package 9).
+Fixed in the modern build: `src/lithshared/DSndMgr/dsndmgr.cpp`,
+MODERN.md M-B84. `Play` and `Lock` now call `Restore` for a lost buffer. But
+`Restore` only calls the callbacks of the program, and SoftSnd sets none:
+SoftSnd still does not get a lost buffer back.
 
 ### DSndMgr: CreateDuplicate leaks on failure
 
 `SoftSnd.dll` (`CDirectSoundSourceBuffer::CreateDuplicate`, `src/lithshared/DSndMgr/dsndmgr.cpp`).
 When `DuplicateSoundBuffer` fails, the duplicate object is not deleted.
 
-Fixed in the modern build: not yet (package 9).
+Fixed in the modern build: `src/lithshared/DSndMgr/dsndmgr.cpp`,
+MODERN.md M-B85.
 
 ### DSndMgr: 16-to-8-bit fill uses a byte count as a sample count
 
 `SoftSnd.dll` (`CDirectSoundSourceBuffer::Fill`, `src/lithshared/DSndMgr/dsndmgr.cpp`).
 In 16-to-8-bit mode, the second part starts n1 bytes into the source, not n1 samples.
 
-Fixed in the modern build: not yet (package 9).
+Fixed in the modern build: `src/lithshared/DSndMgr/dsndmgr.cpp`,
+MODERN.md M-B85.
 
 ### DSndMgr: Term keeps the released primary buffer
 
 `SoftSnd.dll` (`CDirectSoundMgr::Term`, `src/lithshared/DSndMgr/dsndmgr.cpp`).
 The function does not set `m_pPrimary` to NULL. A later `Init` uses the released pointer.
 
-Fixed in the modern build: not yet (package 9).
+Fixed in the modern build: `src/lithshared/DSndMgr/dsndmgr.cpp`,
+MODERN.md M-B85.
 
 ### DSndMgr: RemoveNotifies can loop without end
 
 `SoftSnd.dll` (`CDSNotifyList::RemoveNotifies`, `src/lithshared/DSndMgr/dsndmgr.cpp`).
 A `continue` does not go to the next node.
 
-Fixed in the modern build: not yet (package 9).
+Fixed in the modern build: `src/lithshared/DSndMgr/dsndmgr.cpp`,
+MODERN.md M-B85.
 
 ### DSndMgr: stream threading errors
 
 `SoftSnd.dll` (`CDirectSoundMgrStreamThread`, `src/lithshared/DSndMgr/dsndmgr.cpp`).
 `InitThreading` keeps `m_bThreading` TRUE when `CreateThread` fails. When `InitStream` fails, `Init` calls `LeaveCriticalSection` without `EnterCriticalSection`. The destructor does not remove the stream from `m_Streams`.
 
-Fixed in the modern build: not yet (package 9).
+When `Init` fails, it also destroys the buffer that it got, but `si_GetBuffer`
+(`src/engine/softsnd/softsnd.cpp`) does not look at the result and keeps the
+address of the buffer.
+
+Fixed in the modern build: `src/lithshared/DSndMgr/dsndmgr.cpp`,
+`src/engine/softsnd/softsnd.cpp`, MODERN.md M-B86.
 
 ### dprintf: the filter uses 15 of its 16 ranges, and LPT2 selects LPT1
 
@@ -585,14 +615,26 @@ Fixed in the modern build: not yet (package 9).
 `server.dll` and `Client.exe` (Client 0x45aa10, 0x45b310; server 0x10028c09; `src/engine/client/soundbuffer.cpp`, `src/engine/shared/sounddata.cpp`).
 Other chunks are not skipped correctly. SoftSnd.dll's parser has the same error.
 
-Fixed in the modern build: not yet (package 9).
+Eight of the 2102 sounds of the game have a "fact" chunk before the data
+(`BUMP1.WAV` and `BUMP2.WAV` of the four major characters), and retail cannot
+load them. We found no reference to them in the game code or the archives.
+
+A sound that streams and that the parser cannot read crashes the game:
+`CStreamingSoundBuffer::Init` and `Reload` release the file and keep its
+address in `m_pStream`, and the destructor then releases it again. A damaged
+file, or a valid file with a chunk that retail cannot skip, is sufficient. We
+saw the crash with files in `Custom`.
+
+Fixed in the modern build: `src/engine/client/soundbuffer.cpp`,
+`src/engine/shared/sounddata.cpp`, MODERN.md M-B81.
 
 ### Sound: CSoundMgr::Term can loop without end
 
 `server.dll` and `Client.exe` (Client 0x45dbd0, `src/engine/client/soundmgr.cpp`).
 In the buffer-list loop, a link with no data does not go to the next link. In practice the list has no such links.
 
-Fixed in the modern build: not yet (package 9).
+Fixed in the modern build: `src/engine/client/soundmgr.cpp`,
+MODERN.md M-B87.
 
 ### Client: SendUpdate compares and copies the wrong buffer
 
@@ -878,7 +920,16 @@ The function gives forward, then up, to `CSoundMgr::SetListener`, which
 takes forward, then right. `m_vListenerUp` thus becomes up x forward
 (the right vector), and the Miles listener is turned 90 degrees.
 
-Fixed in the modern build: not yet (package 9).
+The right vector of the listener (`m_vListenerRight`) thus gets the up
+vector. Without a 3D provider (the default) the engine pans the 3D sounds
+with it: the pan follows the height of a sound, not its side. This occurs
+only while a camera is the listener (its `IsListener` property: 17 cameras
+in 8 worlds of `SHOGO.REZ`, for example `01_AMBUSH` and `04_SHUTTLEBAY`).
+A second error hides behind it: `CSoundMgr::SetListener` calculates right x
+forward, which points down when it gets the correct right vector.
+
+Fixed in the modern build: `src/engine/client/clientde_impl.cpp`,
+`src/engine/client/soundmgr.cpp`, MODERN.md M-B88.
 
 ### Sound: GetReverbProperties copies damping for the decay time flag
 
@@ -886,7 +937,11 @@ Fixed in the modern build: not yet (package 9).
 `src/engine/client/soundmgr.cpp`). When `REVERBPARAM_DECAYTIME` is set,
 the function copies the damping value.
 
-Fixed in the modern build: not yet (package 9).
+The decay time itself is correct; the caller gets the damping with the wrong
+flag. No caller reads the damping, so nothing changes in the sound.
+
+Fixed in the modern build: `src/engine/client/soundmgr.cpp`,
+MODERN.md M-B89.
 
 ### The world goes faster than real time above 100 frames a second
 
