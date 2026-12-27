@@ -725,6 +725,11 @@ int CNetMgr::GetPacket(CPacket *pPacket)
 	{
 		if (m_Drivers[i]->GetPacket(pPacket))
 		{
+#ifdef LITHTECH_MODERN
+			// M-B35: a new message. An overrun of the one before must not
+			// stay in the flags.
+			pPacket->m_Flags &= ~(PACKETFLAG_READOVERFLOW | PACKETFLAG_WRITEOVERFLOW);
+#endif
 			IncRecvCounter(pPacket->m_pSender, pPacket->m_DataLen);
 
 			pPacket->m_Pos = 1;
@@ -749,6 +754,26 @@ int CNetMgr::GetPacket(CPacket *pPacket)
 			memcpy(pPacket->m_Data.GetArray(), pNode->m_pData, pNode->m_DataLen);
 			pPacket->m_DataLen = (D_WORD)pNode->m_DataLen;
 			pPacket->m_Pos = 1;
+#ifdef LITHTECH_MODERN
+			pPacket->m_pSender = pConn;
+			pPacket->m_Flags &= ~(PACKETFLAG_READOVERFLOW | PACKETFLAG_WRITEOVERFLOW);
+
+			// M-B36: the message can be a disconnect, which deletes the
+			// connection. Thus the node goes first, and the connection
+			// must still be in the list after it.
+			pConn->m_UnguaranteedIn.RemoveAt(pNode);
+			FreeQueueNode(pNode);
+
+			bRet = HandleReceivedPacket(pPacket, pConn, FALSE);
+			if (bRet)
+				return TRUE;
+
+			if (m_Connections.FindElement(pConn) == BAD_INDEX)
+			{
+				pConn = DNULL;
+				break;
+			}
+#else
 			pPacket->m_pSender = pConn;
 			bRet = HandleReceivedPacket(pPacket, pConn, FALSE);
 
@@ -757,8 +782,18 @@ int CNetMgr::GetPacket(CPacket *pPacket)
 
 			if (bRet)
 				return TRUE;
+#endif
 		}
 
+#ifdef LITHTECH_MODERN
+		// M-B36: the connection is gone, the next one has its index.
+		if (!pConn)
+		{
+			i--;
+			continue;
+		}
+
+#endif
 		// The next guaranteed packet, when it came before its time.
 		if (!(pConn->m_ConnFlags & CONNFLAG_LOCAL))
 		{
@@ -778,6 +813,9 @@ int CNetMgr::GetPacket(CPacket *pPacket)
 
 				NextRecvID(pConn);
 
+#ifdef LITHTECH_MODERN
+				pPacket->m_Flags &= ~(PACKETFLAG_READOVERFLOW | PACKETFLAG_WRITEOVERFLOW);
+#endif
 				pPacket->m_Pos = 1;
 				if (!HandleSpecialPacket(pConn, pPacket))
 					return TRUE;
@@ -1109,8 +1147,19 @@ BOOL CNetMgr::HandleReceivedPacket(CPacket *pPacket, CBaseConn *pConn, BOOL bMay
 		if (HandleSpecialPacket(pConn, pPacket) || HandleInternalPacket(pConn, pPacket))
 			return FALSE;
 
+#ifdef LITHTECH_MODERN
+		if (pPacket->m_Data.GetArray()[0] & MESSAGE_GUARANTEED)
+		{
+			// M-B36.
+			if (pPacket->m_DataLen < 5)
+				return FALSE;
+
+			pPacket->m_DataLen -= 4;
+		}
+#else
 		if (pPacket->m_Data.GetArray()[0] & MESSAGE_GUARANTEED)
 			pPacket->m_DataLen -= 4;
+#endif
 
 		return TRUE;
 	}
@@ -1138,8 +1187,14 @@ BOOL CNetMgr::HandleReceivedPacket(CPacket *pPacket, CBaseConn *pConn, BOOL bMay
 		if (pConn->m_ConnFlags & CONNFLAG_LONGHEADER)
 			headerSize = 6;
 
+#ifdef LITHTECH_MODERN
+		// M-B36: at least the message id byte must stay.
+		if (pPacket->m_DataLen <= headerSize)
+			return FALSE;
+#else
 		if (pPacket->m_DataLen < headerSize)
 			return FALSE;
+#endif
 
 		packetID = *(DDWORD*)&pPacket->m_Data.GetArray()[pPacket->m_DataLen - headerSize];
 		if (packetID == pConn->m_NextRecvID)
@@ -1190,8 +1245,14 @@ BOOL CNetMgr::HandleReceivedPacket(CPacket *pPacket, CBaseConn *pConn, BOOL bMay
 		if (pConn->m_ConnFlags & CONNFLAG_LONGHEADER)
 			headerSize = 2;
 
+#ifdef LITHTECH_MODERN
+		// M-B36.
+		if (pPacket->m_DataLen <= headerSize)
+			return FALSE;
+#else
 		if (pPacket->m_DataLen < headerSize)
 			return FALSE;
+#endif
 	}
 
 	pPacket->m_DataLen -= headerSize;
@@ -1324,6 +1385,11 @@ BOOL CNetMgr::HandleInternalPacket(CBaseConn *pConn, CPacket *pPacket)
 		while ((DDWORD)(pPacket->m_DataLen - pPacket->m_Pos) >= sizeof(D_WORD))
 		{
 			subLen = pPacket->ReadType((D_WORD)0);
+#ifdef LITHTECH_MODERN
+			// M-B36: a subpacket without data has no message id.
+			if (subLen == 0)
+				continue;
+#endif
 			if ((int)subLen <= pPacket->m_DataLen - pPacket->m_Pos)
 			{
 				pNode = AllocQueueNode(subLen);
@@ -1424,7 +1490,15 @@ void CNetMgr::FreeQueueNode(CNetQueueNode *pNode)
 		// RETAIL BUG: the node with the least memory goes to the end of
 		// the list, not to its start. The list is then not in order.
 		// AllocQueueNode still finds a large enough node.
+#ifdef LITHTECH_MODERN
+		// M-B53: to the start. Then the list is in order.
+		if ((CNetQueueNode*)m_QueueA4.GetHeadPosition())
+			m_QueueA4.InsertBefore((CNetQueueNode*)m_QueueA4.GetHeadPosition(), pNode);
+		else
+			m_QueueA4.AddTail(pNode);
+#else
 		m_QueueA4.AddTail(pNode);
+#endif
 	}
 }
 

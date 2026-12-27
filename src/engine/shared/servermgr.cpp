@@ -709,9 +709,25 @@ void sm_RemoveAllObjectsFromWorld(CServerMgr *pServerMgr, BOOL bRemoveStatic)
 	pCur = pServerMgr->m_Objects.m_Head.m_pNext;
 	while (pCur != &pServerMgr->m_Objects.m_Head)
 	{
+#ifdef LITHTECH_MODERN
+		sd = ((LTObject*)pCur->m_pData)->sd;
+
+		// M-B44: go past the static objects. The others go one at a
+		// time from the start of the list: a remove can take more than
+		// one object out of it.
+		if (!bRemoveStatic && (sd->m_pClass->m_ClassFlags & CF_STATIC))
+		{
+			pCur = pCur->m_pNext;
+			continue;
+		}
+
+		if (bRemoveStatic)
+			sm_RemoveObjectFromWorld(pServerMgr, sd->m_pObject);
+#else
 		sd = ((LTObject*)pCur->m_pData)->sd;
 		if (bRemoveStatic)
 			sm_RemoveObjectFromWorld(pServerMgr, sd->m_pObject);
+#endif
 		else if (!(sd->m_pClass->m_ClassFlags & CF_STATIC))
 			sm_RemoveObjectFromWorld(pServerMgr, sd->m_pObject);
 
@@ -1347,7 +1363,13 @@ BOOL CServerMgr::Update(long flags, float curTime)
 				UpdateObjects();
 				m_FrameCode++;
 
+#ifndef LITHTECH_MODERN
+				// RETAIL BUG: the file transfers use this time after the
+				// step (sm_FinishUpdateFrame), thus their clock does not
+				// move while a level runs, and no block goes out. The
+				// modern build keeps the time (M-B38).
 				m_TrueFrameTime = 0.0f;
+#endif
 			}
 
 			m_nTargetTimeSteps += nUpdates;
@@ -2320,7 +2342,13 @@ void sm_BroadcastPrint(char *pMsg, ...)
 		return;
 
 	va_start(marker, pMsg);
+#ifdef LITHTECH_MODERN
+	// M-B42.
+	_vsnprintf(str, sizeof(str) - 1, pMsg, marker);
+	str[sizeof(str) - 1] = 0;
+#else
 	vsprintf(str, pMsg, marker);
+#endif
 	va_end(marker);
 
 	cPacket = packet_Get();
@@ -2699,6 +2727,11 @@ static void sm_AddClientObjects(DLink *pListHead, LTObject ***pppList, DDWORD *p
 		if (!pObject->sd)
 			return;
 
+#ifdef LITHTECH_MODERN
+		if (vis_IsListFull(&(*pppList)[*pCount]))	// M-B44
+			return;
+
+#endif
 		if (pObject->sd->m_pClient && pObject->m_FrameCode != g_pVisitRequest->m_FrameCode)
 		{
 			(*pppList)[*pCount] = pObject;

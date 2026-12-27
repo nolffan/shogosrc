@@ -977,6 +977,25 @@ void CDPlayDriver2::Disconnect(CBaseConn *pConn, DDWORD reason)
 }
 
 
+#ifdef LITHTECH_MODERN
+// M-B43. Takes a message that is too large for a packet out of the queue.
+// FALSE if that is not possible.
+static BOOL dp_DropMessage(LPDIRECTPLAY3A pDP, DPID fromID, DPID toID, DWORD flags, DWORD size)
+{
+	char *pData;
+	HRESULT hResult;
+
+	pData = new char[size];
+	if(!pData)
+		return FALSE;
+
+	hResult = pDP->Receive(&fromID, &toID, flags, pData, &size);
+	delete [] pData;
+	return hResult == DP_OK;
+}
+
+
+#endif
 // Client 0x41f3d0, server 0x10009e27. The host gets the system messages
 // of the players.
 // NEAR (Client): retail keeps pConn in a stack slot of its own; ours
@@ -990,6 +1009,9 @@ BOOL CDPlayDriver2::HostGetPacket(CPacket *pPacket)
 	DWORD dataSize;
 	DPID fromID, toID;
 	DDWORD index;
+#ifdef LITHTECH_MODERN
+	HRESULT hResult;
+#endif
 
 	// RETAIL BUG: the size is set one time only. Receive changes it to the
 	// size of each message, thus a larger message after a small one gives
@@ -998,9 +1020,25 @@ BOOL CDPlayDriver2::HostGetPacket(CPacket *pPacket)
 	dataSize = 1024;
 	while(1)
 	{
+#ifdef LITHTECH_MODERN
+		dataSize = PACKET_DEFAULTSIZE;	// M-B43: for each message
+#endif
 		toID = m_PlayerID;
+#ifdef LITHTECH_MODERN
+		// M-B43: a message that is too large for the packet goes away.
+		hResult = m_pDP->Receive(&fromID, &toID, DPRECEIVE_TOPLAYER, pPacket->m_Data.GetArray(), &dataSize);
+		if(hResult == DPERR_BUFFERTOOSMALL &&
+			dp_DropMessage(m_pDP, m_ServerID, m_PlayerID, DPRECEIVE_TOPLAYER, dataSize))
+		{
+			continue;
+		}
+
+		if(hResult != DP_OK)
+			break;
+#else
 		if(m_pDP->Receive(&fromID, &toID, DPRECEIVE_TOPLAYER, pPacket->m_Data.GetArray(), &dataSize) != DP_OK)
 			break;
+#endif
 
 		if(fromID == DPID_SYSMSG)
 		{
@@ -1064,6 +1102,9 @@ BOOL CDPlayDriver2::ClientGetPacket(CPacket *pPacket)
 	DWORD dataSize;
 	DPID fromID, toID;
 	DDWORD index;
+#ifdef LITHTECH_MODERN
+	HRESULT hResult;
+#endif
 
 	// RETAIL BUG: the size is set one time only. Receive changes it to the
 	// size of each message, thus a larger message after a small one gives
@@ -1072,13 +1113,30 @@ BOOL CDPlayDriver2::ClientGetPacket(CPacket *pPacket)
 	dataSize = 1024;
 	while(1)
 	{
+#ifdef LITHTECH_MODERN
+		dataSize = PACKET_DEFAULTSIZE;	// M-B43: for each message
+#endif
 		toID = m_PlayerID;
 		fromID = m_ServerID;
+#ifdef LITHTECH_MODERN
+		// M-B43: a message that is too large for the packet goes away.
+		hResult = m_pDP->Receive(&fromID, &toID, DPRECEIVE_TOPLAYER | DPRECEIVE_FROMPLAYER,
+			pPacket->m_Data.GetArray(), &dataSize);
+		if(hResult == DPERR_BUFFERTOOSMALL &&
+			dp_DropMessage(m_pDP, m_ServerID, m_PlayerID, DPRECEIVE_TOPLAYER | DPRECEIVE_FROMPLAYER, dataSize))
+		{
+			continue;
+		}
+
+		if(hResult != DP_OK)
+			break;
+#else
 		if(m_pDP->Receive(&fromID, &toID, DPRECEIVE_TOPLAYER | DPRECEIVE_FROMPLAYER,
 			pPacket->m_Data.GetArray(), &dataSize) != DP_OK)
 		{
 			break;
 		}
+#endif
 
 		if(fromID == DPID_SYSMSG)
 		{
@@ -1086,10 +1144,15 @@ BOOL CDPlayDriver2::ClientGetPacket(CPacket *pPacket)
 
 			// RETAIL BUG: the message is printed for each system
 			// message, before the test of its type.
+#ifndef LITHTECH_MODERN
 			DebugOut("DPSYS_DESTROYPLAYERORGROUP\n");
+#endif
 
 			if(pMsg->dwType == DPSYS_DESTROYPLAYERORGROUP)
 			{
+#ifdef LITHTECH_MODERN
+				DebugOut("DPSYS_DESTROYPLAYERORGROUP\n");	// M-B43
+#endif
 				pDestroy = (DPMSG_DESTROYPLAYERORGROUP*)pPacket->m_Data.GetArray();
 				if(pDestroy->dpId != m_PlayerID)
 				{
@@ -1248,11 +1311,17 @@ DRESULT CDPlayDriver2::HostLobbyLaunchSession(void *pInfo)
 
 	// RETAIL BUG: these two failures return LT_OK.
 	m_pDP = DNULL;
+#ifdef LITHTECH_MODERN
+	// M-B43.
+	if(m_pLobbyDP->QueryInterface(IID_IDirectPlay3A, (void**)&m_pDP) != DP_OK || !m_pDP)
+		RETURN_ERROR(1, DPlayDriver2::HostLobbyLaunchSession, DE_CANTINITDIRECTPLAY);
+#else
 	if(m_pLobbyDP->QueryInterface(IID_IDirectPlay3A, (void**)&m_pDP) != DP_OK)
 		return LT_OK;
 
 	if(!m_pDP)
 		return LT_OK;
+#endif
 
 	return HostSession((NetHost*)pInfo);
 }
@@ -1344,7 +1413,11 @@ BOOL CDPlayDriver2::ConnectWithAddress(void *pAddress, DDWORD addressSize)
 				if(m_pDP->InitializeConnection(pAddress, 0) == DP_OK)
 				{
 					if(EnumSessions() > 0 && m_Sessions[0])
+#ifdef LITHTECH_MODERN
+						return JoinSession(m_Sessions[0]) == LT_OK;	// M-B43
+#else
 						return JoinSession(m_Sessions[0]);
+#endif
 				}
 			}
 		}

@@ -273,6 +273,12 @@ BOOL tcp_BuildSockaddrFromString(char *pString, sockaddr_in *pAddr)
 	pPort = strchr(pString, ':');
 	if(pPort)
 	{
+#ifdef LITHTECH_MODERN
+		// M-B37: a name that is too long for the buffer.
+		if(pPort - pString >= (int)sizeof(hostName))
+			return FALSE;
+
+#endif
 		memcpy(hostName, pString, pPort - pString);
 		hostName[pPort - pString] = 0;
 		port = atoi(pPort + 1);
@@ -323,6 +329,12 @@ int tcp_RecvFrom(TCPDriver *pDriver, SOCKET sock, void *pData, int maxLen, socka
 	timeval timeout;
 	int ret, fromLen;
 
+#ifdef LITHTECH_MODERN
+	int err, nTries;
+
+	nTries = 0;
+readAgain:
+#endif
 	readSet.fd_count = 1;
 	readSet.fd_array[0] = sock;
 	timeout.tv_usec = 0;
@@ -334,6 +346,20 @@ int tcp_RecvFrom(TCPDriver *pDriver, SOCKET sock, void *pData, int maxLen, socka
 
 	fromLen = sizeof(sockaddr_in);
 	ret = recvfrom(sock, (char*)pData, maxLen, 0, (sockaddr*)pFrom, &fromLen);
+#ifdef LITHTECH_MODERN
+	// M-B37: these are about one datagram (empty, too large, or refused by
+	// one of the other sides). The ones after it must not wait for the
+	// next update. The limit: a flood must not hold the game here.
+	if(ret == 0 && ++nTries < 100)
+		goto readAgain;
+
+	if(ret == SOCKET_ERROR)
+	{
+		err = WSAGetLastError();
+		if((err == WSAEMSGSIZE || err == WSAECONNRESET) && ++nTries < 100)
+			goto readAgain;
+	}
+#endif
 	if(ret == 0 || ret == SOCKET_ERROR)
 	{
 		if(g_CV_IPDebug > 1)
@@ -457,6 +483,9 @@ void TCPDriver::SendDisconnect(TCPConnection *pConn)
 	// third byte is not initialized.
 	data[0] = 0;
 	data[1] = TCPSUB_DISCONNECT;
+#ifdef LITHTECH_MODERN
+	data[2] = 0;	// M-B37
+#endif
 
 	for(i=0; i < 4; i++)
 	{
@@ -771,6 +800,9 @@ DRESULT TCPDriver::UpdateQuery()
 	while((len = tcp_RecvFrom(this, m_QuerySocket, recvPacket->m_Data.GetArray(), recvPacket->m_Data.GetSize(), &from)) != -1)
 	{
 		recvPacket->m_DataLen = (D_WORD)len;
+#ifdef LITHTECH_MODERN
+		recvPacket->m_Flags &= ~PACKETFLAG_READOVERFLOW;	// M-B35
+#endif
 		recvPacket->m_Pos = 1;
 
 		type = recvPacket->ReadType((DBYTE)0);
@@ -1084,8 +1116,14 @@ void TCPDriver::HandleConnPacket(CPacket *pPacket, sockaddr_in *pFrom)
 	{
 		// RETAIL BUG: the host ignores all driver messages from a
 		// connected address, also TCPSUB_DISCONNECT.
+#ifdef LITHTECH_MODERN
+		// M-B37: a disconnect goes to the test at the end.
+		if(type != TCPSUB_DISCONNECT && tcp_FindConnection(this, pFrom))
+			return;
+#else
 		if(tcp_FindConnection(this, pFrom))
 			return;
+#endif
 
 		if(type == TCPSUB_QUERY)
 		{
@@ -1233,6 +1271,11 @@ BOOL TCPDriver::GetPacket(CPacket *pPacket)
 		if(len == -1 || len == 0)
 			break;
 
+#ifdef LITHTECH_MODERN
+		// M-B35: a new message. An overrun of the one before must not stay
+		// in the flags.
+		pPacket->m_Flags &= ~(PACKETFLAG_READOVERFLOW | PACKETFLAG_WRITEOVERFLOW);
+#endif
 		pPacket->m_DataLen = (D_WORD)len;
 
 		if(pPacket->m_Data[0] == 0)
@@ -1423,7 +1466,11 @@ DRESULT TCPDriver::JoinSession(sockaddr_in *pHostAddr)
 			// given. The last number is not defined.
 			if(g_CV_IPDebug)
 			{
+#ifdef LITHTECH_MODERN
+				dsi_ConsolePrint("IP: Sending conn request to %d.%d.%d.%d:%d",	// M-B37
+#else
 				dsi_ConsolePrint("IP: Sending conn request to %d.%d.%d.%d:%d:%d",
+#endif
 					hostAddr.sin_addr.S_un.S_un_b.s_b1,
 					hostAddr.sin_addr.S_un.S_un_b.s_b2,
 					hostAddr.sin_addr.S_un.S_un_b.s_b3,
@@ -1442,6 +1489,9 @@ DRESULT TCPDriver::JoinSession(sockaddr_in *pHostAddr)
 				dsi_ConsolePrint("IP: Got PacketID %d (len %d) while connecting", answer->m_Data[0], len);
 
 			answer->m_DataLen = (D_WORD)len;
+#ifdef LITHTECH_MODERN
+			answer->m_Flags &= ~PACKETFLAG_READOVERFLOW;	// M-B35
+#endif
 			answer->m_Pos = 1;
 
 			if(answer->m_Data[0] == 0)
@@ -1543,6 +1593,9 @@ DRESULT TCPDriver::JoinSession(sockaddr_in *pHostAddr)
 	}
 	while(curTime - startTime < 10000);
 
+#ifdef LITHTECH_MODERN
+	closesocket(sock);	// M-B37
+#endif
 	// RETAIL BUG: the socket stays open after the time-out.
 	RETURN_ERROR_PARAM(2, TCPDriver::JoinSession, LT_TIMEOUT, addrStr);
 }

@@ -263,7 +263,11 @@ char* CSBase::ReadFromMessageString(HMESSAGEREAD hMessage)
 	{
 		// RETAIL BUG: the error message gives the name
 		// "CSBase::ReadFromMessageWord", not ReadFromMessageString.
+#ifdef LITHTECH_MODERN
+		CSBASE_ERROR(CSBase::ReadFromMessageString);	// M-B51
+#else
 		CSBASE_ERROR(CSBase::ReadFromMessageWord);
+#endif
 		return NULL;
 	}
 

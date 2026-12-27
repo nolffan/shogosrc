@@ -68,6 +68,12 @@
 	// Visits the leaves and the objects that the leaf of the request
 	// can see. Server 0x1002b5f8.
 	void		vis_VisitPVS(VisitPVSRequest *pRequest);
+#ifdef LITHTECH_MODERN
+
+	// M-B44: TRUE if pNext, the next free entry of the object list of the
+	// current visit, is past the end of the list.
+	BOOL		vis_IsListFull(LTObject **pNext);
+#endif
 
 	// The request of the current visit. Client 0x48cb28, server
 	// 0x1004e5a8.

@@ -486,6 +486,9 @@ DRESULT w_LoadWorldBsp(WorldLoadInfo *pInfo, MainWorld *pWorld, BOOL bUpdateCall
 		pBsp->m_nLeafPolyRefs * sizeof(WorldPoly*) +
 		pBsp->m_nLeafLists * sizeof(LeafList) +
 		// RETAIL BUG: the portal array is not in m_MemoryUse.
+#ifdef LITHTECH_MODERN
+		pBsp->m_nUnknown_0x60 * sizeof(WorldPortal) +	// M-B50
+#endif
 		nTextureNameBytes +
 		pBsp->m_nTextures * sizeof(char*) +
 		nPolies * sizeof(WorldPoly*) +
@@ -1074,6 +1077,9 @@ void w_InitLightTable(LightTable *pTable, WorldBsp *pBsp, DVector *pAmbient)
 	DDWORD i;
 
 	// RETAIL BUG: color.a is not set; the samples get a random alpha.
+#ifdef LITHTECH_MODERN
+	color.a = 0;	// M-B50
+#endif
 	color.r = (DBYTE)pAmbient->x;
 	color.g = (DBYTE)pAmbient->y;
 	color.b = (DBYTE)pAmbient->z;
@@ -1121,7 +1127,11 @@ void w_InitLightTable(LightTable *pTable, WorldBsp *pBsp, DVector *pAmbient)
 	// RETAIL BUG: this adds the number of samples, not the number of
 	// bytes. w_DeleteWorldBsp takes away m_MemoryUse (the bytes), so
 	// g_WorldMemory goes down after each world.
+#ifdef LITHTECH_MODERN
+	g_WorldMemory += pTable->m_Unknown_0x4 * sizeof(LightSample);	// M-B50
+#else
 	g_WorldMemory += pTable->m_Unknown_0x4;
+#endif
 }
 
 
@@ -1175,9 +1185,22 @@ void w_LoadStaticLights(DStream *pStream, WorldBsp *pBsp, LightTable *pTable)
 			// RETAIL BUG: a property that is too big moves the stream to
 			// the end of the object, but the loop continues to read
 			// properties there.
+#ifdef LITHTECH_MODERN
+			// M-B50: go past this property only.
+			if (propLen > sizeof(propData))
+			{
+				DDWORD propPos;
+
+				pStream->GetPos(&propPos);
+				pStream->SeekTo(propPos + propLen);
+				continue;
+			}
+			else
+#else
 			if (propLen > sizeof(propData))
 				pStream->SeekTo(objStartPos + objSize);
 			else
+#endif
 				pStream->Read(propData, propLen);
 
 			if (propType == PT_REAL && strcmp(name, "LightRadius") == 0)
@@ -1464,6 +1487,9 @@ static void w_LoadBspLightMaps(DStream *pStream, WorldBsp *pBsp)
 	pData = (DBYTE*)dalloc_z(dataSize);
 	BSP_LMDATA(pBsp) = pData;
 	pBsp->m_MemoryUse += dataSize;
+#ifdef LITHTECH_MODERN
+	g_WorldMemory += dataSize;	// M-B50: w_DeleteWorldBsp takes it away
+#endif
 	BSP_HASLIGHTMAPS(pBsp) = FALSE;
 
 	for (iPoly=0; iPoly < pBsp->m_nPolies; iPoly++)
@@ -1540,7 +1566,11 @@ void w_FreeLightMaps(MainWorld *pWorld)
 	// model into m_pWorldBsp, but this frees the ones of m_pOriginalBsp.
 	for (i=0; i < pWorld->m_nWorldModels; i++)
 	{
+#ifdef LITHTECH_MODERN
+		w_FreeBspLightMaps(pWorld->m_WorldModels[i]->m_pWorldBsp);	// M-B50
+#else
 		w_FreeBspLightMaps(pWorld->m_WorldModels[i]->m_pOriginalBsp);
+#endif
 	}
 }
 

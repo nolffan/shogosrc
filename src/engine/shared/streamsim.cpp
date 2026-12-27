@@ -279,8 +279,16 @@ DStream* streamsim_Open(char *pFilename, char *pMode)
 
 	// RETAIL BUG: if the allocation fails, the file stays open.
 	pStream = new SSFile;
+#ifdef LITHTECH_MODERN
+	// M-B51.
 	if (pStream)
 		pStream->m_pFile = fp;
+	else
+		fclose(fp);
+#else
+	if (pStream)
+		pStream->m_pFile = fp;
+#endif
 
 	return pStream;
 }
@@ -310,7 +318,18 @@ DStream* streamsim_OpenFile(char *pFilename)
 
 		// RETAIL BUG: the code does not test the allocation.
 		pStream = new SSMemStream;
+#ifdef LITHTECH_MODERN
+		// M-B51.
+		if (!pStream)
+		{
+			fclose(fp);
+			return DNULL;
+		}
+
 		if (pStream->m_Buffer.SetSize(fileLen))
+#else
+		if (pStream->m_Buffer.SetSize(fileLen))
+#endif
 		{
 			if (fread(pStream->m_Buffer.GetArray(), 1, fileLen, fp) != fileLen)
 			{

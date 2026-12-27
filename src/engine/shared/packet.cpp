@@ -148,6 +148,41 @@ BOOL CPacket::AddPacket(CPacket *pPacket)
 // The position moves past its terminator.
 char* CPacket::ReadStringPtr()
 {
+#ifdef LITHTECH_MODERN
+	// M-B35: the string must stop in the data of the message.
+	char *pRet;
+	DDWORD end;
+
+	end = m_DataLen;
+	if (end > m_Data.GetSize())
+		end = m_Data.GetSize();
+
+	if (m_Pos >= end)
+	{
+		m_Flags |= PACKETFLAG_READOVERFLOW;
+		return g_EmptyString;
+	}
+
+	pRet = (char*)&m_Data.GetArray()[m_Pos];
+	while (m_Pos < end && m_Data.GetArray()[m_Pos] != 0)
+		m_Pos++;
+
+	if (m_Pos < end)
+	{
+		m_Pos++;
+	}
+	else
+	{
+		// No terminator: put one after the data, or on its last byte.
+		m_Flags |= PACKETFLAG_READOVERFLOW;
+		if (end < m_Data.GetSize())
+			m_Data.GetArray()[end] = 0;
+		else
+			m_Data.GetArray()[end - 1] = 0;
+	}
+
+	return pRet;
+#else
 	char *pRet;
 
 	pRet = (char*)&m_Data.GetArray()[m_Pos];
@@ -156,6 +191,7 @@ char* CPacket::ReadStringPtr()
 
 	m_Pos++;
 	return pRet;
+#endif
 }
 
 
@@ -164,6 +200,35 @@ char* CPacket::ReadStringPtr()
 // read bytes that nobody wrote.
 void CPacket::ReadRaw(void *pData, D_WORD len)
 {
+#ifdef LITHTECH_MODERN
+	// M-B35: only the bytes of the message. The bytes that are not there
+	// are 0, but never more bytes than retail copied (the caller can have
+	// a buffer of the size of a packet).
+	int nBytes, nLeft, nMax;
+
+	nLeft = (int)m_DataLen - m_Pos;
+	if (nLeft > (int)m_Data.GetSize() - m_Pos)
+		nLeft = (int)m_Data.GetSize() - m_Pos;
+	if (nLeft < 0)
+		nLeft = 0;
+
+	nBytes = len;
+	if (nBytes > nLeft)
+	{
+		nMax = (int)m_MaxDataLen - m_Pos;
+		if (nMax > nBytes)
+			nMax = nBytes;
+
+		nBytes = nLeft;
+		if (nMax > nBytes)
+			memset((DBYTE*)pData + nBytes, 0, nMax - nBytes);
+
+		m_Flags |= PACKETFLAG_READOVERFLOW;
+	}
+
+	memcpy(pData, &m_Data.GetArray()[m_Pos], nBytes);
+	m_Pos += (D_WORD)nBytes;
+#else
 	D_WORD nBytes;
 
 	nBytes = len;
@@ -175,6 +240,7 @@ void CPacket::ReadRaw(void *pData, D_WORD len)
 
 	memcpy(pData, &m_Data.GetArray()[m_Pos], nBytes);
 	m_Pos += nBytes;
+#endif
 }
 
 
@@ -349,7 +415,14 @@ BOOL ct_UncompressPacket(CCompressTable *pTable, CPacket *pPacket)
 		pData = &pPacket->m_Data.GetArray()[1];
 
 		outLen = sizeof(outData);
+#ifdef LITHTECH_MODERN
+		// M-B36: a damaged packet.
+		if (!pTable->Uncompress(pData, pPacket->m_DataLen - 1, outData, &outLen))
+			return FALSE;
+
+#else
 		pTable->Uncompress(pData, pPacket->m_DataLen - 1, outData, &outLen);
+#endif
 		if ((outLen + 1) <= pPacket->m_Data.GetSize())
 		{
 			memcpy(pData, outData, outLen);

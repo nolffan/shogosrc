@@ -546,7 +546,11 @@ DRESULT sm_SendPacketToClient(CServerMgr *pServerMgr, Client *pClient, DBYTE pac
 			// RETAIL BUG: the packet goes alone, but with the id of a
 			// packet group (SMSG_PACKETGROUP), not with packetID. The
 			// client reads its data as a packet group.
+#ifdef LITHTECH_MODERN
+			sm_SendToClient(g_pServerMgr, pClient, packetID, pPacket, TRUE, flags);	// M-B39
+#else
 			sm_SendToClient(g_pServerMgr, pClient, SMSG_PACKETGROUP, pPacket, TRUE, flags);
+#endif
 		}
 		else
 		{
@@ -1007,7 +1011,16 @@ static DRESULT OnClientUpdatePacket(CServerMgr *pServerMgr, CPacket *pPacket, Cl
 	nCommands = pPacket->ReadType((DBYTE)0);
 	for (i=0; i < nCommands; i++)
 	{
+#ifdef LITHTECH_MODERN
+		// M-B40: 255 is past the end of the array.
+		DBYTE iCommand;
+
+		iCommand = pPacket->ReadType((DBYTE)0);
+		if (iCommand < sizeof(pClient->m_Commands[0]))
+			pNew[iCommand] = 1;
+#else
 		pNew[pPacket->ReadType((DBYTE)0)] = 1;
+#endif
 	}
 
 	// The commands that changed.
@@ -1044,6 +1057,12 @@ static DRESULT OnClientDisconnectPacket(CServerMgr *pServerMgr, CPacket *pPacket
 // 0x1001e8ee.
 static DRESULT OnCommandStringPacket(CServerMgr *pServerMgr, CPacket *pPacket, Client *pClient)
 {
+#ifdef LITHTECH_MODERN
+	// M-B40: a message of a connection that has no client.
+	if (!pClient)
+		return LT_OK;
+
+#endif
 	if (pClient->m_ClientFlags & CFLAG_LOCAL)
 		return sm_HandleCommand(&pServerMgr->m_ConsoleState, pPacket->ReadStringPtr());
 
@@ -1103,6 +1122,12 @@ static DRESULT OnMessagePacket(CServerMgr *pServerMgr, CPacket *pPacket, Client 
 // Client 0x449160, server 0x1001e972.
 static DRESULT OnConnectStagePacket(CServerMgr *pServerMgr, CPacket *pPacket, Client *pClient)
 {
+#ifdef LITHTECH_MODERN
+	// M-B40: a message of a connection that has no client.
+	if (!pClient)
+		return LT_OK;
+
+#endif
 	if (pPacket->ReadType((DBYTE)0) == 0)
 		pClient->m_PuttingIntoWorldStage = PUTTINGINTOWORLD_LOADEDWORLD;
 	else
@@ -1116,8 +1141,28 @@ static DRESULT OnConnectStagePacket(CServerMgr *pServerMgr, CPacket *pPacket, Cl
 // 0x1001e99e.
 static DRESULT OnHelloPacket(CServerMgr *pServerMgr, CPacket *pPacket, Client *pClient)
 {
+#ifdef LITHTECH_MODERN
+	// M-B40: a message of a connection that has no client.
+	if (!pClient)
+		return LT_OK;
+
+	// M-B40: free the data of a hello that came before. The length must
+	// not be more than the message has.
+	if ((pClient->m_ClientFlags & CFLAG_GOTHELLO) && pClient->m_ClientDataLen)
+	{
+		delete [] (char*)pClient->m_pClientData;
+		pClient->m_pClientData = DNULL;
+	}
+
+	pClient->m_ClientDataLen = pPacket->ReadType((D_WORD)0);
+	if ((int)pClient->m_ClientDataLen > pPacket->BytesLeft())
+		pClient->m_ClientDataLen = (pPacket->BytesLeft() > 0) ? pPacket->BytesLeft() : 0;
+
+	if (pClient->m_ClientDataLen)
+#else
 	pClient->m_ClientDataLen = pPacket->ReadType((D_WORD)0);
 	if (pClient->m_ClientDataLen)
+#endif
 	{
 		pClient->m_pClientData = new char[pClient->m_ClientDataLen];
 		pPacket->ReadRaw(pClient->m_pClientData, (D_WORD)pClient->m_ClientDataLen);

@@ -25,7 +25,13 @@ void DebugOut(char *pMsg, ...)
 	va_list marker;
 
 	va_start(marker, pMsg);
+#ifdef LITHTECH_MODERN
+	// M-B42.
+	_vsnprintf(msg, sizeof(msg) - 1, pMsg, marker);
+	msg[sizeof(msg) - 1] = 0;
+#else
 	vsprintf(msg, pMsg, marker);
+#endif
 	va_end(marker);
 
 	OutputDebugString(msg);

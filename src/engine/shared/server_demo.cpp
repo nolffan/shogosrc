@@ -114,8 +114,13 @@ struct DemoRecord
 // Server 0x1001f72c, Client 0x44a250.
 int sm_ReadDemoData(CServerMgr *pServerMgr, void *pData, int len)
 {
+#ifdef LITHTECH_MODERN
+	if (len < 0 || DEMO_LIMIT(pServerMgr) - DEMO_POS(pServerMgr) < len)	// M-B54
+		return 1;
+#else
 	if (DEMO_LIMIT(pServerMgr) - DEMO_POS(pServerMgr) < len)
 		return 1;
+#endif
 
 	memcpy(pData, DEMO_POS(pServerMgr), len);
 	DEMO_POS(pServerMgr) += len;
@@ -200,7 +205,11 @@ DRESULT sm_DemoRecordPacket(CServerMgr *pServerMgr, Client *pClient, CPacket *pP
 		// thus it writes memory after rec). The playback
 		// (sm_ReadDemoRecord) refuses a record that is longer than 8
 		// bytes, thus a demo with packets cannot play.
+#ifdef LITHTECH_MODERN
+		// M-B54: no record. The playback does not accept it.
+#else
 		sm_WriteDemoRecord(pServerMgr, DEMO_PACKET, &rec, pPacket->m_DataLen - 0x3f8);
+#endif
 	}
 
 	return DE_OK;
@@ -323,9 +332,19 @@ DRESULT sm_ReadDemoRecord(CServerMgr *pServerMgr, void *pData, DBYTE *pType, D_W
 	DBYTE type;
 	D_WORD len;
 
+#ifdef LITHTECH_MODERN
+	// M-B54: a record is not longer than its ID. The rest of DemoRecord is
+	// a pointer, which must not come from the file. Thus a packet record
+	// is not valid (nothing can write a correct one).
+	if (sm_ReadDemoData(pServerMgr, &type, 1) == 0 &&
+		sm_ReadDemoData(pServerMgr, &len, 2) == 0 &&
+		len <= sizeof(D_WORD) &&
+		type != DEMO_PACKET &&
+#else
 	if (sm_ReadDemoData(pServerMgr, &type, 1) == 0 &&
 		sm_ReadDemoData(pServerMgr, &len, 2) == 0 &&
 		len <= DEMO_MAXRECORDLEN &&
+#endif
 		type <= DEMO_END &&
 		(DDWORD)(DEMO_LIMIT(pServerMgr) - DEMO_POS(pServerMgr)) >= len &&
 		sm_ReadDemoData(pServerMgr, pData, len) == 0)
@@ -378,7 +397,14 @@ DRESULT sm_ReadDemoFrame(CServerMgr *pServerMgr, int *pSteps)
 
 			case DEMO_REMOVECLIENT:
 			{
+#ifdef LITHTECH_MODERN
+				// M-B54: an ID that is not a client of the demo.
+				pClient = sm_FindDemoClient(pServerMgr, rec.m_ID);
+				if (pClient && (pClient->m_ClientFlags & CFLAG_DEMOCLIENT))
+					sm_KickClient(pServerMgr, pClient);
+#else
 				sm_KickClient(pServerMgr, sm_FindDemoClient(pServerMgr, rec.m_ID));
+#endif
 			}
 			break;
 

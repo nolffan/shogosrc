@@ -92,7 +92,13 @@ void cc_PrintStringColor(DBYTE r, DBYTE g, DBYTE b, char *pMsg, ...)
 	char msg[256];
 
 	va_start(marker, pMsg);
+#ifdef LITHTECH_MODERN
+	// M-B42.
+	_vsnprintf(msg, sizeof(msg) - 1, pMsg, marker);
+	msg[sizeof(msg) - 1] = 0;
+#else
 	vsprintf(msg, pMsg, marker);
+#endif
 	va_end(marker);
 
 	#ifdef LT_CLIENT_BUILD
@@ -419,6 +425,9 @@ void cc_SetConsoleVariable(ConsoleState *pState, char *pName, char *pValue)
 	{
 		// RETAIL BUG: bChanged is not set here. Thus VarChange is never
 		// called for a variable that exists (only NewVar for a new one).
+#ifdef LITHTECH_MODERN
+		bChanged = 1;	// M-B46
+#endif
 		pVar->pStringVal = pString;
 		pVar->floatVal = (float)atof(pValue);
 	}

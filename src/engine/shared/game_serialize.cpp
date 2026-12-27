@@ -855,7 +855,11 @@ static DRESULT sm_CreateNextObject(CServerMgr *pServerMgr, DStream *pStream, LTO
 		// RETAIL BUG: this writes the animation time to the stream (it
 		// does not read it). The time is not set, and the stream data
 		// after it is not correct.
+#ifdef LITHTECH_MODERN
+		pStream->Read(&animTime, 4);	// M-B49
+#else
 		pStream->Write(&animTime, 4);
+#endif
 
 		trk_SetCurAnim(&pModel->m_AnimTracker, animIndex, FALSE);
 		trk_SetCurTime(&pModel->m_AnimTracker, animTime, FALSE);
