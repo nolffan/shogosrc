@@ -9,6 +9,7 @@
 #include "RiotMsgIDs.h"
 #ifdef SHOGOSRC_MODERN
 #include "../../modern/cshell/m10_frametime.h"
+#include "../../modern/cshell/m25_move.h"
 #endif
 
 
@@ -51,6 +52,14 @@ CMoveMgr::CMoveMgr(CRiotClientShell *pShell)
 	m_bTBOn = DFALSE;
 	m_dwControlFlags = 0;
 	m_dwLastControlFlags = 0;
+#ifdef SHOGOSRC_MODERN
+	m_fPadForward = m_fPadRight = m_fPadScale = 0.0f;
+	m_fPadLimit = M25_NO_LIMIT;
+	m_fPadFriction = 0.0f;
+	m_fFrictionCoeff = 0.0f;
+	m_bPadWalkSent = DFALSE;
+	m_fPadWalkTime = 0.0f;
+#endif
 }
 
 
@@ -166,6 +175,9 @@ void CMoveMgr::UpdateControlFlags()
 
 	m_dwLastControlFlags = m_dwControlFlags;
 	m_dwControlFlags = 0; 
+#ifdef SHOGOSRC_MODERN
+	m_fPadForward = m_fPadRight = m_fPadScale = 0.0f;	// M-25
+#endif
 
 	if (!m_hObject) 
 		return;
@@ -275,6 +287,21 @@ void CMoveMgr::UpdateControlFlags()
 		m_dwControlFlags |= BC_CFLG_SPECIAL_MOVE;
 	}
 
+#ifdef SHOGOSRC_MODERN
+	// M-25: the movement commands that only the stick has on are not keys:
+	// UpdateMotion moves the player as far as the stick is pushed.
+	DDWORD dwStick = M25_StickMove(m_pClientShell->GetClientDE(), &m_fPadForward, &m_fPadRight);
+	if (dwStick)
+	{
+		if (dwStick & (1 << COMMAND_ID_FORWARD))		m_dwControlFlags &= ~BC_CFLG_FORWARD;
+		if (dwStick & (1 << COMMAND_ID_REVERSE))		m_dwControlFlags &= ~BC_CFLG_REVERSE;
+		if (dwStick & (1 << COMMAND_ID_STRAFE_LEFT))	m_dwControlFlags &= ~BC_CFLG_STRAFE_LEFT;
+		if (dwStick & (1 << COMMAND_ID_STRAFE_RIGHT))	m_dwControlFlags &= ~BC_CFLG_STRAFE_RIGHT;
+
+		m_fPadScale = (float)sqrt(m_fPadForward*m_fPadForward + m_fPadRight*m_fPadRight);
+	}
+
+#endif
 	// Check for strafe left and strafe right.
 	if ((m_dwControlFlags & BC_CFLG_RIGHT) && (m_dwControlFlags & BC_CFLG_STRAFE))
 	{
@@ -609,6 +636,21 @@ void CMoveMgr::UpdateMotion()
 		else fMaxVelLimit = fMaxVel;
 	}
 
+#ifdef SHOGOSRC_MODERN
+	// M-25: the limit of the stick. In a liquid or on a ladder, jump and
+	// duck move the player up and down with the full speed.
+	if (m_fPadScale > 0.0f && !IsKeyMoving())
+	{
+		DBOOL bAllDirs = (m_bBodyInLiquid || m_bBodyOnLadder);
+		fMaxVelLimit = GetPadLimit(fMaxVelLimit, bAllDirs ? VEC_MAG(myVel) : VEC_MAG(moveVel),
+			(bInLiquid || bFreeMovement) && (bJumping || (m_dwControlFlags & BC_CFLG_DUCK)));
+	}
+	else
+	{
+		m_fPadLimit = M25_NO_LIMIT;
+	}
+
+#endif
 
 	// Limit velocity...
 
@@ -779,6 +821,28 @@ void CMoveMgr::UpdateMotion()
 			VEC_MULSCALAR(vTemp, vForward, -fMoveAccel);
 			VEC_ADD(vAccel, vAccel, vTemp);
 		}
+#ifdef SHOGOSRC_MODERN
+
+		// M-25: the stick. The friction of UpdateFriction and of the
+		// containers is a constant amount. With the part of it that is
+		// added here, the net acceleration, and thus the velocity, is that
+		// of the keys times the travel of the stick, at all frame rates.
+		m_fPadFriction = 0.0f;
+		if (m_fPadScale > 0.0f)
+		{
+			float fPadAccel = fMoveAccel * m_fPadScale;
+			if (!IsKeyMoving())
+			{
+				m_fPadFriction = GetPadFriction();
+				fPadAccel += m_fPadFriction * (1.0f - m_fPadScale);
+			}
+
+			VEC_MULSCALAR(vTemp, vForward, fPadAccel * m_fPadForward / m_fPadScale);
+			VEC_ADD(vAccel, vAccel, vTemp);
+			VEC_MULSCALAR(vTemp, vRight, fPadAccel * m_fPadRight / m_fPadScale);
+			VEC_ADD(vAccel, vAccel, vTemp);
+		}
+#endif
 /*
 		// set the movement for velocity axis
 		if (m_bUseAxisForwardBackward || m_bUseAxisLeftRight)
@@ -1040,6 +1104,9 @@ void CMoveMgr::UpdatePushers()
 						m_pPhysicsLT->GetVelocity(m_hObject, &vel);
 						vel += pushVec;
 						m_pPhysicsLT->SetVelocity(m_hObject, &vel);
+#ifdef SHOGOSRC_MODERN
+						m_fPadLimit = M25_NO_LIMIT;		// M-25: the push has its full effect
+#endif
 					}
 				}
 			}
@@ -1226,6 +1293,120 @@ void CMoveMgr::UpdateFriction()
 }
 
 
+#ifdef SHOGOSRC_MODERN
+// ----------------------------------------------------------------------- //
+//
+//	M-25 (docs/MODERN.md): the analog movement of the left stick
+//	(src/modern/cshell/m25_move.h).
+//
+// ----------------------------------------------------------------------- //
+
+// A key or a button moves the player.
+DBOOL CMoveMgr::IsKeyMoving()
+{
+	return (m_dwControlFlags & (BC_CFLG_FORWARD | BC_CFLG_REVERSE | BC_CFLG_STRAFE_LEFT | BC_CFLG_STRAFE_RIGHT)) ||
+		m_nMouseStrafeFlags;
+}
+
+// The limit of the velocity: fMaxVel (that of the keys) times the travel of
+// the stick. A player that is faster (the stick goes back, or an explosion)
+// does not stop at once: the limit goes down as fast as the friction stops a
+// player with no key down. In the air there is no friction, thus the jump
+// keeps its speed.
+float CMoveMgr::GetPadLimit(float fMaxVel, float fSpeed, DBOOL bFullSpeed)
+{
+	float fTarget = bFullSpeed ? fMaxVel : fMaxVel * m_fPadScale;
+
+	if (m_fPadLimit > fSpeed)
+		m_fPadLimit = fSpeed;
+	if (m_fPadLimit > fMaxVel)
+		m_fPadLimit = fMaxVel;
+
+	if (m_fPadLimit > fTarget)
+	{
+		float fDrag = m_fPadFriction;
+		if (m_bOnGround)
+			fDrag += m_fFrictionCoeff * m_fPadLimit;
+		m_fPadLimit -= fDrag * m_FrameTime;
+	}
+
+	if (m_fPadLimit < fTarget)
+		m_fPadLimit = fTarget;
+
+	return m_fPadLimit;
+}
+
+// The constant friction that applies in this frame: that of UpdateFriction
+// (with its conditions), UpdateInLiquid and UpdateOnLadder.
+float CMoveMgr::GetPadFriction()
+{
+	float fFriction = 0.0f;
+
+	if (!(m_dwControlFlags & (BC_CFLG_JUMP | BC_CFLG_DOUBLEJUMP)) && m_bOnGround &&
+		(m_pClientShell->IsOnFoot() || !m_pClientShell->IsVehicleMode()) &&
+		(m_pClientShell->GetCurContainerCode() == CC_NONE))
+	{
+		fFriction += m_fRunVel/SLIDE_TO_STOP_TIME;
+	}
+
+	if (m_bBodyInLiquid)
+		fFriction += m_fSwimVel/SWIM_STOP_TIME;
+
+	if (m_bBodyOnLadder)
+		fFriction += m_fLadderVel/LADDER_STOP_TIME;
+
+	return fFriction;
+}
+
+// The server selects the walk or the run animation from the run command and
+// the run lock. With the run lock on (the default) and the stick at a low
+// speed, tell it "no run lock" with the message that retail sends at the
+// start of a level (MID_PLAYER_INITVARS). The player's setting stays.
+void CMoveMgr::UpdatePadWalk()
+{
+	DBOOL bWalk = DFALSE;
+
+	if (m_fPadScale > 0.0f && !IsKeyMoving() && m_pClientShell->GetSettings()->RunLock())
+		bWalk = m_fPadScale < (m_bPadWalkSent ? M25_RUN_ABOVE : M25_WALK_BELOW);
+
+	if (bWalk == m_bPadWalkSent)
+		return;
+
+	// Not more than 4 messages a second.
+	float fTime = m_pClientDE->GetTime();
+	if (fTime >= m_fPadWalkTime && fTime - m_fPadWalkTime < 0.25f)
+		return;
+
+	m_fPadWalkTime = fTime;
+	m_bPadWalkSent = bWalk;
+	SendRunLock(m_pClientShell->GetSettings()->RunLock() && !bWalk);
+}
+
+void CMoveMgr::SendRunLock(DBOOL bRunLock)
+{
+	HMESSAGEWRITE hMessage = m_pClientDE->StartMessage(MID_PLAYER_INITVARS);
+	m_pClientDE->WriteToMessageByte(hMessage, (DBYTE)(bRunLock ? 1 : 0));
+	m_pClientDE->EndMessage(hMessage);
+}
+
+// The server changed its run lock (the RunLock command) and sent its value.
+// While it has the walk of the stick, that is not the opposite of the
+// player's setting.
+DBOOL CMoveMgr::OnRunLockToggle(DBOOL bServerRunLock)
+{
+	if (!m_bPadWalkSent)
+		return bServerRunLock;
+
+	DBOOL bRunLock = !m_pClientShell->GetSettings()->RunLock();
+	m_bPadWalkSent = DFALSE;
+	if (!bRunLock != !bServerRunLock)
+		SendRunLock(bRunLock);
+
+	return bRunLock;
+}
+
+
+#endif
 void CMoveMgr::ShowPos(char *pBlah)
 {
 	DVector pos;
@@ -1253,6 +1434,9 @@ void CMoveMgr::Update()
 	UpdatePlayerAnimation();
 
 	UpdateControlFlags();
+#ifdef SHOGOSRC_MODERN
+	UpdatePadWalk();	// M-25
+#endif
 
 	UpdateMotion();
 
@@ -1271,6 +1455,15 @@ void CMoveMgr::Update()
 	PostUpdate();
 
 	UpdateVelMagnitude();
+#ifdef SHOGOSRC_MODERN
+	{
+		// M-25: move.log (LITHTECH_MOVELOG)
+		DVector vPos, vVel;
+		m_pClientDE->GetObjectPos(m_hObject, &vPos);
+		m_pPhysicsLT->GetVelocity(m_hObject, &vVel);
+		M25_LogMove(m_pClientShell->GetClientDE(), &vPos, &vVel, IsKeyMoving() ? -1.0f : m_fPadScale);
+	}
+#endif
 
 	// Clear these and they'll get set if mouse is moving.
 	m_nMouseStrafeFlags = 0;
@@ -1385,6 +1578,9 @@ void CMoveMgr::OnPhysicsUpdate(HMESSAGEREAD hRead)
 		
 		coeff = m_pClientDE->ReadFromMessageFloat(hRead);
 		m_pPhysicsLT->SetFrictionCoefficient(m_hObject, coeff);
+#ifdef SHOGOSRC_MODERN
+		m_fFrictionCoeff = coeff;	// M-25
+#endif
 	}
 }
 

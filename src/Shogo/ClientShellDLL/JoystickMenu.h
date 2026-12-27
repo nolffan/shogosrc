@@ -39,6 +39,9 @@ public:
 
 	DBOOL				JoystickEnabled()		{ return m_bJoystickEnabled; }
 	DBOOL				JoystickMenuDisabled()	{ return m_bJoystickMenuDisabled; };
+#ifdef SHOGOSRC_MODERN
+	void				RefreshInvertY();		// M-27
+#endif
 
 protected:
 

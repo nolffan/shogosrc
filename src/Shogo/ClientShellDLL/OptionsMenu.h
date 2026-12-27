@@ -9,6 +9,7 @@
 #include "JoystickMenu.h"
 #ifdef SHOGOSRC_MODERN
 #include "..\..\modern\cshell\m9_displaymenu.h"
+#include "..\..\modern\cshell\m27_padmenu.h"
 #endif
 
 class COptionsMenu : public CBaseMenu
@@ -19,13 +20,13 @@ public:
 	virtual void		ScreenDimsChanged (int nScreenWidth, int nScreenHeight);
 	
 #ifdef SHOGOSRC_MODERN
-	// M-9: the modern options page.
+	// M-9: the modern options page. M-27: the controller page.
 	virtual DBOOL		LoadAllSurfaces()		{ if (!m_DisplayOptionsMenu.LoadAllSurfaces() || !m_SoundOptionsMenu.LoadAllSurfaces() ||
-													  !m_KeyboardMenu.LoadAllSurfaces() || !m_MouseMenu.LoadAllSurfaces() || !m_ModernMenu.LoadAllSurfaces() ||
+													  !m_KeyboardMenu.LoadAllSurfaces() || !m_MouseMenu.LoadAllSurfaces() || !m_ModernMenu.LoadAllSurfaces() || !m_PadMenu.LoadAllSurfaces() ||
 													  (m_JoystickMenu.JoystickEnabled() && !m_JoystickMenu.LoadAllSurfaces())) return DFALSE; return LoadSurfaces(); }
 	virtual void		UnloadAllSurfaces()		{ m_DisplayOptionsMenu.UnloadAllSurfaces(); m_SoundOptionsMenu.UnloadAllSurfaces(); 
 												  m_KeyboardMenu.UnloadAllSurfaces(); m_MouseMenu.UnloadAllSurfaces();
-												  m_ModernMenu.UnloadAllSurfaces();
+												  m_ModernMenu.UnloadAllSurfaces(); m_PadMenu.UnloadAllSurfaces();
 												  m_JoystickMenu.UnloadAllSurfaces(); UnloadSurfaces(); }
 #else
 	virtual DBOOL		LoadAllSurfaces()		{ if (!m_DisplayOptionsMenu.LoadAllSurfaces() || !m_SoundOptionsMenu.LoadAllSurfaces() ||
@@ -45,6 +46,7 @@ public:
 											m_JoystickMenu.OnEnterWorld();
 #ifdef SHOGOSRC_MODERN
 											m_ModernMenu.OnEnterWorld();
+											m_PadMenu.OnEnterWorld();
 #endif
 											CBaseMenu::OnEnterWorld();
 											}
@@ -57,6 +59,7 @@ public:
 											m_JoystickMenu.OnExitWorld();
 #ifdef SHOGOSRC_MODERN
 											m_ModernMenu.OnExitWorld();
+											m_PadMenu.OnExitWorld();
 #endif
 											CBaseMenu::OnExitWorld();
 											}
@@ -74,6 +77,7 @@ protected:
 	CJoystickMenu		m_JoystickMenu;
 #ifdef SHOGOSRC_MODERN
 	CM9DisplayMenu		m_ModernMenu;
+	CM27PadMenu			m_PadMenu;
 #endif
 };
 

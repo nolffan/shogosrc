@@ -1692,7 +1692,13 @@ static void input_ReadInput( InputMgr *pMgr, DBYTE *pActionsOn, float axisOffset
 							}
 							else if( addAmt >= pAction->m_RangeLow && addAmt <= pAction->m_RangeHigh )
 							{
+#ifdef LITHTECH_MODERN
+								// M-25: 2, not 1, for an axis of the pad
+								// (ci_IsCommandOn).
+								pActionsOn[actionCode] |= M17Pad_IsPad(pDevice->m_InstanceGuid) ? 2 : 1;
+#else
 								pActionsOn[actionCode] |= 1;
+#endif
 							}
 						}
 						else if ((pTrigger->m_InputType == Input_Pov) && (pAction->m_pConsoleVar != NULL))

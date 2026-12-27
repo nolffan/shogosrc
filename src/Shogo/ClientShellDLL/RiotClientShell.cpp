@@ -1604,6 +1604,12 @@ void CRiotClientShell::OnEnterWorld()
 
 	SetExternalCamera(DFALSE);
 
+#ifdef SHOGOSRC_MODERN
+	// M-25: a saved game can hold the walk of the stick in place of the run
+	// lock. A new level gets the run lock from InitSinglePlayer.
+	if (m_MoveMgr) m_MoveMgr->SetPadWalkSent(m_bRestoringGame);
+
+#endif
 	m_bRestoringGame		= DFALSE;
 	m_bCameraPosInited		= DFALSE;
 	m_nPlayerInfoChangeFlags |= CLIENTUPDATE_PLAYERROT;
@@ -1787,7 +1793,7 @@ void CRiotClientShell::Update()
 		}
 
 		M17PadKey padKeys[M17_MAX_KEYS];
-		int nPadKeys = M17Pad_Update(nPadMode, nYesKey, nNoKey, padKeys);
+		int nPadKeys = M17Pad_Update(pClientDE, nPadMode, nYesKey, nNoKey, padKeys);
 		for (int iPadKey = 0; iPadKey < nPadKeys; iPadKey++)
 		{
 			// M-23: the pad gives Space only when A goes down. Its release
@@ -5649,7 +5655,13 @@ void CRiotClientShell::OnMessage(DBYTE messageID, HMESSAGEREAD hMessage)
 					CRiotSettings* pSettings = m_menu.GetSettings();
 					if (pSettings)
 					{
+#ifdef SHOGOSRC_MODERN
+						// M-25: the server's value can be the walk of the stick.
+						DBOOL bRunLock = (DBOOL)pClientDE->ReadFromMessageByte(hMessage);
+						pSettings->SetRunLock(m_MoveMgr ? m_MoveMgr->OnRunLockToggle(bRunLock) : bRunLock);
+#else
 						pSettings->SetRunLock((DBOOL)pClientDE->ReadFromMessageByte(hMessage));
+#endif
 					}
 				}
 				break;
@@ -5947,6 +5959,9 @@ void CRiotClientShell::UpdateHeadBob()
 	DFLOAT  swayV = SWAYV_WALKING / 4000.0f;
 
 	DBOOL bRunning = (DBOOL)(m_dwPlayerFlags & CS_MFLG_RUN);
+#ifdef SHOGOSRC_MODERN
+	if (m_MoveMgr && m_MoveMgr->IsPadWalking()) bRunning = DFALSE;	// M-25
+#endif
 	DFLOAT moveDist = m_fVelMagnitude * pClientDE->GetFrameTime();
 
 	// Running

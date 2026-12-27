@@ -1,0 +1,48 @@
+# The controller options page (docs/MODERN.md, M-27), with the test pad and
+# with the keyboard: OPTIONS, CONTROLLER; change each line, restore the
+# defaults, change again, and quit: the values are then in autoexec.cfg.
+#   PLAYTEST_SCRIPT=build/playtest-pad-options.txt PLAYTEST_NAME=padopt build/playtest.sh out/shogo-modern-release -
+window
+wait 15
+pad
+wait 1
+tap down down
+wait 1
+tap a
+wait 2
+shot 1-options
+tap down down down down down down
+wait 1
+shot 2-options-controller
+tap a
+wait 2
+shot 3-page
+# the pad: look speed 125 %, look curve 2.5, look dead zone 25 %, move dead
+# zone 30 %, invert look yes
+tap right down right down right down right right down right
+wait 1
+shot 4-changed-with-pad
+tap down
+wait 1
+tap a
+wait 1
+shot 5-restored
+# the keyboard: look speed 75 %, look curve 1.5, look dead zone 15 %, move
+# dead zone 10 %, invert look yes
+key Home Left Down Left Down Left Down Left Left Down Return
+wait 1
+shot 6-changed-with-keys
+key Escape
+wait 1
+# the Joystick menu shows "invert y axis" yes too
+key Up Up Return
+wait 2
+shot 7-joystick
+key Escape
+wait 1
+key Escape
+wait 1
+key End Return
+wait 2
+key y
+quit 30

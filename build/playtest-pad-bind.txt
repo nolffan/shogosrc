@@ -1,0 +1,67 @@
+# The bindings and the analog movement (docs/MODERN.md, M-25), with the
+# test pad. Run it with LITHTECH_MOVELOG=1, and from an autoexec.cfg with a
+# different binding of the left stick, or a different PadMoveDeadZone
+# (PLAYTEST_CONFIG=<file>; the one that build/playtest-pad-options.txt
+# saves has 0.1). The stick goes to each side, full and half; then a quick
+# save while the stick walks and a quick load, after which the key W must
+# run. QUIT saves autoexec.cfg.
+window
+wait 20
+pad
+wait 1
+pad ly=100
+wait 1.2
+pad
+wait 1
+pad ly=-100
+wait 1.2
+pad
+wait 1
+pad ly=60
+wait 1.2
+pad
+wait 1
+pad ly=-60
+wait 1.2
+pad
+wait 1
+pad lx=60
+wait 1.2
+pad
+wait 1
+pad lx=-60
+wait 1.2
+pad
+wait 1
+shot 1-sides
+pad ly=40
+wait 1
+key F6
+wait 0.5
+pad
+wait 3
+pad ly=-40
+wait 1
+pad
+wait 1
+key F7
+wait 8
+shot 2-loaded
+hold w 1.5
+wait 1
+# jump at full speed, and let the stick go back to half in the air
+pad ly=-100
+wait 0.8
+pad ly=-100 a
+wait 0.2
+pad ly=-60
+wait 1.5
+pad
+wait 1
+tap start
+wait 2
+key End Return
+wait 2
+shot 3-quit
+key y
+quit 30

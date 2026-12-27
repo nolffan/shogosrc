@@ -59,6 +59,21 @@
 
 		void		WritePositionInfo(HMESSAGEWRITE hWrite);
 
+#ifdef SHOGOSRC_MODERN
+		// M-25: the analog movement of the left stick.
+		DBOOL		IsPadWalking()						{ return m_bPadWalkSent; }
+		void		SetPadWalkSent(DBOOL bSent)			{ m_bPadWalkSent = bSent; }
+		DBOOL		OnRunLockToggle(DBOOL bServerRunLock);	// gives the player's run lock
+
+	protected:
+
+		DBOOL		IsKeyMoving();
+		float		GetPadLimit(float fMaxVel, float fSpeed, DBOOL bFullSpeed);
+		float		GetPadFriction();
+		void		UpdatePadWalk();
+		void		SendRunLock(DBOOL bRunLock);
+#endif
+
 	protected:
 
 		void		ShowPos(char *pBlah);
@@ -159,6 +174,18 @@
 		char			m_StillAnimNames[MAX_STILL_ANIMATIONS][MAX_STILL_ANIM_NAME_LEN];
 		HMODELANIM		m_hStillAnims[MAX_STILL_ANIMATIONS];
 		DDWORD			m_nStillAnims;
+
+#ifdef SHOGOSRC_MODERN
+		// M-25: the analog movement of the left stick.
+		float			m_fPadForward;		// the stick: -1..1
+		float			m_fPadRight;
+		float			m_fPadScale;		// the length of the two; 0: no movement
+		float			m_fPadLimit;		// the limit of the velocity now
+		float			m_fPadFriction;		// the constant friction of the last frame
+		float			m_fFrictionCoeff;	// the engine's friction (PSTATE_SPEEDS)
+		DBOOL			m_bPadWalkSent;		// the server has "no run lock" for the stick
+		float			m_fPadWalkTime;		// the time of the last change
+#endif
 	};
 
 

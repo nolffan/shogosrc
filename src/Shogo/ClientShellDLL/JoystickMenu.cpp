@@ -299,6 +299,26 @@ void CJoystickMenu::Reset()
 	CBaseMenu::Reset();
 }
 
+#ifdef SHOGOSRC_MODERN
+// M-27: the controller page can change "invert y axis". Make the text of
+// the setting again.
+void CJoystickMenu::RefreshInvertY()
+{
+	if (!m_pClientDE || !m_pRiotMenu || !m_pRiotMenu->GetSettings()) return;
+
+	GENERIC_ITEM* pItem = &m_JoySettings[ID_INVERTYAXIS];
+	if (!pItem->hMenuItem) return;		// the surfaces are not loaded
+
+	m_pClientDE->DeleteSurface (pItem->hMenuItem);
+	if (pItem->hMenuItemSelected) m_pClientDE->DeleteSurface (pItem->hMenuItemSelected);
+
+	int nStringID = m_pRiotMenu->GetSettings()->JoyInvertY() ? IDS_YES : IDS_NO;
+	pItem->hMenuItem = CTextHelper::CreateSurfaceFromString (m_pClientDE, m_pRiotMenu->GetFont08n(), nStringID);
+	pItem->hMenuItemSelected = CTextHelper::CreateSurfaceFromString (m_pClientDE, m_pRiotMenu->GetFont08s(), nStringID);
+	m_pClientDE->GetSurfaceDims (pItem->hMenuItem, &pItem->szMenuItem.cx, &pItem->szMenuItem.cy);
+}
+
+#endif
 void CJoystickMenu::Up()
 {
 	CBaseMenu::Up();

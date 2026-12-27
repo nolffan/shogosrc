@@ -340,6 +340,15 @@ void d3dm_PlaceWindow(RenderStructInit *pInit)
 
 		SetWindowPos(g_hWnd, HWND_NOTOPMOST, rect.left, rect.top, rect.right - rect.left,
 			rect.bottom - rect.top, SWP_FRAMECHANGED | SWP_SHOWWINDOW);
+
+		// M-28: AdjustWindowRect does not know the DPI of the monitor. If the
+		// frame has a different size, make the inner part the size of the mode.
+		if(GetClientRect(g_hWnd, &desk) && desk.right > 0 && desk.bottom > 0 &&
+			(desk.right != width || desk.bottom != height))
+		{
+			SetWindowPos(g_hWnd, HWND_NOTOPMOST, 0, 0, rect.right - rect.left + width - desk.right,
+				rect.bottom - rect.top + height - desk.bottom, SWP_NOMOVE | SWP_NOZORDER);
+		}
 	}
 }
 
