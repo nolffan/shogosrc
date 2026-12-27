@@ -373,8 +373,18 @@ BOOL fts_ProcessPacket(FTServ *pServ, CPacket *pPacket)
 			pFile = fts_FindFileByID(pServ, (D_WORD)(fileID & ~0x8000));
 			if (pFile)
 			{
+#ifdef LITHTECH_MODERN
+				// M-B38: not the file that goes to the client now. The
+				// transfer uses it.
+				if (fileID & 0x8000)
+				{
+					if (pFile != pServ->m_pCurFile)
+						fts_RemoveFile(pServ, pFile);
+				}
+#else
 				if (fileID & 0x8000)
 					fts_RemoveFile(pServ, pFile);
+#endif
 				else
 					pFile->m_Flags |= FFLAG_CLIENTWANTS;
 			}
@@ -465,8 +475,12 @@ void fts_Update(FTServ *pServ, float timeDelta)
 				{
 					// RETAIL BUG: this does not decrement m_nTotalFiles
 					// and m_nNeededFiles (fts_RemoveFile does).
+#ifdef LITHTECH_MODERN
+					fts_RemoveFile(pServ, pFile);	// M-B38
+#else
 					dl_Remove(&pFile->m_Link);
 					pServ->m_FTFileBank.Free(pFile);
+#endif
 				}
 			}
 		}
@@ -534,6 +548,9 @@ static void fts_MaybeSendDataBlock(FTServ *pServ)
 		pServ->m_pCurFileStream->Read(tempData, sendSize);
 		cPacket->WriteRaw(tempData, (D_WORD)sendSize);
 		pServ->m_InitStruct.m_pNetMgr->SendPacket(cPacket, pServ->m_InitStruct.m_ConnID, 0x80);
+#ifdef LITHTECH_MODERN
+		pServ->m_nBytesLeft -= sendSize;	// M-B38
+#endif
 
 		if (bDone)
 		{
@@ -542,6 +559,12 @@ static void fts_MaybeSendDataBlock(FTServ *pServ)
 
 			pServ->m_InitStruct.m_CloseFn(pServ, pServ->m_pCurFileStream);
 			pServ->m_pCurFileStream = DNULL;
+#ifdef LITHTECH_MODERN
+
+			// M-B38: the transfer is at its end. In retail the state stays
+			// and the next update reads from the stream that is closed.
+			pServ->m_State = FTSTATE_NONE;
+#endif
 		}
 
 		++pServ->m_nUnverifiedBlocks;
