@@ -25,6 +25,9 @@
 #include "input.h"
 #include "../cdaudio/musicmgr.h"
 #include "render.h"
+#ifdef LITHTECH_MODERN
+#include "m28_dpi.h"
+#endif
 
 
 // Defined in other files (to headers at integration)
@@ -680,6 +683,9 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine
 	args.m_pArgBuffer = DNULL;
 
 	g_EngineStartMS = timeGetTime();
+#ifdef LITHTECH_MODERN
+	M28_SetDpiAware();
+#endif
 
 	if (!cl_InitInstance(hInstance))
 	{

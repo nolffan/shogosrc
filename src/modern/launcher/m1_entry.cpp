@@ -14,6 +14,7 @@
 // type here, or the name of ModernLauncherMain is not the same
 #define STRICT
 #include <windows.h>
+#include "..\..\engine\inc\m28_dpi.h"
 
 #ifndef M1_DIRECT
 #error M1_DIRECT must be 0 or 1 (build/build.mk)
@@ -23,5 +24,11 @@ int ModernLauncherMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmd
 
 int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine, int nCmdShow)
 {
+#if M1_DIRECT
+	// M-28: Shogo.exe shows only message boxes. ShogoLauncher.exe does not
+	// do this: its dialogs are bitmaps of a fixed size, which Windows must
+	// scale (docs/MODERN.md).
+	M28_SetDpiAware();
+#endif
 	return ModernLauncherMain(hInstance, hPrevInstance, lpCmdLine, nCmdShow, M1_DIRECT);
 }
