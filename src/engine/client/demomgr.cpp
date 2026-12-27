@@ -169,6 +169,9 @@ DRESULT CDemoMgr::StartPlayback(char *pFilename, char *pWorldName, DDWORD maxWor
 		// RETAIL BUG: m_pStream keeps the pointer to the released
 		// stream. The next Term releases it again.
 		m_pStream->Release();
+#ifdef LITHTECH_MODERN
+		m_pStream = 0;	// M-B28 (docs/MODERN.md)
+#endif
 		return DE_ERROR;
 	}
 

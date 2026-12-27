@@ -151,6 +151,9 @@ BOOL smk_StartVideo(char *pFilename, DDWORD flags)
 		// The next smk_StopVideo frees it again.
 		dsi_PrintToConsole("Invalid smackw32.dll, video playback disabled.");
 		FreeLibrary(g_hSmackDLL);
+#ifdef LITHTECH_MODERN
+		g_hSmackDLL = 0;	// M-B27 (docs/MODERN.md)
+#endif
 		return FALSE;
 	}
 
@@ -160,6 +163,9 @@ BOOL smk_StartVideo(char *pFilename, DDWORD flags)
 	if (!pSmack)
 	{
 		dsi_PrintToConsole("de_video: SmackOpen failed");
+#ifdef LITHTECH_MODERN
+		smk_StopVideo();	// M-B27: free the library
+#endif
 		return FALSE;
 	}
 
@@ -169,6 +175,9 @@ BOOL smk_StartVideo(char *pFilename, DDWORD flags)
 	if (pDirectDraw->GetDisplayMode(&ddsd) != DD_OK)
 	{
 		g_SmackClose(pSmack);
+#ifdef LITHTECH_MODERN
+		smk_StopVideo();	// M-B27
+#endif
 		return FALSE;
 	}
 
@@ -180,6 +189,10 @@ BOOL smk_StartVideo(char *pFilename, DDWORD flags)
 	{
 		dsi_PrintToConsole("de_video: CreateSurface failed");
 		g_SmackClose(pSmack);
+#ifdef LITHTECH_MODERN
+		g_pVideoSurface = 0;
+		smk_StopVideo();	// M-B27
+#endif
 		return FALSE;
 	}
 
@@ -190,8 +203,13 @@ BOOL smk_StartVideo(char *pFilename, DDWORD flags)
 	// RETAIL BUG: the subtraction is unsigned. When the video is larger
 	// than the screen, the offset is very large, not negative, and
 	// smk_UpdateVideo does not clip it.
+#ifdef LITHTECH_MODERN
+	g_VideoLeft = ((int)g_RenderStruct.m_Data34 - (int)pSmack->Width) >> 1;		// M-B27
+	g_VideoTop = ((int)g_RenderStruct.m_Data38 - (int)pSmack->Height) >> 1;
+#else
 	g_VideoLeft = (g_RenderStruct.m_Data34 - pSmack->Width) >> 1;
 	g_VideoTop = (g_RenderStruct.m_Data38 - pSmack->Height) >> 1;
+#endif
 	g_VideoRight = pSmack->Width + g_VideoLeft;
 	g_VideoBottom = pSmack->Height + g_VideoTop;
 
