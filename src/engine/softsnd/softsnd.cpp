@@ -677,6 +677,10 @@ SoundSample* sd_LoadSound(DStream *pStream, DWORD *pBufferSize, int nType, DWORD
 		pStream->SeekTo(0);
 		dwLen = pStream->GetLen();
 		pData = new BYTE[dwLen];
+#ifdef LITHTECH_MODERN
+		if(!pData)			// M-B82
+			return NULL;
+#endif
 		pStream->Read(pData, dwLen);
 
 		pBuffer = g_DSndMgr.CreateBufferFromWave(pData, dwBufferFlags | DSBCAPS_STATIC, 0);
@@ -687,6 +691,13 @@ SoundSample* sd_LoadSound(DStream *pStream, DWORD *pBufferSize, int nType, DWORD
 			*pBufferSize = pBuffer->m_dwBufferSize;
 
 			pSample = g_SampleBank.Allocate();
+#ifdef LITHTECH_MODERN
+			if(!pSample)		// M-B82
+			{
+				g_DSndMgr.DestroyBuffer(pBuffer);
+				return NULL;
+			}
+#endif
 			pSample->m_pBuffer = pBuffer;
 			pSample->m_dwFlags = dwFlags;
 			dl_InitList(&pSample->m_Instances);
@@ -699,10 +710,21 @@ SoundSample* sd_LoadSound(DStream *pStream, DWORD *pBufferSize, int nType, DWORD
 			*pBufferSize = CalcStreamBufferSize(waveFormat.nAvgBytesPerSec, dwDataLen);
 
 			pSample = g_SampleBank.Allocate();
+#ifdef LITHTECH_MODERN
+			if(!pSample)		// M-B82
+				return NULL;
+#endif
 			pSample->m_dwFlags = dwFlags;
 			dl_InitList(&pSample->m_Instances);
 
 			pSample->m_pStream = g_StreamBank.Allocate();
+#ifdef LITHTECH_MODERN
+			if(!pSample->m_pStream)	// M-B82
+			{
+				g_SampleBank.Free(pSample);
+				return NULL;
+			}
+#endif
 			pSample->m_pStream->m_pStream = pStream;
 			pSample->m_pStream->m_dwDataLen = dwDataLen;
 			pSample->m_pStream->m_dwDataStart = dwDataStart;
@@ -750,6 +772,42 @@ BOOL sd_ParseWave(DStream *pStream, WAVEFORMATEX *pFormat, DWORD *pDataStart, DW
 	if(end > pStream->GetLen())
 		end = pStream->GetLen();
 
+#ifdef LITHTECH_MODERN
+	// M-B81: skip the data of each chunk that is not used, and stay in the
+	// stream.
+	next = pStream->GetPos();
+	while(next < end && pStream->GetLen() - next >= 8)
+	{
+		pStream->SeekTo(next);
+		pStream->Read(&id, 4);
+		pStream->Read(&len, 4);
+		next += 8;
+
+		if(id == mmioFOURCC('f','m','t',' '))
+		{
+			dwSize = sizeof(WAVEFORMATEX);
+			if(len < dwSize)
+				dwSize = len;
+			pStream->Read(pFormat, dwSize);
+			bFormat = TRUE;
+		}
+		else if(id == mmioFOURCC('d','a','t','a'))
+		{
+			*pDataStart = next;
+			*pDataLen = len;
+			bData = TRUE;
+		}
+
+		if(bFormat && bData)
+			return TRUE;
+
+		if(len >= pStream->GetLen() - next)
+			break;
+
+		// Chunks are word-aligned.
+		next += len + (len & 1);
+	}
+#else
 	while(pStream->GetPos() < end)
 	{
 		pStream->Read(&id, 4);
@@ -779,6 +837,7 @@ BOOL sd_ParseWave(DStream *pStream, WAVEFORMATEX *pFormat, DWORD *pDataStart, DW
 		if((pStream->GetPos() & 1) == 1)
 			pStream->SeekTo(pStream->GetPos() + 1);
 	}
+#endif
 
 	return FALSE;
 }
@@ -1154,8 +1213,15 @@ CDirectSoundBuffer* si_GetBuffer(CSoundInstance *pInstance)
 		if(!pDup)
 			return NULL;
 
+#ifdef LITHTECH_MODERN
+		// M-B86: when Init fails, it destroys the buffer. Do not keep it.
+		if(!pInstance->m_Stream.Init(&g_DSndMgr, &pInstance->m_Stream.m_WaveFormat, dwBufferSize,
+			dwBufferSize >> 3, pDup, (DWORD)-1))
+			return NULL;
+#else
 		pInstance->m_Stream.Init(&g_DSndMgr, &pInstance->m_Stream.m_WaveFormat, dwBufferSize,
 			dwBufferSize >> 3, pDup, (DWORD)-1);
+#endif
 	}
 
 	pInstance->m_pData->m_pBuffer = pDup;
@@ -2292,7 +2358,11 @@ void CSoundMgr::Update(SoundListener *pListener, DWORD dwFrameTime)
 				else if(pChannel->m_pInstance->m_pData->m_nPriority < pFound->m_pInstance->m_pData->m_nPriority &&
 					pChannel->m_pInstance->m_fDistSqr > pFound->m_pInstance->m_fDistSqr)
 				{
+#ifdef LITHTECH_MODERN
+					pFound = pChannel;	// M-B83
+#else
 					pLowest = pChannel;
+#endif
 				}
 			}
 
