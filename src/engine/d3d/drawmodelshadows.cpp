@@ -101,7 +101,12 @@ struct ModelAnimTracker
 	ModelAnim	*m_pFromAnim;			// 0x20
 	BYTE		m_Pad24[0x2c - 0x24];
 	DWORD		m_iFromKey;				// 0x2c
+#ifdef LITHTECH_MODERN
+	ModelAnim	*m_pToAnim;				// 0x30 (drawmodel.cpp)
+	BYTE		m_Pad34[0x3c - 0x34];
+#else
 	BYTE		m_Pad30[0x3c - 0x30];
+#endif
 	DWORD		m_iToKey;				// 0x3c
 	float		m_fPercent;				// 0x40
 };
@@ -760,6 +765,9 @@ void d3d_DrawModelShadows(DMatrix *pMat)
 	float fAlpha;
 	float fDist, fTemp;
 	int nShadows, nLights, i;
+#ifdef LITHTECH_MODERN
+	int iLightDir[3];
+#endif
 
 	nShadows = g_CV_MaxModelShadows < 3 ? g_CV_MaxModelShadows : 3;
 	if(nShadows > 3)
@@ -783,6 +791,13 @@ void d3d_DrawModelShadows(DMatrix *pMat)
 		if(((ModelLineTestFn)d3d_ModelLineTest)(&g_100453d8->m_Pos, &planes[nLights], &g_ModelLightDirs[i]) &&
 			planes[nLights].m_Normal.y > 0.7f)
 		{
+#ifdef LITHTECH_MODERN
+			vLightPos[nLights].x = g_100453d8->m_Pos.x - 200.0f * g_ModelLightDirs[i].x;
+			vLightPos[nLights].y = g_100453d8->m_Pos.y - 200.0f * g_ModelLightDirs[i].y;
+			vLightPos[nLights].z = g_100453d8->m_Pos.z - 200.0f * g_ModelLightDirs[i].z;
+			iLightDir[nLights] = i;
+
+#else
 			vLightPos[nLights].x = -g_ModelLightDirs[i].x;
 			vLightPos[nLights].y = -g_ModelLightDirs[i].y;
 			vLightPos[nLights].z = -g_ModelLightDirs[i].z;
@@ -795,6 +810,7 @@ void d3d_DrawModelShadows(DMatrix *pMat)
 			vLightPos[nLights].y = vLightPos[i].y + g_100453d8->m_Pos.y;
 			vLightPos[nLights].z = vLightPos[i].z + g_100453d8->m_Pos.z;
 
+#endif
 			nLights++;
 		}
 	}
@@ -824,7 +840,11 @@ void d3d_DrawModelShadows(DMatrix *pMat)
 
 	for(i=0; i < nLights; i++)
 	{
+#ifdef LITHTECH_MODERN
+		d3d_SetupShadowMatrix(&mShadow, &planes[i], &vLightPos[i], &g_ModelLightDirs[iLightDir[i]]);
+#else
 		d3d_SetupShadowMatrix(&mShadow, &planes[i], &vLightPos[i], &g_ModelLightDirs[i]);
+#endif
 
 		MatMul(&mTemp, &g_ViewParams.m_FullTransform, &mShadow);
 		MatMul(&mFinal, &mTemp, pMat);
@@ -833,7 +853,11 @@ void d3d_DrawModelShadows(DMatrix *pMat)
 		// animation (tracker +0x20 twice, not +0x20 and +0x30). The
 		// shadow thus does not blend into the next animation as the
 		// model does.
+#ifdef LITHTECH_MODERN
+		d3d_SetupModelTransforms(g_100453dc, g_100453d4->m_pFromAnim, g_100453d4->m_pToAnim,
+#else
 		d3d_SetupModelTransforms(g_100453dc, g_100453d4->m_pFromAnim, g_100453d4->m_pFromAnim,
+#endif
 			g_100453d4->m_iFromKey, g_100453d4->m_iToKey, g_100453d4->m_fPercent, &mFinal, g_100453dc->m_Nodes);
 
 		// Clip the shadow sphere against the view planes.

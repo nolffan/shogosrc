@@ -164,7 +164,11 @@ int ClipFar(void *pUnused, ClipVert **ppVerts, int *pnVerts, ClipVert **ppOut);	
 #define CPLANE_BOTTOM	0x20
 #define CPLANE_ALL		0x3f
 
+#ifdef LITHTECH_MODERN
+#define MAX_SKYPORTAL_VERTS		CLIP_MAXVERTS
+#else
 #define MAX_SKYPORTAL_VERTS		50
+#endif
 #define SKY_BOX_BIG				10000.0f
 #define SKY_NEARZ				0.01f
 
@@ -325,13 +329,22 @@ BOOL d3d_GetSkyPortalBox()
 	{
 		pPoly = (WorldPoly*)pCur->m_pData;
 
+#ifdef LITHTECH_MODERN
+		// RETAIL BUG (common_draw.h, M-B10): no test of the vertex count.
+		for(i=0; i < pPoly->m_nVertices && i < CLIP_MAXVERTS; i++)
+#else
 		for(i=0; i < pPoly->m_nVertices; i++)
+#endif
 		{
 			MatVMul_H(&verts[i].m_vPos, &g_ViewParams.m_mWorldToCamera, pPoly->m_Vertices[i].m_pVert);
 		}
 
 		pVerts = verts;
+#ifdef LITHTECH_MODERN
+		nVerts = i;
+#else
 		nVerts = pPoly->m_nVertices;
+#endif
 		if(ClipPoly(CPLANE_ALL, &pVerts, &nVerts))
 		{
 			pEnd = &pVerts[nVerts];

@@ -210,7 +210,11 @@ int		ClipFar(void *pUnused, ClipVert **ppVerts, int *pnVerts, ClipVert **ppBuf);
 #define SURF_INVISIBLE		4
 #define SURF_TRANSLUCENT	8
 
+#ifdef LITHTECH_MODERN
+#define MAX_SKYPOLY_VERTS	CLIP_MAXVERTS
+#else
 #define MAX_SKYPOLY_VERTS	40
+#endif
 #define SKY_NODESTACK_SIZE	500
 
 
@@ -281,11 +285,6 @@ inline void d3d_ScaleSkyUV(ClipVert *pVert, float v, float u)
 	pVert->m_fV = v;
 	pVert->m_fU = u;
 }
-
-#ifdef LITHTECH_MODERN
-	#undef MAX_SKYPOLY_VERTS
-	#define MAX_SKYPOLY_VERTS	CLIP_MAXVERTS
-#endif
 
 void d3d_DrawSkyPoly(WorldPoly *pPoly, DMatrix *pTransform)
 {
@@ -477,7 +476,11 @@ inline void d3d_LightSkyPoly(WorldPoly *pPoly, D3DTLVERTEX *pVerts)
 			radiusSqr = radius * radius;
 
 			pOut = pVerts;
+#ifdef LITHTECH_MODERN
+			for (i=g_CV_FixTJunc ? pPoly->m_nExtraVertices : pPoly->m_nVertices; i; i--)
+#else
 			for (i=pPoly->m_nVertices; i; i--)
+#endif
 			{
 				vDelta.x = pOut->sx - vLightPos.x;
 				vDelta.y = pOut->sy - vLightPos.y;
@@ -535,6 +538,11 @@ void d3d_DrawSkyPoly(WorldPoly *pPoly, DMatrix *pTransform)
 
 	// The vertices, in the space of the sky.
 	d3d_GetSkyPolyVertices(pPoly, &pSrc, &nVerts);
+#ifdef LITHTECH_MODERN
+	// RETAIL BUG (common_draw.h, M-B10): no test of the vertex count.
+	if(nVerts > CLIP_MAXVERTS)
+		return;
+#endif
 
 	pOut = verts;
 	for (i=nVerts; i > 0; i--)

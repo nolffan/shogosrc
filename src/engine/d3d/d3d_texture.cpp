@@ -756,6 +756,9 @@ static void d3d_FreePaletteData(PaletteData *pData)
 {
 	// RETAIL BUG: This does not decrement g_PaletteList.m_nElements.
 	dl_Remove(&pData->m_Link);
+#ifdef LITHTECH_MODERN
+	g_PaletteList.m_nElements--;
+#endif
 
 	if(pData->m_pDDPalette)
 		pData->m_pDDPalette->Release();
@@ -1284,6 +1287,42 @@ static BOOL d3d_UploadTexture(TextureData *pData, LPDIRECTDRAWSURFACE4 pSurface,
 		}
 
 		// Repeat the mipmap if the surface is larger (square textures).
+#ifdef LITHTECH_MODERN
+		// The size of a pixel is that of the format (1 or 2 bytes).
+		{
+			BYTE *pByteSrc, *pByteDest;
+			DWORD pixelSize, line;
+
+			pixelSize = (pFormat->m_PF.dwFlags & DDPF_PALETTEINDEXED8) ? 1 : 2;
+
+			nTiles = width / mipWidth;
+			for(i=1; i < nTiles; i++)
+			{
+				pByteSrc = (BYTE*)desc.lpSurface;
+				pByteDest = pByteSrc + i * mipWidth * pixelSize;
+				for(line=0; line < mipHeight; line++)
+				{
+					memcpy(pByteDest, pByteSrc, mipWidth * pixelSize);
+					pByteSrc += desc.lPitch;
+					pByteDest += desc.lPitch;
+				}
+			}
+
+			nTiles = height / mipHeight;
+			for(i=1; i < nTiles; i++)
+			{
+				pByteSrc = (BYTE*)desc.lpSurface;
+				pByteDest = pByteSrc + i * mipHeight * desc.lPitch;
+				for(line=0; line < mipHeight; line++)
+				{
+					memcpy(pByteDest, pByteSrc, width * pixelSize);
+					pByteSrc += desc.lPitch;
+					pByteDest += desc.lPitch;
+				}
+			}
+		}
+
+#else
 		// RETAIL BUG: This uses 16-bit pixels for 8-bit formats too.
 		nTiles = width / mipWidth;
 		for(i=1; i < nTiles; i++)
@@ -1313,6 +1352,7 @@ static BOOL d3d_UploadTexture(TextureData *pData, LPDIRECTDRAWSURFACE4 pSurface,
 			}
 		}
 
+#endif
 		pCur->Unlock(NULL);
 		g_SysToVidTicks += cnt_EndCounter(pCounter);
 
@@ -1906,11 +1946,18 @@ static void d3d_CreateLMTextures()
 				dl_Insert(&g_LMTextureLists[i], &pTexture->m_Link);
 			}
 
+#ifndef LITHTECH_MODERN
 			// RETAIL BUG: This is in the loop. It makes g_LMCounts[i]
 			// system memory textures and keeps only the last one. The
 			// others are not freed.
 			g_pLMTextures[i] = d3d_CreateLMTexture(i, DDSCAPS_TEXTURE | DDSCAPS_SYSTEMMEMORY);
+#endif
 		}
+#ifdef LITHTECH_MODERN
+
+		// One system memory texture for each size (the updates go through it).
+		g_pLMTextures[i] = d3d_CreateLMTexture(i, DDSCAPS_TEXTURE | DDSCAPS_SYSTEMMEMORY);
+#endif
 	}
 }
 
@@ -2503,7 +2550,15 @@ int d3d_SelectTextureFormats()
 	pSizeIndex = g_SizeIndex;
 	for(i=0; i < NUM_TEXTURE_SIZES; i++)
 	{
+#ifdef LITHTECH_MODERN
+		// A loop, not memset: see above.
+		DWORD iSize;
+
+		for(iSize=0; iSize <= g_TextureSizes[NUM_TEXTURE_SIZES-1-i]; iSize++)
+			pSizeIndex[iSize] = (BYTE)(NUM_TEXTURE_SIZES-1-i);
+#else
 		memset(pSizeIndex, NUM_TEXTURE_SIZES-1-i, g_TextureSizes[NUM_TEXTURE_SIZES-1-i] + 1);
+#endif
 	}
 
 	g_bTexturesInitted = TRUE;

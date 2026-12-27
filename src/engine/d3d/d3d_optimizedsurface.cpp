@@ -79,7 +79,11 @@ static __inline DWORD GetTileSize(DWORD dim)
 
 	for(i=0; i < NUM_TILE_SIZES; i++)
 	{
+#ifdef LITHTECH_MODERN
+		if(dim <= g_TileSizes[i])
+#else
 		if(dim < g_TileSizes[i])
+#endif
 			return(g_TileSizes[i]);
 	}
 

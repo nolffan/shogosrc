@@ -753,6 +753,10 @@ void d3d_QueueLMPoly(LMWorldPoly *pPoly)
 	if (!pGroup)
 	{
 		pGroup = (PolyGroup*)sb_Allocate(&g_PolyGroupBank);
+#ifdef LITHTECH_MODERN
+		if (!pGroup)
+			return;
+#endif
 		pGroup->m_pTexture = pTexture;
 		pTexture->m_pGroup = pGroup;
 		pGroup->m_pPolies = NULL;
@@ -761,6 +765,10 @@ void d3d_QueueLMPoly(LMWorldPoly *pPoly)
 	}
 
 	pRef = (DeferredPoly*)sb_Allocate(&g_DeferredPolyBank);
+#ifdef LITHTECH_MODERN
+	if (!pRef)
+		return;
+#endif
 	pRef->m_pNext = pGroup->m_pPolies;
 	pGroup->m_pPolies = pRef;
 	pRef->m_pPoly = pPoly;

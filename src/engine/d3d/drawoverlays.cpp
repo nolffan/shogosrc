@@ -209,7 +209,11 @@ int ClipFar(void *pUnused, ClipVert **ppVerts, int *pnVerts, ClipVert **ppOut);	
 	#define MAX_PANPOLY_VERTS	30		// 0x100095b7: the count of the array constructor
 #endif
 #else
+#ifdef LITHTECH_MODERN
+	#define MAX_PANPOLY_VERTS	CLIP_MAXVERTS
+#else
 	#define MAX_PANPOLY_VERTS	32
+#endif
 #endif
 #define TLPOOL_GROWBY		1500
 
@@ -233,6 +237,10 @@ inline PolyRef* d3d_QueueTexturePass(WorldPoly *pPoly, int nVerts)
 	if(!pGroup)
 	{
 		pGroup = (PolyGroup*)sb_Allocate(&g_PolyGroupBank);
+#ifdef LITHTECH_MODERN
+		if(!pGroup)
+			return(NULL);
+#endif
 		pGroup->m_pTexture = pTexture;
 		pTexture->m_pGroup = pGroup;
 		pGroup->m_pPolies = NULL;
@@ -241,6 +249,10 @@ inline PolyRef* d3d_QueueTexturePass(WorldPoly *pPoly, int nVerts)
 	}
 
 	pRef = (PolyRef*)sb_Allocate(&g_DeferredPolyBank);
+#ifdef LITHTECH_MODERN
+	if(!pRef)
+		return(NULL);
+#endif
 	pRef->m_pNext = pGroup->m_pPolies;
 	pGroup->m_pPolies = pRef;
 	pRef->m_pPoly = pPoly;
@@ -320,7 +332,11 @@ inline void d3d_LightPanPoly(WorldPoly *pPoly, ClipVert *pVerts)
 			radiusSqr = radius * radius;
 
 			pOut = pVerts;
+#ifdef LITHTECH_MODERN
+			for(i=g_CV_FixTJunc ? pPoly->m_nExtraVertices : pPoly->m_nVertices; i; i--)
+#else
 			for(i=pPoly->m_nVertices; i; i--)
+#endif
 			{
 				vDelta.x = pOut->m_vPos.x - vLightPos.x;
 				vDelta.y = pOut->m_vPos.y - vLightPos.y;
@@ -706,6 +722,11 @@ static void d3d_DrawPanPoly(WorldPoly *pPoly)
 	pStart = verts;
 	d3d_GetPanPolyVertices(pPoly, &pSrc, &nPolyVerts);
 	nVerts = nPolyVerts;
+#ifdef LITHTECH_MODERN
+	// RETAIL BUG (common_draw.h, M-B10): no test of the vertex count.
+	if(nVerts > CLIP_MAXVERTS)
+		return;
+#endif
 
 	pOut = verts;
 	for(i=nVerts; i > 0; i--)
@@ -735,6 +756,10 @@ static void d3d_DrawPanPoly(WorldPoly *pPoly)
 		D3DDP_DONOTCLIP | D3DDP_DONOTUPDATEEXTENTS | D3DDP_DONOTLIGHT);
 
 	pRef = d3d_QueueTexturePass(pPoly, nVerts);
+#ifdef LITHTECH_MODERN
+	if(!pRef)
+		return;
+#endif
 	if(pVerts == verts)
 		pRef->m_bTransform = FALSE;
 	else

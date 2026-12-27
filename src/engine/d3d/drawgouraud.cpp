@@ -184,10 +184,8 @@ int ClipFar(void *pUnused, ClipVert **ppVerts, int *pnVerts, ClipVert **ppOut);	
 #define CPLANE_RIGHT	0x10
 #define CPLANE_BOTTOM	0x20
 
-#ifdef BLOOD2
 #ifdef LITHTECH_MODERN
 	#define MAX_GOURAUD_VERTS	CLIP_MAXVERTS
-#endif
 #endif
 #ifndef MAX_GOURAUD_VERTS
 	#define MAX_GOURAUD_VERTS	40
@@ -263,7 +261,11 @@ inline void d3d_LightGouraudPoly(WorldPoly *pPoly, ClipVert *pVerts)
 			radiusSqr = radius * radius;
 
 			pOut = pVerts;
+#ifdef LITHTECH_MODERN
+			for(i=g_CV_FixTJunc ? pPoly->m_nExtraVertices : pPoly->m_nVertices; i; i--)
+#else
 			for(i=pPoly->m_nVertices; i; i--)
+#endif
 			{
 				vDelta.x = pOut->m_vPos.x - vLightPos.x;
 				vDelta.y = pOut->m_vPos.y - vLightPos.y;
@@ -495,6 +497,10 @@ void d3d_QueueGouraudPoly(WorldPoly *pPoly)
 	if(!pGroup)
 	{
 		pGroup = (GouraudGroup*)sb_Allocate(&g_PolyGroupBank);
+#ifdef LITHTECH_MODERN
+		if(!pGroup)
+			return;
+#endif
 		pGroup->m_pTexture = pTexture;
 		pTexture->m_pGouraudGroup = pGroup;
 		pGroup->m_pPolies = NULL;
@@ -503,6 +509,10 @@ void d3d_QueueGouraudPoly(WorldPoly *pPoly)
 	}
 
 	pRef = (GouraudPolyRef*)sb_Allocate(&g_DeferredPolyBank);
+#ifdef LITHTECH_MODERN
+	if(!pRef)
+		return;
+#endif
 	pRef->m_pNext = pGroup->m_pPolies;
 	pGroup->m_pPolies = pRef;
 	pRef->m_pPoly = pPoly;
@@ -647,6 +657,11 @@ void d3d_DrawGouraudPoly(WorldPoly *pPoly)
 	int nClipVerts;
 
 	d3d_GetGouraudPolyVertices(pPoly, &pSrc, &nVerts);
+#ifdef LITHTECH_MODERN
+	// RETAIL BUG (common_draw.h, M-B10): no test of the vertex count.
+	if(nVerts > CLIP_MAXVERTS)
+		return;
+#endif
 
 	pOut = verts;
 	for(i=nVerts; i > 0; i--)

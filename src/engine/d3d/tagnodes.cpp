@@ -341,6 +341,11 @@ void d3d_ProcessObjectCB(LTObject *pObject, void *pUser)
 //	PURPOSE:	Adds the objects of a node that an object module draws.
 // ----------------------------------------------------------------------- //
 
+#ifdef LITHTECH_MODERN
+// RETAIL BUG: no test against the end of the list (as wt_AddNodeObjects).
+extern LTObject	**g_pObjListEnd;		// worldtree.cpp
+
+#endif
 void d3d_AddNodeObjects(ObjectTreeNode *pNode, LTObject ***pppList, int *pnObjects)
 {
 	DLink *pCur;
@@ -353,6 +358,9 @@ void d3d_AddNodeObjects(ObjectTreeNode *pNode, LTObject ***pppList, int *pnObjec
 			return;
 
 		if ((pObject->m_Flags & FLAG_VISIBLE) &&
+#ifdef LITHTECH_MODERN
+			*pppList + *pnObjects < g_pObjListEnd &&
+#endif
 			pObject->m_FrameCode != g_CurObjectFrameCode &&
 			g_ObjectHandlers[pObject->m_ObjectType].m_ProcessObjectFn &&
 			pObject->m_ObjectType != OT_LEAFOBJECT &&

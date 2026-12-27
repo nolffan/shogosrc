@@ -383,7 +383,12 @@ void AddDebugMessage(int debugLevel, char *pMsg, ...)
 		// RETAIL BUG: vsprintf has no limit. A message of more than 255
 		// characters (for example a long device name) writes past str.
 		va_start(marker, pMsg);
+#ifdef LITHTECH_MODERN
+		_vsnprintf(str, sizeof(str)-1, pMsg, marker);
+		str[sizeof(str)-1] = 0;
+#else
 		vsprintf(str, pMsg, marker);
+#endif
 		va_end(marker);
 
 		g_pStruct->ConsolePrint(str);

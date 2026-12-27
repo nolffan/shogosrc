@@ -471,6 +471,9 @@ static D3DDeviceInfo* d3d_FindDevice(char *pName)
 
 	pRet = NULL;
 	strncpy(deviceName, pName, sizeof(deviceName));
+#ifdef LITHTECH_MODERN
+	deviceName[sizeof(deviceName)-1] = 0;
+#endif
 	MyStrUpr(deviceName);
 
 	for(pCur=g_Devices.m_pNext; pCur != &g_Devices; pCur=pCur->m_pNext)

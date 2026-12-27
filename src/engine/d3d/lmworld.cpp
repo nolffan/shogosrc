@@ -584,6 +584,11 @@ static void d3d_DrawLMTexGroup(PolyGroup *pGroup)
 		pPoly = pRef->m_pPoly;
 
 		d3d_GetPolyVerts(pPoly, &pVert, &nVerts);
+#ifdef LITHTECH_MODERN
+		// RETAIL BUG (common_draw.h, M-B10): no test of the vertex count.
+		if (nVerts > CLIP_MAXVERTS)
+			continue;
+#endif
 
 		if (pRef->m_bTransform)
 		{

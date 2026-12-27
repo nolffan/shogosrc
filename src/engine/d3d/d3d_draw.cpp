@@ -675,6 +675,10 @@ void d3d_DeferPoly(WorldPoly *pPoly)
 	DeferredPoly *pDeferred;
 
 	pDeferred = (DeferredPoly*)sb_Allocate(&g_DeferredPolyBank);
+#ifdef LITHTECH_MODERN
+	if(!pDeferred)
+		return;
+#endif
 	pDeferred->m_pPoly = pPoly;
 	pDeferred->m_pNext = g_pDeferredPolies;
 	pDeferred->m_ClipFlags = g_ClipFlags;
@@ -750,11 +754,21 @@ void d3d_DrawPolyFillInfo(WorldPoly *pPoly)
 #else
 void d3d_DrawPolyFillInfo(WorldPoly *pPoly)
 {
+#ifdef LITHTECH_MODERN
+	ClipVert verts[CLIP_MAXVERTS];
+#else
 	ClipVert verts[32];
+#endif
 	ClipVert *pVerts;
 	int nVerts;
 	WORD i, iTri;
 	float fArea;
+
+#ifdef LITHTECH_MODERN
+	// RETAIL BUG (common_draw.h, M-B10): no test of the vertex count.
+	if(pPoly->m_nVerts > CLIP_MAXVERTS)
+		return;
+#endif
 
 	nVerts = pPoly->m_nVerts;
 	pVerts = verts;
@@ -845,7 +859,11 @@ void d3d_DrawPolyFlat(WorldPoly *pPoly)
 #else
 void d3d_DrawPolyFlat(WorldPoly *pPoly)
 {
+#ifdef LITHTECH_MODERN
+	ClipVert verts[CLIP_MAXVERTS];
+#else
 	ClipVert verts[40];
+#endif
 	ClipVert *pVerts;
 	int nVerts, i;
 	WorldPolyVert *pPolyVerts;
@@ -868,6 +886,11 @@ void d3d_DrawPolyFlat(WorldPoly *pPoly)
 		pPolyVerts = &pPoly->m_Verts[pPoly->m_nVerts];
 		nVerts = pPoly->m_nTJuncVerts;
 	}
+#ifdef LITHTECH_MODERN
+	// RETAIL BUG (common_draw.h, M-B10): no test of the vertex count.
+	if(nVerts > CLIP_MAXVERTS)
+		return;
+#endif
 
 	pVerts = verts;
 	for(i=0; i < nVerts; i++)
@@ -1061,6 +1084,14 @@ static void d3d_DrawLightAddPoly(float *pAdd)
 
 	verts[5].m_Diffuse = verts[4].m_Diffuse = verts[3].m_Diffuse =
 		verts[2].m_Diffuse = verts[1].m_Diffuse = verts[0].m_Diffuse = color.dwColor;
+
+#ifdef LITHTECH_MODERN
+	for(int iVert=0; iVert < 6; iVert++)
+	{
+		verts[iVert].m_vPos.z = 0.0f;
+		verts[iVert].m_fRHW = 1.0f;
+	}
+#endif
 
 	d3d_UnsetTexture();
 
