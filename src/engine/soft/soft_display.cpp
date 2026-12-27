@@ -377,6 +377,11 @@ void soft_ProcessObjectCB(LTObject *pObject, void *pUser)
 
 // 0x10024790 (FindObjInfo object list callback): adds the objects of a
 // node that an object module draws.
+#ifdef LITHTECH_MODERN
+// RETAIL BUG: no test against the end of the list (as wt_AddNodeObjects).
+extern LTObject	**g_pObjListEnd;		// worldtree.cpp
+
+#endif
 void soft_AddNodeObjects(ObjectTreeNode *pNode, LTObject ***pppList, int *pnObjects)
 {
 	DLinkNode *pCur;
@@ -390,6 +395,9 @@ void soft_AddNodeObjects(ObjectTreeNode *pNode, LTObject ***pppList, int *pnObje
 
 		if((pObject->m_Flags & FLAG_VISIBLE) &&
 			!(pObject->m_Flags & FLAG_UNKNOWN400) &&
+#ifdef LITHTECH_MODERN
+			*pppList + *pnObjects < g_pObjListEnd &&
+#endif
 			pObject->m_FrameCode != g_pFindInfo->m_FrameCode &&
 			g_ObjectHandlers[pObject->m_ObjectType].m_ProcessObjectFn &&
 			!(pObject->m_Flags & FLAG_UNKNOWN1000))

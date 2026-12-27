@@ -590,7 +590,12 @@ void CEdgeTable::Reset()
 // ----------------------------------------------------------------------- //
 
 // Inline (COMDAT): AddPoly calls it with its arguments on the stack.
+#ifdef LITHTECH_MODERN
+// Not inline: drawworldmodel.cpp and drawsprite.cpp call this copy.
+void soft_ProjectVert(ClipVert *pVert, ViewParams *pParams)
+#else
 inline void soft_ProjectVert(ClipVert *pVert, ViewParams *pParams)
+#endif
 {
 	float invZ;
 
@@ -710,6 +715,14 @@ inline float ClipEdgeFar(ClipVert *pPrev, ClipVert *pCur, ClipVert *pScratch)
 // A clipper: clips the polygon *ppVerts (*pnVerts vertices) against one
 // plane into *ppOut. FALSE when nothing is left (the form of d3d.ren's
 // clippers).
+#ifdef LITHTECH_MODERN
+	// The new vertices moved the pointer already. RETAIL BUG: retail moves
+	// it past them one time more.
+	#define CLIP_ADVANCE(pOut, n)
+#else
+	#define CLIP_ADVANCE(pOut, n)	pOut += n;
+#endif
+
 #define CLIP_PLANE(NAME, INSIDE, EDGE) \
 inline BOOL NAME(ClipVert **ppVerts, int *pnVerts, ClipVert **ppOut) \
 { \
@@ -764,7 +777,7 @@ inline BOOL NAME(ClipVert **ppVerts, int *pnVerts, ClipVert **ppOut) \
  \
 		*pnVerts = *ppOut - pOutStart; \
 		*ppVerts = pOutStart; \
-		*ppOut += *pnVerts; \
+		CLIP_ADVANCE(*ppOut, *pnVerts) \
 	} \
  \
 	return TRUE; \
@@ -912,6 +925,11 @@ BOOL CEdgeTable::AddPoly(WorldPoly *pPoly, ViewParams *pParams, DWORD bGradients
 
 	if(m_nEdges > MAX_EDGES - 10)
 		return(FALSE);
+#ifdef LITHTECH_MODERN
+	// RETAIL BUG: no test of the vertex count against m_Verts.
+	if(pPoly->m_nVertices > MAX_CLIP_VERTS)
+		return(FALSE);
+#endif
 
 	nVerts = pPoly->m_nVertices;
 	// Copy the vertices.
@@ -935,6 +953,10 @@ BOOL CEdgeTable::AddPoly(WorldPoly *pPoly, ViewParams *pParams, DWORD bGradients
 
 	// Make the surface.
 	pSurf = (SSurf*)sb_Allocate(&g_SurfBank);
+#ifdef LITHTECH_MODERN
+	if(!pSurf)
+		return(FALSE);
+#endif
 	soft_InitSurf(pSurf, nVerts);
 	pSurf->m_bGradients = bGradients;
 	pSurf->m_Key = m_SurfKey;
