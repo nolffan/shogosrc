@@ -203,7 +203,7 @@ not have enough data left, the function does not set its result and
 returns the uninitialized local variable. A short or damaged network
 packet thus gives random values to the caller, not zero.
 
-Fixed in the modern build: `src/engine/inc/packet.h`, `src/engine/shared/packet.cpp`, `src/engine/shared/lmessage.cpp`, MODERN.md M-B35 (`LITHTECH_MODERN`). The result is 0, and the position goes to the end of the packet. The strings and the messages in a message stop at the end of the packet too. In retail, a loop that reads "while there is data left" never ends when one byte is left: a client can stop a server with a `CTS_FILESTATUS` packet of an odd length.
+Fixed in the modern build: `src/engine/inc/packet.h`, `src/engine/shared/packet.cpp`, `src/engine/shared/lmessage.cpp`, MODERN.md M-B35 (`LITHTECH_MODERN`). The result is 0, and the position goes to the end of the packet. The strings and the messages in a message stop at the end of the packet too. In retail, a loop that reads "while there is data left" never ends when one byte is left: a client can stop a server with a `CTS_FILESTATUS` or a `CMSG_SOUNDUPDATE` packet of an odd length (tested: the legacy server hangs, the modern server does not).
 
 ### CD audio: each MCI notification counts as the end of the track
 
@@ -674,9 +674,9 @@ Fixed in the modern build: `src/engine/shared/csbase.cpp`, `src/engine/shared/de
 ### File transfer: files larger than 984 bytes never finish
 
 `Client.exe` and `server.dll` (`fts_MaybeSendDataBlock`, `src/engine/shared/ftserv.cpp`).
-The function never decreases `m_nBytesLeft`. Also `fts_Init` sets `m_ServerFlags` to 0 after it stores the caller's flags, so the flags have no effect, and `fts_Update` with TODO_REMOVEFILE does not decrement `m_nTotalFiles` and `m_nNeededFiles`.
+The function never decreases `m_nBytesLeft`. Also `fts_Init` sets `m_ServerFlags` to 0 after it stores the caller's flags, so the flags have no effect, and `fts_Update` with TODO_REMOVEFILE does not decrement `m_nTotalFiles` and `m_nNeededFiles`. Also `CServerMgr::Update` (`src/engine/shared/servermgr.cpp`) sets `m_TrueFrameTime` to 0 at each step, and the file transfers use this time after the step. Thus their clock does not move while a level runs, and the server sends no block.
 
-Fixed in the modern build: `src/engine/shared/ftserv.cpp`, MODERN.md M-B38 (`LITHTECH_MODERN`). The flags are not fixed, because `FTSFLAG_LOCAL` would start a second notification of each file (`clienthack_OnNewFile`) for the local client, which already gets the file descriptions, and no caller gives the other flags. A client that says "I have it" about the file that is in transfer does not free this file now (in retail the transfer then uses freed memory).
+Fixed in the modern build: `src/engine/shared/ftserv.cpp`, `src/engine/shared/servermgr.cpp`, MODERN.md M-B38 (`LITHTECH_MODERN`). The flags are not fixed, because `FTSFLAG_LOCAL` would start a second notification of each file (`clienthack_OnNewFile`) for the local client, which already gets the file descriptions, and no caller gives the other flags. A client that says "I have it" about the file that is in transfer does not free this file now (in retail the transfer then uses freed memory).
 
 ### Intersection: the bounding box test uses the X axis for every face
 

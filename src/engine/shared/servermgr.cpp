@@ -1363,7 +1363,13 @@ BOOL CServerMgr::Update(long flags, float curTime)
 				UpdateObjects();
 				m_FrameCode++;
 
+#ifndef LITHTECH_MODERN
+				// RETAIL BUG: the file transfers use this time after the
+				// step (sm_FinishUpdateFrame), thus their clock does not
+				// move while a level runs, and no block goes out. The
+				// modern build keeps the time (M-B38).
 				m_TrueFrameTime = 0.0f;
+#endif
 			}
 
 			m_nTargetTimeSteps += nUpdates;
