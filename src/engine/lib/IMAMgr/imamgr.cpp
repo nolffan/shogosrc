@@ -54,6 +54,13 @@ static HRESULT __stdcall ima_CreateEngine(IAAEngine **ppEngine, IAANotifySink *p
 		g_hIMRT = LoadLibrary("IMRT25");
 		s_hIMRT = g_hIMRT;
 		if (!g_hIMRT) return(E_FAIL);
+
+#ifdef LITHTECH_MODERN
+		// M-B92 (docs/MODERN.md): a timer thread of AM18.DLL can be in
+		// its callback when the engine frees this DLL. MSYNTH25.DLL and
+		// AM18.DLL (which it loads) thus stay in memory.
+		LoadLibrary("MSYNTH25");
+#endif
 	}
 
 	pfnAllocRealTime = (AllocAARealTimeFn)GetProcAddress(g_hIMRT, "_AllocAARealTime@4");

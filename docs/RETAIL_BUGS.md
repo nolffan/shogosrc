@@ -850,6 +850,13 @@ Fixed in the modern build: `src/engine/shared/s_client.cpp`, MODERN.md M-B41 (`L
 
 Fixed in the modern build: `src/engine/shared/s_net.cpp`, MODERN.md M-B40, and `src/engine/shared/netmgr.cpp`, MODERN.md M-B36 (`LITHTECH_MODERN`).
 
+### IMA music: a crash when the game stops
+
+`ima.dll` and `AM18.DLL` (`music_TermDriver`, `src/engine/client/musicdriver.cpp`).
+The engine frees `ima.dll` when the game stops. This also takes `MSYNTH25.DLL` and `AM18.DLL` out of memory. A timer thread of `AM18.DLL` can still be in its callback, and then it uses code that is not there. The settings are already saved.
+
+Fixed in the modern build: `src/engine/lib/IMAMgr/imamgr.cpp`, MODERN.md M-B92 (`LITHTECH_MODERN`).
+
 ### Client: a damaged object update from a server is not tested
 
 `Client.exe` (`src/engine/client/shellnet.cpp`, `UnpackObjectChange` and `ReadNewObjectInfo`).
